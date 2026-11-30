@@ -9,6 +9,7 @@ const assert = require('node:assert');
 const { runWorker, loadApp, parseFasta, expected } = require('../golden/harness.js');
 const MTAlignerScoring = require('../../src/aligner.js').MTAlignerScoring;
 const { MTGraph } = require('../../src/graph.js');
+const MTFlatTree = require('../../workers/flat-tree.js');
 
 const golden = expected('graph.json');
 const pairKey = ([a, b]) => [a, b].sort().join('-');
@@ -151,7 +152,7 @@ function treeSummary(tree) {
 test('the tree worker recovers the tree behind an additive matrix', async () => {
   const t = golden.tree;
   const out = await runWorker('workers/compute-tree.js', { matrix: Float64Array.from(t.matrix.flat()), labels: t.labels });
-  const tree = out.tree;
+  const tree = MTFlatTree.toObject(out.tree); // (sent flat, #369)
   const { leaves, dist, adj } = treeSummary(tree);
   assert.deepStrictEqual(leaves.slice().sort(), t.labels);
   // Its path lengths are the matrix, so its unrooted topology and branch lengths are the tree's

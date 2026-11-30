@@ -202,3 +202,38 @@ test('links are directed by the tree when directions are inferred', async ({ bro
   expect(errors).toEqual([]);
   await page.close();
 });
+
+// Pairs with an infinite distance (saturated) used to make the tree join the wrong
+// sequences without a word: here A with C, not B (#368). Every pair but A-B and C-D is
+// infinite with TN93, so they are put further apart than any measured pair, and the
+// user is told.
+test('a tree with infinite distances joins the right pairs and says what it stood in', async ({ browser }) => {
+  const page = await browser.newPage(), errors = watchErrors(page);
+  await open(page);
+  const fasta = '>A\nACGTACGTACGTACGTACGT\n>B\nACGTACGTACGTACGTACGA\n>C\nCATGCATGCATGCATGCATG\n>D\nCATGCATGCATGCATGCATC\n>E\nTTGGCCAATTGGCCAATTGG\n';
+  await page.setInputFiles('#data-files', { name: 'saturated.fasta', mimeType: 'text/plain', buffer: Buffer.from(fasta) });
+  await expect(page.locator('#launch')).toBeEnabled();
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.clusters.length > 0);
+  await launchView(page, 'phylogenetic_tree');
+  await expect(page.locator('.toast', { hasText: '8 pairs of sequences have an infinite distance' })).toBeVisible({ timeout: 60000 });
+  const siblings = await page.evaluate(() => ['B', 'D'].map(id => temp.tree.getDescendant(id).parent.children.map(c => c.id).sort().join()));
+  expect(siblings).toEqual(['A,B', 'C,D']);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+// A structured clone of a tree as nested objects recursed, and overflowed in Chromium
+// somewhere past 2,000 levels, so directions couldn't be inferred from a deep tree.
+// Sent flat, 5,000 levels get through (#369).
+test('a tree 5,000 levels deep reaches the directions worker', async () => {
+  const flips = await page.evaluate(async () => {
+    let newick = 'x0:1';
+    for (let i = 1; i < 5000; i++) newick = '(' + newick + ',x' + i + ':1):1';
+    const tree = MTFlatTree.fromBranch(patristic.parseNewick(newick + ';'));
+    const out = await MT.runWorker('workers/compute-directionality.js',
+      { sources: ['x0', 'x4999'], targets: ['x4999', 'x0'], tree }, { transfer: MTFlatTree.transfer(tree) });
+    return Array.from(new Uint8Array(out.output));
+  });
+  expect(flips).toEqual([1, 0]);
+});

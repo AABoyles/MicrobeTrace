@@ -18,6 +18,8 @@
 import { db } from './db.js';
 import { MTDates } from './dates.js';
 import { MTGraph } from './graph.js';
+// Sets MTFlatTree, which the tree workers share: a classic script, as workers need (#369)
+import '../workers/flat-tree.js';
 
 export function installLinksClusters(MT, env) {
 
@@ -317,7 +319,7 @@ let dmCache = null;
 
 // The full distance matrix for the link sort variable, in the order of
 // MT.getDMLabels(): a Float64Array of n * n, row by row, NaN where there's no
-// link, 0 on the diagonal. It is shared (don't change it; copy it to hand it to
+// link or no distance, Infinity where it's saturated, 0 on the diagonal. It is shared (don't change it; copy it to hand it to
 // a worker). Rejects, saying why, when there are more than maxNodes nodes.
 // The matrix is filled in a worker (workers/expand-dm.js), so it can be
 // cancelled and reports its progress; options are as MT.runWorker's scope and
@@ -341,10 +343,14 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress } = {}) => {
   });
 };
 
-// The tree from the distance matrix, in a worker (its options are as MT.getDM's)
+// The tree from the distance matrix, in a worker (its options are as MT.getDM's).
+// The worker stands in a distance for pairs with an infinite or missing one, and
+// says how many; MT.treeWarning says so in words (#368). It is shown here, as each
+// caller (the tree view, directions, WebMCP) would otherwise use the tree without
+// saying, and kept with the tree for get_tree (MT.treeWarningFor). It's kept by the
+// tree, not on temp, so a tree loaded later (files.js sets temp.tree) has none.
 MT.computeTree = ({ scope, onProgress } = {}) => {
-  // Every way out settles the promise, as MT.runHamsters waits on it: a tree
-  // too deep for the worker to post back (a structured clone recurses) rejects (#250, #369)
+  // Every way out settles the promise, as MT.runHamsters waits on it
   return MT.getDM(undefined, { scope, onProgress }).then(dm => {
     const matrix = dm.slice(); // the worker takes this copy; the cached one stays
     return MT.runWorker("workers/compute-tree.js", {
@@ -355,10 +361,37 @@ MT.computeTree = ({ scope, onProgress } = {}) => {
   }).then(async response => {
     // patristic comes with the tree bundle, which the tree view loads too (#324)
     await MT.loadLibrary("tree");
-    env.temp.tree = patristic.parseJSON(response.tree);
+    // The tree comes flat, so no depth of tree overflows the stack on the way (#369)
+    env.temp.tree = patristic.parseJSON(MTFlatTree.toObject(response.tree));
+    const warning = MT.treeWarning(response.replaced);
+    if (warning) {
+      treeWarnings.set(env.temp.tree, warning);
+      MT.toast.warning(escapeText(warning), 15);
+    }
     MT.time('Tree Transit', response.start);
   });
 };
+
+// What the tree worker's report of stood-in distances means, as a sentence, or null
+// when there were none (#368). Labels are as loaded: escape them to show as markup.
+MT.treeWarning = replaced => {
+  if (!replaced) return null;
+  const { infinite, missing, example, standIn } = replaced;
+  const one = infinite + missing === 1;
+  const pairs = k => (k === 1 ? "1 pair" : k.toLocaleString() + " pairs") + (parts.length ? "" : " of sequences");
+  const parts = [];
+  if (infinite) parts.push(pairs(infinite) + (infinite === 1 ? " has" : " have") + " an infinite distance");
+  if (missing) parts.push(pairs(missing) + (missing === 1 ? " has" : " have") + " no distance");
+  return parts.join(" and ") + " (for example, " + example[0] + " and " + example[1] + "). " +
+    "The tree puts " + (one ? "that pair " : "those pairs ") + (+standIn.toPrecision(3)) +
+    " apart, further than any measured pair, so read the branches near them with care.";
+};
+
+// The warning MT.computeTree gave with this tree, or null
+const treeWarnings = new WeakMap();
+MT.treeWarningFor = tree => (tree && treeWarnings.get(tree)) || null;
+
+const escapeText = text => String(text).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 
 MT.computeDirectionality = () => {
   return new Promise((resolve, reject) => {
@@ -372,13 +405,14 @@ MT.computeDirectionality = () => {
       sources.push(g.ids[s]);
       targets.push(g.ids[t]);
     });
+    const tree = MTFlatTree.fromBranch(env.temp.tree);
     MT.runWorker("workers/compute-directionality.js", {
       sources: sources,
       targets: targets,
-      // A plain object: patristic's Branches keep nothing a structured clone copies,
-      // so the worker would get an empty tree and flip nothing (#360)
-      tree: env.temp.tree.toObject()
-    }, { name: "The directionality computation" }).then(response => {
+      // Flat arrays: patristic's Branches keep nothing a structured clone copies (#360),
+      // and a clone of nested objects recurses, which a deep tree overflowed (#369)
+      tree
+    }, { name: "The directionality computation", transfer: MTFlatTree.transfer(tree) }).then(response => {
       let flips = new Uint8Array(response.output);
       MT.time('Directionality Transit', response.start);
       let start = Date.now();
@@ -395,7 +429,7 @@ MT.computeDirectionality = () => {
       }
       MT.time('Directionality Integration', start);
       resolve();
-    }).catch(reject); // (a worker that throws, or a tree too deep to post to it, rejects)
+    }).catch(reject); // (a worker that throws rejects)
   });
 };
 
