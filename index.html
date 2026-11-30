@@ -802,8 +802,8 @@
   <!-- Module scripts run in this order, so MT (src/mt.js) exists before the page script and the tools use it (#358) -->
   <script type="module" src="src/mt.js"></script>
   <script type="module" src="src/index.js"></script>
+  <!-- src/webmcp.js imports the WebMCP tools only when WebMCP is turned on (#351) -->
   <script type="module" src="src/webmcp.js"></script>
-  <script type="module" src="src/webmcp/index.js"></script>
 </body>
 
 </html>

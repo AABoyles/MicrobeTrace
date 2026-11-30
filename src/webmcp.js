@@ -37,6 +37,8 @@
 //   written. Every tool's description says so, unless it is defined with
 //   untrusted: false (its result holds no text from the data).
 
+import TOOL_INDEX from './webmcp/tool-index.js';
+
 const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const tools = new Map();
 const controllers = new Map();
@@ -59,6 +61,27 @@ function store(on) {
 
 let enabled = stored();
 const listeners = new Set();
+
+// The tools themselves (src/webmcp/index.js) are imported the first time WebMCP is on,
+// not at startup (#351), so a page that never turns it on fetches none of them. `loading`
+// is the import in flight (concurrent enables share it, so it is imported once), and
+// `loaded` says the tools are defined. A failed import turns WebMCP off again, and
+// `loadError` says why until the next attempt succeeds.
+let loading = null;
+let loaded = false;
+let loadError = null;
+
+// MTWebMCP.ready: resolves once the tools are defined, and stays resolved. It is pending
+// until then (so while WebMCP has never been on). If the import fails, it rejects, and a
+// fresh pending promise takes its place for the next attempt. Nothing is left unhandled
+// when nobody awaits it.
+let ready;
+let resolveReady, rejectReady;
+function newReady() {
+  ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+  ready.catch(() => {});
+}
+newReady();
 
 const modelContext = () => {
   if (typeof document !== 'undefined' && document.modelContext) return document.modelContext;
@@ -228,19 +251,60 @@ function undefine(name) {
   unregister(name);
 }
 
+function notify() {
+  listeners.forEach(fn => { try { fn(enabled); } catch (e) { console.error(e); } });
+}
+
+// Imports the tool modules, once. Each tool registers as it is defined (define checks
+// `enabled`), so turning WebMCP on during the import is enough to register them all.
+function loadTools() {
+  if (loaded) return Promise.resolve();
+  if (!loading) {
+    loading = import('./webmcp/index.js').then(() => {
+      loaded = true;
+      loading = null;
+      loadError = null;
+      resolveReady();
+      notify();
+    }, error => {
+      // Failed: WebMCP is off again, so no half-registered set is left behind, and the
+      // switch says why. Turning it on again starts another attempt.
+      loading = null;
+      loadError = error;
+      console.error('WebMCP: the tools could not be loaded', error);
+      if (enabled) {
+        enabled = false;
+        store(false);
+        Array.from(controllers.keys()).forEach(unregister);
+        declineAll();
+      }
+      rejectReady(error);
+      newReady();
+      notify();
+      // The switch is off now, and the user may not have Settings open to see why
+      if (typeof self !== 'undefined' && self.MT && self.MT.toast) {
+        self.MT.toast.error('AI agents could not be turned on: the WebMCP tools failed to load. Try again in Settings > AI Agents.');
+      }
+    });
+  }
+  return loading;
+}
+
 // Turns WebMCP on or off: registers or unregisters every tool, and remembers
-// the choice for this tab
+// the choice for this tab. Turning it on imports the tools the first time (#351).
 function setEnabled(on) {
   on = !!on;
   store(on);
   if (on === enabled) return;
   enabled = on;
-  if (on) tools.forEach(register);
-  else {
+  if (on) {
+    if (loaded) tools.forEach(register);
+    else loadTools();
+  } else {
     Array.from(controllers.keys()).forEach(unregister);
     declineAll();
   }
-  listeners.forEach(fn => { try { fn(enabled); } catch (e) { console.error(e); } });
+  notify();
 }
 const onChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -355,24 +419,42 @@ async function authorize(tool, args, signal) {
   if (!enabled) fail(OFF);
 }
 
+// The tool with this name. While WebMCP is off, nothing runs; a call made while the
+// tools are still loading waits for them.
+async function toolNamed(name) {
+  if (loading) await loading;
+  if (!enabled) fail(OFF);
+  const tool = tools.get(name);
+  if (!tool) throw new Error('No WebMCP tool named ' + name);
+  return tool;
+}
+
 // Runs a tool from the page, returning its plain result (or throwing). It is
 // held to the same rules as an agent: WebMCP must be on, and the user asked.
 async function call(name, args = {}) {
-  const tool = tools.get(name);
-  if (!tool) throw new Error('No WebMCP tool named ' + name);
+  const tool = await toolNamed(name);
   await authorize(tool, args, null);
   return tool.execute(args, {});
 }
 
 // Runs a tool from the page as an agent would, returning its content blocks
 async function callAsAgent(name, args = {}) {
+  if (loading) await loading;
+  if (!enabled) return { content: [{ type: 'text', text: 'Error: ' + OFF }], isError: true };
   const tool = tools.get(name);
   if (!tool) throw new Error('No WebMCP tool named ' + name);
   return run(tool, args, {});
 }
 
-const list = () => Array.from(tools.values()).map(({ name, title, description, inputSchema, annotations, confirm }) =>
-  ({ name, title, description, inputSchema, annotations, asksUser: !!confirm }));
+// What MTWebMCP.list() describes. With WebMCP on and the tools defined, each full tool:
+// name, title, description, inputSchema, annotations, asksUser, and full: true. Otherwise
+// (WebMCP off, or the tools still loading) the static index (tool-index.js): name, title,
+// group, readOnly, consequential, asksUser, and full: false. An index entry has no
+// description or schema, and cannot be called until WebMCP is on (#351).
+const list = () => enabled && tools.size ?
+  Array.from(tools.values()).map(({ name, title, description, inputSchema, annotations, confirm }) =>
+    ({ name, title, description, inputSchema, annotations, asksUser: !!confirm, full: true })) :
+  TOOL_INDEX.map(entry => Object.assign({}, entry, { full: false }));
 
 // Shared helpers --------------------------------------------------------------
 
@@ -611,6 +693,8 @@ const pageSchema = {
 
 export const MTWebMCP = {
   define, undefine, call, callAsAgent, list, tools,
+  // Resolves once the tools are defined (see `ready` above); a getter, as it is replaced on a failed load
+  get ready() { return ready; },
   available: () => !!modelContext(),
   enabled: () => enabled, setEnabled, onChange,
   fail, image, ToolError,
@@ -620,6 +704,16 @@ export const MTWebMCP = {
   OPS, MAX_REGEX, MAX_REGEX_INPUT
 };
 
+// What the switch's status line says
+function statusText() {
+  if (!enabled && loadError) return 'The AI tools could not be loaded (' + (loadError.message || loadError) + '). Turn this on to try again.';
+  if (!enabled) return 'Off: no tools are offered to agents.';
+  if (!loaded) return 'On in this tab: the tools are loading.';
+  return modelContext() ?
+    'On in this tab: ' + list().length + ' tools are offered to AI agents in this browser.' :
+    'On in this tab, but this browser has no WebMCP, so no agent can reach the tools.';
+}
+
 // The switch in Settings > AI Agents (index.html)
 function bindSwitch() {
   const box = document.getElementById('webmcp-enabled');
@@ -627,11 +721,7 @@ function bindSwitch() {
   const status = document.getElementById('webmcp-status');
   const show = () => {
     box.checked = enabled;
-    if (status) {
-      status.textContent = !enabled ? 'Off: no tools are offered to agents.' :
-        modelContext() ? 'On in this tab: ' + tools.size + ' tools are offered to AI agents in this browser.' :
-        'On in this tab, but this browser has no WebMCP, so no agent can reach the tools.';
-    }
+    if (status) status.textContent = statusText();
   };
   box.addEventListener('change', event => {
     // Only the user turns it on or off, not a script
@@ -645,10 +735,13 @@ function bindSwitch() {
   show();
 }
 if (typeof document !== 'undefined') {
-  // After the tool files (deferred scripts too) have defined their tools
+  // Once the page is parsed, so the switch exists; the status is refreshed when the tools load
   if (document.readyState === 'complete') bindSwitch();
   else document.addEventListener('DOMContentLoaded', bindSwitch);
 }
+
+// A page that was left with WebMCP on loads the tools now (#351); one that was not, doesn't
+if (enabled) loadTools();
 
 // The one core object that stays on the page's self, as a public API (#358): scripts and
 // the E2E specs call MTWebMCP.call, list and setEnabled from outside the module graph.

@@ -1,6 +1,9 @@
 // Unit tests for the shared helpers of src/webmcp.js. Run with: node --test test/unit
 const test = require('node:test');
 const assert = require('node:assert');
+// Turning WebMCP on imports the real tool modules (#351), which read self.MT when they load
+// to build their schemas. A stand-in with the few values they read is enough here.
+globalThis.self = { MT: { maxGeneratedSequences: 250000, distanceMetrics: {} }, session: null, layout: { contentItems: [] }, temp: {} };
 // src/webmcp.js is an ES module (#358); Node loads it with require, and it also sets
 // the public globalThis.MTWebMCP, which is the same object
 const { MTWebMCP: W } = require('../../src/webmcp.js');
@@ -153,7 +156,10 @@ test('descriptions mark untrusted results and tools that ask the user', () => {
     assert.strictEqual(b.description, 'Counts.');
     assert.match(c.description, /user must allow this/);
     assert.strictEqual(c.annotations.consequentialHint, true);
+    // list() gives the full entries only while WebMCP is on (#351)
+    W.setEnabled(true);
     const listed = Object.fromEntries(W.list().map(t => [t.name, t]));
+    W.setEnabled(false);
     assert.strictEqual(listed.unit_deletes.asksUser, true);
     assert.strictEqual(listed.unit_reads.asksUser, false);
   } finally {
