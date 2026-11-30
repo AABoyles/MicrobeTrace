@@ -61,6 +61,20 @@ test("the shell is the app's startup, not the whole app (#343)", { skip }, () =>
   assert.ok(bytes(shell) < 0.6 * bytes(all), "the shell is most of the app");
 });
 
+test("the install icons are cached when first fetched, and the favicons are in the shell (#353)", { skip }, () => {
+  // The browser fetches the manifest's icons only when the app is installed, so they are not
+  // precached: they are cached the first time they are fetched, as lazy files are
+  const shell = shellList();
+  const installIcons = ["img/android-chrome-192x192.png", "img/android-chrome-512x512.png", "img/maskable-512x512.png"];
+  for (const file of installIcons) {
+    assert.ok(appFiles().includes(file), file + " is not in the app");
+    assert.ok(!shell.includes(file), file + " is precached, but only an install fetches it");
+  }
+  for (const file of ["img/favicon-32x32.png", "img/apple-touch-icon.png", "img/favicon-16x16.png"]) {
+    assert.ok(shell.includes(file), file + " is not precached, but the page's icons are");
+  }
+});
+
 test("the shell follows the modules index.html loads", { skip }, () => {
   assert.ok(importsOf("src/mt.js").includes("src/common.js"));
   assert.ok(importsOf("src/common.js").includes("src/views.js"));
