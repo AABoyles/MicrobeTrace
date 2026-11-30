@@ -10,7 +10,7 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await open(page);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     Object.assign(session.style.widgets, { 't-select': 'b', 't-range': 7, 't-check': true, 't-flag': false });
     const root = document.createElement('div');
     root.id = 'binder-test';
@@ -26,6 +26,7 @@ test.beforeAll(async ({ browser }) => {
         <label class="btn btn-light" id="off"><input type="radio" name="t-flag" data-setting="t-flag" value="false"> Off</label>
       </div>`;
     document.body.prepend(root);
+    const { MTBind } = await import('/src/binder.js');
     window.unbindTest = MTBind(root, MT.settings);
   });
 });
@@ -67,7 +68,7 @@ test('user changes are stored with their types', async () => {
 });
 
 test('settings changed elsewhere show in the controls', async () => {
-  await page.evaluate(() => { MT.settings.set('t-select', 'a'); MT.settings.set('t-flag', false); MT.settings.set('t-check', true); });
+  await page.evaluate(async () => { MT.settings.set('t-select', 'a'); MT.settings.set('t-flag', false); MT.settings.set('t-check', true); });
   await expect(root().locator('select')).toHaveValue('a');
   await expect(root().locator('input[value=false]')).toBeChecked();
   await expect(root().locator('#off input')).toBeChecked();

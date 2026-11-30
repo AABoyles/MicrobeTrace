@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 const { watchErrors, open, waitForModal } = require('./helpers');
 
 const links = path.join(__dirname, 'fixtures', 'links.csv');
-const keys = page => page.evaluate(() => db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k))));
+const keys = page => page.evaluate(async () => (await import('/src/db.js')).db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k))));
 
 // Loads a network, leaving an autostash copy of it in the browser's storage, then starts afresh
 async function leaveAutostash(page) {
@@ -16,7 +16,7 @@ async function leaveAutostash(page) {
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   const nodes = await page.evaluate(() => session.data.nodes.length);
-  await page.evaluate(() => { MT.syncLayout(); return db.setItem('stash-' + Date.now() + '-autostash', JSON.stringify(session)); });
+  await page.evaluate(async () => { MT.syncLayout(); return (await import('/src/db.js')).db.setItem('stash-' + Date.now() + '-autostash', JSON.stringify(session)); });
   return nodes;
 }
 
@@ -35,7 +35,7 @@ test('a write the browser refuses is rejected, not reported as stashed', async (
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   // A value IndexedDB cannot store makes the write fail
-  await page.evaluate(() => { window.badWrite = db.setItem('x', () => {}).then(() => 'resolved', e => e.name); });
+  await page.evaluate(async () => { const { db } = await import('/src/db.js'); window.badWrite = db.setItem('x', () => {}).then(() => 'resolved', e => e.name); });
   expect(await page.evaluate(() => window.badWrite)).toBe('DataCloneError');
   expect(errors).toEqual([]);
 });
@@ -75,7 +75,7 @@ test('a copy can be discarded, or left for later', async ({ page }) => {
 test('an unchanged session is not written again (#254)', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await page.evaluate(() => db.setItem('stash-auto', 'true'));
+  await page.evaluate(async () => (await import('/src/db.js')).db.setItem('stash-auto', 'true'));
   await page.setInputFiles('#data-files', [links]);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
   await page.click('#launch');

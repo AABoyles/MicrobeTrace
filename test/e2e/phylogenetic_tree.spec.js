@@ -195,7 +195,7 @@ test('links are directed by the tree when directions are inferred', async ({ bro
   // (Only the links turned around are marked as directed)
   const links = await page.evaluate(() => {
     const g = session.data.graph, out = [];
-    g.forEachEdge((e, s, t) => out.push(`${g.ids[s]}${g.ids[t]} ${!!(g.getFlags(e) & MTGraph.DIRECTED)}`));
+    g.forEachEdge((e, s, t) => out.push(`${g.ids[s]}${g.ids[t]} ${!!(g.getFlags(e) & g.constructor.DIRECTED)}`));
     return out.sort();
   });
   expect(links).toEqual(['AB true', 'AC true', 'CB false']);
