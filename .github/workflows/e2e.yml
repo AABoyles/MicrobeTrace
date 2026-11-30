@@ -77,7 +77,9 @@ jobs:
           if-no-files-found: ignore
 
   report:
-    name: E2E report (${{ inputs.tier }})
+    # No expression in the name: GitHub leaves it unevaluated when the job is
+    # skipped, which it is whenever the tests pass. The artifact names the tier
+    name: E2E report
     needs: e2e
     # Only a failed run needs reading
     if: ${{ !cancelled() && needs.e2e.result == 'failure' }}

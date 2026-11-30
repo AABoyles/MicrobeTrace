@@ -45,10 +45,13 @@ test('the link threshold filters the links', async () => {
   await threshold.press('Enter');
   await expect.poll(() => stat('numberOfVisibleLinks')).toBeLessThan(299);
   expect(await get('link-threshold')).toBe(0.005);
-  // A click on the histogram sets it too
+  // A click on the histogram sets it too. A tenth of the way along (about 0.024,
+  // some 500 links), not at the far end: that is the largest distance, which makes
+  // all 44,849 pairs links, and drawing those in software WebGL on a busy CI runner
+  // kept the page from taking the next key press for over 20 s (#177)
   const sparkline = dialog().locator('#link-threshold-sparkline');
   const box = await sparkline.boundingBox();
-  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
   await expect.poll(() => get('link-threshold')).toBeGreaterThan(0.005);
   await threshold.fill('0.015');
   await threshold.press('Enter');
