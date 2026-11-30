@@ -30,11 +30,9 @@ test('a large network does not pile its nodes against the edge of the space', { 
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
   await page.click('#launch');
   await page.waitForFunction(n => temp.network && temp.network.points.length > n, N / 2, { timeout: 120000 });
-  // Lets the layout run a fixed share of its simulation. It doesn't stop on its
-  // own at this size (waiting for that timed out), but its progress counts the
-  // steps taken, so this waits as long as the machine needs to take them
-  // (about 15 s on software WebGL here, where the old fixed wait was 20 s).
-  await page.waitForFunction(() => temp.network.graph.progress >= 0.06, null, { timeout: 180000, polling: 500 });
+  // Lets the layout settle: the simulation doesn't stop on its own at this size
+  // (waiting for it to stop timed out), and no other event marks the end
+  await page.waitForTimeout(20000);
   const edge = await page.evaluate(() => {
     const p = temp.network.graph.getPointPositions();
     const n = p.length / 2;
