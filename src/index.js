@@ -872,9 +872,13 @@ document.addEventListener("DOMContentLoaded", () => {
       onSelect: kind === "node" ? selectNodesOfRow : undefined
     });
     settings.subscribe(kind + "-color-variable", () => showColorTable(kind));
-    settings.subscribe(kind + "-color-table-show", show => {
-      wrapper.style.display = show && get(kind + "-color-variable") !== "None" ? "block" : "none";
-    }, { reload: true });
+    const showWrapper = () => {
+      wrapper.style.display = get(kind + "-color-table-show") && get(kind + "-color-variable") !== "None" ? "block" : "none";
+    };
+    settings.subscribe(kind + "-color-table-show", showWrapper, { reload: true });
+    // And at startup: until then a table with no color variable showed as an empty sliver with
+    // just its options button, and an export copied it (#387)
+    showWrapper();
   });
 
   // Selects the visible nodes whose color value is a row's value, in place of

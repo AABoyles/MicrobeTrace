@@ -1069,7 +1069,7 @@ function buildExportSVG(view) {
   exportLabels(view, svg);
   const [nodeLegend, linkLegend] = exportLegends(view, svgNode);
   const stats = exportStatistics(view, svg);
-  view.exportExtras = [wrapper, nodeLegend, linkLegend, stats];
+  view.exportExtras = [wrapper, nodeLegend, linkLegend, stats].filter(Boolean);
   return svgNode;
 }
 
@@ -1129,10 +1129,16 @@ function exportLabels(view, svg) {
   });
 }
 
-// The color legends, as their tables show them
+// Whether a floating panel is on screen: one with no colour variable, or that the user hid, has
+// display: none and an empty box, and would be exported as an empty table at a stray place (#387)
+const shown = element => !!element && element.getClientRects().length > 0;
+
+// The color legends, as their tables show them, or null for one that isn't shown (#387)
 function exportLegends(view, svgNode) {
   const legend = (kind, aggregates, total) => {
+    const wrapper = document.getElementById(kind + '-color-table-wrapper');
     const variable = view.get(kind + '-color-variable');
+    if (variable === 'None' || !shown(wrapper)) return null;
     const columns = [(kind === 'node' ? 'Node ' : 'Link ') + app.MT.titleize(variable)];
     if (view.get(kind + '-color-table-counts')) columns.push('Count');
     if (view.get(kind + '-color-table-frequencies')) columns.push('Frequency');
@@ -1144,14 +1150,16 @@ function exportLegends(view, svgNode) {
       Frequency: view.get(kind + '-color-table-frequencies') ? (aggregates[value] / total).toLocaleString() : undefined,
       Color: { swatch: colorMap(value) }
     }));
-    return app.MT.tabulate(data, columns, document.getElementById(kind + '-color-table-wrapper'), svgNode, view.container);
+    return app.MT.tabulate(data, columns, wrapper, svgNode, view.container);
   };
   return [legend('node', app.MT.createNodeColorMap(), app.MT.getVisibleNodes().length), legend('link', app.MT.createLinkColorMap(), app.MT.getVisibleLinks().length)];
 }
 
-// The network statistics panel, copied into the SVG as it looks on screen
+// The network statistics panel, copied into the SVG as it looks on screen, or null when it isn't
+// shown (#388)
 function exportStatistics(view, svg) {
   const statsDiv = document.getElementById('network-statistics-wrapper');
+  if (!shown(statsDiv)) return null;
   const statsBox = statsDiv.getBoundingClientRect(), viewBox = view.container.getBoundingClientRect();
   const stats = svg.append('svg:foreignObject')
     .attr('x', statsBox.left - viewBox.left)
@@ -1161,6 +1169,9 @@ function exportStatistics(view, svg) {
   // Copies of the panel's nodes, not its markup parsed again
   const statsBody = stats.append('xhtml:body').node();
   Array.from(statsDiv.childNodes).forEach(child => statsBody.appendChild(child.cloneNode(true)));
+  // The panel's controls (its menu button, the drag handle and anything hidden) are not part of
+  // what it shows, and an image has no use for them (#388)
+  statsBody.querySelectorAll('.floater-menu-button, .draghandle, [hidden]').forEach(el => el.remove());
   return stats;
 }
 

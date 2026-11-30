@@ -273,6 +273,13 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
       expect(svg).not.toMatch(/text \{[^}]*display:/);
       // Every custom property the copied rules use is defined in the file, which is standalone
       for (const [, name] of svg.matchAll(/var\((--[\w-]+)/g)) expect(svg).toContain(name + ':');
+      // No table for a legend that isn't shown (#387), and the statistics without the panel's
+      // controls (#388)
+      // (The nodes have no color variable here, so their table is neither on screen nor in the file)
+      expect(await page.locator('#node-color-table-wrapper').isVisible()).toBe(false);
+      expect(svg).not.toContain('Node None');
+      expect(svg).toContain('id="network-statistics-table"');
+      expect(svg).not.toMatch(/floater-menu-button|draghandle|<button/);
     } else {
       // The network, at the view's size, with more than its background
       const stats = await imageStats(page, download);
