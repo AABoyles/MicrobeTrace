@@ -125,18 +125,23 @@ if (served) {
   // poll, which survives a rebuild replacing the files, and don't keep the process alive.
   const { withBundleNames, readBundles } = require("./scripts/bundle-names.js");
   const sources = [path.join(root, "index.html"), path.join(root, "dist", "bundles.json")];
-  let page;
+  // (The page and the error that stopped it being made are kept apart, so only the page is ever sent:
+  // the error goes to the error handler, which logs it and shows a fixed message.)
+  let page = null;
+  let pageError = null;
   const makePage = () => {
     try {
       page = withBundleNames(fs.readFileSync(sources[0], "utf8"), readBundles());
+      pageError = null;
     } catch (err) {
-      page = err;
+      page = null;
+      pageError = err;
     }
   };
   makePage();
   for (const file of sources) fs.watchFile(file, { interval: 500, persistent: false }, makePage);
   app.get(["/", "/index.html"], (_req, res, next) => {
-    if (page instanceof Error) return next(page);
+    if (page === null) return next(pageError || new Error("index.html could not be made"));
     res.type("html").send(page);
   });
   app.use((req, res, next) => {
