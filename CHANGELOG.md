@@ -2,7 +2,7 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
-## Unreleased
+## 0.8.0 (2026-11-30)
 
 ### Analysis
 
