@@ -12,6 +12,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+        # SheetJS comes from a single-maintainer npm mirror of its CDN builds, pinned exactly:
+        # each new version gets a pull request of its own, to compare with SheetJS's release (#359)
+        exclude-patterns:
+          - "@e965/xlsx"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
