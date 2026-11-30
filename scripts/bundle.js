@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const esbuild = require('esbuild');
+const subsetFont = require('subset-font');
 const minifyCss = require('./minify-css');
 const writeVersions = require('./write-versions');
 const { inputsHash } = require('./inputs-hash');
@@ -93,6 +94,83 @@ function moduleBx() {
     '\n\nexport default wasm_bindgen;\nexport const { SequenceSet, Links } = wasm_bindgen;\n');
 }
 
+// The Bootstrap Icons the app draws (#353). The shipped stylesheet (about 85 KB of its
+// 337 KB of icon rules) and woff2 font (134 KB) hold ~2,000 icons, and the app draws about
+// two dozen. So the stylesheet keeps only the icon rules for names the app uses, and the
+// font is subset to their glyphs. A name is found by scanning the app's files for bi-* names
+// (usedIconNames), plus RUNTIME_ICONS for the ones a scan cannot see. test/unit/icons.test.js
+// checks the built CSS against the same list.
+const ICON_ROOT = path.join(__dirname, '..');
+const ICON_CSS = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/bootstrap-icons.min.css');
+const ICON_FONT = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2');
+const ICON_SOURCES = ['index.html', 'src', 'components'];
+// Icons that no scan of the markup finds. main.css draws the section arrow by its code point
+// (content: "\F282", which is bi-chevron-down), not by class name. geo_map.js swaps the
+// play and pause classes of one button when it runs, so a helper could name either one; the
+// scan finds both literals today, and they are listed so the font keeps them if that changes.
+const RUNTIME_ICONS = ['chevron-down', 'play-fill', 'pause-fill'];
+
+// Every file under a directory (or the file itself), relative to the repo root
+function listFiles(rel) {
+  const full = path.join(ICON_ROOT, rel);
+  if (fs.statSync(full).isFile()) return [rel];
+  return fs.readdirSync(full, { withFileTypes: true }).flatMap(entry => listFiles(rel + '/' + entry.name));
+}
+
+// The names of the icons the app uses: each bi-* name in ICON_SOURCES, and RUNTIME_ICONS.
+// The lookbehind stops a match inside a longer word, and "bi-" alone (as in the
+// [class*="bi-"] selector in src/ui.js) names nothing.
+function usedIconNames() {
+  const names = new Set(RUNTIME_ICONS);
+  for (const source of ICON_SOURCES) {
+    for (const file of listFiles(source)) {
+      const text = fs.readFileSync(path.join(ICON_ROOT, file), 'utf8');
+      for (const m of text.matchAll(/(?<![\w-])bi-([a-z0-9]+(?:-[a-z0-9]+)*)/g)) names.add(m[1]);
+    }
+  }
+  return names;
+}
+
+// The icon stylesheet with only the rules for `names`, and the glyphs those icons draw. Every
+// other rule (the comment, @font-face and the base .bi rule) is kept. The font URL drops its
+// ?hash query and the woff fallback: the service worker precaches fonts/bootstrap-icons.woff2
+// by its plain path, so a request with a query would miss it, and nothing else reads the woff.
+function iconStylesheet(names) {
+  const css = fs.readFileSync(ICON_CSS, 'utf8').replace(
+    /url\("fonts\/bootstrap-icons\.woff2\?[0-9a-f]+"\) format\("woff2"\),url\("fonts\/bootstrap-icons\.woff\?[0-9a-f]+"\) format\("woff"\)/,
+    'url("../fonts/bootstrap-icons.woff2") format("woff2")');
+  if (css.includes('woff?')) throw new Error('bootstrap-icons.min.css names its fonts differently than bundle.js expects');
+  // The rules are split out so that a rule this script doesn't recognise fails the build,
+  // rather than being dropped or kept by mistake
+  const rules = css.match(/[^{}]*\{[^{}]*\}/g);
+  if (rules.join('') !== css) throw new Error('bootstrap-icons.min.css has text bundle.js does not parse');
+  const kept = [], codepoints = new Map();
+  for (const rule of rules) {
+    const m = /^\.bi-([a-z0-9-]+)::before\{content:"\\([0-9a-f]{4})"\}$/.exec(rule);
+    if (!m) {
+      if (/\.bi-[a-z0-9-]+::before\{/.test(rule)) throw new Error('bootstrap-icons.min.css has an icon rule bundle.js does not parse: ' + rule);
+      kept.push(rule);
+      continue;
+    }
+    codepoints.set(m[1], m[2]);
+    if (names.has(m[1])) kept.push(rule);
+  }
+  for (const name of names) {
+    // A name the font doesn't have draws nothing; the unit test fails the build on it, so this is only a note
+    if (!codepoints.has(name)) console.warn(`bootstrap-icons has no icon named "${name}"`);
+  }
+  const glyphs = [...names].filter(name => codepoints.has(name))
+    .map(name => String.fromCodePoint(parseInt(codepoints.get(name), 16))).join('');
+  return { css: kept.join(''), glyphs };
+}
+
+// Writes fonts/bootstrap-icons.woff2 with only the glyphs in `glyphs`. subset-font uses
+// harfbuzz compiled to WebAssembly, so it needs no native build (#353).
+async function writeIconFont(glyphs) {
+  const font = await subsetFont(fs.readFileSync(ICON_FONT), glyphs, { targetFormat: 'woff2' });
+  fs.writeFileSync(path.join(ICON_ROOT, 'fonts', 'bootstrap-icons.woff2'), font);
+}
+
 async function build(tmp) {
   // golden-layout's theme refers to its icons by relative path; inline them
   await esbuild.build({
@@ -101,10 +179,9 @@ async function build(tmp) {
     outfile: path.join(tmp, 'goldenlayout-theme.css')
   });
 
-  // Bootstrap Icons' stylesheet finds its fonts beside it; the bundle's are in fonts/
-  fs.writeFileSync(path.join(tmp, 'bootstrap-icons.css'),
-    fs.readFileSync('node_modules/bootstrap-icons/font/bootstrap-icons.min.css', 'utf8')
-      .replace(/url\("fonts\//g, 'url("../fonts/'));
+  // Bootstrap Icons' stylesheet finds its fonts beside it; the bundle's are in fonts/ (#353)
+  const icons = iconStylesheet(usedIconNames());
+  fs.writeFileSync(path.join(tmp, 'bootstrap-icons.css'), icons.css);
 
   // A bundle that was renamed or removed would otherwise linger in dist/ (and in sw.js's list)
   for (const f of fs.readdirSync('dist')) {
@@ -142,10 +219,9 @@ async function build(tmp) {
     bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020',
     logLevel: 'warning', outfile: 'vendor/cosmos.min.js'
   });
-  const iconFonts = 'node_modules/bootstrap-icons/font/fonts';
-  for (const f of fs.readdirSync(iconFonts)) {
-    if (/^bootstrap-icons\.woff/.test(f)) fs.copyFileSync(path.join(iconFonts, f), path.join('fonts', f));
-  }
+  // The woff is no longer shipped (#353), so an old copy left in fonts/ by an earlier build goes too
+  fs.rmSync(path.join('fonts', 'bootstrap-icons.woff'), { force: true });
+  await writeIconFont(icons.glyphs);
 
   console.log('Building Javascript Bundles...');
 
@@ -178,4 +254,7 @@ async function main() {
   console.log('Done.');
 }
 
-main().catch(error => { console.error(error); process.exit(1); });
+// Required (not run) by test/unit/icons.test.js, which checks the icon list against the built CSS (#353)
+module.exports = { usedIconNames, iconStylesheet, RUNTIME_ICONS, ICON_CSS, ICON_FONT };
+
+if (require.main === module) main().catch(error => { console.error(error); process.exit(1); });

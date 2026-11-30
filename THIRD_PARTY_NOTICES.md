@@ -73,9 +73,9 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 
 | File | Font | Version | Licence | Upstream |
 |---|---|---|---|---|
-| `fonts/bootstrap-icons.woff`, `fonts/bootstrap-icons.woff2` | Bootstrap Icons | 1.13.2 | MIT | https://github.com/twbs/icons |
+| `fonts/bootstrap-icons.woff2` | Bootstrap Icons (subset to the icons the app uses, #353) | 1.13.2 | MIT | https://github.com/twbs/icons |
 
-Both files are byte-for-byte copies of `node_modules/bootstrap-icons/font/fonts/`.
+The file is `node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2` cut down to the glyphs the app draws (`scripts/bundle.js`), and the icon rules in `dist/bundle.primary.css` are cut down the same way.
 
 ## Packages inside the bundles
 

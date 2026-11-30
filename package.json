@@ -78,6 +78,7 @@
     "papaparse": "^5.7.0",
     "patristic": "^0.7.1",
     "postcss": "^8.5.29",
+    "subset-font": "^2.9.0",
     "tabulator-tables": "^6.6.1",
     "tidytree": "^0.8.1",
     "tom-select": "^2.6.2",
