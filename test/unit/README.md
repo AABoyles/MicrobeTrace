@@ -13,4 +13,5 @@ This is where we're developing MicrobeTrace's unit tests.
 `webmcp.test.js` checks the shared helpers of `src/webmcp.js` for WebMCP tools: the filter, sort and paging language, the bounds on regexes, `define` and `call`, turning WebMCP on and off, and asking the user.
 `webmcp-tools.test.js` loads every tool module under `src/webmcp/` (through `src/webmcp/index.js`) against a mocked `MT` and session, checking each tool's schema, annotations and handler.
 `golden-distances.test.js` and `golden-graph.test.js` check the app's genetic distances (every metric and ambiguity strategy), minimum spanning trees, nearest neighbours, clusters, tree and alignment against reference answers derived independently of it, in `test/golden/` (#171). They run the real workers and `src/common.js` in Node; known discrepancies are `todo` tests.
+`size-budget.test.js` sums the gzipped size of the app shell (what a first visit downloads) and fails when it is more than 5% over the figure in `test/size-budget.json` (#356). Lower the figure when a change shrinks the shell; raise it only on purpose.
 Run them with `npm test` (Node 26, the version in `engines`).
