@@ -1,7 +1,7 @@
 // With prefers-reduced-motion, the interface's transitions and looping
 // animations stop, and the bubbles settle at once instead of drifting (#191).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -55,8 +55,9 @@ test('the bubbles are settled as soon as they are drawn', async () => {
   await expect(circles.first()).toBeVisible();
   const positions = () => circles.evaluateAll(els => els.slice(0, 20).map(e => e.getAttribute('cx') + ',' + e.getAttribute('cy')).join(';'));
   const first = await positions();
-  // Waits to see that nothing moves: with reduced motion the bubbles don't animate
-  await page.waitForTimeout(700);
+  // Waits to see that nothing moves: with reduced motion the bubbles don't
+  // animate, and an animation would move them within these frames
+  await frames(page, 30);
   expect(await positions()).toBe(first);
 });
 

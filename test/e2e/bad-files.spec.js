@@ -101,7 +101,8 @@ test('a file whose parser throws fails the load after the other files have finis
   await page.click('#launch');
   await expect(toast('The load failed')).toBeVisible({ timeout: 60000 });
   const atFailure = await page.evaluate(() => self.nodesAtFailure);
-  await page.waitForTimeout(1000);
+  // Waits to see no other file adds nodes after the failure: the parsers answer in milliseconds
+  await page.waitForTimeout(300);
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(atFailure);
   // loadFailed logs the error it reports
   errors.splice(0, errors.length, ...errors.filter(e => !e.includes('a broken tree')));

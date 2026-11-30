@@ -26,7 +26,7 @@ const fasta = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-large-fasta-')
 
 // Runs under the config's test timeout (90 s): about 6 s here, so a load that
 // hangs or crawls fails the test rather than being waited out
-test('4,000 sequences load and every pair gets its distance', async ({ page }) => {
+test('4,000 sequences load and every pair gets its distance', { tag: '@slow' }, async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await page.setInputFiles('#data-files', fasta);

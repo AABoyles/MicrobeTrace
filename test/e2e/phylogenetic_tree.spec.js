@@ -3,7 +3,7 @@
 // restoring and export.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { watchErrors, open, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -66,10 +66,15 @@ test('rounded distances stay rounded through an animated redraw', async () => {
   const labels = () => view().locator('g.tidytree-link text').allTextContents();
   await expect.poll(async () => (await labels()).every(t => /^\d+$/.test(t))).toBe(true);
   // The redraw fades the labels out, rewrites them and fades them back in,
-  // over the 1.2 s animation (setAnimation(1200)). Nothing marks its end, so
-  // this waits longer than that.
+  // over the 1.2 s animation (setAnimation(1200)). It starts a frame after the
+  // mode is applied, and ends when no d3 transition is left running in the tree.
   await set('tree-mode', 'square');
-  await page.waitForTimeout(2000);
+  await expect.poll(async () => (await tree()).mode).toBe('square');
+  await frames(page, 3);
+  await view().evaluate(async el => {
+    const running = () => Array.from(el.querySelectorAll('*')).some(node => d3.active(node));
+    while (running()) await new Promise(requestAnimationFrame);
+  });
   expect((await labels()).every(t => /^\d+$/.test(t))).toBe(true);
   await set('tree-mode', 'smooth');
   await set('tree-round-true', false);

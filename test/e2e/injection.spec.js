@@ -6,7 +6,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { watchErrors, open, launchView } = require('./helpers');
+const { watchErrors, open, launchView, viewsReady } = require('./helpers');
 
 const security = name => path.join(__dirname, '../security', name);
 const files = [
@@ -58,9 +58,10 @@ for (const name of files) {
       session.data.nodeFields.forEach(field => MT.settings.set('node-color-variable', field));
       session.data.linkFields.forEach(field => MT.settings.set('link-color-variable', field));
     });
-    // A payload's effects would show up soon after the views draw; this gives
-    // them time to, before the checks below find none
-    await page.waitForTimeout(500);
+    // A payload's effects would show up soon after the views draw: wait for the
+    // draws, then a moment for the effects (a failed image's error event, say)
+    await viewsReady(page);
+    await page.waitForTimeout(250);
 
     // Neither the markup nor its effects: no dialog, request, element or toast
     // (The payloads' text may well be shown: as text)

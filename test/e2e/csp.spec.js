@@ -33,10 +33,11 @@ test('opening the page and every view raises no policy violation', async ({ page
       const item = layout.contentItems.find(i => i.componentType === view);
       return item && item.element && !item.ready;
     }, view);
-    // A violation can be reported a moment after the view's first frame: wait for it
-    await page.waitForTimeout(200);
     if (view !== 'network') await closeView(page, view);
   }
+  // A violation can be reported a moment after the view's first frame: the last
+  // view's is the only one not already followed by another view's opening
+  await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(errors.filter(e => /Content Security Policy/i.test(e))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'))).toMatch(/^(light|dark)$/);

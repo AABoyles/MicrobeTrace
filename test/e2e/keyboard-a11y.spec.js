@@ -4,7 +4,7 @@
 // from the keyboard, icon-only buttons are named and show their name on
 // focus, and search and selection changes are announced.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, viewsReady } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -126,12 +126,15 @@ test('a toast has a close button, and an action button when it offers one', asyn
   // An offer stays until it is answered, and the callback is told which way
   await page.evaluate(() => {
     window.answers = [];
+    // (A timed notice first, above it, as the clock: once it has gone, the
+    // offer has outlasted a timer)
+    MT.toast.info('Timer probe', 1);
     MT.toast.warning('Two things differ.', 1, clicked => window.answers.push(clicked), { action: 'Review' });
   });
   const offer = page.locator('.mt-toast-container .toast', { hasText: 'Two things differ.' });
   await expect(offer).toBeVisible();
   // An offer has no timer: it should still be there after a timed notice would have gone
-  await page.waitForTimeout(2000);
+  await expect(page.locator('.mt-toast-container .toast', { hasText: 'Timer probe' })).toBeHidden();
   await expect(offer).toBeVisible();
   const action = offer.getByRole('button', { name: 'Review' });
   await action.focus();
@@ -147,22 +150,24 @@ test('a toast has a close button, and an action button when it offers one', asyn
 });
 
 test('a timed toast waits while the pointer or focus is in it', async () => {
-  await page.evaluate(() => MT.toast.success('Held notice', 1));
+  // (A timed notice first, above it, as the clock: once it has gone, the
+  // held one has outlasted its own timer)
+  await page.evaluate(() => { MT.toast.info('Hover probe', 1); MT.toast.success('Held notice', 1); });
   const toast = page.locator('.mt-toast-container .toast', { hasText: 'Held notice' });
   await expect(toast).toBeVisible();
   await toast.hover();
-  // A timed notice (1 s) would be gone by now: this waits to see that the pointer keeps it
-  await page.waitForTimeout(2500);
+  // A timed notice (1 s) is gone once the probe is: the pointer must keep this one
+  await expect(page.locator('.mt-toast-container .toast', { hasText: 'Hover probe' })).toBeHidden();
   await expect(toast).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(toast).toBeHidden();
 
-  await page.evaluate(() => MT.toast.success('Focused notice', 1));
+  await page.evaluate(() => { MT.toast.info('Focus probe', 1); MT.toast.success('Focused notice', 1); });
   const focused = page.locator('.mt-toast-container .toast', { hasText: 'Focused notice' });
   await expect(focused).toBeVisible();
   await focused.getByRole('button', { name: 'Dismiss notification' }).focus();
-  // As above, for focus: a timed notice (1 s) would be gone by now
-  await page.waitForTimeout(2500);
+  // As above, for focus
+  await expect(page.locator('.mt-toast-container .toast', { hasText: 'Focus probe' })).toBeHidden();
   await expect(focused).toBeVisible();
   await page.evaluate(() => document.activeElement.blur());
   await expect(focused).toBeHidden();
@@ -198,9 +203,8 @@ test('every view\'s icon-only buttons are named and at least 24 by 24 px', async
   const views = ['table', 'aggregation', 'crosstab', 'graph', 'heatmap', 'gantt', 'bubbles',
     'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'sequences', 'conflicts'];
   for (const view of views) await launchView(page, view);
-  // Lets each view finish laying out its toolbar before the sizes are read; no
-  // event marks that
-  await page.waitForTimeout(1500);
+  // Each view has laid out its toolbar once its first draw is done
+  await viewsReady(page);
   const problems = await page.evaluate(() => {
     const found = [];
     document.querySelectorAll('button, a[role=button]').forEach(el => {
