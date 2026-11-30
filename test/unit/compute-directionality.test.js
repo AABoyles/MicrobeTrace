@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const patristic = require('../../vendor/patristic.min.js');
 const { runWorker } = require('../golden/harness.js');
+const MTFlatTree = require('../../workers/flat-tree.js');
 
 // The rule the worker applies (patristic's Branch.sources): a link is turned when
 // its target is nearer the common ancestor of the two than its source is, by path
@@ -40,7 +41,7 @@ async function flips(tree, links) {
   const out = await runWorker('workers/compute-directionality.js', {
     sources: links.map(l => l[0]),
     targets: links.map(l => l[1]),
-    tree: patristic.parseNewick(tree).toObject(),
+    tree: MTFlatTree.fromBranch(patristic.parseNewick(tree)),
   });
   return Array.from(new Uint8Array(out.output));
 }
@@ -70,4 +71,13 @@ test('a link to a node that is not in the tree is not turned, and does not stop 
 
 test('no links gives no flags', async () => {
   assert.deepStrictEqual(await flips(TREE, []), []);
+});
+
+// A tree a structured clone of nested objects can't copy: 5,000 levels, as an
+// unbalanced tree of 5,000 sequences is (#369)
+test('a tree 5,000 levels deep gets to the worker and is read', async () => {
+  let newick = 'x0:1';
+  for (let i = 1; i < 5000; i++) newick = '(' + newick + ',x' + i + ':1):1';
+  // x0 is 5,000 from the root and x4999 is 1 from it, so a link from x0 to x4999 is turned
+  assert.deepStrictEqual(await flips(newick + ';', [['x0', 'x4999'], ['x4999', 'x0']]), [1, 0]);
 });
