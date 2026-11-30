@@ -1,5 +1,5 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+import { debugTime, serve } from './serve.js';
+
 // A provisional reference for building a consensus (#317): the medoid of the
 // raw, unaligned sequences by k-mer distance. It needs no alignment, so it is
 // cheap, and it only has to be close to everything else, not right.
@@ -49,7 +49,7 @@ function longest(indices, lengths){
  return best;
 }
 
-function pickReference(seqs, options){
+export function pickReference(seqs, options){
  options = options || {};
  const k = Math.max(1, Math.min(15, Math.floor(options.k || 8)));
  const sample = Math.max(1, Math.floor(options.sample || 200));
@@ -92,13 +92,12 @@ function pickReference(seqs, options){
  return chosen[best];
 }
 
-if(typeof module !== 'undefined' && module.exports) module.exports = { pickReference };
-
-if(typeof onmessage !== 'undefined' || typeof self !== 'undefined') onmessage = function(e){
+export function handle(data, post) {
  var start = Date.now();
- var index = pickReference(e.data.seqs, { k: e.data.k, sample: e.data.sample });
+ var index = pickReference(data.seqs, { k: data.k, sample: data.sample });
  debugTime('Pick Reference Compute', start);
  start = Date.now();
- postMessage({index: index, start: start});
- close();
-};
+ post({index: index, start: start});
+}
+
+serve(handle);

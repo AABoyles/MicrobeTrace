@@ -1,10 +1,10 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+import { debugTime, serve } from './serve.js';
+
 const isblank = /^\s*$/;
 
 // Parses MEGA text into [{id, seq}]; tolerates a BOM, CRLF and leading
 // blank/comment lines (#223); sequence lines before the first '#' are ignored.
-function parseMega(text){
+export function parseMega(text){
  let seqs = [], currentSeq = null;
  if(text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
  let lines = text.split(/[\r\n]+/g);
@@ -26,14 +26,12 @@ function parseMega(text){
  return seqs;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { parseMega };
-
-if (typeof onmessage !== 'undefined' || typeof self !== 'undefined') onmessage = function (e) {
+export function handle(text, post) {
  let start = Date.now();
- let text = e.data;
  let seqs = (!text || text.length === 0) ? [] : parseMega(text);   // an empty file still answers (#222)
  debugTime('MEGA Parse', start);
  start = Date.now();
- postMessage({ nodes: seqs, start: start });
- close();
-};
+ post({ nodes: seqs, start: start });
+}
+
+serve(handle);

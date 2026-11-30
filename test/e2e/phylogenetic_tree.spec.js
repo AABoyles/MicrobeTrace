@@ -230,9 +230,10 @@ test('a tree 5,000 levels deep reaches the directions worker', async () => {
   const flips = await page.evaluate(async () => {
     let newick = 'x0:1';
     for (let i = 1; i < 5000; i++) newick = '(' + newick + ',x' + i + ':1):1';
-    const tree = MTFlatTree.fromBranch(patristic.parseNewick(newick + ';'));
+    const { fromBranch, transfer } = await import('/workers/flat-tree.js');
+    const tree = fromBranch(patristic.parseNewick(newick + ';'));
     const out = await MT.runWorker('workers/compute-directionality.js',
-      { sources: ['x0', 'x4999'], targets: ['x4999', 'x0'], tree }, { transfer: MTFlatTree.transfer(tree) });
+      { sources: ['x0', 'x4999'], targets: ['x4999', 'x0'], tree }, { transfer: transfer(tree) });
     return Array.from(new Uint8Array(out.output));
   });
   expect(flips).toEqual([1, 0]);

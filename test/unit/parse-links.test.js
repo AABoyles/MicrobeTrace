@@ -2,21 +2,10 @@
 // in Node as the browser runs it. Run with: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const Papa = require('papaparse');
+const { parseLinks } = require('../../workers/parse-links.js');
 
-const source = fs.readFileSync(path.join(__dirname, '../../workers/parse-links.js'), 'utf8');
-
-function parse(msg) {
-  let out;
-  const ctx = { importScripts() {}, Papa, postMessage: m => { out = m; }, close() {} };
-  vm.createContext(ctx);
-  vm.runInContext(source, ctx, { filename: path.join(__dirname, '../../workers/parse-links.js') });  // a filename, so coverage counts it
-  ctx.onmessage({ data: msg });
-  return out;
-}
+// The worker's logic, imported (#334)
+const parse = parseLinks;
 
 test('rows are typed except the ID columns, and the header is reported', () => {
   const out = parse({ text: 'a,b,distance,note\n007,1E3,1.5,x\nB,C,,y\n\n', field1: 'a', field2: 'b' });

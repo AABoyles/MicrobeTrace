@@ -1,21 +1,20 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
-importScripts('../vendor/patristic.min.js', 'flat-tree.js');
+import { parseMatrix } from '../vendor/patristic.mjs';
+import { fromBranch, transfer } from './flat-tree.js';
+import { debugTime, serve } from './serve.js';
 
 // Takes the n by n distance matrix as a flat Float64Array (NaN where there's no
-// distance) and the labels of its rows, and replies with the neighbor-joining
-// tree as MTFlatTree's arrays (flat-tree.js), which any depth of tree survives (#369).
+// distance) and the labels of its rows, and gives the neighbor-joining tree as
+// flat-tree.js's arrays, which any depth of tree survives being posted as (#369).
 //
 // Neighbor joining needs a finite distance for every pair, and patristic fails, or
 // silently joins the wrong pairs, on an infinite one (saturated) or a missing one (no
 // sites to compare) (#368). Such a pair is taken to be twice the largest finite
 // distance apart: further than any measured pair, as saturation means, without
-// swamping the rest of the tree. The reply says how many pairs that was, so the
+// swamping the rest of the tree. The result says how many pairs that was, so the
 // page can warn. With no finite distance at all there is nothing to build from,
-// and the worker says so.
-onmessage = function(e){
- let start = Date.now();
- const n = e.data.labels.length, flat = e.data.matrix, labels = e.data.labels;
+// and it says so, as { error }.
+export function buildTree(flat, labels) {
+ const n = labels.length;
  let infinite = 0, missing = 0, largest = -Infinity, example = null;
  for (let i = 1; i < n; i++) {
   for (let j = 0; j < i; j++) {
@@ -27,11 +26,9 @@ onmessage = function(e){
   }
  }
  if (n > 1 && largest === -Infinity) {
-  postMessage({ error: n === 2 ?
+  return { error: n === 2 ?
    'The two sequences have no finite distance between them, so there is no tree to build.' :
-   'No two sequences have a finite distance between them, so there is no tree to build.' });
-  close();
-  return;
+   'No two sequences have a finite distance between them, so there is no tree to build.' };
  }
  // (1 when every finite distance is 0 or less, so the stand-in still sets the pair apart)
  const standIn = largest > 0 ? 2 * largest : 1;
@@ -43,11 +40,18 @@ onmessage = function(e){
    row[j] = i === j ? 0 : Number.isFinite(v) ? v : standIn;
   }
  }
- const RNJ = patristic.parseMatrix(matrix, labels);
- debugTime('Tree Compute', start);
- const tree = MTFlatTree.fromBranch(RNJ);
- start = Date.now();
+ const RNJ = parseMatrix(matrix, labels);
  const replaced = infinite + missing ? { infinite, missing, example, standIn } : null;
- postMessage({ tree, replaced, start }, MTFlatTree.transfer(tree));
- close();
-};
+ return { tree: fromBranch(RNJ), replaced };
+}
+
+export function handle(data, post) {
+ let start = Date.now();
+ const result = buildTree(data.matrix, data.labels);
+ if (result.error) return post({ error: result.error });
+ debugTime('Tree Compute', start);
+ start = Date.now();
+ post({ tree: result.tree, replaced: result.replaced, start }, transfer(result.tree));
+}
+
+serve(handle);

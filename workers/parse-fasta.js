@@ -1,11 +1,11 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+import { debugTime, serve } from './serve.js';
+
 const isblank = /^\s*$/;
 
 // Parses FASTA text into [{id, seq}]. Tolerates a UTF-8 BOM, CRLF line endings,
 // and blank or ';' comment lines anywhere (#223); sequence lines before the
 // first header are ignored.
-function parseFasta(text){
+export function parseFasta(text){
  let seqs = [], currentSeq = null;
  if(text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
  let lines = text.split(/[\r\n]+/g);
@@ -27,14 +27,12 @@ function parseFasta(text){
  return seqs;
 }
 
-if(typeof module !== 'undefined' && module.exports) module.exports = { parseFasta };
-
-if(typeof onmessage !== 'undefined' || typeof self !== 'undefined') onmessage = function(e){
+export function handle(text, post) {
  let start = Date.now();
- let text = e.data;
  let seqs = (!text || text.length === 0) ? [] : parseFasta(text);   // an empty file still answers (#222)
  debugTime('FASTA Parse', start);
  start = Date.now();
- postMessage({ nodes: seqs, start: start });
- close();
-};
+ post({ nodes: seqs, start: start });
+}
+
+serve(handle);

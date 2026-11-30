@@ -1,29 +1,35 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
-importScripts("../vendor/bioseq.min.js");
-onmessage = function(e) {
- let start = Date.now();
- let subset = e.data.nodes;
- let reference = e.data.reference;
+import { align, cigar2gaps } from '../vendor/bioseq.mjs';
+import { debugTime, serve } from './serve.js';
+
+// Aligns each node's sequence to the reference (a global alignment) and sets its
+// _score, _padding, _cigar and _seq (the aligned sequence), in place.
+export function alignNodes(subset, reference, { match, gap, band }) {
  let n = subset.length;
  for (let i = 0; i < n; i++) {
   let node = subset[i];
   // A global alignment never returns null (only a local one with no positive score does)
-  let rst = bioseq.align(reference, node.seq, {
+  let rst = align(reference, node.seq, {
    mode: "global",
-   matrix: e.data.match,
-   gap: e.data.gap,
+   matrix: match,
+   gap: gap,
    // null compares every pair of positions (see MTAlignerScoring)
-   band: e.data.band
+   band: band
   });
-  let fmt = bioseq.cigar2gaps(reference, node.seq, rst.refStart, rst.CIGAR, true);
+  let fmt = cigar2gaps(reference, node.seq, rst.refStart, rst.CIGAR, true);
   node._score = rst.score;
   node._padding = rst.refStart;
   node._cigar = rst.CIGAR;
   node._seq = fmt[1];
  }
+ return subset;
+}
+
+export function handle(data, post) {
+ let start = Date.now();
+ alignNodes(data.nodes, data.reference, { match: data.match, gap: data.gap, band: data.band });
  debugTime('Alignment', start);
  start = Date.now();
- postMessage({ nodes: subset, start: start });
- close();
-};
+ post({ nodes: data.nodes, start: start });
+}
+
+serve(handle);

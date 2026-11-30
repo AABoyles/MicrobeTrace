@@ -1,25 +1,31 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
-importScripts('../vendor/patristic.min.js', 'flat-tree.js');
+import { Branch, parseJSON } from '../vendor/patristic.mjs';
+import { toObject } from './flat-tree.js';
+import { debugTime, serve } from './serve.js';
 
-// Takes the links' source and target IDs and the tree as MTFlatTree's arrays
-// (flat-tree.js), which any depth of tree survives being posted as (#369).
-onmessage = function(e){
- const start = Date.now();
- const { sources, targets } = e.data;
+// For each link, whether the tree has its target upstream of its source (1) or not (0).
+// Takes the links' source and target IDs and the tree as flat-tree.js's arrays, which
+// any depth of tree survives being posted as (#369).
+export function directionFlips(sources, targets, flatTree) {
  const n = sources.length;
- const tree = patristic.parseJSON(MTFlatTree.toObject(e.data.tree));
+ const tree = parseJSON(toObject(flatTree));
  let flips = new Uint8Array(n);
  for(let i = 0; i < n; i++){
   const source = tree.getDescendant(sources[i]);
   const target = tree.getDescendant(targets[i]);
-  if(source instanceof patristic.Branch && target instanceof patristic.Branch){
+  if(source instanceof Branch && target instanceof Branch){
    if(target.sources(source)){
     flips[i] = 1;
    }
   }
  }
+ return flips;
+}
+
+export function handle(data, post) {
+ const start = Date.now();
+ const output = directionFlips(data.sources, data.targets, data.tree);
  debugTime('Directionality Inference', start);
- postMessage({output: flips.buffer, start: Date.now()}, [flips.buffer]);
- close();
-};
+ post({output: output.buffer, start: Date.now()}, [output.buffer]);
+}
+
+serve(handle);

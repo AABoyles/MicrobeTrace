@@ -46,7 +46,7 @@ test("the shell is the app's startup, not the whole app (#343)", { skip }, () =>
   // What a first visit needs
   for (const file of ["index.html", "dist/bundle.primary.js", "dist/bundle.primary.css", "components/files.html",
     "components/files.js", "src/common.js", "src/views.js", "src/formats/shared.js", "src/webmcp/core.js",
-    "workers/parse-links.js", "vendor/papaparse.min.js", "fonts/bootstrap-icons.woff2"]) {
+    "workers/parse-links.js", "vendor/papaparse.mjs", "fonts/bootstrap-icons.woff2"]) {
     assert.ok(shell.includes(file), file + " is needed at startup but not in the shell");
   }
   // What is cached when first used: the lazy libraries, the other views, cosmos.gl

@@ -64,6 +64,21 @@ test('runs a real worker, and rejects when one throws', async () => {
   await assert.rejects(MT.runWorker('workers/compute-nn.js', null, { name: 'NN' }));
 });
 
+// The workers are ES modules that import their libraries and each other (#334), so a
+// classic Worker would fail on its first import
+test('starts module workers, named "debug" only when debugging', () => {
+  const made = [];
+  const { MT } = loadApp();
+  globalThis.Worker = class extends Fake { constructor(...args) { super(() => {}); made.push(args); } };
+  MT.runWorker('workers/parse-fasta.js', '').catch(() => {});
+  MT.debugging = true;
+  MT.runWorker('workers/parse-fasta.js', '').catch(() => {});
+  assert.deepStrictEqual(made, [
+    ['workers/parse-fasta.js', { type: 'module' }],
+    ['workers/parse-fasta.js', { type: 'module', name: 'debug' }]
+  ]);
+});
+
 test('computeNNFlags rejects, rather than resolving, when its worker fails', async () => {
   const { MT, session } = loadApp();
   globalThis.Worker = class extends Fake { constructor() { super(w => w.onerror({ message: 'out of memory' })); } };

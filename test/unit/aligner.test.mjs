@@ -2,18 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { MTAlignerScoring } from '../../src/aligner.js';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import * as bioseq from '../../vendor/bioseq.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// The vendored copy is what the worker runs. Since 0.2 it is a browser script that defines a
-// global bioseq rather than a UMD module, so run it the way importScripts would.
-const bioseqContext = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../../vendor/bioseq.min.js'), 'utf8'), bioseqContext);
-const bioseq = bioseqContext.bioseq;
+// The vendored ES module is what workers/align-sw.js imports (#334)
 
 const defaults = { match: 1, mismatch: 1, gapOpen: 5, gapExtend: 2 };
 

@@ -1,5 +1,5 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+import { debugTime, serve } from './serve.js';
+
 // The consensus of aligned sequences: at each site, the character that occurs
 // most often. A tie goes to the first character in ORDER (the bases, then the
 // gap), then to any other character (an ambiguity code) in alphabetical order.
@@ -8,7 +8,7 @@ const debugTime = (label, start) => { if (globalThis.name === 'debug') console.l
 const ORDER = 'ACGT-';
 const rank = c => { const i = ORDER.indexOf(c); return i < 0 ? ORDER.length : i; };
 
-function consensusOf(subset){
+export function consensusOf(subset){
  const columns = [];
  for (const { seq } of subset) {
   const s = seq.toUpperCase();
@@ -27,13 +27,12 @@ function consensusOf(subset){
  return consensus;
 }
 
-if(typeof module !== 'undefined' && module.exports) module.exports = { consensusOf };
-
-if(typeof onmessage !== 'undefined' || typeof self !== 'undefined') onmessage = function(e){
+export function handle(subset, post) {
  var start = Date.now();
- var consensus = consensusOf(e.data);
+ var consensus = consensusOf(subset);
  debugTime('Consensus Compute', start);
  start = Date.now();
- postMessage({consensus: consensus, start: start});
- close();
-};
+ post({consensus: consensus, start: start});
+}
+
+serve(handle);
