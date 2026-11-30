@@ -364,13 +364,42 @@ test('set_timeline moves the handle to a date, or to a fraction of the range, on
   assert.strictEqual(calls[1][1].getTime(), mid.getTime());
 }));
 
-// Known bug: until the timeline view draws the timeline, session.state.timeTarget is null, and
-// set_timeline's position reads it with getTime, so the agent gets a TypeError. control_timeline_playback
-// says "not drawn yet" in the same situation.
-test('set_timeline with a position before the timeline is drawn says so, instead of failing inside', { todo: 'set-timeline.js reads session.state.timeTarget (null until the view draws it) and fails with a TypeError (#385)' }, withEnabled(async () => {
+// Until the timeline view draws the timeline, session.state.timeTarget is null, and set_timeline's
+// position needs the drawn range. The call is refused before it changes anything (#385).
+test('set_timeline with a position before the timeline is drawn says so, instead of failing inside', withEnabled(async () => {
   ctx.session.state.timeTarget = null;
+  await fails('set_timeline', { variable: 'date', position: 0.5 }, /not drawn yet/);
+  assert.strictEqual(widget('node-timeline-variable'), 'None');
+  assert.deepStrictEqual(calls, []);
+}));
+
+test('a set_timeline call refused for the timeline changes nothing', withEnabled(async () => {
+  // The timeline is on, but its range is not drawn: a position is refused and the handle does not move
   ok(await call('set_timeline', { variable: 'date' }));
+  ctx.session.state.timeTarget = null;
+  calls.length = 0;
   await fails('set_timeline', { position: 0.5 }, /not drawn yet/);
+  assert.strictEqual(widget('node-timeline-variable'), 'date');
+  assert.deepStrictEqual(calls, []);
+
+  // A bad date is refused before the field is switched on (the timeline is drawn here)
+  ctx.session.state.timeTarget = MT.parseDate('2020-06-15');
+  ctx.session.state.timeStart = MT.parseDate('2018-01-01');
+  ctx.session.style.widgets['node-timeline-variable'] = 'None';
+  await fails('set_timeline', { variable: 'date', date: 'last tuesday' }, /Not a date: "last tuesday"/);
+  assert.strictEqual(widget('node-timeline-variable'), 'None');
+  assert.deepStrictEqual(calls, []);
+}));
+
+test('get_timeline reports no dates before the timeline is drawn, not 1970', withEnabled(async () => {
+  ok(await call('set_timeline', { variable: 'date' }));
+  // What the page holds until the timeline view draws the timeline: timeStart 0, timeTarget null
+  ctx.session.state.timeStart = 0;
+  ctx.session.state.timeTarget = null;
+  const tl = ok(await call('get_timeline', {}));
+  assert.strictEqual(tl.active, true);
+  assert.deepStrictEqual([tl.start, tl.end, tl.target], [null, null, null]);
+  assert.deepStrictEqual(tl.dateFields, ['date']);
 }));
 
 test('set_timeline refuses a field without two dates, a bad date, and no arguments', withEnabled(async () => {

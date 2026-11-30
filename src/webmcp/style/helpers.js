@@ -262,13 +262,23 @@ export function filterState(bins) {
 
 const iso = v => { const d = self.MT.parseDate(v); return d ? d.toISOString() : null; };
 
+// The drawn timeline's first and last dates, or null until the timeline view has drawn it. Until
+// then timeStart is 0 (which would read as 1970) and timeTarget is null (#385).
+export function drawnRange() {
+  const start = self.session.state.timeStart ? self.MT.parseDate(self.session.state.timeStart) : null;
+  const end = self.MT.parseDate(self.session.state.timeTarget);
+  return start && end ? { start, end } : null;
+}
+
+// The timeline as the tools report it, with no dates until the timeline is drawn (#385)
 export function timelineState() {
   const variable = W()['node-timeline-variable'];
   const state = { variable, active: variable !== 'None' };
   if (state.active) {
-    state.start = iso(self.session.state.timeStart);
-    state.end = iso(self.session.state.timeEnd);
-    state.target = iso(self.session.state.timeTarget);
+    const drawn = !!drawnRange();
+    state.start = drawn ? iso(self.session.state.timeStart) : null;
+    state.end = drawn ? iso(self.session.state.timeEnd) : null;
+    state.target = drawn ? iso(self.session.state.timeTarget) : null;
     state.playing = (document.getElementById('timeline-play-button') || {}).textContent === 'Pause';
     state.barVisible = document.getElementById('global-timeline-wrapper').style.display !== 'none';
   }
