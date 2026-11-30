@@ -1,7 +1,7 @@
 /* global registeredTools -- set on window by the specs' page.evaluate calls */
 // WebMCP is opt-in, and asks the user before consequential tools run (src/webmcp.js)
 const { test, expect } = require('@playwright/test');
-const { open, watchErrors, waitForModal } = require('./helpers');
+const { open, watchErrors, waitForModal, frames } = require('./helpers');
 
 // A stand-in for the browser's WebMCP, recording what is registered
 const fakeModelContext = page => page.addInitScript(() => {
@@ -134,7 +134,7 @@ test.describe('with WebMCP on', () => {
     // A script's click is not the user's
     await page.evaluate(() => document.getElementById('webmcp-confirm-allow').click());
     // Waits to see the dialog stay open, as a click that isn't the user's must not close it
-    await page.waitForTimeout(200);
+    await frames(page, 5);
     await expect(dialog(page)).toBeVisible();
     await page.click('#webmcp-confirm-deny');
     expect((await settled(page)).error).toMatch(/The user did not allow set_autostash/);

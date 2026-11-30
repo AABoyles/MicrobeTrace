@@ -1,7 +1,7 @@
 // Loads the fixture network once, then opens every view and checks it draws
 // something without new errors.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView, viewsReady, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -46,9 +46,10 @@ for (const [view, selector] of Object.entries(content)) {
       return item && item.element;
     }, view);
     await expect.poll(() => item.evaluate((el, selector) => el.querySelectorAll(selector).length, selector), { timeout: 30000 }).toBeGreaterThan(0);
-    // Errors can come a little after the first draw: give them time to show
-    // before checking. No event marks the end of a view's first draw.
-    await page.waitForTimeout(500);
+    // Errors can come a little after the first draw: wait for the view to
+    // finish opening, and a few frames more
+    await viewsReady(page);
+    await frames(page, 3);
     expect(errors).toEqual([]);
     if (view !== 'network') await closeView(page, view);
   });

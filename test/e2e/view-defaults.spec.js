@@ -2,7 +2,7 @@
 // graph), the first field of dates (graph, Gantt) or a note saying
 // what to choose, and sizes that fit the view (bubbles, tree leaves).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -73,8 +73,8 @@ test('the network keeps its layout while the timeline has a date field', async (
   await expect.poll(placed).toBe(310);
   // A redraw, as when links are shown or hidden
   await page.evaluate(() => { MT.setLinkVisibility(true); return MT.tagClusters().then(() => { MT.events.emit('link-visibility'); MT.events.emit('node-visibility'); }); });
-  // Gives the redraw time to run before the layout is read; nothing marks its end
-  await page.waitForTimeout(500);
+  // The redraw runs in the next frames: let them pass before the layout is read
+  await frames(page, 5);
   expect(await placed()).toBe(310);
   await page.evaluate(() => MT.settings.set('timeline-date-field', 'None'));
 });
