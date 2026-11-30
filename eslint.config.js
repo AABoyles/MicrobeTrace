@@ -75,9 +75,9 @@ const noDirectWidgets = { "no-restricted-syntax": ["error", ...noDirectData, ...
 
 const common = { ecmaVersion: "latest" };
 
-// src/theme.js and src/https.js stay classic scripts: they run in the head, before anything
-// else can (#358). Everything else under src/ is an ES module.
-const classicScripts = ["src/theme.js", "src/https.js"];
+// src/theme.js stays a classic script: it runs in the head, before anything else can (#358).
+// Everything else under src/ is an ES module.
+const classicScripts = ["src/theme.js"];
 
 // The views, ES modules loaded with import() by src/views.js (#339). They get MT, the session and
 // temp from the ctx their mount function is given, so those are not globals here and no-undef

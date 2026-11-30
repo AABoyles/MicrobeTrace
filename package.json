@@ -48,7 +48,6 @@
     "update": "npm update && npm run bundle && npm run cache"
   },
   "directories": {
-    "doc": "docs",
     "test": "test"
   },
   "dependencies": {
@@ -58,7 +57,6 @@
   "devDependencies": {
     "@cosmos.gl/graph": "^3.6.0",
     "@e965/xlsx": "0.20.3",
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.0",
     "alignment-viewer": "^0.5.0",
     "axe-core": "^4.14.0",
