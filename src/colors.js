@@ -129,6 +129,13 @@ MT.createNodeColorMap = () => {
     for(let v of values) {
       let table = env.session.style.nodeColorsTableKeys[variable];
       key = table.findIndex( k => k === v);
+      // A value shown now but not in the keys (#384) is appended with the next colour, which then
+      // stays with it: the colour table reads the keys and the table by index, so both get it
+      if (key === -1) {
+        table.push(v);
+        key = table.length - 1;
+        nodeColors = env.session.style.nodeColorsTable[variable] = MT.extendPalette(nodeColors, table.length, 'node', variable);
+      }
       tempNodeColors.push(nodeColors[key]);
     }
     nodeColors = env.temp.style.nodeColor = tempNodeColors; // temp node color maps saved only under timeline
@@ -283,6 +290,13 @@ MT.createLinkColorMap = () => {
     for(let v of values) {
       let table = env.session.style.linkColorsTableKeys[variable];
       key = table.findIndex( k => k === v);
+      // A value shown now but not in the keys (#384) is appended with the next colour, which then
+      // stays with it: the colour table reads the keys and the table by index, so both get it
+      if (key === -1) {
+        table.push(v);
+        key = table.length - 1;
+        linkColors = env.session.style.linkColorsTable[variable] = MT.extendPalette(linkColors, table.length, 'link', variable);
+      }
       tempLinkColors.push(linkColors[key]);
     }
     linkColors = env.temp.style.linkColor = tempLinkColors; // temp link color maps saved only under timeline

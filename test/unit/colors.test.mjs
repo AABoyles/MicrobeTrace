@@ -200,11 +200,11 @@ test('in timeline mode the node colours come from the timeline table, keyed by t
   const { MT, env, session } = makeApp({ widgets: { 'node-color-variable': 'group', 'node-timeline-variable': 'date' },
     nodes: nodesByGroup(), timelineNodes });
   assert.deepStrictEqual(MT.createNodeColorMap(), { x: 2, y: 1, null: 1 });
-  assert.deepStrictEqual(session.style.nodeColorsTableKeys.group, ['y', 'w', 'x'], 'keys from the visible timeline nodes');
+  assert.deepStrictEqual(session.style.nodeColorsTableKeys.group, ['y', 'w', 'x', 'null'], 'keys from the visible timeline nodes, then the value that is not among them (#384)');
   assert.deepStrictEqual(session.style.nodeColorsTable.group, PALETTE);
   assert.strictEqual(env.temp.style.nodeColorMap('x'), '#009e73');
   assert.strictEqual(env.temp.style.nodeColorMap('y'), '#0072b2');
-  assert.deepStrictEqual(env.temp.style.nodeColor, ['#009e73', '#0072b2', undefined], 'the colours of the values shown');
+  assert.deepStrictEqual(env.temp.style.nodeColor, ['#009e73', '#0072b2', '#cc79a7'], 'the colours of the values shown');
   assert.deepStrictEqual(env.temp.style.nodeColorKeys, ['x', 'y', 'null']);
 });
 
@@ -219,14 +219,32 @@ test('a timeline table kept from before is not rebuilt', () => {
   assert.strictEqual(env.temp.style.nodeColorMap('y'), '#bbbbbb');
 });
 
-test('a value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a value that is visible now but was not in the table keys (for instance a node hidden when the table was made) gets a key of -1, so nodeColors[-1] is undefined (#384)' }, () => {
+test('a value the timeline table lacks gets the next palette colour, and keeps it (#384)', () => {
   const { MT, env, session } = makeApp({ widgets: { 'node-color-variable': 'group', 'node-timeline-variable': 'date' },
     nodes: [{ id: 'a', group: 'x', visible: true }, { id: 'b', group: 'w', visible: true }],
     timelineNodes: [{ id: 'a', group: 'x', visible: true }] });
   session.style.nodeColorsTableKeys.group = ['x'];
-  session.style.nodeColorsTable.group = ['#aaaaaa'];
+  session.style.nodeColorsTable.group = PALETTE.slice();
   MT.createNodeColorMap();
-  assert.strictEqual(typeof env.temp.style.nodeColorMap('w'), 'string');
+  assert.strictEqual(env.temp.style.nodeColorMap('w'), '#e69f00');
+  assert.deepStrictEqual(session.style.nodeColorsTableKeys.group, ['x', 'w']);
+  assert.strictEqual(session.style.nodeColorsTable.group[1], '#e69f00', 'the colour table shows it at its key');
+});
+
+test('a value appended to a timeline table keeps its colour on a second call, and the others keep theirs (#384)', () => {
+  const { MT, env, session } = makeApp({ widgets: { 'node-color-variable': 'group', 'node-timeline-variable': 'date' },
+    nodes: [{ id: 'a', group: 'x', visible: true }, { id: 'b', group: 'w', visible: true }, { id: 'c', group: 'v', visible: true }],
+    timelineNodes: [{ id: 'a', group: 'x', visible: true }] });
+  session.style.nodeColorsTableKeys.group = ['x'];
+  session.style.nodeColorsTable.group = PALETTE.slice();
+  MT.createNodeColorMap();
+  assert.deepStrictEqual(env.temp.style.nodeColor, ['#0072b2', '#e69f00', '#009e73']);
+  // The second call finds w and v in the keys now, so nothing is appended again
+  MT.createNodeColorMap();
+  assert.deepStrictEqual(env.temp.style.nodeColor, ['#0072b2', '#e69f00', '#009e73']);
+  assert.deepStrictEqual(session.style.nodeColorsTableKeys.group, ['x', 'w', 'v'], 'no key is added twice');
+  assert.deepStrictEqual(session.style.nodeColorsTable.group, PALETTE, 'the table keeps its colours');
+  assert.strictEqual(env.temp.style.nodeColorMap('x'), '#0072b2');
 });
 
 test('link colours count the visible links whose two ends are visible, found by _id or id', () => {
@@ -285,16 +303,20 @@ test('in timeline mode the link colours come from the timeline table', () => {
   assert.strictEqual(env.temp.style.linkColorMap('U'), '#e69f00');
 });
 
-test('a link value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a link value whose links are not visible in the timeline (here, a link to a node the timeline leaves out) is missing from the table keys, so its colour is nodeColors[-1], undefined (#384)' }, () => {
+test('a link value the timeline table lacks gets the next palette colour, and keeps it (#384)', () => {
   const nodes = [{ id: 1, visible: true }, { id: 2, visible: true }, { id: 4, visible: true }];
   const links = [
     { source: 1, target: 2, visible: true, type: 'T', origin: ['f1'] },
     { source: 4, target: 1, visible: true, type: 'U', origin: ['f2'] }
   ];
-  const { MT, env } = makeApp({ widgets: { 'link-color-variable': 'type', 'node-timeline-variable': 'date' },
+  const { MT, env, session } = makeApp({ widgets: { 'link-color-variable': 'type', 'node-timeline-variable': 'date' },
     nodes, links, timelineNodes: [{ id: 1, visible: true }, { id: 2, visible: true }] });
-  MT.createLinkColorMap();
-  assert.strictEqual(typeof env.temp.style.linkColorMap('U'), 'string');
+  // The timeline table is built from the links between the timeline's nodes, so U (to node 4) is not in it
+  assert.deepStrictEqual(MT.createLinkColorMap(), { T: 1, U: 1 });
+  assert.deepStrictEqual(session.style.linkColorsTableKeys.type, ['T', 'U']);
+  assert.strictEqual(env.temp.style.linkColorMap('T'), '#0072b2');
+  assert.strictEqual(env.temp.style.linkColorMap('U'), '#e69f00');
+  assert.deepStrictEqual(env.temp.style.linkColor, [PALETTE[0], PALETTE[1]]);
 });
 
 test('polygon colours follow the groups, sorted by name and by count, and the table is kept', () => {
