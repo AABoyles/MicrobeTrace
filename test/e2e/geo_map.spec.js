@@ -4,7 +4,7 @@
 // and sessions from when the globe and the choropleth were views of their own.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -284,8 +284,9 @@ test('the globe faces its nodes, turns when dragged, and autorotates', async () 
   await toggle.click();
   await expect(toggle.locator('.bi-play-fill')).toBeVisible();
   const stopped = await rotation();
-  // Waits to see the rotation stay stopped
-  await page.waitForTimeout(300);
+  // Waits to see the rotation stay stopped: it moves once a frame, so ten
+  // frames would show it
+  await frames(page, 10);
   expect(await rotation()).toBe(stopped);
   // Nodes on the far side aren't drawn
   await page.evaluate(() => { temp.geoMap.projection.rotate([-80, 0, 0]); temp.geoMap.redraw(); });

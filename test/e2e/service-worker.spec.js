@@ -105,8 +105,11 @@ test('everything a first visit fetches is in the shell, so it is cached before t
   const requested = new Set();
   page.on('request', request => requested.add(new URL(request.url()).pathname.replace(/^\//, '')));
   await page.goto('/index.html');
+  // The page has started once its menus are there; then the requests it made
+  // while starting must have come to an end
+  await expect(page.locator('nav.navbar')).toBeVisible();
+  await page.waitForFunction(() => typeof layout !== 'undefined');
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1000);
   const missing = [...requested].filter(file => file && file !== 'index.html' && file !== 'sw.js' && !precache.includes(file));
   expect(missing).toEqual([]);
 });

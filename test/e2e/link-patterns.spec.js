@@ -81,7 +81,6 @@ const hint = () => page.locator('.toast:visible', { hasText: 'hard to tell apart
 
 test('a categorical node color with more than a few values is offered as shapes, once', async () => {
   await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
-  await page.waitForTimeout(400);
   // Six values (five states, and (Empty) for the node the file doesn't give one): no suggestion
   await expect(hint()).toHaveCount(0);
   // Latitude has 18 values: the suggestion is a toast with a button that shows them as shapes
@@ -100,7 +99,6 @@ test('a categorical node color with more than a few values is offered as shapes,
   await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
   await page.evaluate(() => MT.settings.set('node-symbol-variable', 'None'));
   await page.evaluate(() => MT.settings.set('node-color-variable', 'lat'));
-  await page.waitForTimeout(400);
   await expect(hint()).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -111,7 +109,6 @@ test('the suggestion is not made when shapes already show a variable, and can be
     MT.settings.set('node-symbol-variable', 'group');
   });
   await page.evaluate(() => MT.settings.set('node-color-variable', 'lat'));
-  await page.waitForTimeout(400);
   await expect(hint()).toHaveCount(0);
   // Dismissed with its close button: nothing changes
   await page.evaluate(() => {

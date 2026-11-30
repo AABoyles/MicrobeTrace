@@ -130,6 +130,18 @@ async function launchView(page, view) {
   await page.waitForFunction(view => layout.contentItems.some(i => i.componentType === view), view);
 }
 
+// Lets the page draw n frames. For the specs that must see something not
+// happen: a frame count follows how fast the page runs, where a fixed delay
+// does not.
+const frames = (page, n) => page.evaluate(n => new Promise(resolve => {
+  const next = () => (--n > 0 ? requestAnimationFrame(next) : resolve());
+  requestAnimationFrame(next);
+}), n);
+
+// Waits until every opened view has finished its first draw (a view's `ready`
+// is a promise while it opens, and null after)
+const viewsReady = page => page.waitForFunction(() => layout.contentItems.every(i => !i.ready));
+
 async function closeView(page, view) {
   await page.evaluate(view => { const i = layout.contentItems.find(i => i.componentType === view); if (i) i.remove(); }, view);
 }
@@ -151,4 +163,4 @@ async function imageStats(page, download) {
   }, data);
 }
 
-module.exports = { confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, viewNames, closeView, enableWebMCP, allowing, webmcp };
+module.exports = { frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, viewNames, closeView, enableWebMCP, allowing, webmcp };
