@@ -75,6 +75,24 @@ function concat(files, tmp, separator) {
   }));
 }
 
+// Copies an ES module library into vendor/ without its source map comment, as the map
+// is not copied with it (a browser would look for it and report a 404)
+function copyModule(from, to) {
+  fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '').trimEnd() + '\n');
+}
+
+// vendor/bx_distance_models.js is wasm-pack's `--target no-modules` build, which defines
+// `let wasm_bindgen = ...` and cannot be imported. Rather than rebuild it as a module
+// (that needs Rust and wasm-pack), the module is that same file with its exports added,
+// so there is one build and the two cannot differ (#334). Initialise it with
+// `await init({ module_or_path })`, where module_or_path is the .wasm's URL in a browser
+// and its bytes in Node.
+function moduleBx() {
+  fs.writeFileSync('vendor/bx_distance_models.mjs',
+    fs.readFileSync('vendor/bx_distance_models.js', 'utf8').trimEnd() +
+    '\n\nexport default wasm_bindgen;\nexport const { SequenceSet, Links } = wasm_bindgen;\n');
+}
+
 async function build(tmp) {
   // golden-layout's theme refers to its icons by relative path; inline them
   await esbuild.build({
@@ -107,15 +125,23 @@ async function build(tmp) {
   console.log('Copying Unbundlable Dependencies...');
   fs.mkdirSync('vendor', { recursive: true });
   fs.mkdirSync('fonts', { recursive: true });
-  fs.copyFileSync('node_modules/bioseq/dist/bioseq.min.js', 'vendor/bioseq.min.js');
+  // The libraries the workers import (#334). Workers are module workers, so each is an ES
+  // module: bioseq and patristic ship one, papaparse is UMD only and is wrapped by esbuild,
+  // and bx-distance-models is wrapped by moduleBx() below.
+  copyModule('node_modules/bioseq/dist/index.js', 'vendor/bioseq.mjs');
+  copyModule('node_modules/patristic/dist/patristic.mjs', 'vendor/patristic.mjs');
+  await esbuild.build({
+    stdin: { contents: "import Papa from 'papaparse'; export default Papa;", resolveDir: process.cwd() },
+    bundle: true, minify: true, format: 'esm', target: 'es2020', legalComments: 'eof',
+    logLevel: 'warning', outfile: 'vendor/papaparse.mjs'
+  });
+  moduleBx();
   // cosmos.gl (3.6 shifts its many-body grid every tick itself, so it needs no patch)
   await esbuild.build({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],
     bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020',
     logLevel: 'warning', outfile: 'vendor/cosmos.min.js'
   });
-  fs.copyFileSync('node_modules/patristic/dist/patristic.min.js', 'vendor/patristic.min.js');
-  fs.copyFileSync('node_modules/papaparse/papaparse.min.js', 'vendor/papaparse.min.js');
   const iconFonts = 'node_modules/bootstrap-icons/font/fonts';
   for (const f of fs.readdirSync(iconFonts)) {
     if (/^bootstrap-icons\.woff/.test(f)) fs.copyFileSync(path.join(iconFonts, f), path.join('fonts', f));

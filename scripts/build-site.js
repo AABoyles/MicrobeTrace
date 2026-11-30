@@ -67,7 +67,7 @@ function publishedPackageJson(source) {
 
 // Text compresses well; images, fonts (woff2 is already compressed) and anything this
 // small don't gain enough to be worth a second request path
-const COMPRESSIBLE = /\.(js|css|html|json|csv|svg|txt|wasm|nwk|fas|microbetrace)$/i;
+const COMPRESSIBLE = /\.(js|mjs|css|html|json|csv|svg|txt|wasm|nwk|fas|microbetrace)$/i;
 const MIN_BYTES = 1024;
 const brotli = promisify(zlib.brotliCompress);
 const gzip = promisify(zlib.gzip);

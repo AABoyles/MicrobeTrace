@@ -67,7 +67,8 @@ const SHELL_FILES = [
   "index.html", "manifest.json", "favicon.ico", "humans.txt", "package.json",
   "dist/bundle.primary.js", "dist/bundle.primary.css", "components/files.html", "components/files.js"
 ];
-const NOT_SHELL = ["vendor/cosmos.min.js"];
+// (bx_distance_models.js is the no-modules build the .mjs is made from; nothing loads it)
+const NOT_SHELL = ["vendor/cosmos.min.js", "vendor/bx_distance_models.js"];
 
 // The files index.html loads
 function pageFiles() {
