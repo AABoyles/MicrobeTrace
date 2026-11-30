@@ -23,7 +23,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-full-${{ github.event.pull_request.number || github.ref }}
+  # Adding some other label starts a run that does nothing: give it its own group,
+  # so it doesn't cancel a run in progress
+  group: e2e-full-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
