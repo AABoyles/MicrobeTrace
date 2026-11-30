@@ -74,13 +74,20 @@ if (/^(1|true|yes|on)$/i.test(process.env.FORCE_HTTPS || "")) {
 // ETag and Last-Modified, so an unchanged file costs a 304 with no body. (The service
 // worker, sw.js, handles offline use.)
 // ---------------------------------------------------------------------------
-// A hashed name is immutable only when the file is there: a 404 for one must not be cached for a year,
-// so notFound and the error handler below set "no-cache" again.
-app.use((req, res, next) => {
-  const immutable = HASHED_BUNDLE.test(req.path) && fs.statSync(path.join(root, req.path), { throwIfNoEntry: false })?.isFile();
-  res.setHeader("Cache-Control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
+// Every response starts as "no-cache". A hashed bundle is made immutable by the static middleware's
+// setHeaders below, which runs only when it sends a file, so a 404 for a hashed name is never cached
+// for a year, and no request path is used to look at the disk here (CodeQL, #355).
+app.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "no-cache");
   next();
 });
+
+// Whether the file the static middleware is sending is a hashed bundle. It is given the file's own
+// path, which may be a .br or .gz sibling of the bundle (expressStaticGzip), so that is stripped.
+function isHashedBundle(file) {
+  const rel = "/" + path.relative(root, file).split(path.sep).join("/");
+  return HASHED_BUNDLE.test(rel.replace(/\.(?:br|gz)$/, ""));
+}
 
 // ---------------------------------------------------------------------------
 // 4. Access logging
@@ -112,13 +119,26 @@ app.get("/health", (_req, res) => {
 // ---------------------------------------------------------------------------
 if (served) {
   // The development server answers for index.html with the hashed bundle names, as the published
-  // page has (#355): the committed file names the plain ones, which are not built. Read per request,
-  // so an edit to index.html or a rebuild shows at once.
+  // page has (#355): the committed file names the plain ones, which are not built. The page is
+  // made once and again whenever index.html or dist/bundles.json changes (an edit, or a rebuild while
+  // the server runs), not on each request, so a request never reads the disk (CodeQL). The watchers
+  // poll, which survives a rebuild replacing the files, and don't keep the process alive.
   const { withBundleNames, readBundles } = require("./scripts/bundle-names.js");
-  const indexHtml = (_req, res) => {
-    res.type("html").send(withBundleNames(fs.readFileSync(path.join(root, "index.html"), "utf8"), readBundles()));
+  const sources = [path.join(root, "index.html"), path.join(root, "dist", "bundles.json")];
+  let page;
+  const makePage = () => {
+    try {
+      page = withBundleNames(fs.readFileSync(sources[0], "utf8"), readBundles());
+    } catch (err) {
+      page = err;
+    }
   };
-  app.get(["/", "/index.html"], indexHtml);
+  makePage();
+  for (const file of sources) fs.watchFile(file, { interval: 500, persistent: false }, makePage);
+  app.get(["/", "/index.html"], (_req, res, next) => {
+    if (page instanceof Error) return next(page);
+    res.type("html").send(page);
+  });
   app.use((req, res, next) => {
     let pathname;
     try {
@@ -136,7 +156,12 @@ app.use(
   expressStaticGzip(root, {
     enableBrotli: true,
     orderPreference: ["br", "gz"],
-    serveStatic: { index: "index.html" },
+    serveStatic: {
+      index: "index.html",
+      setHeaders: (res, file) => {
+        if (isHashedBundle(file)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    },
   })
 );
 

@@ -112,7 +112,9 @@ test("server.js marks only the hashed bundles immutable, and everything else no-
   const code = server.replace(/\/\/.*$/gm, "");
   // One place sets immutable, and it is the hashed-bundle test: an unhashed file cannot reach it
   assert.strictEqual(code.match(/"public, max-age=31536000, immutable"/g).length, 1, "immutable is set in more than one place");
-  assert.match(code, /HASHED_BUNDLE\.test\(req\.path\) && [^;]*isFile\(\)[^;]*;\n\s*res\.setHeader\("Cache-Control", immutable \? "public, max-age=31536000, immutable" : "no-cache"\);/);
+  // ...set by the static middleware as it sends a file (so never on a 404), for a file whose name is hashed
+  assert.match(code, /setHeaders: \(res, file\) => \{\s*if \(isHashedBundle\(file\)\) res\.setHeader\("Cache-Control", "public, max-age=31536000, immutable"\);/);
+  assert.match(code, /function isHashedBundle\(file\) \{[^}]*HASHED_BUNDLE\.test\(/);
   // The server's copy of the pattern is the one bundle-names.js defines (the Docker image cannot require it)
   const serverPattern = /const HASHED_BUNDLE = \/(.+)\/;/.exec(server)[1];
   assert.strictEqual(serverPattern, HASHED.source.replace("^", "^\\/"));
