@@ -65,6 +65,7 @@
     "bioseq": "^0.2.0",
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.2",
+    "bx-distance-models": "^0.2.1",
     "cssnano": "^9.6.0",
     "d3": "^7.9.2",
     "d3-array": "^3.2.5",

@@ -67,7 +67,7 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 | `vendor/cosmos.min.js` | @cosmos.gl/graph (built with esbuild; see the packages it includes below) | 3.6.0 | MIT | https://github.com/cosmosgl/graph |
 | `vendor/papaparse.min.js` | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse |
 | `vendor/patristic.min.js` | Patristic | 0.7.1 | Apache-2.0 | https://github.com/CDCgov/patristic |
-| `vendor/bx_distance_models.js`, `vendor/bx_distance_models_bg.wasm` | bx-distance-models (not on NPM; built from commit `970bba4`, per `vendor/README.md`) | Commit `970bba4` (0.2.0) | **Not verified.** No licence file is in this repository or the build inputs, and the upstream licence was not checked. | https://github.com/AABoyles/bx-distance-models |
+| `vendor/bx_distance_models.mjs`, `vendor/bx_distance_models_bg.wasm` | bx-distance-models (its npm package's `--target web` build, copied by `scripts/bundle.js`, #335) | 0.2.1 | MIT | https://github.com/AABoyles/bx-distance-models |
 
 ### `fonts/`
 

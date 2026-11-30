@@ -67,7 +67,7 @@ const bundles = [
 
 // Every package whose code ends up in dist/ or vendor/
 const versionedPackages = [
-  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons',
+  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons', 'bx-distance-models',
   // All of d3 is in the tree bundle (TidyTree imports it); the other bundles import d3's
   // packages one by one (#354)
   'd3', 'd3-array', 'd3-axis', 'd3-color', 'd3-drag', 'd3-force', 'd3-format', 'd3-geo', 'd3-interpolate',
@@ -92,16 +92,14 @@ function copyModule(from, to) {
   fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '').trimEnd() + '\n');
 }
 
-// vendor/bx_distance_models.js is wasm-pack's `--target no-modules` build, which defines
-// `let wasm_bindgen = ...` and cannot be imported. Rather than rebuild it as a module
-// (that needs Rust and wasm-pack), the module is that same file with its exports added,
-// so there is one build and the two cannot differ (#334). Initialise it with
-// `await init({ module_or_path })`, where module_or_path is the .wasm's URL in a browser
-// and its bytes in Node.
-function moduleBx() {
-  fs.writeFileSync('vendor/bx_distance_models.mjs',
-    fs.readFileSync('vendor/bx_distance_models.js', 'utf8').trimEnd() +
-    '\n\nexport default wasm_bindgen;\nexport const { SequenceSet, Links } = wasm_bindgen;\n');
+// bx-distance-models, the WebAssembly distance engine (#335). Its npm package is
+// wasm-pack's `--target web` build, an ES module the compute-links worker imports as it is.
+// Its default export, init, takes `{ module_or_path }`: the .wasm's URL in a browser (by
+// default the .wasm next to the module) and its bytes in Node.
+function copyBx() {
+  const pkg = 'node_modules/bx-distance-models/pkg/';
+  copyModule(pkg + 'bx_distance_models.js', 'vendor/bx_distance_models.mjs');
+  fs.copyFileSync(pkg + 'bx_distance_models_bg.wasm', 'vendor/bx_distance_models_bg.wasm');
 }
 
 // The Bootstrap Icons the app draws (#353). The shipped stylesheet (about 85 KB of its
@@ -214,7 +212,7 @@ async function build(tmp) {
   fs.mkdirSync('fonts', { recursive: true });
   // The libraries the workers import (#334). Workers are module workers, so each is an ES
   // module: bioseq and patristic ship one, papaparse is UMD only and is wrapped by esbuild,
-  // and bx-distance-models is wrapped by moduleBx() below.
+  // and bx-distance-models is copied by copyBx() below.
   copyModule('node_modules/bioseq/dist/index.js', 'vendor/bioseq.mjs');
   copyModule('node_modules/patristic/dist/patristic.mjs', 'vendor/patristic.mjs');
   await esbuild.build({
@@ -222,7 +220,7 @@ async function build(tmp) {
     bundle: true, minify: true, format: 'esm', target: 'es2020', legalComments: 'eof',
     logLevel: 'warning', outfile: 'vendor/papaparse.mjs'
   });
-  moduleBx();
+  copyBx();
   // cosmos.gl (3.6 shifts its many-body grid every tick itself, so it needs no patch)
   await esbuild.build({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],

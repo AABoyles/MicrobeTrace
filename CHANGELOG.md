@@ -50,6 +50,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ### Build, deployment and project
 
 - The bundles' file names carry a hash of their content (`bundle.table.1a2b3c4d5e.js`), and the server sends those with `Cache-Control: immutable` for a year, so a browser that has them does not ask again. Every other file is still revalidated on each load. An update to the app fetches only the bundles it changed: the service worker keeps the rest. Hosted on GitHub Pages, the bundles get Pages' own, shorter caching (about ten minutes), as Pages sets its own headers. (#355)
+- The bx-distance-models WebAssembly build comes from npm (0.2.1) like the other libraries, so all of `vendor/` is built and none of it is committed. `scripts/build-bx.sh` is gone. The engine is the same build as before, byte for byte. (#335)
 - `dist/`, `vendor/`, `fonts/` and `sw.js` are no longer committed: CI, the Pages deploy and the Docker build bundle them from the lockfile, and `npm start` does when they are missing. A copy of the repository needs `npm ci && npm run bundle && npm run cache` before it can be deployed. (#325)
 - `npm run bundle` is a Node script (`scripts/bundle.js`) instead of bash, so the bundles build on Windows. (#328)
 - The core of the app (`src/common.js` and the files split from it, and the settings, events, graph, nodes, dates and database stores) loads as native ES modules, with no build step. The file loader and the network view are broken into named functions. (#323, #240)

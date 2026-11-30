@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds what the app loads but the repository doesn't hold (#325): dist/, fonts/
-// and most of vendor/ (npm run bundle), and sw.js (npm run cache). Run by
+// and vendor/ (npm run bundle), and sw.js (npm run cache). Run by
 // `npm start` and by the Playwright web server, so a fresh clone works after
 // `npm ci` alone. The bundles are rebuilt when they are missing or when the hash
 // of what they are built from has changed (a pull that changed a dependency or a
@@ -37,7 +37,10 @@ function bundlesPresent() {
   }
 }
 const stale = recordedHash() !== inputsHash()
-  || !fs.existsSync(path.join(root, "vendor/cosmos.min.js")) || !fs.existsSync(path.join(root, "fonts"))
+  // (vendor/ is all built now, the distance engine included: without it no link can be computed, #335)
+  || !["vendor/cosmos.min.js", "vendor/bx_distance_models.mjs", "vendor/bx_distance_models_bg.wasm"]
+    .every(file => fs.existsSync(path.join(root, file)))
+  || !fs.existsSync(path.join(root, "fonts"))
   || !bundlesPresent();
 
 function run(script) {

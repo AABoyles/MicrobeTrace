@@ -27,9 +27,26 @@ _A directory for build scripts_
   version of every library in `dist/` and `vendor/`, and `inputsHash`, a hash of
   everything the build reads besides `node_modules` (`inputs-hash.js`: the lockfile, the
   build scripts and the entry modules). Run it with `npm run
-  bundle` after `npm ci`, then `npm run cache`. The output (`dist/`, `fonts/` and the
-  generated files in `vendor/`) is not committed: CI, the Docker build and the Pages
+  bundle` after `npm ci`, then `npm run cache`. The output (`dist/`, `fonts/` and `vendor/`)
+  is not committed: CI, the Docker build and the Pages
   deploy build it. It is plain Node, so it runs on Windows as well as Linux and macOS (#328).
+
+  What it writes to `vendor/` (#335): the libraries that can't go in a bundle. The workers are
+  module workers (#334), so the ones they `import` are ES modules: `bioseq.mjs` and `patristic.mjs`
+  are those packages' own ESM builds (copied without their source map comments), and
+  `papaparse.mjs` wraps Papa Parse, which ships only as UMD, in a module with a default export.
+  `bx_distance_models.mjs` and `bx_distance_models_bg.wasm` are
+  [bx-distance-models](https://github.com/AABoyles/bx-distance-models)' `--target web` build, copied
+  from its npm package: the WebAssembly engine `workers/compute-links.js` uses for every genetic
+  distance (TN93, TN92, K2P, JC69, SNPs, Hamming, p-distance, transitions, transversions and the Ts/Tv
+  ratio). It implements every ambiguity mode of HIV-TRACE's `tn93 -a`, and its `-g` maximum
+  ambiguity fraction. Its corrected distances can exceed 1, or be `Infinity` when the model saturates,
+  and a pair with no comparable sites is `NaN`: consumers of distances have to tolerate both. Call
+  its default export, `init({ module_or_path })`, first: with the `.wasm`'s URL in a browser (what
+  `compute-links.js`'s `load()` does) or its bytes in Node, which can't fetch a `file:` URL (the tests
+  do). `cosmos.min.js` is [cosmos.gl](https://github.com/cosmosgl/graph) (`@cosmos.gl/graph`), built
+  unpatched by esbuild; `components/network.js` adds a script element for it the first time a network
+  view opens.
 
 - [`ensure-built.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/ensure-built.js) -
   Run by `npm start`, `npm test`, `npm run coverage` and the Playwright web server: runs `bundle.js`
@@ -69,8 +86,3 @@ _A directory for build scripts_
   view's drop zone is visible, and DOMContentLoaded and load, medianed over runs. Point it at a running
   server: `node scripts/measure-startup.js http://localhost:5057 15 label`. Serve the published build with
   `SITE_DIR=_site node server.js` to measure what GitHub Pages serves.
-
-- [`build-bx.sh`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-bx.sh) -
-  Rebuilds the [bx-distance-models](https://github.com/AABoyles/bx-distance-models)
-  WebAssembly distance engine from a local checkout and copies it into
-  [`vendor/`](https://github.com/aaboyles/MicrobeTrace/tree/master/vendor).
