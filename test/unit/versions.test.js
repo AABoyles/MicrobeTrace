@@ -15,7 +15,7 @@ const skip = fs.existsSync(versionsPath) ? false : "dist/ is missing: run `npm r
 const { packages } = skip ? { packages: {} } : require(versionsPath);
 
 // Used to build or test, not shipped
-const TOOLS = ["@eslint/js", "@playwright/test", "axe-core", "cssnano", "esbuild", "eslint", "globals", "postcss", "typescript"];
+const TOOLS = ["@eslint/js", "@playwright/test", "axe-core", "cssnano", "esbuild", "eslint", "globals", "postcss", "subset-font", "typescript"];
 
 test("every shipped dependency is listed in dist/versions.json at its locked version", { skip }, () => {
   for (const name of Object.keys(pkg.devDependencies)) {
@@ -47,10 +47,10 @@ test("write-versions.js on the command line records the inputs hash", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "versions-"));
   try {
     const out = path.join(dir, "versions.json");
-    execFileSync(process.execPath, [path.join(root, "scripts", "write-versions.js"), out, "d3"], { cwd: root });
+    execFileSync(process.execPath, [path.join(root, "scripts", "write-versions.js"), out, "d3-array"], { cwd: root });
     const written = JSON.parse(fs.readFileSync(out, "utf8"));
     assert.strictEqual(written.inputsHash, require(path.join(root, "scripts", "inputs-hash.js")).inputsHash());
-    assert.ok(written.packages.d3);
+    assert.ok(written.packages["d3-array"]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

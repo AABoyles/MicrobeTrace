@@ -39,3 +39,29 @@ test("the site leaves out tests, docs, build and server files", { skip }, () => 
   const leaked = files.filter(file => forbidden.test(file));
   assert.deepStrictEqual(leaked, []);
 });
+
+// The published index.html names the bundles by their hashed names, and keeps the module
+// preloads (#352, #355). The committed index.html keeps the plain names that development serves.
+test("the published page names every bundle by its hashed name, and keeps its preloads (#352, #355)", { skip }, () => {
+  const { withModulePreloads, startupModules } = require("../../scripts/build-site.js");
+  const { readBundles, withBundleNames } = require("../../scripts/bundle-names.js");
+  const manifest = readBundles();
+  const committed = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  assert.doesNotMatch(committed, /bundle\.primary\.[0-9a-f]{10}/, "the committed index.html names a hashed bundle");
+
+  const checkPage = (html, label) => {
+    const refs = html.match(/dist\/bundle\.[a-z]+[^"']*/g) || [];
+    assert.ok(refs.length >= 3, label + ": the page names too few bundles");
+    for (const ref of refs) assert.match(ref, /^dist\/bundle\.[a-z]+\.[0-9a-f]{10}\.(js|css)$/, label + ": " + ref + " is not hashed");
+    assert.ok(html.includes('href="dist/' + manifest.primary.css + '"'), label + ": the stylesheet is not the hashed one");
+    assert.ok(html.includes('src="dist/' + manifest.primary.js + '"'), label + ": the script is not the hashed one");
+    assert.ok(html.includes('rel="preload" as="script" href="dist/' + manifest.primary.js + '"'), label + ": the bundle's preload is not the hashed one");
+    const preloads = html.match(/<link rel="modulepreload" href="[^"]+">/g) || [];
+    assert.strictEqual(preloads.length, startupModules().length, label + ": the module preloads are missing");
+    assert.ok(preloads.length > 10);
+  };
+  checkPage(withModulePreloads(withBundleNames(committed, manifest), startupModules()), "the rewrite");
+  // The site, if it has been built (npm run site)
+  const site = path.join(root, "_site", "index.html");
+  if (fs.existsSync(site)) checkPage(fs.readFileSync(site, "utf8"), "_site/index.html");
+});

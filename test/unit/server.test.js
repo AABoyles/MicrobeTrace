@@ -43,6 +43,43 @@ test("404s files that are not part of the app", async () => {
   }
 });
 
+test("a hashed bundle is immutable; every other file, and a missing hashed one, is no-cache (#211, #355)", { skip }, async () => {
+  const immutable = "public, max-age=31536000, immutable";
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../../dist/bundles.json"), "utf8"));
+  const hashed = Object.values(manifest).flatMap(parts => Object.values(parts)).map(file => "/dist/" + file);
+  assert.ok(hashed.length >= 9);
+  for (const url of hashed) {
+    const response = await get(url);
+    assert.strictEqual(response.status, 200, url);
+    assert.strictEqual(response.headers.get("cache-control"), immutable, url);
+    await response.arrayBuffer();
+  }
+  for (const url of ["/index.html", "/src/index.js", "/fonts/bootstrap-icons.woff2", "/dist/bundles.json", "/vendor/cosmos.min.js"]) {
+    const response = await get(url);
+    assert.strictEqual(response.status, 200, url);
+    assert.strictEqual(response.headers.get("cache-control"), "no-cache", url);
+    await response.arrayBuffer();
+  }
+  // A name that has the hashed shape but no file is a 404, and a 404 is never cached for a year.
+  // The plain names index.html used to be built under are not served either: the page names the hashed ones.
+  for (const url of ["/dist/bundle.primary.0000000000.js", "/dist/bundle.primary.0123456789.map", "/dist/bundle.primary.js"]) {
+    const response = await get(url);
+    assert.strictEqual(response.status, 404, url);
+    assert.strictEqual(response.headers.get("cache-control"), "no-cache", url);
+    await response.arrayBuffer();
+  }
+});
+
+test("the development server names the hashed bundles in index.html, as the published page does (#355)", { skip }, async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "../../dist/bundles.json"), "utf8"));
+  for (const url of ["/", "/index.html"]) {
+    const html = await (await get(url)).text();
+    assert.ok(html.includes('href="dist/' + manifest.primary.css + '"'), url);
+    assert.ok(html.includes('src="dist/' + manifest.primary.js + '"'), url);
+    assert.doesNotMatch(html, /dist\/bundle\.primary\.(js|css)/, url + " names a plain bundle");
+  }
+});
+
 test("a missing script is not answered with HTML as JavaScript", async () => {
   const response = await get("/src/missing.js");
   assert.strictEqual(response.status, 404);

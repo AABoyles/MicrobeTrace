@@ -512,7 +512,9 @@ MT.getMapData = type => {
         if (!response.ok) throw new Error("Could not load data/" + type + " (HTTP " + response.status + ")");
         return format === "json" ? response.json() : response.text();
       })
-      .then(data => env.temp.mapData[name] = format === "csv" ? Papa.parse(data, { header: true }).data : rewind(data))
+      // Rewinding measures polygons with d3-geo, a lazy bundle (#354), so it waits for that
+      .then(data => format === "csv" ? Papa.parse(data, { header: true }).data : MT.loadLibrary("geo").then(() => rewind(data)))
+      .then(data => env.temp.mapData[name] = data)
       .finally(() => delete mapRequests[type]);
   }
   return mapRequests[type];

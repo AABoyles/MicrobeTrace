@@ -11,9 +11,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const esbuild = require('esbuild');
+const subsetFont = require('subset-font');
 const minifyCss = require('./minify-css');
 const writeVersions = require('./write-versions');
 const { inputsHash } = require('./inputs-hash');
+const { writeBundles } = require('./bundle-names');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -56,12 +58,21 @@ const bundles = [
   },
   { name: 'sankey', lazy: true, styles: [] },
   { name: 'tree', lazy: true, styles: [] },
-  { name: 'alignment', lazy: true, styles: [] }
+  { name: 'alignment', lazy: true, styles: [] },
+  // d3-geo, for the map view (and the rewinding of its map data) (#354)
+  { name: 'geo', lazy: true, styles: [] },
+  // d3-force, for the bubbles view (#354)
+  { name: 'force', lazy: true, styles: [] }
 ];
 
 // Every package whose code ends up in dist/ or vendor/
 const versionedPackages = [
-  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons', 'd3',
+  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons', 'bx-distance-models',
+  // All of d3 is in the tree bundle (TidyTree imports it); the other bundles import d3's
+  // packages one by one (#354)
+  'd3', 'd3-array', 'd3-axis', 'd3-color', 'd3-drag', 'd3-force', 'd3-format', 'd3-geo', 'd3-interpolate',
+  'd3-polygon', 'd3-quadtree', 'd3-scale', 'd3-scale-chromatic', 'd3-selection', 'd3-shape', 'd3-time',
+  'd3-time-format', 'd3-timer', 'd3-transition', 'd3-zoom',
   'd3-sankey', 'd3-symbol-extra', 'golden-layout', 'html5sortable', 'jszip',
   'papaparse', 'patristic', 'tabulator-tables', 'tidytree', 'tom-select', 'xlsx'
 ];
@@ -81,16 +92,91 @@ function copyModule(from, to) {
   fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '').trimEnd() + '\n');
 }
 
-// vendor/bx_distance_models.js is wasm-pack's `--target no-modules` build, which defines
-// `let wasm_bindgen = ...` and cannot be imported. Rather than rebuild it as a module
-// (that needs Rust and wasm-pack), the module is that same file with its exports added,
-// so there is one build and the two cannot differ (#334). Initialise it with
-// `await init({ module_or_path })`, where module_or_path is the .wasm's URL in a browser
-// and its bytes in Node.
-function moduleBx() {
-  fs.writeFileSync('vendor/bx_distance_models.mjs',
-    fs.readFileSync('vendor/bx_distance_models.js', 'utf8').trimEnd() +
-    '\n\nexport default wasm_bindgen;\nexport const { SequenceSet, Links } = wasm_bindgen;\n');
+// bx-distance-models, the WebAssembly distance engine (#335). Its npm package is
+// wasm-pack's `--target web` build, an ES module the compute-links worker imports as it is.
+// Its default export, init, takes `{ module_or_path }`: the .wasm's URL in a browser (by
+// default the .wasm next to the module) and its bytes in Node.
+function copyBx() {
+  const pkg = 'node_modules/bx-distance-models/pkg/';
+  copyModule(pkg + 'bx_distance_models.js', 'vendor/bx_distance_models.mjs');
+  fs.copyFileSync(pkg + 'bx_distance_models_bg.wasm', 'vendor/bx_distance_models_bg.wasm');
+}
+
+// The Bootstrap Icons the app draws (#353). The shipped stylesheet (about 85 KB of its
+// 337 KB of icon rules) and woff2 font (134 KB) hold ~2,000 icons, and the app draws about
+// two dozen. So the stylesheet keeps only the icon rules for names the app uses, and the
+// font is subset to their glyphs. A name is found by scanning the app's files for bi-* names
+// (usedIconNames), plus RUNTIME_ICONS for the ones a scan cannot see. test/unit/icons.test.js
+// checks the built CSS against the same list.
+const ICON_ROOT = path.join(__dirname, '..');
+const ICON_CSS = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/bootstrap-icons.min.css');
+const ICON_FONT = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2');
+const ICON_SOURCES = ['index.html', 'src', 'components'];
+// Icons that no scan of the markup finds. main.css draws the section arrow by its code point
+// (content: "\F282", which is bi-chevron-down), not by class name. geo_map.js swaps the
+// play and pause classes of one button when it runs, so a helper could name either one; the
+// scan finds both literals today, and they are listed so the font keeps them if that changes.
+const RUNTIME_ICONS = ['chevron-down', 'play-fill', 'pause-fill'];
+
+// Every file under a directory (or the file itself), relative to the repo root
+function listFiles(rel) {
+  const full = path.join(ICON_ROOT, rel);
+  if (fs.statSync(full).isFile()) return [rel];
+  return fs.readdirSync(full, { withFileTypes: true }).flatMap(entry => listFiles(rel + '/' + entry.name));
+}
+
+// The names of the icons the app uses: each bi-* name in ICON_SOURCES, and RUNTIME_ICONS.
+// The lookbehind stops a match inside a longer word, and "bi-" alone (as in the
+// [class*="bi-"] selector in src/ui.js) names nothing.
+function usedIconNames() {
+  const names = new Set(RUNTIME_ICONS);
+  for (const source of ICON_SOURCES) {
+    for (const file of listFiles(source)) {
+      const text = fs.readFileSync(path.join(ICON_ROOT, file), 'utf8');
+      for (const m of text.matchAll(/(?<![\w-])bi-([a-z0-9]+(?:-[a-z0-9]+)*)/g)) names.add(m[1]);
+    }
+  }
+  return names;
+}
+
+// The icon stylesheet with only the rules for `names`, and the glyphs those icons draw. Every
+// other rule (the comment, @font-face and the base .bi rule) is kept. The font URL drops its
+// ?hash query and the woff fallback: the service worker precaches fonts/bootstrap-icons.woff2
+// by its plain path, so a request with a query would miss it, and nothing else reads the woff.
+function iconStylesheet(names) {
+  const css = fs.readFileSync(ICON_CSS, 'utf8').replace(
+    /url\("fonts\/bootstrap-icons\.woff2\?[0-9a-f]+"\) format\("woff2"\),url\("fonts\/bootstrap-icons\.woff\?[0-9a-f]+"\) format\("woff"\)/,
+    'url("../fonts/bootstrap-icons.woff2") format("woff2")');
+  if (css.includes('woff?')) throw new Error('bootstrap-icons.min.css names its fonts differently than bundle.js expects');
+  // The rules are split out so that a rule this script doesn't recognise fails the build,
+  // rather than being dropped or kept by mistake
+  const rules = css.match(/[^{}]*\{[^{}]*\}/g);
+  if (rules.join('') !== css) throw new Error('bootstrap-icons.min.css has text bundle.js does not parse');
+  const kept = [], codepoints = new Map();
+  for (const rule of rules) {
+    const m = /^\.bi-([a-z0-9-]+)::before\{content:"\\([0-9a-f]{4})"\}$/.exec(rule);
+    if (!m) {
+      if (/\.bi-[a-z0-9-]+::before\{/.test(rule)) throw new Error('bootstrap-icons.min.css has an icon rule bundle.js does not parse: ' + rule);
+      kept.push(rule);
+      continue;
+    }
+    codepoints.set(m[1], m[2]);
+    if (names.has(m[1])) kept.push(rule);
+  }
+  for (const name of names) {
+    // A name the font doesn't have draws nothing; the unit test fails the build on it, so this is only a note
+    if (!codepoints.has(name)) console.warn(`bootstrap-icons has no icon named "${name}"`);
+  }
+  const glyphs = [...names].filter(name => codepoints.has(name))
+    .map(name => String.fromCodePoint(parseInt(codepoints.get(name), 16))).join('');
+  return { css: kept.join(''), glyphs };
+}
+
+// Writes fonts/bootstrap-icons.woff2 with only the glyphs in `glyphs`. subset-font uses
+// harfbuzz compiled to WebAssembly, so it needs no native build (#353).
+async function writeIconFont(glyphs) {
+  const font = await subsetFont(fs.readFileSync(ICON_FONT), glyphs, { targetFormat: 'woff2' });
+  fs.writeFileSync(path.join(ICON_ROOT, 'fonts', 'bootstrap-icons.woff2'), font);
 }
 
 async function build(tmp) {
@@ -101,16 +187,12 @@ async function build(tmp) {
     outfile: path.join(tmp, 'goldenlayout-theme.css')
   });
 
-  // Bootstrap Icons' stylesheet finds its fonts beside it; the bundle's are in fonts/
-  fs.writeFileSync(path.join(tmp, 'bootstrap-icons.css'),
-    fs.readFileSync('node_modules/bootstrap-icons/font/bootstrap-icons.min.css', 'utf8')
-      .replace(/url\("fonts\//g, 'url("../fonts/'));
+  // Bootstrap Icons' stylesheet finds its fonts beside it; the bundle's are in fonts/ (#353)
+  const icons = iconStylesheet(usedIconNames());
+  fs.writeFileSync(path.join(tmp, 'bootstrap-icons.css'), icons.css);
 
-  // A bundle that was renamed or removed would otherwise linger in dist/ (and in sw.js's list)
-  for (const f of fs.readdirSync('dist')) {
-    const m = /^bundle\.(.+)\.(js|css)$/.exec(f);
-    if (m && !bundles.some(b => b.name === m[1])) fs.rmSync(path.join('dist', f));
-  }
+  // What each bundle is, by name and extension; writeBundles names the files by their content (#355)
+  const built = {};
 
   console.log('Assembling Stylesheets...');
   for (const b of bundles) {
@@ -119,7 +201,10 @@ async function build(tmp) {
 
   console.log('Minifying Stylesheets...');
   for (const b of bundles) {
-    if (b.styles.length) await minifyCss(path.join(tmp, b.name + '.css'), path.join('dist', `bundle.${b.name}.css`));
+    if (!b.styles.length) continue;
+    const minified = path.join(tmp, 'min-' + b.name + '.css');
+    await minifyCss(path.join(tmp, b.name + '.css'), minified);
+    built[b.name] = { css: fs.readFileSync(minified) };
   }
 
   console.log('Copying Unbundlable Dependencies...');
@@ -127,7 +212,7 @@ async function build(tmp) {
   fs.mkdirSync('fonts', { recursive: true });
   // The libraries the workers import (#334). Workers are module workers, so each is an ES
   // module: bioseq and patristic ship one, papaparse is UMD only and is wrapped by esbuild,
-  // and bx-distance-models is wrapped by moduleBx() below.
+  // and bx-distance-models is copied by copyBx() below.
   copyModule('node_modules/bioseq/dist/index.js', 'vendor/bioseq.mjs');
   copyModule('node_modules/patristic/dist/patristic.mjs', 'vendor/patristic.mjs');
   await esbuild.build({
@@ -135,17 +220,16 @@ async function build(tmp) {
     bundle: true, minify: true, format: 'esm', target: 'es2020', legalComments: 'eof',
     logLevel: 'warning', outfile: 'vendor/papaparse.mjs'
   });
-  moduleBx();
+  copyBx();
   // cosmos.gl (3.6 shifts its many-body grid every tick itself, so it needs no patch)
   await esbuild.build({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],
     bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020',
     logLevel: 'warning', outfile: 'vendor/cosmos.min.js'
   });
-  const iconFonts = 'node_modules/bootstrap-icons/font/fonts';
-  for (const f of fs.readdirSync(iconFonts)) {
-    if (/^bootstrap-icons\.woff/.test(f)) fs.copyFileSync(path.join(iconFonts, f), path.join('fonts', f));
-  }
+  // The woff is no longer shipped (#353), so an old copy left in fonts/ by an earlier build goes too
+  fs.rmSync(path.join('fonts', 'bootstrap-icons.woff'), { force: true });
+  await writeIconFont(icons.glyphs);
 
   console.log('Building Javascript Bundles...');
 
@@ -154,13 +238,18 @@ async function build(tmp) {
   // The libraries' licence comments are kept, gathered at the end of each bundle, as
   // the joined prebuilt files kept them before (#342)
   for (const b of bundles) {
-    await esbuild.build({
+    const result = await esbuild.build({
       entryPoints: [`scripts/entries/${b.name}.js`],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
-      logLevel: 'warning',
+      logLevel: 'warning', write: false,
       outfile: path.join('dist', `bundle.${b.name}.js`)
     });
+    built[b.name] = Object.assign(built[b.name] || {}, { js: Buffer.from(result.outputFiles[0].contents) });
   }
+
+  // The files are named by a hash of their content, so a name never changes its bytes (#355)
+  console.log('Writing Bundles...');
+  writeBundles('dist', built);
 
   console.log('Recording Versions...');
   writeVersions(path.join('dist', 'versions.json'), versionedPackages, inputsHash());
@@ -178,4 +267,7 @@ async function main() {
   console.log('Done.');
 }
 
-main().catch(error => { console.error(error); process.exit(1); });
+// Required (not run) by test/unit/icons.test.js, which checks the icon list against the built CSS (#353)
+module.exports = { usedIconNames, iconStylesheet, RUNTIME_ICONS, ICON_CSS, ICON_FONT };
+
+if (require.main === module) main().catch(error => { console.error(error); process.exit(1); });

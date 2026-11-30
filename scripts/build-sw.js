@@ -15,6 +15,8 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
+const { readBundles, hashedPath } = require("./bundle-names.js");
+
 const root = path.join(__dirname, "..");
 const swPath = path.join(root, "sw.js");
 const templatePath = path.join(__dirname, "sw.template.js");
@@ -61,19 +63,26 @@ function appFiles() {
 //   - the primary library bundle, and the Files view (components/files.html and .js);
 //   - workers/ and vendor/, bar cosmos.gl (the network view loads it when it opens): the
 //     Files view starts them to parse and compute as soon as it is given data;
-//   - fonts/ and img/, which the styles and the manifest refer to.
+//   - fonts/, which the styles refer to, and img/ bar the install icons below.
+// The install icons (#353) are the manifest's: the browser fetches them only when the app is
+// installed, so they are left out of the shell and cached the first time they are fetched.
+// The favicons, the apple-touch-icon and any file index.html names stay in the shell.
 const SHELL_DIRS = ["fonts", "img", "workers", "vendor"];
+// The bundles are named here by their plain names and listed as their hashed names (#355, bundle-names.js).
+// dist/bundles.json is in the shell too: MT.loadLibrary reads it to find the lazy bundles, offline as well.
 const SHELL_FILES = [
   "index.html", "manifest.json", "favicon.ico", "humans.txt", "package.json",
-  "dist/bundle.primary.js", "dist/bundle.primary.css", "components/files.html", "components/files.js"
+  "dist/bundle.primary.js", "dist/bundle.primary.css", "dist/bundles.json", "components/files.html", "components/files.js"
 ];
-// (bx_distance_models.js is the no-modules build the .mjs is made from; nothing loads it)
-const NOT_SHELL = ["vendor/cosmos.min.js", "vendor/bx_distance_models.js"];
+const NOT_SHELL = ["vendor/cosmos.min.js"];
+const INSTALL_ICONS = ["img/android-chrome-192x192.png", "img/android-chrome-512x512.png", "img/maskable-512x512.png"];
 
 // The files index.html loads
 function pageFiles() {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  return [...html.matchAll(/(?:src|href)="((?:src|dist|vendor|fonts|img|workers|components)\/[^"?#]+)"/g)].map(m => m[1]);
+  const manifest = readBundles();
+  return [...html.matchAll(/(?:src|href)="((?:src|dist|vendor|fonts|img|workers|components)\/[^"?#]+)"/g)]
+    .map(m => hashedPath(manifest, m[1]));
 }
 
 // The files a module imports statically, by their paths from the root
@@ -87,7 +96,9 @@ function importsOf(file) {
 }
 
 function shellList() {
-  const shell = new Set([...SHELL_FILES, ...pageFiles()]);
+  const pages = pageFiles();
+  const manifest = readBundles();
+  const shell = new Set([...SHELL_FILES.map(file => hashedPath(manifest, file)), ...pages]);
   // (The Files view is imported when the page opens, and it imports modules of src/ itself (#358))
   const queue = [...shell].filter(file => file.endsWith(".js") && (file.startsWith("src/") || file === "components/files.js"));
   for (const file of queue) {
@@ -100,6 +111,8 @@ function shellList() {
   }
   for (const dir of SHELL_DIRS) walk(dir).forEach(file => shell.add(file));
   NOT_SHELL.forEach(file => shell.delete(file));
+  // (An install icon that index.html names is still in the shell: pageFiles() added it above)
+  INSTALL_ICONS.filter(file => !pages.includes(file)).forEach(file => shell.delete(file));
   // (Only files that exist: a missing one would fail the worker's install)
   return [...shell].filter(file => fs.existsSync(path.join(root, file)) && !skip(file)).sort();
 }
@@ -116,12 +129,21 @@ function cacheName(list) {
   return "microbetrace-" + hash.digest("hex").slice(0, 12);
 }
 
+// The hashed bundles of this version. A bundle's name holds its content, so the worker can
+// take one from an older cache rather than fetch it again (#355)
+function bundleFiles() {
+  return Object.values(readBundles()).flatMap(parts => Object.values(parts)).map(file => "dist/" + file).sort();
+}
+
 function generatedBlock() {
   return [
     BEGIN,
     "const CACHE = " + JSON.stringify(cacheName(appFiles())) + ";",
     "const PRECACHE = [",
     ...shellList().map(file => "  " + JSON.stringify(file) + ","),
+    "];",
+    "const BUNDLES = [",
+    ...bundleFiles().map(file => "  " + JSON.stringify(file) + ","),
     "];",
     END
   ].join("\n");
@@ -133,7 +155,7 @@ function render(source) {
   return source.slice(0, start) + generatedBlock() + source.slice(end + END.length);
 }
 
-module.exports = { shellList, appFiles, pageFiles, importsOf, cacheName, render, swPath, templatePath, root, BEGIN, END };
+module.exports = { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
 
 if (require.main === module) {
   const next = render(fs.readFileSync(templatePath, "utf8"));

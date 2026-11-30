@@ -34,11 +34,28 @@ const start = (page, name, args) => page.evaluate(([name, args]) => {
 const settled = page => page.evaluate(() => window.pendingCall);
 const dialog = page => page.locator('#webmcp-confirm');
 
+// The pathnames of the tool modules (src/webmcp/<group>/), as the page requested them
+const toolModules = requested => requested.filter(p => /^\/src\/webmcp\/(session|query|style|views)\//.test(p));
+
 test('WebMCP is off until the user turns it on, for this tab only', async ({ page, context }) => {
   const errors = watchErrors(page);
   await fakeModelContext(page);
+  const requested = [];
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
   await open(page);
-  await page.waitForFunction(() => window.MTWebMCP && MTWebMCP.tools.has('get_status'));
+  await page.waitForFunction(() => window.MTWebMCP && MTWebMCP.list().length > 90);
+
+  // Off: the tool modules are not fetched at startup (#351), and list() describes the tools
+  // from the static index, marked full: false, with no description or schema
+  expect(toolModules(requested)).toEqual([]);
+  const index = await page.evaluate(() => MTWebMCP.list());
+  expect(index.length).toBeGreaterThan(90);
+  expect(index.every(t => t.full === false && !('description' in t) && !('inputSchema' in t))).toBe(true);
+  expect(index.find(t => t.name === 'query_nodes')).toEqual(expect.objectContaining({ group: 'query', readOnly: true, asksUser: false, full: false }));
+  expect(index.find(t => t.name === 'delete_stash')).toEqual(expect.objectContaining({ group: 'session', asksUser: true }));
+  // ready is pending: nothing has been defined yet
+  expect(await page.evaluate(() => Promise.race([MTWebMCP.ready.then(() => 'ready'), new Promise(done => setTimeout(() => done('pending'), 300))]))).toBe('pending');
+  expect(await page.evaluate(() => MTWebMCP.tools.size)).toBe(0);
 
   // Off: nothing registered, and calls from the page fail
   expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(false);
@@ -46,6 +63,7 @@ test('WebMCP is off until the user turns it on, for this tab only', async ({ pag
   await expect(page.evaluate(() => MTWebMCP.call('get_status'))).rejects.toThrow(/turned off/);
   const asAgent = await page.evaluate(() => MTWebMCP.callAsAgent('get_status'));
   expect(asAgent.isError).toBe(true);
+  expect(asAgent.content[0].text).toMatch(/turned off/);
 
   // A script can't turn it on through the switch
   await page.evaluate(() => {
@@ -56,14 +74,19 @@ test('WebMCP is off until the user turns it on, for this tab only', async ({ pag
   expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(false);
   expect(await page.isChecked('#webmcp-enabled')).toBe(false);
 
-  // The user turns it on: every tool is registered
+  // The user turns it on: the tools are imported, once, and every tool is registered
   await agentsTab(page);
   await expect(page.locator('#webmcp-status')).toContainText('Off');
   await page.locator('#webmcp-enabled').check();
   expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(true);
+  await page.evaluate(() => MTWebMCP.ready);
   const count = await toolCount(page);
+  expect(count).toBe(index.length);
   expect(count).toBeGreaterThan(90);
   expect(await registered(page)).toBe(count);
+  expect(toolModules(requested).length).toBeGreaterThan(90);
+  expect(requested.filter(p => p === '/src/webmcp/index.js')).toHaveLength(1);
+  expect(await page.evaluate(() => MTWebMCP.list().every(t => t.full === true))).toBe(true);
   await expect(page.locator('#webmcp-status')).toContainText(count + ' tools');
   expect((await page.evaluate(() => MTWebMCP.call('get_status'))).loaded).toBe(false);
   // Descriptions warn that results are untrusted data
@@ -83,7 +106,7 @@ test('WebMCP is off until the user turns it on, for this tab only', async ({ pag
   const other = await context.newPage();
   await fakeModelContext(other);
   await open(other);
-  await other.waitForFunction(() => window.MTWebMCP && MTWebMCP.tools.has('get_status'));
+  await other.waitForFunction(() => window.MTWebMCP && MTWebMCP.list().length > 90);
   expect(await other.evaluate(() => MTWebMCP.enabled())).toBe(false);
   expect(await registered(other)).toBe(0);
   await other.close();
@@ -95,9 +118,54 @@ test('WebMCP is off until the user turns it on, for this tab only', async ({ pag
   expect(await registered(page)).toBe(0);
   await expect(page.evaluate(() => MTWebMCP.call('get_status'))).rejects.toThrow(/turned off/);
   await page.reload();
-  await page.waitForFunction(() => window.MTWebMCP && MTWebMCP.tools.has('get_status'));
+  await page.waitForFunction(() => window.MTWebMCP && MTWebMCP.list().length > 90);
   expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(false);
+  expect(await page.evaluate(() => MTWebMCP.list().every(t => t.full === false))).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('turning WebMCP on while the tools are loading imports them once', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fakeModelContext(page);
+  const requested = [];
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
+  await open(page);
+  await page.waitForFunction(() => window.MTWebMCP && MTWebMCP.list().length > 90);
+  // Several switches in a row, with no wait between: one import, and the last setting wins
+  await page.evaluate(() => {
+    MTWebMCP.setEnabled(true);
+    MTWebMCP.setEnabled(false);
+    MTWebMCP.setEnabled(true);
+    MTWebMCP.setEnabled(true);
+  });
+  await page.evaluate(() => MTWebMCP.ready);
+  expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(true);
+  expect(requested.filter(p => p === '/src/webmcp/index.js')).toHaveLength(1);
+  expect(await registered(page)).toBe(await page.evaluate(() => MTWebMCP.tools.size));
+  expect(errors).toEqual([]);
+});
+
+test('a tool module that cannot be loaded turns WebMCP off, and turning it on again tries once more', async ({ page }) => {
+  await fakeModelContext(page);
+  // The first fetch of one tool module fails, as a dropped connection would
+  let failures = 1;
+  await page.route('**/src/webmcp/query/get-status.js', route => (failures-- > 0 ? route.abort() : route.continue()));
+  await open(page, { webmcp: true });
+  await expect(page.locator('#mt-toast-container')).toContainText('failed to load');
+  await agentsTab(page);
+  await expect(page.locator('#webmcp-status')).toContainText('could not be loaded');
+  expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(false);
+  expect(await page.isChecked('#webmcp-enabled')).toBe(false);
+  expect(await page.evaluate(() => sessionStorage.getItem('microbetrace-webmcp'))).toBeNull();
+  expect(await registered(page)).toBe(0);
+  await expect(page.evaluate(() => MTWebMCP.call('get_status'))).rejects.toThrow(/turned off/);
+
+  // Turning it on again imports the tools (the browser fetches the module afresh)
+  await page.locator('#webmcp-enabled').check();
+  await page.evaluate(() => MTWebMCP.ready);
+  await expect(page.locator('#webmcp-status')).toContainText(' tools are offered');
+  expect(await registered(page)).toBe(await page.evaluate(() => MTWebMCP.tools.size));
+  expect(await page.evaluate(() => MTWebMCP.tools.has('get_status'))).toBe(true);
 });
 
 test.describe('with WebMCP on', () => {
