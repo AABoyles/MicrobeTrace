@@ -96,6 +96,3 @@ export class MTViewSettings {
     this.store.notify(this.key(key));
   }
 }
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTSettings = MTSettings;

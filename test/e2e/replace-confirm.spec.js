@@ -28,12 +28,15 @@ const startTime = () => page.evaluate(() => session.meta.startTime);
 const mark = () => page.evaluate(() => { session.meta.startTime = 1; });
 const replaced = () => page.waitForFunction(() => session.meta.startTime !== 1 && session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
 const file = { name: 'again.microbetrace', mimeType: 'application/json', get buffer() { return Buffer.from(saved); } };
-const stashes = () => page.evaluate(() => db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k) && k.includes('Before replacing'))));
+const stashes = () => page.evaluate(async () => { const { db } = await import('/src/db.js'); return db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k) && k.includes('Before replacing'))); });
 
 const chooseOpen = () => page.setInputFiles('#OpenTab', file);
 async function chooseRecall() {
-  await page.evaluate(() => db.keys().then(keys => keys.some(k => k.endsWith('-replace-test')) ||
-    db.setItem('stash-' + Date.now() + '-replace-test', JSON.stringify(session))));
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db.js'); 
+    return db.keys().then(keys => keys.some(k => k.endsWith('-replace-test')) ||
+      db.setItem('stash-' + Date.now() + '-replace-test', JSON.stringify(session)));
+  });
   // (Cancelling the question brings the Recall dialog back: it may be open already)
   if (!(await page.locator('#session-recall-modal.show').count())) {
     await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();

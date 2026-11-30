@@ -57,7 +57,7 @@ function appFiles() {
 // lazy until someone decides it is not. It is:
 //   - index.html and the files it names: its scripts, styles, icons and fonts;
 //   - the ES modules those scripts import (a static `import ... from` is part of the
-//     page's startup; a dynamic import() is not followed);
+//     page's startup, and the Files view's; a dynamic import() is not followed);
 //   - the primary library bundle, and the Files view (components/files.html and .js);
 //   - workers/ and vendor/, bar cosmos.gl (the network view loads it when it opens): the
 //     Files view starts them to parse and compute as soon as it is given data;
@@ -88,7 +88,8 @@ function importsOf(file) {
 
 function shellList() {
   const shell = new Set([...SHELL_FILES, ...pageFiles()]);
-  const queue = [...shell].filter(file => file.endsWith(".js") && file.startsWith("src/"));
+  // (The Files view is imported when the page opens, and it imports modules of src/ itself (#358))
+  const queue = [...shell].filter(file => file.endsWith(".js") && (file.startsWith("src/") || file === "components/files.js"));
   for (const file of queue) {
     for (const imported of importsOf(file)) {
       if (!shell.has(imported)) {

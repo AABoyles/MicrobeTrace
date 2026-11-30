@@ -69,8 +69,8 @@ test("the shell follows the modules index.html loads", { skip }, () => {
   const local = pageFiles();
   assert.ok(local.length > 5);
   for (const file of local) assert.ok(shell.includes(file), file + " is loaded by index.html but not precached");
-  // Every module the shell's modules import statically is in the shell
-  for (const file of shell.filter(f => f.startsWith("src/") && f.endsWith(".js"))) {
+  // Every module the shell's modules (and the Files view) import statically is in the shell
+  for (const file of shell.filter(f => (f.startsWith("src/") || f === "components/files.js") && f.endsWith(".js"))) {
     for (const imported of importsOf(file)) assert.ok(shell.includes(imported), file + " imports " + imported + ", which is not in the shell");
   }
 });

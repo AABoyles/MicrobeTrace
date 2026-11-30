@@ -19,7 +19,6 @@ test('the registry lists each format once, by name', () => {
   }
   assert.strictEqual(formatByName('nope'), undefined);
   assert.strictEqual(formatByName('__proto__'), undefined);
-  assert.strictEqual(globalThis.MTFormats.detectFormat, detectFormat);
 });
 
 test('FASTA is read from its first character, whatever the file is called', () => {

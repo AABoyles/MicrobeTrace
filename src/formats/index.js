@@ -61,6 +61,3 @@ export function guessByName(fileName, extension = fileName.split('.').pop().toLo
 }
 
 export { delimiterNames };
-
-// For the Files view, a classic script
-globalThis.MTFormats = { formats, formatByName, detectFormat, guessByName, delimiterNames };

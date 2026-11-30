@@ -1,5 +1,7 @@
-// The heatmap view, loaded as an ES module by src/views.js (#339). Library globals (d3, XLSX, MTBind)
+// The heatmap view, loaded as an ES module by src/views.js (#339). Library globals (d3, XLSX)
 // stay globals; MT comes from ctx.
+
+import { MTBind } from '../src/binder.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'heatmap-';

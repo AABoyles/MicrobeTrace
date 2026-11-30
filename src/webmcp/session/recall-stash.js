@@ -1,6 +1,7 @@
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { timeoutSchema, quote, replacing, loading, summary, checkSession, findStash, stashRef } from './helpers.js';
+import { db } from '../../db.js';
 
 export default {
   name: 'recall_stash',
@@ -13,7 +14,7 @@ export default {
   execute: async (args) => {
     if (!args.key && !args.name && args.name !== '') fail('Give the stash\'s key or name (list_stashes shows them)');
     const stash = await findStash(args);
-    const json = await self.db.getItem(stash.key);
+    const json = await db.getItem(stash.key);
     let data;
     try { data = JSON.parse(json); } catch (error) { fail('That stash could not be read: ' + error.message); }
     checkSession(data);

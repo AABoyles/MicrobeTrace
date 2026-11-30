@@ -1,6 +1,6 @@
 # Unit Tests
 
-Tests of the ES-module files in `src/` are `*.test.mjs` and `import` them (#323); the rest are `*.test.js`. Tests of the workers in `workers/` (ES modules, #334) `require` them (Node can require a synchronous ES module) and call their exported functions, or run a worker's `handle` through `test/golden/harness.js`; none uses a `vm` context. Tests that need a fresh `MT` for each test `require` `createMT` from `src/common.js` (#341) and call it with a fake `env` (`{ session, temp }`), setting any browser global they fake (`document`, `Worker`, `d3`) on `globalThis`.
+Tests of the ES-module files in `src/` are `*.test.mjs` and `import` them (#323); the rest are `*.test.js`. `src/index.js` and `src/webmcp.js` are modules too (#358): `webmcp.test.js` and `webmcp-tools.test.js` `require` them (tools tests set `globalThis.self` to the mock page first, and replace the methods of the imported `db`), and `tabulate.test.js` and `menus.test.js` still slice `src/index.js` as text. Tests of the workers in `workers/` (ES modules, #334) `require` them (Node can require a synchronous ES module) and call their exported functions, or run a worker's `handle` through `test/golden/harness.js`; none uses a `vm` context. Tests that need a fresh `MT` for each test `require` `createMT` from `src/common.js` (#341) and call it with a fake `env` (`{ session, temp }`), setting any browser global they fake (`document`, `Worker`, `d3`) on `globalThis`.
 
 This is where we're developing MicrobeTrace's unit tests.
 

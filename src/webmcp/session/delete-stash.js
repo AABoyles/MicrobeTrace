@@ -1,5 +1,6 @@
 import { obj } from '../schema.js';
 import { quote, listStashes, findStash, stashRef } from './helpers.js';
+import { db } from '../../db.js';
 
 export default {
   name: 'delete_stash',
@@ -10,7 +11,7 @@ export default {
   confirm: args => 'Permanently delete the stashed session ' + quote(args.key || args.name) + '.',
   execute: async (args) => {
     const stash = await findStash(args);
-    await self.db.removeItem(stash.key);
+    await db.removeItem(stash.key);
     return { deleted: stash, remaining: (await listStashes()).length };
   }
 };

@@ -1,5 +1,7 @@
-// The Sankey diagram view, loaded as an ES module by src/views.js (#339). Library globals (d3, d3Sankey,
-// MTBind) stay globals; MT and the session come from ctx.
+// The Sankey diagram view, loaded as an ES module by src/views.js (#339). Library globals (d3, d3Sankey)
+// stay globals; MT and the session come from ctx.
+
+import { MTBind } from '../src/binder.js';
 export const libraries = ['sankey'];
 
 // The settings each open copy of this view keeps to itself (#365)

@@ -1,6 +1,7 @@
 import { requireData } from '../core.js';
 import { obj, str } from '../schema.js';
 import { quote, stashOf } from './helpers.js';
+import { db } from '../../db.js';
 
 export default {
   name: 'stash_session',
@@ -12,7 +13,7 @@ export default {
     requireData();
     const key = 'stash-' + Date.now() + '-' + (args.name || '');
     if (self.MT.syncLayout) self.MT.syncLayout();
-    await self.db.setItem(key, JSON.stringify(self.session));
+    await db.setItem(key, JSON.stringify(self.session));
     return stashOf(key);
   }
 };

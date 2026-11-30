@@ -1,7 +1,9 @@
 // Unit tests for the shared helpers of src/webmcp.js. Run with: node --test test/unit
 const test = require('node:test');
 const assert = require('node:assert');
-const W = require('../../src/webmcp.js');
+// src/webmcp.js is an ES module (#358); Node loads it with require, and it also sets
+// the public globalThis.MTWebMCP, which is the same object
+const { MTWebMCP: W } = require('../../src/webmcp.js');
 
 const people = [
   { id: 'a', tagged: 1, age: 30, state: 'Georgia', date: '2020-01-05', tag: ['x', 'y'] },

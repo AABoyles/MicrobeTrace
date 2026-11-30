@@ -1,4 +1,4 @@
-// The gantt view, loaded as an ES module by src/views.js (#339). Library globals (d3, MTBind)
+// The gantt view, loaded as an ES module by src/views.js (#339). Library globals (d3)
 // stay globals; MT, the session and temp come from ctx.
 import { MTDates } from '../src/dates.js';
 

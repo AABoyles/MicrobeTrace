@@ -1,5 +1,5 @@
 // The map view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
-// from ctx; d3 and MTBind are globals.
+// from ctx; d3 is a global.
 //
 // It draws with d3 on a canvas: the world flat (Mercator), the United States with Alaska and
 // Hawaii inset, or a globe that turns, shaded to look round. Over the land go the regions
@@ -7,6 +7,7 @@
 // the links and nodes. It replaced three views drawn with Leaflet and d3: the map, the
 // choropleth and the globe. Everything it draws comes with MicrobeTrace, so it works offline
 // and asks nothing of any other server.
+import { MTBind } from '../src/binder.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
 
 const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc1';

@@ -4,6 +4,8 @@ Browser tests of MicrobeTrace's UI, with [Playwright](https://playwright.dev). T
 app (`node server.js`), load a small network from `fixtures/` (300 sequences plus a links file
 and a nodes file) through the Files view, and drive it like a user would.
 
+The page's `MT`, `session`, `temp`, `layout` and `MTWebMCP` are globals a spec may read in `page.evaluate`. The app's other modules are not: take one with `await import('/src/db.js')` (or `/src/nodes.js`, `/src/binder.js`, ...) inside the evaluate, which gets the page's own instance (#358).
+
 ```sh
 npx playwright install chromium   # once
 npm run test:e2e

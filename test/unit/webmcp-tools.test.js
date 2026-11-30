@@ -3,18 +3,15 @@
 // shared core (src/webmcp.js) is in webmcp.test.js. Run with: node --test test/unit
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..');
-
-// What the page's scripts see as `self`: the globals they use, mocked. The core
-// and the tool files each run with it, as they do in the page (the core must
-// share it, or its requireData would look at a different session).
-const self = { MT: null, session: null, layout: { rootItem: null, contentItems: [] }, temp: {}, db: null };
-const load = file => new Function('self', 'document', fs.readFileSync(path.join(ROOT, file), 'utf8'))(self, undefined);
-load('src/webmcp.js');
-const W = self.MTWebMCP;
+// What the page's modules see as `self`: the page's MT, session, layout and temp, mocked.
+// The core and the tool files are ES modules that read it, as they do in the page, so
+// `self` is set before they load (the core must share it, or its requireData would look
+// at a different session). They import db, so its methods are replaced by the mock below.
+const self = { MT: null, session: null, layout: { rootItem: null, contentItems: [] }, temp: {} };
+globalThis.self = self;
+const { MTWebMCP: W } = require('../../src/webmcp.js');
+const { db } = require('../../src/db.js');
 
 function makeDb() {
   const store = new Map();
@@ -65,14 +62,11 @@ function makeSession(n = 3) {
   };
 }
 
-self.db = makeDb();
+Object.assign(db, makeDb());
 self.MT = makeMT();
 self.session = makeSession();
 
 // (`document` is only used when a tool runs, and these tests run none that need it)
-// The tool modules are ES modules that read the page's globals, so `self` has to be
-// the mock before they are required (#340)
-globalThis.self = self;
 require('../../src/webmcp/index.js');
 
 const tools = () => W.list();

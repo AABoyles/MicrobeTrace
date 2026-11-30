@@ -40,11 +40,11 @@ serially and is slow; run the specs for what you touched, not the whole suite, u
 
 ## How the code is written
 
-- No build step for app code, and no bundler for the app's own modules. Most app code is an ES
-  module that `import`s what it uses. The leaf files (`events`, `settings`, `graph`, `nodes`, `dates`,
-  `db`, `session`, `session-format`, `binder`, `aligner`, `formats/`) are modules (#323, #337, #338):
-  they `export` their API and, until their users convert too, also set it on `globalThis`. New code
-  that other files depend on should be a module with `import`s, not a global.
+- No build step for app code, and no bundler for the app's own modules. All app code is an ES
+  module that `import`s what it uses (#323, #337-#341, #358): the leaf files (`events`, `settings`,
+  `graph`, `nodes`, `dates`, `db`, `session`, `session-format`, `binder`, `aligner`, `formats/`) export
+  their API and set nothing on `globalThis`. Don't add a global for another file or a test to read:
+  import the module (a spec's `page.evaluate` can `await import('/src/db.js')`, which the CSP allows).
   The core scripts split from `common.js` (`common`, `loading`, `links-clusters`, `colors`, `export`,
   `views`, `ui`) are modules too, and importing one does nothing (#341): `createMT(env)` in `common.js`
   makes an `MT`, runs the others' `installX(MT, env)` on it and returns it. `src/mt.js` calls it once
@@ -53,13 +53,16 @@ serially and is slow; run the specs for what you touched, not the whole suite, u
   read as globals. They still call each other through `MT.x` at run time. Unit tests that need a fresh
   `MT` per test call `createMT` with a fake `env` and set the globals they fake on `globalThis` (see
   `test/golden/harness.js`).
-  Still classic scripts: `src/theme.js` and `src/https.js` (in the head), `src/index.js`, `src/webmcp.js`
-  and the workers' callers. They read `MT`, `session` and `temp` as globals. Views (`components/`) and the WebMCP
-  tools (`src/webmcp/`) are modules (#339, #340), and a view takes `MT`, `session` and `temp` from its
-  `ctx` (see `components/AGENTS.md`).
+  The page script `src/index.js` and the WebMCP core `src/webmcp.js` are modules as well, and read only
+  `MT`, `session` and `temp` from `self`. Views (`components/`) and the WebMCP tools (`src/webmcp/`)
+  are modules too (#339, #340), and a view takes `MT`, `session` and `temp` from its `ctx` (see
+  `components/AGENTS.md`). The globals that remain are the page's `MT`, `session`, `temp` and `layout`;
+  `self.MTWebMCP`, kept on purpose as a public scripting API (see `src/webmcp/README.md`); and the
+  libraries from the bundles. Still classic scripts: `src/theme.js` and `src/https.js` (they run in the
+  head, before anything else).
   Module scripts are deferred: they run in document order with the `defer` scripts, after the
   synchronous ones (such as `dist/bundle.primary.js`). So a synchronous script can't use `MT` or the
-  leaf modules, and a `defer` script can use only the modules placed before it in `index.html`.
+  modules, and `src/mt.js` is listed in `index.html` before `src/index.js` (which also imports it).
   The workers are module workers (`new Worker(url, { type: 'module' })`, #334): they `import` their
   libraries from `vendor/*.mjs` and each other, with no globals. Libraries come from
   the bundles as globals (`d3`, `bootstrap`, ...); the large ones load on first use through

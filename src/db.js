@@ -89,6 +89,3 @@ db.describeError = function (error) {
   }
   return (error && error.message) || 'The browser refused to store it.';
 };
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.db = db;

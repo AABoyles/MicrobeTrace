@@ -6,9 +6,14 @@ loading files, launching a network, querying nodes and links, styling, selecting
 An agent can then load a dataset, color it, and look at the result without the user clicking through
 the interface.
 
-The code is in `src/webmcp.js` (the core, a classic script) and `src/webmcp/` (the tools, as ES
-modules). `index.html` loads the core first and then `src/webmcp/index.js`, which imports every
-tool and registers it with `MTWebMCP.define`.
+The code is in `src/webmcp.js` (the core) and `src/webmcp/` (the tools), all ES modules (#358).
+`index.html` loads `src/webmcp/index.js`, which imports the core and every tool and registers each
+with `MTWebMCP.define`. The tools import what they use (`db`, `MTBind`, the core's helpers through
+`core.js`) and read only the page's `MT`, `session`, `temp` and `layout` from `self`.
+
+`self.MTWebMCP` is the one core object kept on the page on purpose, as a public API like `self.MT`:
+scripts and the E2E specs call `MTWebMCP.call`, `list` and `setEnabled` from outside the module
+graph. Code in `src/` imports `MTWebMCP` from `src/webmcp.js` rather than reading the global.
 
 ```
 src/webmcp/

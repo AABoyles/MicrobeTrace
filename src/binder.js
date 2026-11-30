@@ -92,6 +92,3 @@ export function MTBind(root, settings) {
 
 MTBind.read = read;
 MTBind.write = write;
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTBind = MTBind;
