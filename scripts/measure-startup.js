@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+/* global document, performance -- used inside the page, by page.waitForFunction and page.evaluate */
+// Measures how long the app takes to start on a slow connection (#352): each run opens the
+// page in a fresh browser context, with the service worker and the HTTP cache off and Chrome
+// DevTools' "Fast 3G" network preset (150 ms latency, 1.6 Mbps down), and reports when the
+// Files view's drop zone is visible (the first thing a visitor can use), plus the
+// DOMContentLoaded and load events. The medians of the runs are printed last.
+//
+//   node server.js                                   (or: SITE_DIR=_site node server.js, for the published site)
+//   node scripts/measure-startup.js <baseUrl> [runs] [label]
+//
+// e.g. node scripts/measure-startup.js http://localhost:5057 15 published
+// Needs Chromium: npx playwright install chromium, or PLAYWRIGHT_CHROMIUM_EXECUTABLE.
+const { chromium } = require("@playwright/test");
+
+const FAST_3G = { offline: false, latency: 150, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8, connectionType: "cellular3g" };
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+async function measureOnce(browser, url) {
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1400, height: 900 } });
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+    await cdp.send("Network.emulateNetworkConditions", FAST_3G);
+    await page.goto(url, { waitUntil: "commit", timeout: 180000 });
+    const ready = await page.waitForFunction(() => {
+      const zone = document.querySelector("#file-table .drop-zone");
+      return zone && zone.offsetParent !== null ? performance.now() : false;
+    }, null, { timeout: 180000, polling: 50 });
+    // loadEventEnd stays 0 until the load event has finished
+    await page.waitForFunction(() => performance.getEntriesByType("navigation")[0].loadEventEnd > 0, null, { timeout: 180000 });
+    const nav = await page.evaluate(() => {
+      const entry = performance.getEntriesByType("navigation")[0];
+      return { dcl: entry.domContentLoadedEventEnd, load: entry.loadEventEnd };
+    });
+    return { ready: Math.round(await ready.jsonValue()), dcl: Math.round(nav.dcl), load: Math.round(nav.load) };
+  } finally {
+    await context.close();
+  }
+}
+
+(async () => {
+  const [url, runsArg = "15", label = ""] = process.argv.slice(2);
+  if (!url) throw new Error("usage: node scripts/measure-startup.js <baseUrl> [runs] [label]");
+  const runs = Number(runsArg);
+  const browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+  });
+  const results = [];
+  try {
+    for (let i = 0; i < runs; i++) {
+      const result = await measureOnce(browser, url.replace(/\/$/, "") + "/index.html");
+      results.push(result);
+      console.log(`${label} run ${i + 1}: ${JSON.stringify(result)}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  const medians = Object.fromEntries(["ready", "dcl", "load"].map(key => [key, Math.round(median(results.map(r => r[key])))]));
+  console.log(`${label} median of ${runs} runs (ms): ${JSON.stringify(medians)}`);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

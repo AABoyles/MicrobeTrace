@@ -48,6 +48,16 @@ _A directory for build scripts_
   which `server.js` sends to browsers that accept them (#350); `server.js` compresses nothing
   itself, so serve the built site (`SITE_DIR=_site npm start`, as the Docker image does).
 
+- [`build-site.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-site.js) also
+  writes a `<link rel="modulepreload">` for each module the page imports at startup into the published
+  `index.html` (#352), so they download in parallel; the committed `index.html` has none.
+
+- [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
+  Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files
+  view's drop zone is visible, and DOMContentLoaded and load, medianed over runs. Point it at a running
+  server: `node scripts/measure-startup.js http://localhost:5057 15 label`. Serve the published build with
+  `SITE_DIR=_site node server.js` to measure what GitHub Pages serves.
+
 - [`build-bx.sh`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-bx.sh) -
   Rebuilds the [bx-distance-models](https://github.com/AABoyles/bx-distance-models)
   WebAssembly distance engine from a local checkout and copies it into

@@ -22,7 +22,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { promisify } = require("util");
 const { execFileSync } = require("child_process");
-const { appFiles, root } = require("./build-sw.js");
+const { appFiles, importsOf, root } = require("./build-sw.js");
 
 const EXTRA_FILES = ["sw.js", "robots.txt", "package.json", "demo/Demo_outbreak_session.microbetrace",
   // the pieces the WebMCP load_demo tool can fetch one at a time
@@ -65,6 +65,39 @@ function publishedPackageJson(source) {
   return JSON.stringify(pkg, null, 2) + "\n";
 }
 
+// The ES modules the page imports at startup (#352): the page's module scripts, the Files
+// view (it opens at startup, as shellList() in build-sw.js lists it), and what they import
+// statically. A browser finds a module's imports only after it has fetched the module, so
+// without preloading these they arrive one level of the graph per round trip. Workers are
+// not in the graph (new Worker() doesn't import them), and a dynamic import() isn't followed,
+// so the lazy views, the WebMCP tools and the lazy bundles stay out. Only the files of
+// src/ and components/files.js come from the page's modules; workers/flat-tree.js is the
+// one worker that's also imported on the main thread (links-clusters.js), so it is in.
+function startupModules() {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const queue = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]);
+  queue.push("components/files.js");
+  const found = [];
+  while (queue.length) {
+    const file = queue.shift();
+    if (found.includes(file)) continue;
+    found.push(file);
+    queue.push(...importsOf(file));
+  }
+  return found;
+}
+
+// The published index.html with a modulepreload tag for each of the modules, at the end of
+// <head>: before the first module script (which is at the end of <body>), so the fetches start
+// while the page is still parsing. The committed index.html has none, so development is
+// unchanged. The preloads are same-origin, so the page's CSP (#208) allows them as it does the scripts.
+function withModulePreloads(html, modules) {
+  const tags = modules.map(file => `  <link rel="modulepreload" href="${file}">\n`).join("");
+  const head = html.indexOf("</head>");
+  if (head < 0 || html.indexOf("</head>", head + 1) >= 0) throw new Error("index.html needs exactly one </head>");
+  return html.slice(0, head) + tags + html.slice(head);
+}
+
 // Text compresses well; images, fonts (woff2 is already compressed) and anything this
 // small don't gain enough to be worth a second request path
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|csv|svg|txt|wasm|nwk|fas|microbetrace)$/i;
@@ -99,7 +132,7 @@ async function compressSite(dir, files) {
   return targets;
 }
 
-module.exports = { siteFiles, publishedPackageJson, compressSite };
+module.exports = { siteFiles, publishedPackageJson, compressSite, startupModules, withModulePreloads };
 
 async function main() {
   const out = path.resolve(root, process.argv[2] || "_site");
@@ -113,6 +146,7 @@ async function main() {
     const dest = path.join(out, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     if (file === "package.json") fs.writeFileSync(dest, publishedPackageJson(path.join(root, file)));
+    else if (file === "index.html") fs.writeFileSync(dest, withModulePreloads(fs.readFileSync(path.join(root, file), "utf8"), startupModules()));
     else fs.copyFileSync(path.join(root, file), dest);
   }
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");
