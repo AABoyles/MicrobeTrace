@@ -3,7 +3,7 @@
 // Pages deploy (#196). Everything else in the repository (tests, docs, build
 // scripts, server and Docker files) stays out of the public site.
 //
-//   node scripts/build-site.js [outDir]   (default: _site)
+//   node scripts/build-site.js [outDir] [--no-compress]   (default: _site)
 //
 // Needs dist/, fonts/ and sw.js, so run `npm ci && npm run bundle && npm run cache`
 // first (#325). The app shell comes from the service worker's precache list, so the two
@@ -15,7 +15,8 @@
 // It also writes a Brotli (.br) and a gzip (.gz) copy of each text file, which server.js
 // sends to browsers that accept them (#350). server.js compresses nothing itself, so
 // without these the Docker image sent every file uncompressed. GitHub Pages compresses
-// on its own and ignores them.
+// on its own and ignores them, so its deploy passes --no-compress: the copies would make
+// the upload almost half as big again, and Pages would publish them as files.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -139,7 +140,13 @@ async function compressSite(dir, files) {
 module.exports = { siteFiles, publishedPackageJson, compressSite, startupModules, withModulePreloads };
 
 async function main() {
-  const out = path.resolve(root, process.argv[2] || "_site");
+  const args = process.argv.slice(2);
+  const unknown = args.filter(arg => arg.startsWith("-") && arg !== "--no-compress");
+  if (unknown.length) {
+    console.error("Unknown option: " + unknown.join(", "));
+    process.exit(1);
+  }
+  const out = path.resolve(root, args.find(arg => !arg.startsWith("-")) || "_site");
   if (out === root || !out.startsWith(root + path.sep)) {
     console.error("Refusing to write outside the repository or over it: " + out);
     process.exit(1);
@@ -155,6 +162,7 @@ async function main() {
     else fs.copyFileSync(path.join(root, file), dest);
   }
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");
+  if (args.includes("--no-compress")) return;
   const compressed = await compressSite(out, files);
   console.log("Compressed " + compressed.length + " of them (.br and .gz)");
 }

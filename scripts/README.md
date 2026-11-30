@@ -74,6 +74,7 @@ _A directory for build scripts_
   It also writes a Brotli (`.br`) and a gzip (`.gz`) copy of each text file of 1 KB or more,
   which `server.js` sends to browsers that accept them (#350); `server.js` compresses nothing
   itself, so serve the built site (`SITE_DIR=_site npm start`, as the Docker image does).
+  `--no-compress` leaves the copies out: the Pages deploy uses it, as GitHub Pages compresses on its own.
 
 - [`build-site.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-site.js) also
   writes a `<link rel="modulepreload">` for each module the page imports at startup into the published
