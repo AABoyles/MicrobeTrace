@@ -44,6 +44,11 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ### Reliability and performance
 
+- **Exported SVGs and images keep their styles.** The export copied only the page's `body` rule (as a rule for text, with layout properties and unresolved CSS variables) and dropped every rule for the view's classes and elements, so legend and statistics tables lost their borders and spacing. It now copies the rules that apply to the view, matched by whole selector, with the page's CSS variables and font written into the file. (#383)
+- The HIV-TRACE export writes each cluster's size; it wrote `null` for every cluster. (#382)
+- While the timeline is on, every node and link value gets a colour. A value missing from the colour table, as a link value often was, had none. (#384)
+- A link field named like a JavaScript object property (`constructor`, `toString`) is no longer taken for a computed distance metric. (#386)
+- The WebMCP `set_timeline` tool says the timeline isn't drawn yet instead of failing with a TypeError, and refuses a call before changing anything; the timeline tools report no dates, not 1970, until the timeline is drawn. (#385)
 - The page loads faster. Its startup scripts are 1.6 MB instead of 4.9 MB: the spreadsheet, table, Plotly, map, tree and alignment libraries load the first time a feature needs them. (#324)
 - The service worker stores the app's shell when it is installed, and the other files (the other views and the libraries) the first time they are used, so a first visit downloads less. Whatever has been opened still works offline. (#343)
 
