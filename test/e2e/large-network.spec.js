@@ -22,7 +22,7 @@ const links = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-large-')), 'li
   fs.writeFileSync(links, out);
 })();
 
-test('a large network does not pile its nodes against the edge of the space', async ({ page }) => {
+test('a large network does not pile its nodes against the edge of the space', { tag: '@slow' }, async ({ page }) => {
   test.setTimeout(300000);
   const errors = watchErrors(page);
   await open(page);
