@@ -66,7 +66,12 @@ const bundles = [
 
 // Every package whose code ends up in dist/ or vendor/
 const versionedPackages = [
-  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons', 'd3',
+  '@cosmos.gl/graph', 'alignment-viewer', 'bioseq', 'bootstrap', 'bootstrap-icons',
+  // All of d3 is in the tree bundle (TidyTree imports it); the other bundles import d3's
+  // packages one by one (#354)
+  'd3', 'd3-array', 'd3-axis', 'd3-color', 'd3-drag', 'd3-force', 'd3-format', 'd3-geo', 'd3-interpolate',
+  'd3-polygon', 'd3-quadtree', 'd3-scale', 'd3-scale-chromatic', 'd3-selection', 'd3-shape', 'd3-time',
+  'd3-time-format', 'd3-timer', 'd3-transition', 'd3-zoom',
   'd3-sankey', 'd3-symbol-extra', 'golden-layout', 'html5sortable', 'jszip',
   'papaparse', 'patristic', 'tabulator-tables', 'tidytree', 'tom-select', 'xlsx'
 ];

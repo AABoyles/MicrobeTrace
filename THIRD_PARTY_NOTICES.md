@@ -51,7 +51,7 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.js`, `vendor/papaparse.min.js` |
 | JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.js` |
 | SheetJS (`xlsx`, core build) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.js` |
-| D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.primary.js` and `bundle.tree.js`. Each embeds the `d3-*` modules listed below. |
+| D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.js` embeds all of D3 (TidyTree imports it). `bundle.primary.js`, `bundle.geo.js` and `bundle.force.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
 | Tabulator (`tabulator-tables`) | 6.7.1 | MIT | https://github.com/tabulator-tables/tabulator | `bundle.table.js`, `bundle.table.css` |
 | d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.js` |
 | d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.js`. Embeds the `d3-*` modules below. |

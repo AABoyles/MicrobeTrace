@@ -3,8 +3,10 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import * as d3 from 'd3';
+import * as d3Geo from 'd3-geo';
 
+// src/geo.js reads d3.geoArea from the global, as the lazy geo bundle provides it (#354)
+const d3 = { ...d3Geo };
 globalThis.d3 = d3;
 const { rewind, layoutViews, upgradeMapSettings } = await import('../../src/geo.js');
 

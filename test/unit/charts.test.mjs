@@ -3,8 +3,12 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import * as d3 from 'd3';
+import * as d3Array from 'd3-array';
+import * as d3Time from 'd3-time';
+import * as d3TimeFormat from 'd3-time-format';
 
+// The d3 packages src/charts.js reads from the global, as the primary bundle provides them (#354)
+const d3 = { ...d3Array, ...d3Time, ...d3TimeFormat };
 globalThis.d3 = d3;
 const { readColumn, binColumn, countGroups, upgradeGraphs, MAX_CATEGORIES, EMPTY } = await import('../../src/charts.js');
 
