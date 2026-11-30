@@ -4,12 +4,21 @@ const { defineConfig } = require('@playwright/test');
 const port = process.env.E2E_PORT || 5057;
 const ci = !!process.env.CI;
 
+// Spec files run side by side, each in its own browser context (so its own storage),
+// against the one static server; the tests within a file still run in order. A full
+// run took about 25 minutes on one worker. Software WebGL is heavy on the CPU, so
+// CI's runners (4 vCPUs, and the suite split across several of them in
+// .github/workflows/e2e.yml) get two workers, and a machine here half its cores.
+// E2E_WORKERS overrides it: a number, or a share of the cores such as "25%".
+const envWorkers = process.env.E2E_WORKERS;
+const workers = envWorkers ? (envWorkers.endsWith('%') ? envWorkers : Number(envWorkers)) : ci ? 2 : '50%';
+
 module.exports = defineConfig({
   testDir: 'test/e2e',
   timeout: 90000, // slowest test today is ~24 s (failing ones wait out a 20 s expect)
   expect: { timeout: 20000 },
   fullyParallel: false,
-  workers: 1,
+  workers,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['list']],

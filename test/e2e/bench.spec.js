@@ -90,7 +90,7 @@ const front = view => page.evaluate(view => {
   item.parent.setActiveComponentItem(item, true);
 }, view);
 
-test(`loading ${N} sequences takes under 20 seconds`, async () => {
+test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async () => {
   await open(page);
   await page.setInputFiles('#data-files', fasta);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
@@ -103,7 +103,7 @@ test(`loading ${N} sequences takes under 20 seconds`, async () => {
   underBudget('loading', results.loadMs, 20000);
 });
 
-test('a threshold change redraws the network once, within its time budget', async () => {
+test('a threshold change redraws the network once, within its time budget', { tag: '@slow' }, async () => {
   // The load's own redraws (the layout starts spreading as it's shown) must
   // finish before the count starts. No event marks that, so this waits a
   // fixed time, well above the layout's first frames.
@@ -122,7 +122,7 @@ test('a threshold change redraws the network once, within its time budget', asyn
   underBudget('a threshold change', results.thresholdMs, thresholdBudget);
 });
 
-test('laying out, the network reads positions back only to keep the layout in view', async () => {
+test('laying out, the network reads positions back only to keep the layout in view', { tag: '@slow' }, async () => {
   // Zoomed (as a user would), it's no longer kept in view
   const box = await page.locator('.network-view').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -134,7 +134,7 @@ test('laying out, the network reads positions back only to keep the layout in vi
   expect(results.readbacksPer3s).toBe(0);
 });
 
-test('behind another view, the network neither simulates nor reads positions back', async () => {
+test('behind another view, the network neither simulates nor reads positions back', { tag: '@slow' }, async () => {
   await launchView(page, 'table');
   await front('table');
   await expect.poll(() => page.evaluate(() => temp.network.paused)).toBe(true);
@@ -146,7 +146,7 @@ test('behind another view, the network neither simulates nor reads positions bac
   await expect.poll(() => page.evaluate(() => !temp.network.paused)).toBe(true);
 });
 
-test('opening a view takes under 5 seconds', async () => {
+test('opening a view takes under 5 seconds', { tag: '@slow' }, async () => {
   const start = Date.now();
   await launchView(page, 'graph');
   await page.waitForFunction(() => document.querySelector('.graph-svg .bar'), null, { timeout: 30000 });

@@ -2,6 +2,11 @@ name: CI
 
 on:
   pull_request:
+    # ready_for_review: a draft skips E2E, so run it when the draft is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The app loads no Markdown (scripts/build-site.js leaves it out), so a change
+    # to the docs alone can't break it
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
   # Called by pages.yml so a deploy only happens after these pass
   workflow_call:
@@ -40,43 +45,13 @@ jobs:
       - run: npm run typecheck
 
   e2e:
-    name: E2E tests (Chromium)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      # Not committed (#325). Building here keeps it out of the E2E web server's start-up time
-      - run: npm run bundle
-      - run: npm run cache
-      - name: Get Playwright version
-        id: pw
-        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
-      - name: Install Chromium and system dependencies
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Install system dependencies (browser already cached)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-      - name: Run end-to-end tests
-        run: npm run test:e2e
-      - name: Upload Playwright report and traces
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
-          if-no-files-found: ignore
+    name: E2E
+    # Wait for the unit tests, lint and typecheck: when those fail, the E2E run
+    # would only spend runner time on a change that has to be redone anyway
+    needs: unit
+    # A draft is still being written: run E2E when it's marked ready for review
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # The fast tier; the @slow tests run nightly and on request (e2e-full.yml)
+    uses: ./.github/workflows/e2e.yml
+    with:
+      tier: fast

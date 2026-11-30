@@ -16,7 +16,9 @@ concurrency:
 
 jobs:
   test:
-    # Same unit + e2e jobs that gate pull requests (see ci.yml)
+    # Same unit + e2e jobs that gate pull requests (see ci.yml): the fast E2E tier.
+    # A merge commit can differ from the pull request it merges, so master is
+    # tested again before a deploy; the @slow tests run nightly (e2e-full.yml)
     uses: ./.github/workflows/ci.yml
 
   deploy:

@@ -15,6 +15,26 @@ npm run test:e2e -- test/e2e/graph.spec.js   # one file
 To use a Chromium that's already installed instead, point `PLAYWRIGHT_CHROMIUM_EXECUTABLE` at
 it. WebGL runs in software (SwiftShader), so no GPU is needed.
 
+### Running faster
+
+Spec files run in parallel: half the machine's cores locally, two workers with `CI` set.
+`E2E_WORKERS` changes that (`E2E_WORKERS=4`, `E2E_WORKERS=25%`). Each test has its own browser
+context, so its own storage; the tests in one file still run in order. A spec must not depend on
+another file having run first.
+
+Tests that take a long time and check performance or large inputs more than behaviour are
+tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
+runners (`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions
+tab, and on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull
+request skips E2E until it's marked ready.
+
+```sh
+npx playwright test --grep-invert @slow   # the fast tier, as on a pull request
+npx playwright test --grep @slow          # the slow tier
+npx playwright test --last-failed         # only what failed last time
+npx playwright test --only-changed=master # only the spec files changed since master
+```
+
 | File | Covers |
 |---|---|
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |

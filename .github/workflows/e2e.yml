@@ -1,0 +1,103 @@
+name: E2E
+
+# The Playwright suite, split across four runners that each build the app and run
+# a quarter of the spec files, then merged into one report. Called by ci.yml (every
+# pull request, and master before a deploy) and e2e-full.yml (the slow tier).
+# One runner took about 25 minutes for the whole suite.
+on:
+  workflow_call:
+    inputs:
+      tier:
+        # fast: everything but the tests tagged @slow (bench, large data, ...)
+        # slow: only the @slow tests
+        # all: every test
+        type: string
+        default: fast
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E tests (Chromium, ${{ inputs.tier }}, shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Let every shard finish, so one failure doesn't hide the others
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # Not committed (#325). Building takes seconds, so each shard builds its own
+      # rather than waiting on a shared build job
+      - run: npm run bundle
+      - run: npm run cache
+      - name: Get Playwright version
+        id: pw
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Install Chromium and system dependencies
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install system dependencies (browser already cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Run end-to-end tests
+        env:
+          TIER: ${{ inputs.tier }}
+          SHARD: ${{ matrix.shard }}
+        # A shard of the slow tier can hold no tests, which isn't a failure
+        run: |
+          case "$TIER" in
+            fast) select=(--grep-invert @slow) ;;
+            slow) select=(--grep @slow) ;;
+            all) select=() ;;
+            *) echo "Unknown tier: $TIER" >&2; exit 1 ;;
+          esac
+          npx playwright test "${select[@]}" --shard="$SHARD/4" --pass-with-no-tests --reporter=list,blob
+      # The blob report holds each failure's trace and screenshots; the report job merges them
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: blob-report-${{ inputs.tier }}-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  report:
+    name: E2E report (${{ inputs.tier }})
+    needs: e2e
+    # Only a failed run needs reading
+    if: ${{ !cancelled() && needs.e2e.result == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blob-report-${{ inputs.tier }}-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - name: Upload Playwright report and traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ inputs.tier }}
+          path: playwright-report/
+          retention-days: 14
