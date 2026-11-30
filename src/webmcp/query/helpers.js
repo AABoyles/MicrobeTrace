@@ -1,6 +1,7 @@
 import { fail, requireData, pick, filter, sort, schemas } from '../core.js';
+import { MTWebMCP } from '../../webmcp.js';
 
-export const W = self.MTWebMCP;
+export const W = MTWebMCP;
 
 export const RO = { readOnlyHint: true };
 

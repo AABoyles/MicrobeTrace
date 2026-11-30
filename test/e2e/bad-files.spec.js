@@ -85,8 +85,9 @@ test('a FASTA cut off after a header keeps that record as a node, for the audit 
 // finished, so none of them is still adding to the session after the user is told
 // the load failed (#240)
 test('a file whose parser throws fails the load after the other files have finished', async () => {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     // Registering the tree as a source happens before its parser first waits
+    const { MTNodeSources } = await import('/src/nodes.js');
     const add = MTNodeSources.prototype.add;
     MTNodeSources.prototype.add = function (name, ...rest) {
       if (name === 'tree.nwk') throw new Error('a broken tree');

@@ -1,13 +1,10 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+import { debugTime, serve } from './serve.js';
+
 // Flags the links of the minimum spanning tree plus the near-ties allowed by
 // epsilon. Takes the condensed distance matrix (NaN where there's no link) of n
 // nodes and returns the flagged links as pairs of node positions.
-onmessage = function(e){
-  const start = Date.now();
-  const n = e.data.n;
-  const tri = e.data.matrix;
-  const epsilon = Math.pow(10, e.data.epsilon);
+export function mstPairs(n, tri, epsilonExponent) {
+  const epsilon = Math.pow(10, epsilonExponent);
 
   // A missing link is no edge (Infinity), not a zero-weight one
   const weight = (u, v) => {
@@ -17,12 +14,15 @@ onmessage = function(e){
   };
 
   const mst = primMST(n, weight);
-  const pairs = nearest_neighbour_pairs(n, weight, mst, epsilon);
-  const output = Uint32Array.from(pairs);
+  return Uint32Array.from(nearest_neighbour_pairs(n, weight, mst, epsilon));
+}
+
+export function handle(data, post) {
+  const start = Date.now();
+  const output = mstPairs(data.n, data.matrix, data.epsilon);
   debugTime('MST Compute', start);
-  postMessage({pairs: output.buffer, start: Date.now()}, [output.buffer]);
-  close();
-};
+  post({pairs: output.buffer, start: Date.now()}, [output.buffer]);
+}
 
 const minKey = (key, mstSet, V) => {
  let min = Number.MAX_VALUE;
@@ -118,3 +118,5 @@ const nearest_neighbour_pairs = (V, weight, mst_parents, epsilon) => {
  }
  return pairs;
 };
+
+serve(handle);

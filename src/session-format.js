@@ -42,6 +42,3 @@ function validate(session) {
 }
 
 export const MTSessionFormat = { CURRENT_VERSION, validate };
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTSessionFormat = MTSessionFormat;

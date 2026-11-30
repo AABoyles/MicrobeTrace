@@ -18,8 +18,8 @@
 import { db } from './db.js';
 import { MTDates } from './dates.js';
 import { MTGraph } from './graph.js';
-// Sets MTFlatTree, which the tree workers share: a classic script, as workers need (#369)
-import '../workers/flat-tree.js';
+// The tree workers' flat arrays, shared with them (#369, #334)
+import * as MTFlatTree from '../workers/flat-tree.js';
 
 export function installLinksClusters(MT, env) {
 

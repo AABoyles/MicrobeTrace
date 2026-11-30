@@ -11,7 +11,7 @@ _A directory for build scripts_
   bundle is built by esbuild from an entry module in
   [`entries/`](https://github.com/aaboyles/MicrobeTrace/tree/master/scripts/entries)
   (`primary.js` for what the page needs at once, and one for each lazy bundle: `xlsx`, `table`, `sankey`, `tree`, `alignment`): it imports the npm packages and assigns the
-  globals the app's classic scripts use (`d3`, `bootstrap`, ...), so to add a
+  globals the app's modules read (`d3`, `bootstrap`, ...), so to add a
   library you import it there. Stylesheets are still
   joined and minified with cssnano.
 

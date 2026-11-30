@@ -2,7 +2,7 @@
 // arrays, which a structured clone copies at any depth. Run with: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const patristic = require('../../vendor/patristic.min.js');
+const patristic = require('../../vendor/patristic.mjs');
 const MTFlatTree = require('../../workers/flat-tree.js');
 
 // Through postMessage and back, as the page and a worker do

@@ -1,6 +1,6 @@
 // The libraries the page needs before anything is drawn (#342). bundle.js builds
 // this into dist/bundle.primary.js, and each import below is assigned to the global
-// the app's classic scripts use. Nothing here is a module for the app: src/ and
+// the app's modules read. Nothing here is a module for the app: src/ and
 // components/ still read `d3`, `bootstrap` and the rest as globals.
 //
 // The other libraries are lazy bundles (xlsx, table, sankey, tree,

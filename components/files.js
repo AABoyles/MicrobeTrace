@@ -1,8 +1,13 @@
 // The Files view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
 // from the ctx that mount is given (called `app` here, because the load code below has its own
-// `ctx`); library globals (XLSX) and the format, aligner and storage globals stay globals. The
+// `ctx`); library globals (XLSX) stay globals; the format, aligner and storage modules are imported. The
 // xlsx bundle is not a static `libraries` export: whether it is needed depends on the session's
 // files, so VIEW_LIBRARIES.files in views.js stays a function (#339).
+
+import { MTBind } from '../src/binder.js';
+import { db } from '../src/db.js';
+import { MTAlignerScoring } from '../src/aligner.js';
+import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -190,7 +195,6 @@ export function mount(root, app) {
   // holds rather than what it is called (#267), and by its name only where the
   // contents say nothing. The kind is a guess: the buttons in the file's row
   // change it.
-  const { formatByName, detectFormat, guessByName, delimiterNames } = MTFormats;
 
   // A file's row: its name, what kind of file it is, and the fields to read
   function addToTable(file) {

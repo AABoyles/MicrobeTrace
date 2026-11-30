@@ -1,11 +1,10 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
-importScripts("../vendor/papaparse.min.js");
+import Papa from '../vendor/papaparse.mjs';
+import { debugTime, serve } from './serve.js';
 
 // A distance as a number; null for an empty cell; NaN for text that is not a
 // distance. "0,015" is read as 0.015 (a decimal comma, quoted so it is one cell);
 // other comma forms ("1,234") could be a thousands separator and are not guessed.
-// (Also in src/graph.js as MTGraph.parseDistance: workers cannot load it.)
+// (Also in src/graph.js as MTGraph.parseDistance.)
 function parseDistance(v) {
  if (v == null) return null;
  if (typeof v === "number") return isFinite(v) ? v : NaN;
@@ -34,9 +33,13 @@ const firstRepeat = ids => {
 // Whether a row is blank: an empty line, or only empty cells
 const blank = row => !row || row.every(c => c == null || ("" + c).trim() === "");
 
-onmessage = function(e) {
- let start = Date.now();
- const text = e.data;
+// Reads a distance matrix's CSV text into links and node IDs: { data: { links, nodes,
+// unparseable, example } }, or { error } with the reason the file is not a usable
+// matrix. Papa Parse reads a string synchronously, in chunks of chunkSize characters if
+// it is given (a test makes it small, as a large file's is, to check the chunks join up).
+export function parseCsvMatrix(text, chunkSize) {
+ let reply = null;
+ const resolve = r => { reply = r; };
  const links = [];
  let nodeIDs = null;        // the IDs, in order
  let square = null;         // true: IDs across a header row; false: IDs down the first column only
@@ -48,8 +51,7 @@ onmessage = function(e) {
  const fail = message => {
   if (failed) return;
   failed = true;
-  postMessage({ error: message });
-  close();
+  resolve({ error: message });
  };
 
  // One row against the IDs: its ID, and its cells, the first after the ID being
@@ -72,6 +74,7 @@ onmessage = function(e) {
 
  Papa.parse(text, {
   skipEmptyLines: "greedy",
+  chunkSize,
   chunk: function(result) {
    if (failed) return;
    for (const row of result.data) {
@@ -119,11 +122,20 @@ onmessage = function(e) {
    }
    const nodes = nodeIDs.filter(id => id !== "");
    if (!nodes.length) return fail("it names no nodes");
-   debugTime('CSV Matrix Parse', start);
-   start = Date.now();
-   postMessage({ data: { links: links, nodes: nodes, unparseable: unparseable, example: example }, start: start });
-   close();
+   resolve({ data: { links: links, nodes: nodes, unparseable: unparseable, example: example } });
   },
   error: err => fail((err && err.message) || "it could not be parsed")
  });
-};
+ return reply;
+}
+
+export function handle(text, post) {
+ let start = Date.now();
+ const reply = parseCsvMatrix(text);
+ if (reply.error) return post(reply);
+ debugTime('CSV Matrix Parse', start);
+ start = Date.now();
+ post({ data: reply.data, start: start });
+}
+
+serve(handle);

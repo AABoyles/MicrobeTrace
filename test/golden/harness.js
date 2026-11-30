@@ -1,55 +1,58 @@
-// Runs MicrobeTrace's own code in Node for the golden tests (#171): the Web
-// Workers in workers/ (bx-distance-models' WebAssembly included) and
-// MT from src/common.js, the workers each in a vm context standing in for the browser, as
-// test/unit/distance-field.test.js does. Nothing here computes a result.
+// Runs MicrobeTrace's own code in Node for the golden tests (#171): the workers in
+// workers/ (bx-distance-models' WebAssembly included) and MT from src/common.js.
+// Nothing here computes a result.
+//
+// The workers are ES modules that export `handle(message, post)` (workers/serve.js), so
+// they are imported and called directly (#334); no worker is started and no browser
+// global is faked for them. The one thing a browser does that Node cannot is fetch the
+// WebAssembly by URL, so the .wasm is read from disk and handed to compute-links.js.
 
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
 const { createMT } = require('../../src/common.js');
 const { MTGraph } = require('../../src/graph.js');
 
 const root = path.join(__dirname, '../..');
-const quiet = { log() {}, warn() {}, error: (...a) => console.error(...a) };
 
-// A message's arrays and plain objects made again in the worker's own realm, as a
-// browser's structured clone makes them. Without this, a worker's `instanceof Array`
-// is false for them (patristic's parseJSON reads a tree's children that way).
-function intoRealm(v, ctx) {
-  if (Array.isArray(v)) {
-    const out = new (vm.runInContext('Array', ctx))();
-    v.forEach(x => out.push(intoRealm(x, ctx)));
-    return out;
+// The worker's module, ready to run
+async function workerModule(script) {
+  // loadApp sets a stand-in document, which bx-distance-models' glue would take for a page
+  // that loaded it with a script tag and then read `location`; a worker has no document
+  const document = globalThis.document;
+  delete globalThis.document;
+  let module;
+  try {
+    module = await import(pathToFileURL(path.join(root, script)).href);
+  } finally {
+    if (document !== undefined) globalThis.document = document;
   }
-  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
-    const out = new (vm.runInContext('Object', ctx))();
-    for (const k of Object.keys(v)) out[k] = intoRealm(v[k], ctx);
-    return out;
-  }
-  return v;
+  if (module.load) await module.load(fs.readFileSync(path.join(root, 'vendor/bx_distance_models_bg.wasm')));
+  return module;
 }
 
-// A Web Worker running script (a path from the app root, as the app names it)
-// in its own context. Messages are structured-cloned both ways, as a browser does.
+// Runs a worker's handle on a message, as a browser would deliver it: structured-cloned
+// in and out. Resolves with the replies, in order.
+async function replies(script, data) {
+  const module = await workerModule(script);
+  const out = [];
+  await module.handle(structuredClone(data), message => { out.push(structuredClone(message)); });
+  return out;
+}
+
+// A stand-in for the page's Worker (MT.runWorker makes one with `new Worker(script)`)
+// that runs the real worker's logic in this thread. Like a browser's, it answers
+// asynchronously and reports a failure to onerror.
 class Worker {
   constructor(script) {
-    const file = path.join(root, script), dir = path.dirname(file);
-    const ctx = this.ctx = {
-      console: quiet, TextEncoder, TextDecoder, Response, URL, setTimeout,
-      fetch: async url => new Response(fs.readFileSync(path.resolve(dir, String(url))), { headers: { 'content-type': 'application/wasm' } }),
-      postMessage: data => setImmediate(() => this.onmessage && this.onmessage({ data: structuredClone(data) })),
-      close() {},
-      importScripts: (...files) => files.forEach(f => vm.runInContext(fs.readFileSync(path.resolve(dir, f), 'utf8'), ctx, { filename: path.resolve(dir, f) }))
-    };
-    ctx.self = ctx;
-    vm.createContext(ctx);
-    // Absolute filenames, so that --experimental-test-coverage counts these scripts
-    vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
+    this.script = script;
   }
   postMessage(data) {
     setImmediate(async () => {
       try {
-        await this.ctx.onmessage({ data: intoRealm(structuredClone(data), this.ctx) });
+        for (const reply of await replies(this.script, data)) {
+          if (this.onmessage) this.onmessage({ data: reply });
+        }
       } catch (error) {
         if (this.onerror) this.onerror(error); else throw error;
       }
@@ -58,13 +61,8 @@ class Worker {
   terminate() {}
 }
 
-// Posts one message to a worker and resolves with its reply
-const runWorker = (script, data) => new Promise((resolve, reject) => {
-  const w = new Worker(script);
-  w.onmessage = e => resolve(e.data);
-  w.onerror = reject;
-  w.postMessage(data);
-});
+// Posts one message to a worker and resolves with its last reply
+const runWorker = async (script, data) => (await replies(script, data)).pop();
 
 // MT built by createMT (src/common.js, #341) with real workers, a fresh session and the
 // default settings, overridden by widgets. The session and temp live on the fake root it is
@@ -95,4 +93,4 @@ async function parseFasta(file) {
 
 const expected = file => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 
-module.exports = { Worker, runWorker, loadApp, parseFasta, expected, root };
+module.exports = { Worker, runWorker, replies, loadApp, parseFasta, expected, root };

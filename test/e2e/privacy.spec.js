@@ -20,8 +20,8 @@ test('Reject explains instead of leaving, and no text sends users to cdc.gov', a
 test('About states the privacy facts and deletes everything stored in the browser', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await expect.poll(() => page.evaluate(() => db.getItem('licenseAccepted'))).toBeTruthy();
-  await page.evaluate(() => db.setItem('stash-1-test', 'x'));
+  await expect.poll(() => page.evaluate(async () => (await import('/src/db.js')).db.getItem('licenseAccepted'))).toBeTruthy();
+  await page.evaluate(async () => (await import('/src/db.js')).db.setItem('stash-1-test', 'x'));
   await page.evaluate(() => { localStorage.setItem('probe', '1'); });
 
   await page.click('button.nav-link:text-is("Help")');
@@ -39,7 +39,7 @@ test('About states the privacy facts and deletes everything stored in the browse
   // Cancel keeps everything
   await page.click('#delete-everything-modal .modal-footer .btn-secondary');
   await page.locator('#delete-everything-modal').waitFor({ state: 'hidden' });
-  expect(await page.evaluate(() => db.getItem('stash-1-test'))).toBe('x');
+  expect(await page.evaluate(async () => (await import('/src/db.js')).db.getItem('stash-1-test'))).toBe('x');
 
   await page.click('button.nav-link:text-is("Help")');
   await page.click('#AboutTab');
@@ -49,7 +49,7 @@ test('About states the privacy facts and deletes everything stored in the browse
   await Promise.all([page.waitForNavigation(), page.click('#delete-everything-confirm')]);
   await page.waitForSelector('#data-files', { state: 'attached' });
 
-  expect(await page.evaluate(() => db.keys())).toEqual([]);
+  expect(await page.evaluate(async () => (await import('/src/db.js')).db.keys())).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('probe'))).toBeNull();
   // The license is asked for again
   await expect(page.locator('div#licenseAgreement')).toBeVisible();

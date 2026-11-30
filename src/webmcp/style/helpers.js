@@ -1,7 +1,8 @@
 import { fail } from '../core.js';
 import { same } from '../schema.js';
+import { MTWebMCP } from '../../webmcp.js';
 
-export const T = self.MTWebMCP;
+export const T = MTWebMCP;
 
 export const S = () => self.MT.settings;
 

@@ -1,6 +1,7 @@
 import { fail } from '../core.js';
 import { obj, str, num, bool } from '../schema.js';
 import { dataLoaded, unique, STRATEGIES, viewNames, readOptions } from './helpers.js';
+import { db } from '../../db.js';
 
 const LINK_STORAGE = ['auto', 'all', 'threshold'];
 
@@ -53,7 +54,7 @@ export default {
         settings.set('link-sort-variable', metric);
         settings.set('link-threshold', metrics[metric].threshold);
       }
-      self.db.setItem('default-distance-metric', metric);
+      db.setItem('default-distance-metric', metric);
     }
     if (args.ambiguityStrategy !== undefined) settings.set('ambiguity-resolution-strategy', args.ambiguityStrategy);
     if (args.linkThreshold !== undefined) settings.set('link-threshold', args.linkThreshold);
@@ -62,7 +63,7 @@ export default {
     if (args.defaultView !== undefined) {
       const v = MT.viewName(args.defaultView);
       settings.set('default-view', v);
-      self.db.setItem('default-view', v);
+      db.setItem('default-view', v);
       if (idle && self.session.layout.content && self.session.layout.content[0]) self.session.layout.content[0].type = v;
     }
     if (args.inferDirectionality !== undefined) settings.set('infer-directionality-false', !args.inferDirectionality);
@@ -79,7 +80,7 @@ export default {
     if (args.distanceMetricsAlso !== undefined) {
       const also = unique(args.distanceMetricsAlso.filter(m => m !== metric));
       settings.set('distance-metrics-also', also);
-      self.db.setItem('distance-metrics-also', also);
+      db.setItem('distance-metrics-also', also);
     }
     if (args.aligner) {
       if (view) view.aligner(args.aligner);

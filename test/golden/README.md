@@ -5,7 +5,7 @@ so the tests in `test/unit/golden-distances.test.js` and `test/unit/golden-graph
 that the app's numbers are right, not just that they agree with themselves (#171). Those tests run
 the app's own code: the Web Workers in `workers/` (bx-distance-models' WebAssembly, patristic,
 bioseq) and `src/common.js` (`MT.computeLinks`, `MT.computeMST`, `MT.computeNN`,
-`MT.tagClusters`), where `harness.js` builds `MT` with `createMT` (`src/common.js`) and runs the workers in Node `vm` contexts.
+`MT.tagClusters`), where `harness.js` builds `MT` with `createMT` (`src/common.js`) and runs each worker by importing its module and calling its `handle` (#334); no `vm` context or fake worker scope is involved. The only stand-in is the `Worker` class `MT.runWorker` creates, and compute-links.js is given the `.wasm` bytes from disk instead of a URL to fetch.
 
 ## Files
 
@@ -18,7 +18,7 @@ bioseq) and `src/common.js` (`MT.computeLinks`, `MT.computeMST`, `MT.computeNN`,
 | `graph.json` | Toy distance graphs with their minimum spanning trees, nearest neighbours and clusters; an additive matrix with its tree; an alignment |
 | `reference.js` | The independent reference implementation of the distances, from the published formulas |
 | `derive.js` | Writes `*.expected.json` from `reference.js`, and cross-checks it against tn93 and scikit-bio |
-| `harness.js` | Runs MicrobeTrace's workers and `src/common.js` in Node |
+| `harness.js` | Runs MicrobeTrace's workers (their `handle` functions, imported) and `src/common.js` in Node |
 
 ### The sequences
 

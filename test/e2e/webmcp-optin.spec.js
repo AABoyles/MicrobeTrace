@@ -118,7 +118,7 @@ test.describe('with WebMCP on', () => {
 
   test('a consequential tool waits for the user, who can decline', async ({ page }) => {
     const errors = watchErrors(page);
-    const autostash = () => page.evaluate(() => db.getItem('stash-auto'));
+    const autostash = () => page.evaluate(async () => (await import('/src/db.js')).db.getItem('stash-auto'));
     const before = await autostash();
 
     // Reading needs no permission
@@ -185,6 +185,6 @@ test.describe('with WebMCP on', () => {
     expect(await page.evaluate(() => window.first)).toMatch(/did not allow|turned off/);
     expect(await page.evaluate(() => window.second)).toMatch(/did not allow|turned off/);
     await expect(dialog(page)).toBeHidden();
-    expect(await page.evaluate(() => db.getItem('stash-auto'))).not.toBe('true');
+    expect(await page.evaluate(async () => (await import('/src/db.js')).db.getItem('stash-auto'))).not.toBe('true');
   });
 });

@@ -195,7 +195,7 @@ test('links are directed by the tree when directions are inferred', async ({ bro
   // (Only the links turned around are marked as directed)
   const links = await page.evaluate(() => {
     const g = session.data.graph, out = [];
-    g.forEachEdge((e, s, t) => out.push(`${g.ids[s]}${g.ids[t]} ${!!(g.getFlags(e) & MTGraph.DIRECTED)}`));
+    g.forEachEdge((e, s, t) => out.push(`${g.ids[s]}${g.ids[t]} ${!!(g.getFlags(e) & g.constructor.DIRECTED)}`));
     return out.sort();
   });
   expect(links).toEqual(['AB true', 'AC true', 'CB false']);
@@ -230,9 +230,10 @@ test('a tree 5,000 levels deep reaches the directions worker', async () => {
   const flips = await page.evaluate(async () => {
     let newick = 'x0:1';
     for (let i = 1; i < 5000; i++) newick = '(' + newick + ',x' + i + ':1):1';
-    const tree = MTFlatTree.fromBranch(patristic.parseNewick(newick + ';'));
+    const { fromBranch, transfer } = await import('/workers/flat-tree.js');
+    const tree = fromBranch(patristic.parseNewick(newick + ';'));
     const out = await MT.runWorker('workers/compute-directionality.js',
-      { sources: ['x0', 'x4999'], targets: ['x4999', 'x0'], tree }, { transfer: MTFlatTree.transfer(tree) });
+      { sources: ['x0', 'x4999'], targets: ['x4999', 'x0'], tree }, { transfer: transfer(tree) });
     return Array.from(new Uint8Array(out.output));
   });
   expect(flips).toEqual([1, 0]);
