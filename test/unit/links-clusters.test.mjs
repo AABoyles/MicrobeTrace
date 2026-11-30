@@ -154,10 +154,29 @@ test('fieldMetric names the computed metric a link field holds, and no other fie
   assert.strictEqual(MT.fieldMetric('distance'), null, 'sessions from before this name a field distance');
 });
 
-test('fieldMetric does not take a link field named like an object property', { todo: 'MT.distanceMetrics is a plain object, so its inherited properties are truthy: a link field named "constructor" is read as a metric (src/links-clusters.js, MT.fieldMetric and MT.computedMetrics, #386)' }, () => {
+test('fieldMetric does not take a link field named like an object property', () => {
+  // MT.distanceMetrics is a plain object, so its inherited properties are truthy: a field named
+  // "constructor" would be read as a metric unless the lookup checks for an own property (#386)
   const { MT } = loadApp();
-  assert.strictEqual(MT.fieldMetric('constructor'), null);
-  assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': 'tn93', 'distance-metrics-also': ['constructor'] }), ['tn93']);
+  for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty'])
+    assert.strictEqual(MT.fieldMetric(name), null, name);
+});
+
+test('computedMetrics does not take a name inherited from Object.prototype as a metric (#386)', () => {
+  const { MT } = loadApp();
+  for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': 'tn93', 'distance-metrics-also': [name] }), ['tn93'], name);
+    assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': 'tn93', 'distance-metrics-also': ['snps', name] }), ['tn93', 'snps'], name);
+    // The distance metric itself comes from the session: a name that isn't a metric falls back to the default
+    assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': name, 'distance-metrics-also': ['snps'] }), ['tn93', 'snps'], name);
+  }
+});
+
+test('storedThresholdBelow reads only the field\'s own stored threshold (#386)', () => {
+  const { MT } = loadApp({ 'link-stored-thresholds': { tn93: 0.01 } });
+  assert.strictEqual(MT.storedThresholdBelow('tn93', 0.02), 0.01);
+  assert.strictEqual(MT.storedThresholdBelow('constructor', 0.02), null);
+  assert.strictEqual(MT.storedThresholdBelow('__proto__', 0.02), null);
 });
 
 test('storedThresholdBelow reports the threshold stored links were limited to, when a higher one would show too few', () => {

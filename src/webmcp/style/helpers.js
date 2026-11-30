@@ -34,7 +34,8 @@ export function checkVariable(kind, name, { allowNone = true, what = 'variable' 
 
 export const linkFieldNumeric = field => {
   const g = self.session.data.graph;
-  if (self.MT.distanceMetrics[field]) return true;
+  // Own properties only: a field named "constructor" is not a metric (#386)
+  if (Object.hasOwn(self.MT.distanceMetrics, field)) return true;
   const col = g.columns.get(field);
   if (col && col.numeric) return true;
   return !!g.denseValues(field);
@@ -248,7 +249,7 @@ export function filterState(bins) {
   };
   if (data.nodes.length) {
     state.numericLinkFields = linkFields().filter(linkFieldNumeric).map(f => {
-      const metric = self.MT.distanceMetrics[f];
+      const metric = Object.hasOwn(self.MT.distanceMetrics, f) ? self.MT.distanceMetrics[f] : null;
       return metric ? { field: f, label: metric.label, defaultThreshold: metric.threshold, countsSites: !!metric.count } : { field: f };
     });
     state.linkValueRange = data.graph && linkFields().includes(state.linkVariable) ? linkValueRange(state.linkVariable, bins) : null;

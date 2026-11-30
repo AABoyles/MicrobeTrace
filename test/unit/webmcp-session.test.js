@@ -748,6 +748,9 @@ test('set_loading_options remembers the metric; with no Files view open it also 
   assert.strictEqual(ctx.session.style.widgets['link-sort-variable'], 'snps');
   assert.strictEqual(ctx.session.style.widgets['link-threshold'], 16, 'the metric brings its own threshold');
   await fails('set_loading_options', { distanceMetric: 'nope' }, /"distanceMetric" must be one of "tn93", "snps"/);
+  // Names inherited from Object.prototype are not metrics either (#386)
+  await fails('set_loading_options', { distanceMetric: 'constructor' }, /"distanceMetric" must be one of "tn93", "snps"/);
+  await fails('set_loading_options', { distanceMetricsAlso: ['__proto__'] }, /Unknown metrics in distanceMetricsAlso: __proto__/);
 }));
 
 test('set_loading_options sets the other options, and checks the values', withEnabled(async () => {
