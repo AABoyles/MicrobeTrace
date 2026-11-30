@@ -50,14 +50,14 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 | tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css`. Embeds the two `@orchidjs` packages below. |
 | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.min.js` |
 | JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.<hash>.js` |
-| SheetJS (`xlsx`, core build) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
+| SheetJS (`xlsx`, core build, from npm as `@e965/xlsx`, an unchanged republish of the SheetJS CDN release) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
 | D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.<hash>.js` embeds all of D3 (TidyTree imports it). `bundle.primary.<hash>.js`, `bundle.geo.<hash>.js` and `bundle.force.<hash>.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
 | Tabulator (`tabulator-tables`) | 6.7.1 | MIT | https://github.com/tabulator-tables/tabulator | `bundle.table.<hash>.js`, `bundle.table.<hash>.css` |
 | d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.<hash>.js` |
 | d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.<hash>.js`. Embeds the `d3-*` modules below. |
 | TidyTree | 0.8.1 | Apache-2.0 | https://github.com/cdcgov/TidyTree | `bundle.tree.<hash>.js`, built from its TypeScript source (`tidytree/src/main.ts`). Embeds its own Patristic (below). |
 | html5sortable | 0.14.0 | MIT | https://github.com/lukasoppermann/html5sortable | `bundle.primary.<hash>.js` |
-| alignment-viewer | 0.3.4 | Apache-2.0 | https://github.com/CDCgov/AlignmentViewer | `bundle.alignment.<hash>.js` |
+| alignment-viewer | 0.5.0 | Apache-2.0 | https://github.com/CDCgov/AlignmentViewer | `bundle.alignment.<hash>.js` |
 
 ### `vendor/` (JavaScript and WebAssembly)
 

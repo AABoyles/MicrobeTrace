@@ -418,7 +418,8 @@ export function mount(root, app) {
       });
     }
     await MT.loadLibrary('alignment');
-    const canvas = await alignmentViewer(data, { showID: false });
+    // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
+    const canvas = await alignmentViewer(data, { worker: false });
     preview.innerHTML = '';
     preview.append(canvas);
   }

@@ -58,9 +58,10 @@
   },
   "devDependencies": {
     "@cosmos.gl/graph": "^3.6.0",
+    "@e965/xlsx": "0.20.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.0",
-    "alignment-viewer": "^0.3.4",
+    "alignment-viewer": "^0.5.0",
     "axe-core": "^4.14.0",
     "bioseq": "^0.2.0",
     "bootstrap": "^5.3.8",
@@ -102,7 +103,6 @@
     "tabulator-tables": "^6.6.1",
     "tidytree": "^0.8.1",
     "tom-select": "^2.6.2",
-    "typescript": "^7.0.2",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "typescript": "^7.0.2"
   }
 }
