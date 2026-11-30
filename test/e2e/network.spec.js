@@ -267,6 +267,12 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
     if (filetype === 'svg') {
       const svg = fs.readFileSync(await download.path(), 'utf8');
       expect((svg.match(/<line /g) || []).length).toBe(299);
+      // The legend tables in the SVG's foreignObjects keep their Bootstrap rules (#383), and
+      // text takes the font alone, not the page body's layout (#110)
+      expect(svg).toMatch(/\.table-bordered[^{]*\{/);
+      expect(svg).not.toMatch(/text \{[^}]*display:/);
+      // Every custom property the copied rules use is defined in the file, which is standalone
+      for (const [, name] of svg.matchAll(/var\((--[\w-]+)/g)) expect(svg).toContain(name + ':');
     } else {
       // The network, at the view's size, with more than its background
       const stats = await imageStats(page, download);

@@ -287,79 +287,245 @@ test('toCSV of no rows is an empty table', () => {
   assert.strictEqual(MT.toCSV([]), '');
 });
 
-// A fake SVG element with the parts unparseSVG reads: its id and classes, its
-// descendants (with the _id the code reads), and what it inserts into it
-function fakeSVG({ id = 'plot', classes = [], children = [] } = {}) {
+// A fake SVG element with the parts unparseSVG reads: its id, classes and tag, its
+// descendants (each a fake element too, with the id the code reads), what it inserts, and
+// matches(selector), which says whether the element matches a selector with :not (default: no)
+function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', matches = () => false } = {}) {
   const inserted = [];
+  // Every descendant, at any depth, as getElementsByTagName("*") gives them
+  const descendants = nodes => nodes.flatMap(n => [n, ...descendants(n.children)]);
   return {
     id,
+    localName,
     classList: classes,
-    children: children.map(c => c.node),
+    matches,
+    children,
     hasChildNodes: () => children.length > 0,
     setAttribute() {},
-    getElementsByTagName: () => children.map(c => c.node),
+    getElementsByTagName: () => descendants(children),
     insertBefore(el, ref) { inserted.push({ el, ref }); },
     inserted
   };
 }
 
-// The fake SVG, with the document's style sheets given
-function withSheets(t, svg, sheets) {
+// A fake descendant of the SVG (or of its foreignObject), with its id, classes and tag
+const fakeChild = (props = {}) => fakeSVG({ localName: 'g', ...props });
+
+// The fake SVG, with the document's style sheets given. `computed` gives what
+// getComputedStyle returns for the SVG ('svg'), the page's root ('root') and body ('body').
+function withSheets(t, svg, sheets, computed = {}) {
   const realDocument = globalThis.document, realSerializer = globalThis.XMLSerializer;
+  const realComputed = globalThis.getComputedStyle;
   t.after(() => {
     globalThis.document = realDocument;
     globalThis.XMLSerializer = realSerializer;
+    globalThis.getComputedStyle = realComputed;
   });
+  const root = {}, body = {};
   globalThis.document = {
     styleSheets: sheets,
-    createElement: () => ({ setAttribute() {}, innerHTML: '' })
+    documentElement: root,
+    body,
+    createElement: () => ({ setAttribute() {}, textContent: '' })
   };
   globalThis.XMLSerializer = class { serializeToString() { return '<svg/>'; } };
+  globalThis.getComputedStyle = el => {
+    const values = el === svg ? computed.svg : el === root ? computed.root : computed.body;
+    return { getPropertyValue: name => (values && values[name]) || '', ...(values || {}) };
+  };
   return svg;
 }
+
+// The page's body font, as the text rule takes it (#110)
+const BODY = { fontFamily: '"Open Sans", sans-serif', fontSize: '16px', fontWeight: '400', fontStyle: 'normal' };
+
+// The CSS unparseSVG inserted into the SVG
+const cssOf = svg => svg.inserted[0].el.textContent;
 
 test('unparseSVG copies the rules that name the SVG, and the two rules it always adds', t => {
   const { MT } = loadApp();
   const svg = withSheets(t, fakeSVG({ id: 'plot' }), [{
     cssRules: [
-      { selectorText: '#plot', cssText: '#plot { fill: red; }' },
-      { selectorText: '#other', cssText: '#other { fill: blue; }' },
-      { selectorText: 'body', cssText: 'body { font-family: sans; }' },
-      { cssText: '@media print {}' }
+      { selectorText: '#plot', style: { cssText: 'fill: red;' } },
+      { selectorText: '#other', style: { cssText: 'fill: blue;' } },
+      { selectorText: 'body', style: { cssText: 'display: flex; padding-top: 4px;' } },
+      { cssText: '@font-face {}' }
     ]
-  }]);
+  }], { body: BODY });
   assert.strictEqual(MT.unparseSVG(svg), '<svg/>');
-  const css = svg.inserted[0].el.innerHTML;
+  const css = cssOf(svg);
   assert.match(css, /#plot \{ fill: red; \}/);
   assert.doesNotMatch(css, /#other/);
-  assert.match(css, /text \{ font-family: sans; \}/, 'the body rule is applied to text (#110)');
+  assert.doesNotMatch(css, /display|padding/, 'the page body\'s layout is not copied');
+  assert.match(css, /text \{ font-family: "Open Sans", sans-serif; font-size: 16px; font-weight: 400; font-style: normal; \}/, 'text takes the page\'s font (#110)');
   assert.match(css, /\.nodes path\.selected \{ stroke: rgb\(255, 131, 0\); stroke-width: 4px; \}/, 'the selection rule is always there (#201)');
   assert.strictEqual(svg.inserted[0].ref, null, 'the style goes first, and an element with no children has no reference node');
+});
+
+test('unparseSVG text rule sets only font properties', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG(), [{ cssRules: [] }], { body: { ...BODY, display: 'flex', paddingTop: '9px', userSelect: 'none' } });
+  MT.unparseSVG(svg);
+  const text = cssOf(svg).split('\n')[0];
+  assert.match(text, /^text \{ font-family: [^;]+; font-size: 16px; font-weight: 400; font-style: normal; \}$/);
+  assert.doesNotMatch(cssOf(svg), /display|padding|user-select/);
 });
 
 test('unparseSVG skips a style sheet another origin keeps from it', t => {
   const { MT } = loadApp();
   const svg = withSheets(t, fakeSVG({ id: 'plot' }), [
     { get cssRules() { throw Object.assign(new Error('blocked'), { name: 'SecurityError' }); } },
-    { cssRules: [{ selectorText: '#plot', cssText: '#plot { fill: green; }' }] }
-  ]);
+    { cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: green;' } }] }
+  ], { body: BODY });
   MT.unparseSVG(svg);
-  assert.match(svg.inserted[0].el.innerHTML, /#plot \{ fill: green; \}/);
+  assert.match(cssOf(svg), /#plot \{ fill: green; \}/);
 });
 
-test('unparseSVG copies the rules of an element\'s class and of its descendants', { todo: 'selectorTextArr is passed to String.prototype.includes, which joins it with commas, so only a rule that contains the whole joined list is copied (src/export.js, the "Extract CSS Rules" loop); a rule for one class or id is dropped (#383)' }, t => {
+test('unparseSVG copies the rules of an element\'s class and of its descendants', t => {
   const { MT } = loadApp();
-  const child = { node: { _id: 'n1', classList: ['node'] } };
+  const child = fakeChild({ id: 'n1', classes: ['node'] });
   const svg = withSheets(t, fakeSVG({ id: 'plot', classes: ['view'], children: [child] }), [{
     cssRules: [
-      { selectorText: '.node', cssText: '.node { stroke: red; }' },
-      { selectorText: '.view', cssText: '.view { fill: blue; }' }
+      { selectorText: '.node', style: { cssText: 'stroke: red;' } },
+      { selectorText: '.view', style: { cssText: 'fill: blue;' } },
+      { selectorText: '#n1', style: { cssText: 'opacity: 0.5;' } },
+      { selectorText: '#undefined', style: { cssText: 'opacity: 0.1;' } }
     ]
-  }]);
+  }], { body: BODY });
   MT.unparseSVG(svg);
-  const css = svg.inserted[0].el.innerHTML;
+  const css = cssOf(svg);
   assert.match(css, /\.node \{ stroke: red; \}/);
   assert.match(css, /\.view \{ fill: blue; \}/);
+  assert.match(css, /#n1 \{ opacity: 0.5; \}/, 'a descendant is read by its id');
+  assert.doesNotMatch(css, /#undefined/, 'an element without an id matches no #undefined rule');
+});
+
+test('unparseSVG matches whole names, not substrings', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'a', classes: ['node'] }), [{
+    cssRules: [
+      { selectorText: '.nodes', style: { cssText: 'fill: red;' } },
+      { selectorText: '#ab', style: { cssText: 'fill: green;' } },
+      { selectorText: '.no', style: { cssText: 'fill: blue;' } },
+      { selectorText: '#a', style: { cssText: 'fill: black;' } }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  // (The hard-coded .nodes path.selected rule (#201) is always there, so only .nodes { rules are checked)
+  assert.doesNotMatch(css, /\.nodes \{|#ab|\.no \{/);
+  assert.match(css, /#a \{ fill: black; \}/);
+});
+
+test('unparseSVG keeps only the selectors of a list that apply, and the tags it needs', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot', children: [fakeChild({ localName: 'path', classes: ['sel'] })] }), [{
+    cssRules: [
+      { selectorText: '.sel, .gone', style: { cssText: 'stroke: red;' } },
+      { selectorText: 'path.sel', style: { cssText: 'stroke: green;' } },
+      { selectorText: 'circle', style: { cssText: 'stroke: blue;' } },
+      { selectorText: '*', style: { cssText: 'stroke: pink;' } }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  assert.match(css, /^\.sel \{ stroke: red; \}$/m, 'only the selector that applies is copied');
+  assert.doesNotMatch(css, /gone/);
+  assert.match(css, /path\.sel \{ stroke: green; \}/);
+  assert.doesNotMatch(css, /circle|pink/, 'a tag that is not there, and a bare * rule, are not copied');
+});
+
+test('unparseSVG keeps grouping rules around the rules that match, and drops those with none', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot' }), [{
+    cssRules: [
+      {
+        cssText: '@media print { #plot { fill: red; } }', cssRules: [
+          { selectorText: '#plot', style: { cssText: 'fill: red;' } },
+          { selectorText: '#gone', style: { cssText: 'fill: blue;' } }
+        ]
+      },
+      {
+        cssText: '@supports (display: grid) { .gone { display: grid; } }', cssRules: [
+          { selectorText: '.gone', style: { cssText: 'display: grid;' } }
+        ]
+      },
+      {
+        cssText: '@layer base { #plot { stroke: green; } }', cssRules: [
+          { selectorText: '#plot', style: { cssText: 'stroke: green;' } }
+        ]
+      }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  assert.match(css, /@media print \{\n#plot \{ fill: red; \}\n\}/);
+  assert.match(css, /@layer base \{\n#plot \{ stroke: green; \}\n\}/);
+  assert.doesNotMatch(css, /@supports|gone/, 'a wrapper with no matching rule is dropped');
+});
+
+test('unparseSVG resolves the custom properties the copied rules use, from the SVG or the page', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot', classes: ['node'] }), [{
+    cssRules: [
+      { selectorText: '.node', style: { cssText: 'font-family: var(--bs-body-font-family);' } },
+      { selectorText: '#plot', style: { cssText: 'fill: var(--mt-accent, var(--bs-link-color, red));' } },
+      { selectorText: '.node', style: { cssText: 'stroke: var(--unset-here, blue);' } },
+      { selectorText: '#plot', style: { cssText: 'color: var(--unused);' } }
+    ]
+  }], {
+    body: BODY,
+    root: { '--bs-body-font-family': 'Inter, sans-serif', '--bs-link-color': '#0a58ca', '--mt-accent': 'rebeccapurple' },
+    svg: { '--mt-accent': 'teal' }
+  });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  // The names come out in the order the copied CSS first uses them; the SVG's own value wins over the page's
+  assert.match(css, /^svg \{ (?=[^}]*--bs-body-font-family: Inter, sans-serif;)(?=[^}]*--mt-accent: teal;)(?=[^}]*--bs-link-color: #0a58ca;)[^}]* \}\n/, 'the SVG\'s value wins, the page\'s fills in, and only the names used are set');
+  assert.doesNotMatch(css.split('\n')[0], /--unused|--unset-here/, 'a name with no value, or none used, is not set on the svg');
+  assert.match(css, /font-family: var\(--bs-body-font-family\);/, 'the rule still refers to the property the svg now defines');
+});
+
+test('unparseSVG leaves out a selector it cannot read: attributes, pseudo-elements and escapes it does not know', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot', classes: ['table-bordered'], children: [fakeChild({ localName: 'td' })] }), [{
+    cssRules: [
+      { selectorText: '#plot::before', style: { cssText: 'content: "x";' } },
+      { selectorText: '#plot[fill]', style: { cssText: 'fill: blue;' } },
+      { selectorText: '#plot:hover', style: { cssText: 'fill: green;' } }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  assert.doesNotMatch(css, /content|fill: blue/);
+  assert.match(css, /#plot:hover \{ fill: green; \}/, 'a state pseudo-class is copied as it is');
+});
+
+// Bootstrap's rule for the rows of a bordered table, which leaves out the caption (#383)
+const ROWS = '.table-bordered > :not(caption) > * > *';
+
+test('unparseSVG checks a :not element by element, so a caption does not keep the rows out', t => {
+  const { MT } = loadApp();
+  const rule = { selectorText: ROWS, style: { cssText: 'border-width: 0 1px;' } };
+  // A bordered table with a caption and a row: the row matches the rule, the caption doesn't
+  const row = fakeChild({ localName: 'td', matches: sel => sel === ROWS });
+  const withRow = withSheets(t, fakeSVG({ id: 'plot', children: [fakeChild({ localName: 'table', classes: ['table-bordered'], children: [fakeChild({ localName: 'caption' }), row] })] }), [{ cssRules: [rule] }], { body: BODY });
+  MT.unparseSVG(withRow);
+  assert.match(cssOf(withRow), /\.table-bordered > :not\(caption\) > \* > \* \{ border-width: 0 1px; \}/);
+
+  // With only a caption in the table, no element matches, so the rule is not copied
+  const captionOnly = withSheets(t, fakeSVG({ id: 'plot', children: [fakeChild({ localName: 'table', classes: ['table-bordered'], children: [fakeChild({ localName: 'caption' })] })] }), [{ cssRules: [rule] }], { body: BODY });
+  MT.unparseSVG(captionOnly);
+  assert.doesNotMatch(cssOf(captionOnly), /border-width/);
+});
+
+test('unparseSVG does not copy the page body\'s rules onto the body of a foreignObject', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot', children: [fakeChild({ localName: 'body' })] }), [{
+    cssRules: [{ selectorText: 'body', style: { cssText: 'display: flex; user-select: none;' } }]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  assert.doesNotMatch(cssOf(svg), /display: flex/, 'the page body\'s layout would lay out the wrapper (#383)');
 });
 
 // HIVTRACE: the network as the HIV-TRACE file format reads it
@@ -418,7 +584,7 @@ test('exportHIVTRACE describes each node field by the type of its first value', 
   assert.ok(!('tn93' in out.patient_attribute_schema), 'link fields are not node attributes');
 });
 
-test('exportHIVTRACE gives the cluster sizes', { todo: 'clusters are numbered and counted with `nodes` (MT.tagClusters), but exportHIVTRACE reads `size`, so every cluster size is null (src/export.js, "Cluster sizes", #382)' }, () => {
+test('exportHIVTRACE gives the cluster sizes', () => {
   const { MT } = hivNetwork();
   const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
   assert.deepStrictEqual(out['Cluster sizes'], [3, 1]);
