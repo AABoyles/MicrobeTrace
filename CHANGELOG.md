@@ -45,6 +45,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ### Reliability and performance
 
 - **Exported SVGs and images keep their styles.** The export copied only the page's `body` rule (as a rule for text, with layout properties and unresolved CSS variables) and dropped every rule for the view's classes and elements, so legend and statistics tables lost their borders and spacing. It now copies the rules that apply to the view, matched by whole selector, with the page's CSS variables and font written into the file. (#383)
+- Network exports carry only the legends and statistics shown on screen, without the panels' buttons and drag handles. The empty node colour table no longer shows as a sliver when the nodes have no colour variable. (#387, #388)
+- Exporting an SVG leaves the view as it was. Views that export the SVG on screen kept each export's styles, so every later export repeated them. (#389)
 - The HIV-TRACE export writes each cluster's size; it wrote `null` for every cluster. (#382)
 - While the timeline is on, every node and link value gets a colour. A value missing from the colour table, as a link value often was, had none. (#384)
 - A link field named like a JavaScript object property (`constructor`, `toString`) is no longer taken for a computed distance metric. (#386)
