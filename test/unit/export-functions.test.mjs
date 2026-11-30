@@ -326,9 +326,16 @@ function withSheets(t, svg, sheets, computed = {}) {
     styleSheets: sheets,
     documentElement: root,
     body,
-    createElement: () => ({ setAttribute() {}, textContent: '' })
+    // A <style> element that records whether it was taken out again (#389)
+    createElement: () => {
+      const el = { setAttribute() {}, textContent: '', removed: false, remove() { el.removed = true; } };
+      return el;
+    }
   };
-  globalThis.XMLSerializer = class { serializeToString() { return '<svg/>'; } };
+  // The markup says whether the <style> was in the SVG when it was serialised
+  globalThis.XMLSerializer = class {
+    serializeToString(node) { return node.inserted.some(({ el }) => !el.removed) ? '<svg><style/></svg>' : '<svg/>'; }
+  };
   globalThis.getComputedStyle = el => {
     const values = el === svg ? computed.svg : el === root ? computed.root : computed.body;
     return { getPropertyValue: name => (values && values[name]) || '', ...(values || {}) };
@@ -352,7 +359,7 @@ test('unparseSVG copies the rules that name the SVG, and the two rules it always
       { cssText: '@font-face {}' }
     ]
   }], { body: BODY });
-  assert.strictEqual(MT.unparseSVG(svg), '<svg/>');
+  assert.strictEqual(MT.unparseSVG(svg), '<svg><style/></svg>');
   const css = cssOf(svg);
   assert.match(css, /#plot \{ fill: red; \}/);
   assert.doesNotMatch(css, /#other/);
@@ -588,4 +595,13 @@ test('exportHIVTRACE gives the cluster sizes', () => {
   const { MT } = hivNetwork();
   const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
   assert.deepStrictEqual(out['Cluster sizes'], [3, 1]);
+});
+
+test('unparseSVG serialises the SVG with its styles, and leaves the SVG as it was (#389)', t => {
+  // Several views export the SVG on screen: a <style> left in it would repeat in every later export
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot' }), [], { body: BODY });
+  assert.strictEqual(MT.unparseSVG(svg), '<svg><style/></svg>', 'the styles are in the file');
+  assert.strictEqual(svg.inserted.length, 1);
+  assert.strictEqual(svg.inserted[0].el.removed, true, 'the <style> is taken out of the SVG again');
 });

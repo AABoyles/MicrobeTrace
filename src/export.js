@@ -356,8 +356,10 @@ const copyRules = (cssRules, present, elements) => {
   return css;
 };
 
+// The SVG's markup as a standalone file, with the page's styles that apply to it. The SVG is left
+// as it was: several views pass the one on screen, which would otherwise keep each export's
+// <style> and repeat the CSS in every later export (#389).
 MT.unparseSVG = svgNode => {
-  svgNode.setAttribute("xlink", "http://www.w3.org/1999/xlink");
 
   // The SVG and all its descendants (HTML inside foreignObject included), and the ids,
   // classes and tag names they have, in the form selectorKeys reads them. The page's html
@@ -407,8 +409,11 @@ MT.unparseSVG = svgNode => {
   styleElement.textContent = extractedCSSText;
   let refNode = svgNode.hasChildNodes() ? svgNode.children[0] : null;
   svgNode.insertBefore(styleElement, refNode);
-  let serializer = new XMLSerializer();
-  return serializer.serializeToString(svgNode);
+  try {
+    return new XMLSerializer().serializeToString(svgNode);
+  } finally {
+    styleElement.remove();
+  }
 };
 
 MT.exportHIVTRACE = () => {

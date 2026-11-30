@@ -209,6 +209,8 @@ test('more than 2,000 points are drawn as a picture, and still export under the 
     if (filetype === 'png') expect((await imageStats(page, download)).colors).toBeGreaterThan(10);
     await expect(modal).toBeHidden();
   }
+  // The Graph exports the SVG on screen: the styles copied into the file are not left in it (#389)
+  await expect(view().locator('.graph-svg style')).toHaveCount(0);
   // (A blob: image the Content Security Policy refused would be logged as an error)
   expect(errors).toEqual([]);
   await setThreshold(0.015);
