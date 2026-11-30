@@ -617,6 +617,3 @@ MTGraph.distanceLink = (link, field) => {
   }
   return out;
 };
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTGraph = MTGraph;

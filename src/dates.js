@@ -106,6 +106,3 @@ function shownAt(value, end, order) {
 }
 
 export const MTDates = { parseDate, dateOrderOf, isUndated, countUndated, shownAt };
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTDates = MTDates;

@@ -1,27 +1,27 @@
-// Lint rules for MicrobeTrace (#243). The app is plain scripts, moving to ES
-// modules a few files at a time (#323): the files share globals through `self` (MT, session, temp) and the vendor bundles
-// in dist/ and vendor/ set theirs on `self` too, so each group of files is given
-// the globals it really sees. A file that needs one more says so with a
-// `/* global */` comment rather than adding it here.
+// Lint rules for MicrobeTrace (#243). The app's own code is ES modules (#323, #358): they
+// import what they use. The page's MT, session and temp (and layout) are the only globals
+// they read, set on `self` by src/mt.js and src/common.js, and MTWebMCP is a public
+// scripting entry point (src/webmcp/README.md). The vendor bundles in dist/ and vendor/
+// set their libraries on `self`, so each group of files is given the globals it really
+// sees. A file that needs one more says so with a `/* global */` comment rather than
+// adding it here.
 const globals = require("globals");
 
-// Set on `self` by src/common.js and src/index.js, and read across files
+// Set on `self` by src/mt.js and src/common.js, and read across files
 const appGlobals = {
   MT: "readonly",
   session: "writable",
   temp: "writable",
 };
 
-// Set by the vendor bundles (dist/, vendor/) and by the src/*.js modules that
-// attach themselves to `self` (MTBind, MTGraph, ...). `module` is the UMD guard
-// in those same files.
+// Set by the vendor bundles (dist/, vendor/). `module` is the UMD guard in those same files.
+// MTWebMCP is the one src/ module that deliberately sets itself on `self` (#358).
 const libGlobals = {
   Cosmos: "readonly", JSZip: "readonly", Papa: "readonly",
   Tabulator: "readonly", TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
-  bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", db: "readonly", goldenLayout: "readonly", patristic: "readonly",
+  bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
   sortable: "readonly", tn93: "readonly", module: "readonly",
-  MTAlignerScoring: "readonly", MTBind: "readonly", MTDates: "readonly", MTEvents: "readonly", MTFlatTree: "readonly", MTFormats: "readonly", MTGraph: "readonly",
-  MTNodeSources: "readonly", MTSessionFormat: "readonly", MTSettings: "readonly", MTWebMCP: "readonly",
+  MTFlatTree: "readonly", MTWebMCP: "readonly",
 };
 
 // Workers load their libraries with importScripts (see each worker's header)
@@ -81,30 +81,26 @@ const noDirectWidgets = { "no-restricted-syntax": ["error", ...noDirectData, ...
 
 const common = { ecmaVersion: "latest" };
 
-// The src files already converted to ES modules (#323). They still set a global
-// for the classic scripts, so their names stay in libGlobals until those convert.
-const esModules = [
-  "src/aligner.js", "src/binder.js", "src/dates.js", "src/db.js", "src/events.js",
-  "src/graph.js", "src/nodes.js", "src/session-format.js", "src/session.js", "src/settings.js",
-  "src/mt.js", "src/common.js", "src/loading.js", "src/links-clusters.js", "src/colors.js", "src/export.js",
-  "src/views.js", "src/ui.js", "src/geo.js", "src/charts.js", "src/formats/*.js", "src/webmcp/**/*.js",
-];
+// src/theme.js and src/https.js stay classic scripts: they run in the head, before anything
+// else can (#358). Everything else under src/ is an ES module.
+const classicScripts = ["src/theme.js", "src/https.js"];
 
 // The views, ES modules loaded with import() by src/views.js (#339). They get MT, the session and
 // temp from the ctx their mount function is given, so those are not globals here and no-undef
-// catches a leftover. Library globals stay (Tabulator, d3, MTBind, db, ...).
+// catches a leftover. Library globals stay (Tabulator, d3, ...).
 const moduleViews = ["components/*.js"];
 
 module.exports = [
   { ignores },
   {
     files: ["src/**/*.js"],
-    languageOptions: { ...common, sourceType: "script", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
+    ignores: classicScripts,
+    languageOptions: { ...common, sourceType: "module", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
     rules: { ...rules, ...noDirectWidgets },
   },
   {
-    files: esModules,
-    languageOptions: { ...common, sourceType: "module", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
+    files: classicScripts,
+    languageOptions: { ...common, sourceType: "script", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
     rules: { ...rules, ...noDirectWidgets },
   },
   {

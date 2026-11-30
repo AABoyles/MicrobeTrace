@@ -64,6 +64,3 @@ export class MTEvents {
 }
 
 MTEvents.EVENTS = EVENTS;
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTEvents = MTEvents;

@@ -238,6 +238,3 @@ MTNodeSources.restore = (saved, nodeOf = () => undefined) => {
 MTNodeSources.empty = empty;
 MTNodeSources.same = same;
 MTNodeSources.sameSequence = sameSequence;
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTNodeSources = MTNodeSources;

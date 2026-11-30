@@ -1,7 +1,8 @@
 // The Graph view (#366): nodes, links or clusters as a histogram, bars, a line, a
 // scatterplot or wind roses, drawn with d3. What it counts is worked out in
-// src/charts.js. Library globals (d3, MTBind) stay globals; MT, the session and temp
+// src/charts.js. Library globals (d3) stay globals; MT, the session and temp
 // come from ctx.
+import { MTBind } from '../src/binder.js';
 import { readColumn, binColumn, countGroups, labelOf, natural } from '../src/charts.js';
 
 export const settingsPrefix = 'graph-';

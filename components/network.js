@@ -1,6 +1,8 @@
-// The network view, loaded as an ES module by src/views.js (#339). Library globals (d3, Cosmos,
-// MTBind) stay globals. MT, the session and temp come from the ctx that mount is given; the
+// The network view, loaded as an ES module by src/views.js (#339). Library globals (d3, Cosmos)
+// stay globals. MT, the session and temp come from the ctx that mount is given; the
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
+
+import { MTBind } from '../src/binder.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one

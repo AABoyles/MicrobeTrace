@@ -1,6 +1,13 @@
 // MicrobeTrace's page: the menus, the global settings, the color tables and
 // network statistics, the global timeline and search. The views are in
-// components/; what they share is in src/common.js.
+// components/; what they share is in src/common.js. It is an ES module (#358): it
+// imports the leaf modules it uses and reads only the page's MT, session and temp
+// from self.
+// mt.js makes MT; importing it here means MT exists whatever order the page lists the scripts in
+import './mt.js';
+import { db } from './db.js';
+import { MTBind } from './binder.js';
+
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 

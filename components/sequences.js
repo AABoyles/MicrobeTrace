@@ -1,5 +1,7 @@
-// The sequences view, loaded as an ES module by src/views.js (#339). Library globals (d3, MTBind)
-// stay globals; MT, the session and temp come from ctx.
+// The sequences view, loaded as an ES module by src/views.js (#339). Library globals (d3) stay
+// globals; MT, the session and temp come from ctx.
+
+import { MTBind } from '../src/binder.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;

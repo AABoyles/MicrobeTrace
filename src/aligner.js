@@ -22,6 +22,3 @@ export function MTAlignerScoring({ match, mismatch, gapOpen, gapExtend, band }) 
     band: Number.isFinite(band) ? Math.floor(Math.abs(band)) : null
   };
 }
-
-// Also a global, for the classic scripts that haven't become modules yet (#323)
-globalThis.MTAlignerScoring = MTAlignerScoring;

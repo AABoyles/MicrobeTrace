@@ -1,5 +1,7 @@
 // The phylogenetic_tree view, loaded as an ES module by src/views.js (#339). Library globals stay globals;
 // MT, the session and temp come from ctx.
+
+import { MTBind } from '../src/binder.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)

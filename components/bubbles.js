@@ -1,5 +1,7 @@
-// The bubbles view, loaded as an ES module by src/views.js (#339). Library globals (d3, MTBind)
-// stay globals; MT, the session and temp come from ctx.
+// The bubbles view, loaded as an ES module by src/views.js (#339). Library globals (d3) stay
+// globals; MT, the session and temp come from ctx.
+
+import { MTBind } from '../src/binder.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'bubble-';

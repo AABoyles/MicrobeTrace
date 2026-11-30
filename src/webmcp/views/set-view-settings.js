@@ -1,6 +1,7 @@
 import { fail } from '../core.js';
 import { same } from '../schema.js';
 import { idOf, viewSchema, openSchema, settle, need, settingsFor, settingsOf, publicRecord } from './helpers.js';
+import { MTBind } from '../../binder.js';
 
 const cssColor = value => {
   const c = document.createElement('canvas').getContext('2d');
@@ -94,12 +95,11 @@ export default {
     // instead of the setting store) is written and told
     plan.forEach(({ rec, value }) => {
       rec._controls.forEach(el => {
-        if (!self.MTBind) return;
-        if (el.tagName === 'SELECT' && el.multiple) return;
-        const now = el.type === 'radio' ? (el.checked ? self.MTBind.read(el) : undefined) : self.MTBind.read(el);
-        const shown = el.type === 'radio' ? el.checked === (self.MTBind.read(el) === value) : same(now, value);
+                if (el.tagName === 'SELECT' && el.multiple) return;
+        const now = el.type === 'radio' ? (el.checked ? MTBind.read(el) : undefined) : MTBind.read(el);
+        const shown = el.type === 'radio' ? el.checked === (MTBind.read(el) === value) : same(now, value);
         if (!shown) {
-          self.MTBind.write(el, value);
+          MTBind.write(el, value);
           const type = el.type === 'range' || el.type === 'number' || el.type === 'text' ? 'input' : 'change';
           if (el.type !== 'radio' || el.checked) el.dispatchEvent(new Event(type, { bubbles: true }));
         }

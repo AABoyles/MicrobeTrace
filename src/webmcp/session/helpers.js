@@ -1,5 +1,7 @@
 import { fail, waitFor, nextEvent } from '../core.js';
 import { obj, str, bool } from '../schema.js';
+import { db } from '../../db.js';
+import { MTSessionFormat } from '../../session-format.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
@@ -139,7 +141,7 @@ export const pending = view => ({
 
 // Fails (leaving the current session alone) unless data is a session this version can open
 export function checkSession(data) {
-  const check = self.MTSessionFormat.validate(data);
+  const check = MTSessionFormat.validate(data);
   if (!check.ok) fail(check.error);
 }
 
@@ -222,7 +224,7 @@ export const stashOf = key => {
   return parts && { key, time: +parts[1], name: parts[2], stashed: new Date(+parts[1]).toISOString() };
 };
 
-export const listStashes = async () => (await self.db.keys()).map(stashOf).filter(Boolean).sort((a, b) => b.time - a.time);
+export const listStashes = async () => (await db.keys()).map(stashOf).filter(Boolean).sort((a, b) => b.time - a.time);
 
 export async function findStash(args) {
   const all = await listStashes();
