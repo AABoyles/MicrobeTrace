@@ -504,7 +504,7 @@ MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (
 MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = {}) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
-    const computer = worker || new Worker(script, MT.debugging ? { name: "debug" } : undefined);
+    const computer = worker || new Worker(script, { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
     const owners = scope ? scope.stops : running;
     let settled = false;
     const settle = (fn, value) => {

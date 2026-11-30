@@ -1,28 +1,14 @@
 // Tests for the distance-matrix parser (#221) and distance values (#220):
-// workers/parse-csv-matrix.js run in Node as the browser runs it. Run with: npm test
+// workers/parse-csv-matrix.js, its logic imported and run in Node. Run with: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const Papa = require('papaparse');
 const MTGraph = require('../../src/graph.js').MTGraph;
+const { parseCsvMatrix } = require('../../workers/parse-csv-matrix.js');
 
-const source = fs.readFileSync(path.join(__dirname, '../../workers/parse-csv-matrix.js'), 'utf8');
-
-// Runs the worker on text; chunkSize makes Papa Parse split the text, as it does a large file
+// Parses text; chunkSize makes Papa Parse split the text, as it does a large file
 function parse(text, chunkSize) {
-  let out;
-  const ctx = {
-    importScripts() {}, console, TextEncoder, JSON, Date, Number,
-    Papa: chunkSize ? { parse: (t, config) => Papa.parse(t, Object.assign({ chunkSize }, config)) } : Papa,
-    postMessage: msg => { out = msg.error !== undefined ? msg : JSON.parse(JSON.stringify(msg.data)); }, // into this realm
-    close() {}
-  };
-  vm.createContext(ctx);
-  vm.runInContext(source, ctx, { filename: path.join(__dirname, '../../workers/parse-csv-matrix.js') });  // a filename, so coverage counts it
-  ctx.onmessage({ data: text });
-  return out;
+  const out = parseCsvMatrix(text, chunkSize);
+  return out.error !== undefined ? out : out.data;
 }
 
 // Pair -> distance, ignoring direction

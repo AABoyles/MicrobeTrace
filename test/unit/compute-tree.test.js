@@ -3,7 +3,7 @@
 // Run with: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const patristic = require('../../vendor/patristic.min.js');
+const patristic = require('../../vendor/patristic.mjs');
 const { runWorker, Worker } = require('../golden/harness.js');
 const MTFlatTree = require('../../workers/flat-tree.js');
 

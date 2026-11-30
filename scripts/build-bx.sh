@@ -9,7 +9,7 @@ src=${1:-../bx-distance-models}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
-# no-modules: a classic script that Web Workers can load with importScripts()
+# no-modules: a classic script that scripts/bundle.js turns into vendor/bx_distance_models.mjs, the ES module the worker imports (#334)
 wasm-pack build "$src" --release --target no-modules --out-dir "$out"
 cp "$out/bx_distance_models.js" "$out/bx_distance_models_bg.wasm" vendor/
 echo "Copied bx-distance-models ($(git -C "$src" rev-parse --short HEAD)) into vendor/"

@@ -20,14 +20,8 @@ const libGlobals = {
   Tabulator: "readonly", TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
   bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", db: "readonly", goldenLayout: "readonly", patristic: "readonly",
   sortable: "readonly", tn93: "readonly", module: "readonly",
-  MTAlignerScoring: "readonly", MTBind: "readonly", MTDates: "readonly", MTEvents: "readonly", MTFlatTree: "readonly", MTFormats: "readonly", MTGraph: "readonly",
+  MTAlignerScoring: "readonly", MTBind: "readonly", MTDates: "readonly", MTEvents: "readonly", MTFormats: "readonly", MTGraph: "readonly",
   MTNodeSources: "readonly", MTSessionFormat: "readonly", MTSettings: "readonly", MTWebMCP: "readonly",
-};
-
-// Workers load their libraries with importScripts (see each worker's header)
-const workerGlobals = {
-  bioseq: "readonly", module: "readonly", MTFlatTree: "readonly", Papa: "readonly", patristic: "readonly", tn93: "readonly",
-  wasm_bindgen: "readonly",
 };
 
 // Generated and vendored code is built, not written, so it isn't linted
@@ -119,7 +113,7 @@ module.exports = [
   },
   {
     files: ["workers/*.js"],
-    languageOptions: { ...common, sourceType: "script", globals: { ...globals.worker, ...appGlobals, ...workerGlobals } },
+    languageOptions: { ...common, sourceType: "module", globals: globals.worker },
     rules,
   },
   {

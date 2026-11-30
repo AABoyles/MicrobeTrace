@@ -1,6 +1,5 @@
-// Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
-importScripts('../vendor/bx_distance_models.js');
+import init, { SequenceSet } from '../vendor/bx_distance_models.mjs';
+import { debugTime, serve } from './serve.js';
 
 // Computes genetic distances with bx-distance-models (WebAssembly) for rows
 // [rowStart, rowEnd) of the upper triangle of the pairwise matrix: pairs (i, j),
@@ -18,16 +17,19 @@ importScripts('../vendor/bx_distance_models.js');
 // under a metric's threshold are returned for it (as source, target and
 // distance arrays). Without, every pair's distance is (Float32).
 
-const ready = wasm_bindgen({ module_or_path: '../vendor/bx_distance_models_bg.wasm' });
+// Starts the WebAssembly, once. A browser fetches it by URL; Node can't fetch a file:
+// URL, so a test passes the .wasm's bytes (#334).
+let ready = null;
+export function load(wasm = new URL('../vendor/bx_distance_models_bg.wasm', import.meta.url)) {
+ return ready || (ready = init({ module_or_path: wasm }));
+}
 
-onmessage = async function(e) {
- await ready;
- let start = Date.now();
- const { seqs, metrics, mode, fraction, rowStart, rowEnd } = e.data;
- const thresholds = e.data.thresholds ? e.data.thresholds.map(parseFloat) : null;
+export function computeLinks(data) {
+ const { seqs, metrics, mode, fraction, rowStart, rowEnd } = data;
+ const thresholds = data.thresholds ? data.thresholds.map(parseFloat) : null;
 
  const hivtrace = mode === 'hivtrace-g';
- const set = new wasm_bindgen.SequenceSet(seqs, hivtrace ? 'resolve' : mode,
+ const set = new SequenceSet(seqs, hivtrace ? 'resolve' : mode,
   hivtrace ? { maxAmbiguityFraction: fraction } : undefined);
  const results = metrics.map((metric, m) => {
   const threshold = thresholds && thresholds[m];
@@ -39,9 +41,16 @@ onmessage = async function(e) {
   return part;
  });
  set.free();
+ return results;
+}
 
- debugTime('Links Compute (rows ' + rowStart + '-' + rowEnd + ', ' + metrics.join(', ') + ')', start);
+export async function handle(data, post) {
+ await load();
+ let start = Date.now();
+ const results = computeLinks(data);
+ debugTime('Links Compute (rows ' + data.rowStart + '-' + data.rowEnd + ', ' + data.metrics.join(', ') + ')', start);
  const buffers = results.flatMap(r => Object.values(r).map(v => v.buffer));
- postMessage({ results, start: Date.now() }, buffers);
- close();
-};
+ post({ results, start: Date.now() }, buffers);
+}
+
+serve(handle);

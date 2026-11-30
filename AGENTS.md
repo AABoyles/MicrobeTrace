@@ -54,13 +54,14 @@ serially and is slow; run the specs for what you touched, not the whole suite, u
   `MT` per test call `createMT` with a fake `env` and set the globals they fake on `globalThis` (see
   `test/golden/harness.js`).
   Still classic scripts: `src/theme.js` and `src/https.js` (in the head), `src/index.js`, `src/webmcp.js`
-  and the workers. They read `MT`, `session` and `temp` as globals. Views (`components/`) and the WebMCP
+  and the workers' callers. They read `MT`, `session` and `temp` as globals. Views (`components/`) and the WebMCP
   tools (`src/webmcp/`) are modules (#339, #340), and a view takes `MT`, `session` and `temp` from its
   `ctx` (see `components/AGENTS.md`).
   Module scripts are deferred: they run in document order with the `defer` scripts, after the
   synchronous ones (such as `dist/bundle.primary.js`). So a synchronous script can't use `MT` or the
   leaf modules, and a `defer` script can use only the modules placed before it in `index.html`.
-  Workers can't `importScripts` a module, so a file a worker loads stays classic. Libraries come from
+  The workers are module workers (`new Worker(url, { type: 'module' })`, #334): they `import` their
+  libraries from `vendor/*.mjs` and each other, with no globals. Libraries come from
   the bundles as globals (`d3`, `bootstrap`, ...); the large ones load on first use through
   `MT.loadLibrary` (#324).
 - State: `session` is what gets saved (data in `session.data`, settings in `session.style.widgets`);
