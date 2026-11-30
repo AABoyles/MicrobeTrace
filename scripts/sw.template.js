@@ -4,7 +4,7 @@
 // replaces the old one. This file is the template: `npm run cache` (scripts/build-sw.js)
 // fills in the block below and writes the result to sw.js, which is not committed (#325).
 
-/* global self, caches, CACHE, PRECACHE -- the last two are filled in by build-sw.js */
+/* global self, caches, CACHE, PRECACHE, BUNDLES -- filled in by build-sw.js */
 
 // BEGIN GENERATED (scripts/build-sw.js)
 // (replaced by `npm run cache`: the cache name and the list of files to precache)
@@ -14,6 +14,20 @@ const PREFIX = "microbetrace-";
 const scope = self.registration.scope;
 const INDEX = new URL("index.html", scope).href;
 
+// A bundle's name holds a hash of its content (dist/bundle.NAME.HASH.js, #355), so the same
+// name in an older cache is the same bytes. A new version takes this version's bundles (BUNDLES)
+// from the older caches rather than fetching them again. An older bundle that is no longer
+// used has no name here, so it is left behind with its cache.
+const bundleUrls = new Set(BUNDLES.map(file => new URL(file, scope).href));
+const HASHED = /\/dist\/bundle\.[a-z]+\.[0-9a-f]{10}\.(js|css)$/;
+
+// The older caches' copies of this version's bundles, as a map from URL to response
+const olderBundles = () => caches.keys()
+  .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(name => caches.open(name).then(older =>
+    Promise.all([...bundleUrls].map(url => older.match(url).then(hit => hit && [url, hit])))))))
+  .then(lists => new Map(lists.flat().filter(Boolean)))
+  .catch(() => new Map());
+
 // Only the app shell is precached (#343): scripts/build-sw.js says what it holds.
 // The other files are cached by the fetch handler below the first time they are
 // fetched, and a new version fetches again the ones the old version had cached (warm,
@@ -22,8 +36,12 @@ self.addEventListener("install", event => {
   // Bypass the HTTP cache so a stale copy can't be frozen into the new version.
   // No skipWaiting() here: the page offers the reload instead. (With no older
   // worker there is nothing to wait for, so the first install activates at once.)
-  event.waitUntil(caches.open(CACHE).then(cache =>
-    cache.addAll(PRECACHE.map(url => new Request(new URL(url, scope).href, { cache: "reload" })))));
+  // A shell bundle an older version holds is copied, not fetched (#355); the rest are fetched.
+  event.waitUntil(caches.open(CACHE).then(cache => olderBundles().then(older => {
+    const urls = PRECACHE.map(file => new URL(file, scope).href);
+    return cache.addAll(urls.filter(url => !older.has(url)).map(url => new Request(url, { cache: "reload" })))
+      .then(() => Promise.all(urls.filter(url => older.has(url)).map(url => cache.put(url, older.get(url)))));
+  })));
 });
 
 // Fetches again, for the new version, the files the old versions cached on use (the
@@ -38,11 +56,13 @@ self.addEventListener("install", event => {
 // warm finishing, a file not yet re-fetched is fetched from the network on use (and kept),
 // so someone who goes offline in that short window can miss a view they had open before.
 // The old caches are deleted only when warm is done, because it reads them.
+// Bundles are not warmed: the ones this version uses are carried over on activate, and an
+// older bundle (its name has changed) has nothing to fetch again.
 const warm = cache => caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(name => caches.open(name).then(previous => previous.keys()))))
   .then(lists => {
     const urls = new Set(lists.flat().map(request => request.url));
-    const wanted = [...urls].filter(url => url.startsWith(self.location.origin) && !CARRIED.test(new URL(url).pathname));
+    const wanted = [...urls].filter(url => url.startsWith(self.location.origin) && !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
     return Promise.all(wanted.map(url => cache.match(url).then(hit => hit ||
       fetch(new Request(url, { cache: "reload" })).then(response => response.ok && response.type === "basic" ? cache.put(url, response) : null))));
   })
@@ -56,6 +76,7 @@ self.addEventListener("message", event => {
 // and the demo session in demo/) are carried into the new version's cache
 // before the old one goes, so offline use keeps them across updates (#296).
 // They are data, not code, so an older copy can't mix versions of the app.
+// This version's bundles are carried the same way (#355): by name they are the same bytes.
 const CARRIED = /\/(data|demo)\//;
 
 self.addEventListener("activate", event => {
@@ -64,7 +85,7 @@ self.addEventListener("activate", event => {
       .then(keys => keys.filter(k => k.startsWith(PREFIX) && k !== CACHE))
       .then(old => caches.open(CACHE).then(cache =>
         Promise.all(old.map(name => caches.open(name).then(previous => previous.keys().then(requests =>
-          Promise.all(requests.filter(r => CARRIED.test(new URL(r.url).pathname)).map(r =>
+          Promise.all(requests.filter(r => CARRIED.test(new URL(r.url).pathname) || bundleUrls.has(r.url)).map(r =>
             cache.match(r).then(hit => hit || previous.match(r).then(response => response && cache.put(r, response)))))))))
         // Take over first, so the page reloads without waiting on the warm-up
         .then(() => self.clients.claim())

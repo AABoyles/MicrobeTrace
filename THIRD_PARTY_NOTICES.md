@@ -43,21 +43,21 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 
 | Library | Version | Licence | Upstream | Where it appears |
 |---|---|---|---|---|
-| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.js` (JS, with Popper below), `bundle.primary.css` |
-| Popper (`@popperjs/core`, Bootstrap's peer dependency, inside `bundle.primary.js`) | 2.11.8 | MIT | https://github.com/popperjs/popper-core | `bundle.primary.js`. The version is the installed `@popperjs/core`; the copy inside the bundle has no version string, so it was not checked separately. |
-| Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.css` (its CSS, with font paths rewritten to `../fonts/`) |
-| golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.js`, `bundle.primary.css` (base and light theme CSS) |
-| tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.js`, `bundle.primary.css`. Embeds the two `@orchidjs` packages below. |
-| PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.js`, `vendor/papaparse.min.js` |
-| JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.js` |
-| SheetJS (`xlsx`, core build) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.js` |
-| D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.js` embeds all of D3 (TidyTree imports it). `bundle.primary.js`, `bundle.geo.js` and `bundle.force.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
-| Tabulator (`tabulator-tables`) | 6.7.1 | MIT | https://github.com/tabulator-tables/tabulator | `bundle.table.js`, `bundle.table.css` |
-| d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.js` |
-| d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.js`. Embeds the `d3-*` modules below. |
-| TidyTree | 0.8.1 | Apache-2.0 | https://github.com/cdcgov/TidyTree | `bundle.tree.js`, built from its TypeScript source (`tidytree/src/main.ts`). Embeds its own Patristic (below). |
-| html5sortable | 0.14.0 | MIT | https://github.com/lukasoppermann/html5sortable | `bundle.primary.js` |
-| alignment-viewer | 0.3.4 | Apache-2.0 | https://github.com/CDCgov/AlignmentViewer | `bundle.alignment.js` |
+| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.js` (JS, with Popper below), `bundle.primary.<hash>.css` |
+| Popper (`@popperjs/core`, Bootstrap's peer dependency, inside `bundle.primary.<hash>.js`) | 2.11.8 | MIT | https://github.com/popperjs/popper-core | `bundle.primary.<hash>.js`. The version is the installed `@popperjs/core`; the copy inside the bundle has no version string, so it was not checked separately. |
+| Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.<hash>.css` (its CSS, with font paths rewritten to `../fonts/`) |
+| golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css` (base and light theme CSS) |
+| tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css`. Embeds the two `@orchidjs` packages below. |
+| PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.min.js` |
+| JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.<hash>.js` |
+| SheetJS (`xlsx`, core build) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
+| D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.<hash>.js` embeds all of D3 (TidyTree imports it). `bundle.primary.<hash>.js`, `bundle.geo.<hash>.js` and `bundle.force.<hash>.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
+| Tabulator (`tabulator-tables`) | 6.7.1 | MIT | https://github.com/tabulator-tables/tabulator | `bundle.table.<hash>.js`, `bundle.table.<hash>.css` |
+| d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.<hash>.js` |
+| d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.<hash>.js`. Embeds the `d3-*` modules below. |
+| TidyTree | 0.8.1 | Apache-2.0 | https://github.com/cdcgov/TidyTree | `bundle.tree.<hash>.js`, built from its TypeScript source (`tidytree/src/main.ts`). Embeds its own Patristic (below). |
+| html5sortable | 0.14.0 | MIT | https://github.com/lukasoppermann/html5sortable | `bundle.primary.<hash>.js` |
+| alignment-viewer | 0.3.4 | Apache-2.0 | https://github.com/CDCgov/AlignmentViewer | `bundle.alignment.<hash>.js` |
 
 ### `vendor/` (JavaScript and WebAssembly)
 
@@ -75,14 +75,14 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 |---|---|---|---|---|
 | `fonts/bootstrap-icons.woff2` | Bootstrap Icons (subset to the icons the app uses, #353) | 1.13.2 | MIT | https://github.com/twbs/icons |
 
-The file is `node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2` cut down to the glyphs the app draws (`scripts/bundle.js`), and the icon rules in `dist/bundle.primary.css` are cut down the same way.
+The file is `node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2` cut down to the glyphs the app draws (`scripts/bundle.js`), and the icon rules in `dist/bundle.primary.<hash>.css` are cut down the same way.
 
 ## Packages inside the bundles
 
 Some bundled files contain code from packages that are not top-level dependencies here. The
 tables below are read from the esbuild metafiles, except where a section says otherwise.
 
-### Packages inside D3 (`dist/bundle.primary.js` and `dist/bundle.tree.js`)
+### Packages inside D3 (`dist/bundle.primary.<hash>.js` and `dist/bundle.tree.<hash>.js`)
 
 D3 is imported whole, so every module it depends on is in both bundles. `d3-polygon` is not listed
 in `package.json`, but D3 depends on it, so it is still shipped.
@@ -120,14 +120,14 @@ in `package.json`, but D3 depends on it, so it is still shipped.
 | d3-transition | 3.0.2 | ISC | https://github.com/d3/d3-transition |
 | d3-zoom | 3.0.1 | ISC | https://github.com/d3/d3-zoom |
 
-### Packages inside tom-select (`dist/bundle.primary.js`)
+### Packages inside tom-select (`dist/bundle.primary.<hash>.js`)
 
 | Package | Version | Licence | Upstream |
 |---|---|---|---|
 | @orchidjs/sifter | 1.1.0 | Apache-2.0 (no licence file in package) | https://github.com/orchidjs/sifter.js |
 | @orchidjs/unicode-variants | 1.2.2 | Apache-2.0 | https://github.com/orchidjs/unicode-variants |
 
-### Packages inside TidyTree (`dist/bundle.tree.js`)
+### Packages inside TidyTree (`dist/bundle.tree.<hash>.js`)
 
 | Package | Version | Licence | Upstream |
 |---|---|---|---|
@@ -136,7 +136,7 @@ in `package.json`, but D3 depends on it, so it is still shipped.
 TidyTree declares Patristic as its own dependency, and shares the top-level `patristic` that
 `vendor/patristic.min.js` is copied from.
 
-### Packages inside d3-sankey (`dist/bundle.sankey.js`)
+### Packages inside d3-sankey (`dist/bundle.sankey.<hash>.js`)
 
 d3-sankey has older copies of these nested under it.
 

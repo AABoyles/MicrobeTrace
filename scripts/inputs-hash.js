@@ -10,7 +10,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 
 const FILES = ["package-lock.json", "postcss.config.js", "scripts/bundle.js",
-  "scripts/minify-css.js", "scripts/write-versions.js", "scripts/inputs-hash.js",
+  "scripts/minify-css.js", "scripts/write-versions.js", "scripts/inputs-hash.js", "scripts/bundle-names.js",
   "vendor/bx_distance_models.js"];
 const DIRECTORIES = ["scripts/entries"];
 

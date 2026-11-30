@@ -26,9 +26,19 @@ function recordedHash() {
     return undefined;
   }
 }
+// Every file the manifest names is there (#355)
+function bundlesPresent() {
+  try {
+    const files = Object.values(JSON.parse(fs.readFileSync(path.join(root, "dist/bundles.json"), "utf8")))
+      .flatMap(parts => Object.values(parts));
+    return files.every(file => fs.existsSync(path.join(root, "dist", file)));
+  } catch {
+    return false;
+  }
+}
 const stale = recordedHash() !== inputsHash()
   || !fs.existsSync(path.join(root, "vendor/cosmos.min.js")) || !fs.existsSync(path.join(root, "fonts"))
-  || !["primary", "xlsx", "table", "sankey", "tree", "alignment"].every(name => fs.existsSync(path.join(root, `dist/bundle.${name}.js`)));
+  || !bundlesPresent();
 
 function run(script) {
   execFileSync(process.execPath, [path.join(__dirname, script)], { cwd: root, stdio: "inherit" });

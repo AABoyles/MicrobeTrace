@@ -8,7 +8,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const { shellList, appFiles, pageFiles, importsOf, cacheName, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
 const template = fs.readFileSync(templatePath, "utf8");
 const skip = fs.existsSync(path.join(root, "dist", "versions.json")) ? false : "dist/ is missing: run `npm run bundle`";
@@ -41,10 +42,25 @@ test("every precached path exists, and the shell is rendered into the worker wit
   assert.strictEqual(render(rendered), rendered, "rendering is not repeatable");
 });
 
+test("the shell and the list of bundles name hashed bundles only; the plain copies are for development (#355)", { skip }, () => {
+  const rendered = render(template);
+  const carried = JSON.parse(rendered.match(/const BUNDLES = (\[[\s\S]*?\]);\n/)[1].replace(/,\s*\]$/, "]"));
+  assert.deepStrictEqual(carried, bundleFiles());
+  assert.ok(carried.length >= 9, "the bundles are missing from the list");
+  for (const file of carried) assert.match(file, HASHED, file + " is not a hashed name");
+  for (const file of shellList().filter(f => f.startsWith("dist/bundle."))) assert.match(file, HASHED, file + " is precached under a plain name");
+  assert.ok(shellList().includes(carried.find(f => /bundle\.primary\./.test(f) && f.endsWith(".js"))), "the page's bundle is not precached");
+  assert.ok(!appFiles().includes("dist/bundle.primary.js"), "the plain copy is in the app's files");
+  // A bundle's name is read from the manifest, offline too, so the manifest is precached
+  assert.ok(shellList().includes("dist/bundles.json"), "the manifest is not in the shell");
+});
+
 test("the shell is the app's startup, not the whole app (#343)", { skip }, () => {
   const shell = shellList(), all = appFiles();
   // What a first visit needs
-  for (const file of ["index.html", "dist/bundle.primary.js", "dist/bundle.primary.css", "components/files.html",
+  // (The page's bundles are listed by their hashed names, which are what the page loads in production (#355))
+  const primary = readBundles().primary;
+  for (const file of ["index.html", "dist/" + primary.js, "dist/" + primary.css, "components/files.html",
     "components/files.js", "src/common.js", "src/views.js", "src/formats/shared.js", "src/webmcp.js", "src/webmcp/tool-index.js",
     "workers/parse-links.js", "vendor/papaparse.mjs", "fonts/bootstrap-icons.woff2"]) {
     assert.ok(shell.includes(file), file + " is needed at startup but not in the shell");
@@ -91,8 +107,14 @@ test("the shell follows the modules index.html loads", { skip }, () => {
   }
 });
 
-test("server.js doesn't mark unversioned files immutable", () => {
+test("server.js marks only the hashed bundles immutable, and everything else no-cache (#211, #355)", () => {
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
-  assert.ok(!/immutable/.test(server.replace(/\/\/.*$/gm, "")), "immutable caching of unhashed files");
+  const code = server.replace(/\/\/.*$/gm, "");
+  // One place sets immutable, and it is the hashed-bundle test: an unhashed file cannot reach it
+  assert.strictEqual(code.match(/"public, max-age=31536000, immutable"/g).length, 1, "immutable is set in more than one place");
+  assert.match(code, /HASHED_BUNDLE\.test\(req\.path\) && [^;]*isFile\(\)[^;]*;\n\s*res\.setHeader\("Cache-Control", immutable \? "public, max-age=31536000, immutable" : "no-cache"\);/);
+  // The server's copy of the pattern is the one bundle-names.js defines (the Docker image cannot require it)
+  const serverPattern = /const HASHED_BUNDLE = \/(.+)\/;/.exec(server)[1];
+  assert.strictEqual(serverPattern, HASHED.source.replace("^", "^\\/"));
   assert.match(server, /"Cache-Control", "no-cache"/);
 });

@@ -11,7 +11,7 @@ const { usedIconNames, RUNTIME_ICONS, ICON_FONT } = require("../../scripts/bundl
 
 const root = path.join(__dirname, "..", "..");
 const skip = fs.existsSync(path.join(root, "dist", "versions.json")) ? false : "dist/ is missing: run `npm run bundle`";
-const css = () => fs.readFileSync(path.join(root, "dist", "bundle.primary.css"), "utf8");
+const css = () => fs.readFileSync(path.join(root, "dist", require("../../scripts/bundle-names.js").readBundles().primary.css), "utf8");
 // cssnano writes ::before as :before, so both spellings count
 const ruleFor = name => new RegExp("\\.bi-" + name + ":{1,2}before\\{content:\"\\\\[0-9a-f]{4}\"\\}").exec(css());
 

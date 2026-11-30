@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const express = require("express");
+const fs = require("fs");
 const path = require("path");
 const redirectToHTTPS = require("express-http-to-https").redirectToHTTPS;
 const expressStaticGzip = require("express-static-gzip");
@@ -13,6 +14,12 @@ const expressStaticGzip = require("express-static-gzip");
 const SITE_DIR = process.env.SITE_DIR ? path.resolve(__dirname, process.env.SITE_DIR) : null;
 const root = SITE_DIR || __dirname;
 const served = SITE_DIR ? null : new Set(require("./scripts/build-site.js").siteFiles());
+
+// A bundle whose name carries a hash of its content (dist/bundle.NAME.HASH.js or .css, #355).
+// Its name always means the same bytes, so a browser may keep it for a year without asking again.
+// This must match HASHED in scripts/bundle-names.js; test/unit/bundle-names.test.js checks that.
+// The Docker image has no scripts/ directory, so it is written out here rather than required.
+const HASHED_BUNDLE = /^\/dist\/bundle\.[a-z]+\.[0-9a-f]{10}\.(?:js|css)$/;
 
 const app = express();
 
@@ -58,16 +65,20 @@ if (/^(1|true|yes|on)$/i.test(process.env.FORCE_HTTPS || "")) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Cache-Control headers (#211)
-// Nothing here has a content hash in its name (index.html, src/*.js, dist/*,
-// fonts/, vendor/ ... are all served at fixed URLs), so none of it may be
-// "immutable": a browser holding such a copy would ignore a deployed fix for a
-// year. "no-cache" lets browsers keep a copy but revalidate it every time; the
-// static middleware below adds ETag and Last-Modified, so an unchanged file
-// costs a 304 with no body. (The service worker, sw.js, handles offline use.)
+// 3. Cache-Control headers (#211, #355)
+// Only the hashed bundles are "immutable": their names change with their contents (#355),
+// so a browser holding one never needs to ask again. Everything else (index.html, src/*.js,
+// the plain copy of the page's bundle, fonts/, vendor/ ... are all served at fixed URLs)
+// may not be: a browser holding such a copy would ignore a deployed fix for a year. "no-cache"
+// lets browsers keep a copy but revalidate it every time; the static middleware below adds
+// ETag and Last-Modified, so an unchanged file costs a 304 with no body. (The service
+// worker, sw.js, handles offline use.)
 // ---------------------------------------------------------------------------
-app.use((_req, res, next) => {
-  res.setHeader("Cache-Control", "no-cache");
+// A hashed name is immutable only when the file is there: a 404 for one must not be cached for a year,
+// so notFound and the error handler below set "no-cache" again.
+app.use((req, res, next) => {
+  const immutable = HASHED_BUNDLE.test(req.path) && fs.statSync(path.join(root, req.path), { throwIfNoEntry: false })?.isFile();
+  res.setHeader("Cache-Control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
   next();
 });
 
@@ -100,6 +111,14 @@ app.get("/health", (_req, res) => {
 // client-side routes (it uses the #hash only), so nothing else falls back to it.
 // ---------------------------------------------------------------------------
 if (served) {
+  // The development server answers for index.html with the hashed bundle names, as the published
+  // page has (#355): the committed file names the plain ones, which are not built. Read per request,
+  // so an edit to index.html or a rebuild shows at once.
+  const { withBundleNames, readBundles } = require("./scripts/bundle-names.js");
+  const indexHtml = (_req, res) => {
+    res.type("html").send(withBundleNames(fs.readFileSync(path.join(root, "index.html"), "utf8"), readBundles()));
+  };
+  app.get(["/", "/index.html"], indexHtml);
   app.use((req, res, next) => {
     let pathname;
     try {
@@ -125,6 +144,7 @@ app.use(
 // 7. Explicit 404 for anything that reaches here
 // ---------------------------------------------------------------------------
 function notFound(_req, res) {
+  res.setHeader("Cache-Control", "no-cache");
   res.status(404).type("html").send(
     "<!DOCTYPE html><html><head><title>404</title></head>" +
     "<body><h1>404 - Not Found</h1>" +
@@ -138,6 +158,7 @@ app.use(notFound);
 // ---------------------------------------------------------------------------
 app.use((err, _req, res, _next) => {
   console.error(`${new Date().toISOString()} ERROR: ${err.message}`);
+  res.setHeader("Cache-Control", "no-cache");
   res.status(500).type("html").send(
     "<!DOCTYPE html><html><head><title>Error</title></head>" +
     "<body><h1>Something went wrong</h1>" +

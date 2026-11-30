@@ -16,5 +16,7 @@ This is where we're developing MicrobeTrace's unit tests.
 `d3-bundles.test.mjs` checks the d3 split (#354): every `d3.NAME` the app calls is on d3 in the primary bundle or a lazy one (the map's d3-geo, the bubbles' d3-force), and a lazy function is called only by the view that loads its bundle.
 `size-budget.test.js` sums the gzipped size of the app shell (what a first visit downloads) and fails when it is more than 5% over the figure in `test/size-budget.json` (#356). Lower the figure when a change shrinks the shell; raise it only on purpose.
 `startup-preload.test.js` checks the `modulepreload` tags that `scripts/build-site.js` writes into the published `index.html` (#352): one per module the page imports at startup, none for the lazy views, WebMCP tools, bundles or fonts, all before the first module script. The committed `index.html` has none.
+`bundle-names.test.js` checks the bundle file names (#355): a name holds a hash of its content, writing the bundles leaves no stale file, and `dist/bundles.json` lists exactly the files in `dist/`. `load-library.test.js` checks that `MT.loadLibrary` fetches each lazy bundle by the name the manifest gives it (#324, #355).
+
 `icons.test.js` checks the Bootstrap Icons that `scripts/bundle.js` ships (#353): every `bi-*` icon the app draws, including the names it builds at run time, has a rule in the built CSS, only those icons are in it, the font is the subset woff2 and the full woff is gone.
 Run them with `npm test` (Node 26, the version in `engines`).

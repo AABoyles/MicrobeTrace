@@ -15,6 +15,7 @@ const subsetFont = require('subset-font');
 const minifyCss = require('./minify-css');
 const writeVersions = require('./write-versions');
 const { inputsHash } = require('./inputs-hash');
+const { writeBundles } = require('./bundle-names');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -192,11 +193,8 @@ async function build(tmp) {
   const icons = iconStylesheet(usedIconNames());
   fs.writeFileSync(path.join(tmp, 'bootstrap-icons.css'), icons.css);
 
-  // A bundle that was renamed or removed would otherwise linger in dist/ (and in sw.js's list)
-  for (const f of fs.readdirSync('dist')) {
-    const m = /^bundle\.(.+)\.(js|css)$/.exec(f);
-    if (m && !bundles.some(b => b.name === m[1])) fs.rmSync(path.join('dist', f));
-  }
+  // What each bundle is, by name and extension; writeBundles names the files by their content (#355)
+  const built = {};
 
   console.log('Assembling Stylesheets...');
   for (const b of bundles) {
@@ -205,7 +203,10 @@ async function build(tmp) {
 
   console.log('Minifying Stylesheets...');
   for (const b of bundles) {
-    if (b.styles.length) await minifyCss(path.join(tmp, b.name + '.css'), path.join('dist', `bundle.${b.name}.css`));
+    if (!b.styles.length) continue;
+    const minified = path.join(tmp, 'min-' + b.name + '.css');
+    await minifyCss(path.join(tmp, b.name + '.css'), minified);
+    built[b.name] = { css: fs.readFileSync(minified) };
   }
 
   console.log('Copying Unbundlable Dependencies...');
@@ -239,13 +240,18 @@ async function build(tmp) {
   // The libraries' licence comments are kept, gathered at the end of each bundle, as
   // the joined prebuilt files kept them before (#342)
   for (const b of bundles) {
-    await esbuild.build({
+    const result = await esbuild.build({
       entryPoints: [`scripts/entries/${b.name}.js`],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
-      logLevel: 'warning',
+      logLevel: 'warning', write: false,
       outfile: path.join('dist', `bundle.${b.name}.js`)
     });
+    built[b.name] = Object.assign(built[b.name] || {}, { js: Buffer.from(result.outputFiles[0].contents) });
   }
+
+  // The files are named by a hash of their content, so a name never changes its bytes (#355)
+  console.log('Writing Bundles...');
+  writeBundles('dist', built);
 
   console.log('Recording Versions...');
   writeVersions(path.join('dist', 'versions.json'), versionedPackages, inputsHash());

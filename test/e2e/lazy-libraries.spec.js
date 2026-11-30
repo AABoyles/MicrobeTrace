@@ -10,7 +10,8 @@ const root = path.join(__dirname, '..', '..');
 const bundles = page => {
   const requested = [];
   page.on('request', request => {
-    const match = /\/dist\/bundle\.([a-z]+)\.js$/.exec(new URL(request.url()).pathname);
+    // A bundle is named by its hash in production (#355); the page's own is also named plainly in development
+    const match = /\/dist\/bundle\.([a-z]+)(?:\.[0-9a-f]{10})?\.js$/.exec(new URL(request.url()).pathname);
     if (match) requested.push(match[1]);
   });
   return requested;

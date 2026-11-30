@@ -23,6 +23,9 @@ const zlib = require("zlib");
 const { promisify } = require("util");
 const { execFileSync } = require("child_process");
 const { appFiles, importsOf, root } = require("./build-sw.js");
+// The published index.html names each bundle by its hashed file name (#355), so a browser can cache
+// the bundle for good (withBundleNames, bundle-names.js). The committed one keeps the plain names.
+const { readBundles, withBundleNames } = require("./bundle-names.js");
 
 const EXTRA_FILES = ["sw.js", "robots.txt", "package.json", "demo/Demo_outbreak_session.microbetrace",
   // the pieces the WebMCP load_demo tool can fetch one at a time
@@ -98,6 +101,7 @@ function withModulePreloads(html, modules) {
   return html.slice(0, head) + tags + html.slice(head);
 }
 
+
 // Text compresses well; images, fonts (woff2 is already compressed) and anything this
 // small don't gain enough to be worth a second request path
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|csv|svg|txt|wasm|nwk|fas|microbetrace)$/i;
@@ -142,11 +146,12 @@ async function main() {
   }
   fs.rmSync(out, { recursive: true, force: true });
   const files = siteFiles();
+  const manifest = readBundles();
   for (const file of files) {
     const dest = path.join(out, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     if (file === "package.json") fs.writeFileSync(dest, publishedPackageJson(path.join(root, file)));
-    else if (file === "index.html") fs.writeFileSync(dest, withModulePreloads(fs.readFileSync(path.join(root, file), "utf8"), startupModules()));
+    else if (file === "index.html") fs.writeFileSync(dest, withModulePreloads(withBundleNames(fs.readFileSync(path.join(root, file), "utf8"), manifest), startupModules()));
     else fs.copyFileSync(path.join(root, file), dest);
   }
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");
