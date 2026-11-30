@@ -219,7 +219,7 @@ test('a timeline table kept from before is not rebuilt', () => {
   assert.strictEqual(env.temp.style.nodeColorMap('y'), '#bbbbbb');
 });
 
-test('a value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a value that is visible now but was not in the table keys (for instance a node hidden when the table was made) gets a key of -1, so nodeColors[-1] is undefined' }, () => {
+test('a value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a value that is visible now but was not in the table keys (for instance a node hidden when the table was made) gets a key of -1, so nodeColors[-1] is undefined (#384)' }, () => {
   const { MT, env, session } = makeApp({ widgets: { 'node-color-variable': 'group', 'node-timeline-variable': 'date' },
     nodes: [{ id: 'a', group: 'x', visible: true }, { id: 'b', group: 'w', visible: true }],
     timelineNodes: [{ id: 'a', group: 'x', visible: true }] });
@@ -285,7 +285,7 @@ test('in timeline mode the link colours come from the timeline table', () => {
   assert.strictEqual(env.temp.style.linkColorMap('U'), '#e69f00');
 });
 
-test('a link value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a link value whose links are not visible in the timeline (here, a link to a node the timeline leaves out) is missing from the table keys, so its colour is nodeColors[-1], undefined' }, () => {
+test('a link value the timeline table lacks has no colour (Bug: colour is undefined)', { todo: 'In timeline mode a link value whose links are not visible in the timeline (here, a link to a node the timeline leaves out) is missing from the table keys, so its colour is nodeColors[-1], undefined (#384)' }, () => {
   const nodes = [{ id: 1, visible: true }, { id: 2, visible: true }, { id: 4, visible: true }];
   const links = [
     { source: 1, target: 2, visible: true, type: 'T', origin: ['f1'] },

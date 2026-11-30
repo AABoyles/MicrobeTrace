@@ -347,7 +347,7 @@ test('unparseSVG skips a style sheet another origin keeps from it', t => {
   assert.match(svg.inserted[0].el.innerHTML, /#plot \{ fill: green; \}/);
 });
 
-test('unparseSVG copies the rules of an element\'s class and of its descendants', { todo: 'selectorTextArr is passed to String.prototype.includes, which joins it with commas, so only a rule that contains the whole joined list is copied (src/export.js, the "Extract CSS Rules" loop); a rule for one class or id is dropped' }, t => {
+test('unparseSVG copies the rules of an element\'s class and of its descendants', { todo: 'selectorTextArr is passed to String.prototype.includes, which joins it with commas, so only a rule that contains the whole joined list is copied (src/export.js, the "Extract CSS Rules" loop); a rule for one class or id is dropped (#383)' }, t => {
   const { MT } = loadApp();
   const child = { node: { _id: 'n1', classList: ['node'] } };
   const svg = withSheets(t, fakeSVG({ id: 'plot', classes: ['view'], children: [child] }), [{
@@ -418,7 +418,7 @@ test('exportHIVTRACE describes each node field by the type of its first value', 
   assert.ok(!('tn93' in out.patient_attribute_schema), 'link fields are not node attributes');
 });
 
-test('exportHIVTRACE gives the cluster sizes', { todo: 'clusters are numbered and counted with `nodes` (MT.tagClusters), but exportHIVTRACE reads `size`, so every cluster size is null (src/export.js, "Cluster sizes")' }, () => {
+test('exportHIVTRACE gives the cluster sizes', { todo: 'clusters are numbered and counted with `nodes` (MT.tagClusters), but exportHIVTRACE reads `size`, so every cluster size is null (src/export.js, "Cluster sizes", #382)' }, () => {
   const { MT } = hivNetwork();
   const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
   assert.deepStrictEqual(out['Cluster sizes'], [3, 1]);

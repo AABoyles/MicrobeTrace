@@ -367,7 +367,7 @@ test('set_timeline moves the handle to a date, or to a fraction of the range, on
 // Known bug: until the timeline view draws the timeline, session.state.timeTarget is null, and
 // set_timeline's position reads it with getTime, so the agent gets a TypeError. control_timeline_playback
 // says "not drawn yet" in the same situation.
-test('set_timeline with a position before the timeline is drawn says so, instead of failing inside', { todo: 'set-timeline.js reads session.state.timeTarget (null until the view draws it) and fails with a TypeError' }, withEnabled(async () => {
+test('set_timeline with a position before the timeline is drawn says so, instead of failing inside', { todo: 'set-timeline.js reads session.state.timeTarget (null until the view draws it) and fails with a TypeError (#385)' }, withEnabled(async () => {
   ctx.session.state.timeTarget = null;
   ok(await call('set_timeline', { variable: 'date' }));
   await fails('set_timeline', { position: 0.5 }, /not drawn yet/);

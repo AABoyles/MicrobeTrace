@@ -154,7 +154,7 @@ test('fieldMetric names the computed metric a link field holds, and no other fie
   assert.strictEqual(MT.fieldMetric('distance'), null, 'sessions from before this name a field distance');
 });
 
-test('fieldMetric does not take a link field named like an object property', { todo: 'MT.distanceMetrics is a plain object, so its inherited properties are truthy: a link field named "constructor" is read as a metric (src/links-clusters.js, MT.fieldMetric and MT.computedMetrics)' }, () => {
+test('fieldMetric does not take a link field named like an object property', { todo: 'MT.distanceMetrics is a plain object, so its inherited properties are truthy: a link field named "constructor" is read as a metric (src/links-clusters.js, MT.fieldMetric and MT.computedMetrics, #386)' }, () => {
   const { MT } = loadApp();
   assert.strictEqual(MT.fieldMetric('constructor'), null);
   assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': 'tn93', 'distance-metrics-also': ['constructor'] }), ['tn93']);
