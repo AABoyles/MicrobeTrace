@@ -95,7 +95,7 @@ MT.loadScript = src => scripts[src] || (scripts[src] = new Promise((resolve, rej
 // an older script, may have put it there); the ones with a stylesheet also fetch
 // dist/bundle.NAME.css, which goes ahead of main.css so that it can still override.
 // The promise is cached, so asking again, or from several views, loads it once.
-const LIBRARY_GLOBALS = { xlsx: 'XLSX', table: 'Tabulator', sankey: 'd3Sankey', tree: 'TidyTree', alignment: 'alignmentViewer' };
+const LIBRARY_GLOBALS = { xlsx: 'XLSX', table: 'Tabulator', sankey: 'd3Sankey', tree: 'TidyTree', alignment: 'alignmentViewer', geo: 'd3Geo', force: 'd3Force' };
 const LIBRARY_STYLES = ['table'];
 const styles = {};
 MT.loadStyle = href => styles[href] || (styles[href] = new Promise((resolve, reject) => {

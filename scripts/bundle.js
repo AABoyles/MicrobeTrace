@@ -57,7 +57,11 @@ const bundles = [
   },
   { name: 'sankey', lazy: true, styles: [] },
   { name: 'tree', lazy: true, styles: [] },
-  { name: 'alignment', lazy: true, styles: [] }
+  { name: 'alignment', lazy: true, styles: [] },
+  // d3-geo, for the map view (and the rewinding of its map data) (#354)
+  { name: 'geo', lazy: true, styles: [] },
+  // d3-force, for the bubbles view (#354)
+  { name: 'force', lazy: true, styles: [] }
 ];
 
 // Every package whose code ends up in dist/ or vendor/
