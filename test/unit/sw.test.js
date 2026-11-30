@@ -45,14 +45,16 @@ test("the shell is the app's startup, not the whole app (#343)", { skip }, () =>
   const shell = shellList(), all = appFiles();
   // What a first visit needs
   for (const file of ["index.html", "dist/bundle.primary.js", "dist/bundle.primary.css", "components/files.html",
-    "components/files.js", "src/common.js", "src/views.js", "src/formats/shared.js", "src/webmcp/core.js",
+    "components/files.js", "src/common.js", "src/views.js", "src/formats/shared.js", "src/webmcp.js", "src/webmcp/tool-index.js",
     "workers/parse-links.js", "vendor/papaparse.mjs", "fonts/bootstrap-icons.woff2"]) {
     assert.ok(shell.includes(file), file + " is needed at startup but not in the shell");
   }
-  // What is cached when first used: the lazy libraries, the other views, cosmos.gl
+  // What is cached when first used: the lazy libraries, the other views, cosmos.gl, and the
+  // WebMCP tools, which src/webmcp.js imports only when WebMCP is turned on (#351)
   const lazy = fs.readdirSync(path.join(root, "dist")).filter(f => /^bundle\.(?!primary)/.test(f)).map(f => "dist/" + f);
   assert.ok(lazy.length >= 5, "the lazy bundles are missing");
-  for (const file of [...lazy, "vendor/cosmos.min.js", "components/network.html", "components/network.js", "components/table.js"]) {
+  for (const file of [...lazy, "vendor/cosmos.min.js", "components/network.html", "components/network.js", "components/table.js",
+    "src/webmcp/index.js", "src/webmcp/core.js", "src/webmcp/query/get-status.js", "src/webmcp/style/set-palette.js"]) {
     assert.ok(all.includes(file), file + " is not in the app");
     assert.ok(!shell.includes(file), file + " is precached, but it is loaded when first used");
   }

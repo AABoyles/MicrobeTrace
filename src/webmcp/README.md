@@ -7,9 +7,13 @@ An agent can then load a dataset, color it, and look at the result without the u
 the interface.
 
 The code is in `src/webmcp.js` (the core) and `src/webmcp/` (the tools), all ES modules (#358).
-`index.html` loads `src/webmcp/index.js`, which imports the core and every tool and registers each
-with `MTWebMCP.define`. The tools import what they use (`db`, `MTBind`, the core's helpers through
-`core.js`) and read only the page's `MT`, `session`, `temp` and `layout` from `self`.
+`index.html` loads `src/webmcp.js` only. At startup it imports `src/webmcp/tool-index.js`, a static
+index of the tools (names, titles, groups and flags). The tools themselves, `src/webmcp/index.js`
+and everything under it, are imported the first time WebMCP is turned on (or at startup, if it is
+already on), and each is registered with `MTWebMCP.define` as it loads (#351). So a page where the
+user never turns WebMCP on fetches none of the ~110 tool modules. The tools import what they use
+(`db`, `MTBind`, the core's helpers through `core.js`) and read only the page's `MT`, `session`,
+`temp` and `layout` from `self`.
 
 `self.MTWebMCP` is the one core object kept on the page on purpose, as a public API like `self.MT`:
 scripts and the E2E specs call `MTWebMCP.call`, `list` and `setEnabled` from outside the module
@@ -17,7 +21,8 @@ graph. Code in `src/` imports `MTWebMCP` from `src/webmcp.js` rather than readin
 
 ```
 src/webmcp/
-  index.js        registers every tool, in the order MTWebMCP.list() gives
+  index.js        defines every tool, in the order MTWebMCP.list() gives; imported when WebMCP is turned on
+  tool-index.js   the static index of the tools, which list() gives while WebMCP is off (generated, #351)
   core.js         the MTWebMCP helpers the tools use (fail, requireData, filter, ...), as named exports
   schema.js       JSON Schema builders (obj, str, num, bool) and `same`
   <group>/        session, query, style and views
@@ -42,7 +47,8 @@ The switch is in **Settings > AI Agents** (`#webmcp-enabled` in `index.html`). W
 - no tool is registered with the browser's WebMCP, so no agent can see or call one;
 - `MTWebMCP.call` and `MTWebMCP.callAsAgent` fail with "WebMCP is turned off".
 
-The tools are still *defined* (so `MTWebMCP.list()` works), but they are inert.
+The tool modules are not even fetched until the user turns WebMCP on (#351). While it is off,
+`MTWebMCP.list()` describes the tools from the static index (see [Listing the tools](#listing-the-tools-while-webmcp-is-off)).
 
 Turning it on lasts **for this tab only**: the choice is kept in `sessionStorage`
 (`microbetrace-webmcp`), so a reload of the tab keeps it, but a new tab, a new window, or a
@@ -138,20 +144,40 @@ long values. Running regexes in a Worker with a timeout would be the complete fi
 
 ## How tools are exposed
 
-Each tool is defined once with `MTWebMCP.define({...})`. When WebMCP is turned on (see above) and
-the browser supports it, every tool is registered with it: `document.modelContext.registerTool`, or
-`navigator.modelContext.registerTool` in earlier builds. Turning it off unregisters them. Where
-there is no WebMCP, nothing is registered, and once turned on the tools are still usable from the
-page:
+Each tool is defined once with `MTWebMCP.define({...})`, when its module loads (the first time WebMCP
+is on). When WebMCP is on and the browser supports it, every tool is registered with it:
+`document.modelContext.registerTool`, or `navigator.modelContext.registerTool` in earlier builds.
+Turning it off unregisters them. Where there is no WebMCP, nothing is registered, and once turned on
+the tools are still usable from the page:
 
 - `MTWebMCP.call(name, args)` runs a tool and returns its plain result, or throws. Tools that ask
-  the user ask here too.
+  the user ask here too. While WebMCP is off it throws "turned off", as it does for every tool.
 - `MTWebMCP.callAsAgent(name, args)` runs a tool the way an agent would, and returns its MCP content
-  blocks (`{content: [...], isError?}`).
-- `MTWebMCP.list()` describes every tool: name, title, description, input schema, annotations, and
-  `asksUser`.
+  blocks (`{content: [...], isError?}`). While it is off, that is an error result.
+- `MTWebMCP.list()` describes the tools, in one of two shapes (see below): the full entries while
+  WebMCP is on, the index entries while it is off.
+- `MTWebMCP.ready` is a Promise that resolves once the tools are defined (#351). It is pending until
+  the user first turns WebMCP on, then resolves, and stays resolved. If the tool modules fail to load,
+  it rejects, and the next attempt (turning WebMCP on again) replaces it with a new pending Promise.
+  Code that needs the full tools (such as an agent loop) awaits it after turning WebMCP on.
+  `call` and `callAsAgent` wait for a load in progress by themselves.
 - `MTWebMCP.available()` says whether the browser has WebMCP; `MTWebMCP.enabled()` whether the user
   has turned it on; `MTWebMCP.onChange(fn)` hears when that changes.
+
+### Listing the tools while WebMCP is off
+
+`list()` returns one entry per tool in both states, so a page can show what is there before anyone
+turns WebMCP on. The two shapes are told apart by `full`:
+
+- **Full** (`full: true`, WebMCP on and the tools defined): `name`, `title`, `description`,
+  `inputSchema`, `annotations` and `asksUser`.
+- **Index** (`full: false`, WebMCP off, or the tools still loading): `name`, `title`, `group`
+  (`session`, `query`, `style` or `views`), `readOnly`, `consequential` and `asksUser`. There is no
+  description or schema, and no handler: the index entry cannot be called until WebMCP is on.
+
+The index is `src/webmcp/tool-index.js`, written by `scripts/webmcp-index.js` from the tools
+themselves. `test/unit/webmcp-index.test.js` fails when it is out of date, and the fix is
+`node scripts/webmcp-index.js`. The status line in Settings > AI Agents counts the same tools.
 
 A tool's `execute` returns any JSON-compatible value. The agent receives it as JSON text (strings
 as they are, `undefined` as `Done.`). Dates, Sets, Maps and typed arrays are converted, and
@@ -362,6 +388,8 @@ All of these are read-only.
    group's `./helpers.js`, then add the tool to the group's `index.js`, in the position you want it
    listed. A new group is a new directory with an `index.js`, imported in `src/webmcp/index.js`.
    Nothing else lists the files: `npm run cache` and the site build pick them up from the folder.
+   Then run `node scripts/webmcp-index.js`, which adds the tool to `tool-index.js` (the unit test
+   `webmcp-index.test.js` fails until you do, since list() gives that index while WebMCP is off).
 2. Export the tool as the default export, with these fields (the module does not call `define`;
    `src/webmcp/index.js` does):
 

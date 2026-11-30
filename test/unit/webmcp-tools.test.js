@@ -69,7 +69,13 @@ self.session = makeSession();
 // (`document` is only used when a tool runs, and these tests run none that need it)
 require('../../src/webmcp/index.js');
 
-const tools = () => W.list();
+// The full entries (description, schema) are listed only while WebMCP is on (#351), so
+// this turns it on for the listing, and back off only if it was off
+const tools = () => {
+  const was = W.enabled();
+  if (!was) W.setEnabled(true);
+  try { return W.list(); } finally { if (!was) W.setEnabled(false); }
+};
 
 // Runs a tool as an agent does, with WebMCP on for the test
 async function agent(name, args) {
