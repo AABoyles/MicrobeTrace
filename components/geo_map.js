@@ -10,6 +10,9 @@
 import { MTBind } from '../src/binder.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
 
+// d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
+export const libraries = ['geo'];
+
 const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc1';
 // A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;

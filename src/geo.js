@@ -2,7 +2,9 @@
 // right way round for d3, and upgrading the settings of sessions saved when the map, the
 // globe and the choropleth were three views.
 //
-// An ES module. d3 is the page's global (the primary bundle); the unit tests set it.
+// An ES module. d3 is the page's global: the primary bundle holds most of it, and the geo
+// bundle (#354) adds d3.geoArea and the other geography. The unit tests set it. rewind() needs
+// the geo bundle loaded first, which MT.getMapData waits for (src/loading.js).
 
 // d3 fills a polygon on the side its winding points to, so one wound the other way covers
 // the rest of the sphere (as Bermuda's does in countries.json). Reverses, in place, every

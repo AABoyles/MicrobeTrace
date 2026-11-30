@@ -3,6 +3,9 @@
 
 import { MTBind } from '../src/binder.js';
 
+// d3-force is a lazy bundle, loaded before the view is set up (#354)
+export const libraries = ['force'];
+
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'bubble-';
 
