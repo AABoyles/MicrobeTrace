@@ -6,7 +6,7 @@
 //
 // An ES module (#323). createMT(env) makes an MT, runs the other core modules'
 // installers on it and returns it; importing a module does nothing (#341). src/mt.js
-// calls it once for the page and sets self.MT for the classic scripts; tests call it
+// calls it once for the page and sets self.MT, which the page's modules read; tests call it
 // for each fake env. It uses these MT names from the other files at run time:
 //   colors.js: COLOR_BLIND_SAFE
 //   links-clusters.js: getVisibleLinks

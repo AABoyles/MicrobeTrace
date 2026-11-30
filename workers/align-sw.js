@@ -12,7 +12,7 @@ export function alignNodes(subset, reference, { match, gap, band }) {
    mode: "global",
    matrix: match,
    gap: gap,
-   // null compares every pair of positions (see MTAlignerScoring)
+   // null compares every pair of positions (see MTAlignerScoring in src/aligner.js)
    band: band
   });
   let fmt = cigar2gaps(reference, node.seq, rst.refStart, rst.CIGAR, true);
