@@ -2,13 +2,13 @@
 // more values than the palette has colours gets distinct shades, not repeats,
 // and a warning (#183). A session that saved its own colours keeps them.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork } = require('./helpers');
+const { watchErrors, loadNetworkFast } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

@@ -3,13 +3,13 @@
 // restoring and export.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
+const { imageStats, watchErrors, loadNetworkFast, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0);
 });
 test.afterAll(() => page.close());

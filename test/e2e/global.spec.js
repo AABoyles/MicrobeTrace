@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { watchErrors, loadNetwork, waitForModal, launchView, closeView, showSearch } = require('./helpers');
+const { watchErrors, loadNetworkFast, waitForModal, launchView, closeView, showSearch } = require('./helpers');
 
 let page, errors;
 // Where the saved session is kept, between the tests that save and open it
@@ -13,7 +13,7 @@ const saved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-global-')), 'g
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

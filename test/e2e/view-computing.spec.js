@@ -6,13 +6,13 @@
 // they report half way and never reply, so a view stays computing until it is
 // cancelled or closed.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 test.afterEach(() => unstall());

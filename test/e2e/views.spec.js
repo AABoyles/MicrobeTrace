@@ -1,13 +1,13 @@
 // Loads the fixture network once, then opens every view and checks it draws
 // something without new errors.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, viewsReady, frames } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, viewsReady, frames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

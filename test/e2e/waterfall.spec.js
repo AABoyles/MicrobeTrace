@@ -1,12 +1,12 @@
 // The waterfall view: clusters, their nodes, a node's links, and redraws.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'waterfall');
 });
 test.afterAll(() => page.close());

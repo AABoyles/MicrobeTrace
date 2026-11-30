@@ -2,7 +2,7 @@
 // and every view must not break it, and anything that does (an inline script,
 // an event-handler attribute, an eval) fails here by name, not as a vague error.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, frames } = require('./helpers');
 
 const views = ['network', 'table', 'heatmap', 'graph', 'sankey_diagram', 'aggregation',
   'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'sequences', 'conflicts', 'files'];
@@ -29,7 +29,7 @@ test('opening the page and every view raises no policy violation', async ({ page
     window.cspViolations = [];
     document.addEventListener('securitypolicyviolation', e => window.cspViolations.push(e.violatedDirective + ' ' + e.blockedURI + ' ' + e.sourceFile + ':' + e.lineNumber));
   });
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   for (const view of views) {
     await launchView(page, view);
     await page.waitForFunction(view => {

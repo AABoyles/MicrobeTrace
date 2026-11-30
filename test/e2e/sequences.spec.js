@@ -2,14 +2,14 @@
 // export.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
 
 let page, errors, ids;
 const nodeIds = () => page.evaluate(() => session.data.nodes.map(d => d._id));
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   ids = await nodeIds();
   await launchView(page, 'sequences');
 });

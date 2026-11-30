@@ -1,12 +1,12 @@
 // The WebMCP tools for settings, filtering, selection, styling and the timeline
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, webmcp } = require('./helpers');
+const { watchErrors, loadNetworkFast, webmcp } = require('./helpers');
 
 let page, errors, tools;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page, { webmcp: true });
+  await loadNetworkFast(page, { webmcp: true });
   tools = webmcp(page);
 });
 test.afterAll(() => page.close());

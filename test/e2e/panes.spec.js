@@ -3,13 +3,13 @@
 // wide enough to keep a good width beside it; in a narrower view the pane
 // covers it, as in the other views, until the view widens.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 
