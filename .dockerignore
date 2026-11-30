@@ -9,7 +9,6 @@ _site
 test
 test-results
 playwright-report
-docs
 *.md
 Dockerfile
 .dockerignore

@@ -3,7 +3,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const XLSX = require('xlsx');
+const XLSX = require('@e965/xlsx');
 const { watchErrors, open, loadNetwork, launchView } = require('./helpers');
 
 const root = path.join(__dirname, '..', '..');

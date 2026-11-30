@@ -62,8 +62,8 @@ touched, not the whole suite, unless asked. Tests tagged `@slow` run nightly, no
   are modules too (#339, #340), and a view takes `MT`, `session` and `temp` from its `ctx` (see
   `components/AGENTS.md`). The globals that remain are the page's `MT`, `session`, `temp` and `layout`;
   `self.MTWebMCP`, kept on purpose as a public scripting API (see `src/webmcp/README.md`); and the
-  libraries from the bundles. Still classic scripts: `src/theme.js` and `src/https.js` (they run in the
-  head, before anything else).
+  libraries from the bundles. Still a classic script: `src/theme.js` (it runs in the head, before
+  anything else).
   Module scripts are deferred: they run in document order with the `defer` scripts, after the
   synchronous ones (such as `dist/bundle.primary.js`). So a synchronous script can't use `MT` or the
   modules, and `src/mt.js` is listed in `index.html` before `src/index.js` (which also imports it).

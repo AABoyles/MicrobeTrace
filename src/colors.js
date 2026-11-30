@@ -68,7 +68,7 @@ MT.createNodeColorMap = () => {
   if(env.session.style.nodeColorsTable[variable]) {
     nodeColors = env.session.style.nodeColorsTable[variable];
   } else {
-    nodeColors = env.session.style.nodeColorsTable[variable] = [...session.style.nodeColors];
+    nodeColors = env.session.style.nodeColorsTable[variable] = [...env.session.style.nodeColors];
   }
   
   let aggregates = {};
@@ -105,7 +105,7 @@ MT.createNodeColorMap = () => {
       let aggregatesTL = {};
       let nodesTL = env.session.network.timelineNodes;
       let n = nodesTL.length;
-      let nodeColorsTL = [...session.style.nodeColors];
+      let nodeColorsTL = [...env.session.style.nodeColors];
       for (let i = 0; i < n; i++) {
         let d = nodesTL[i];
         if (!d.visible) continue;
@@ -129,6 +129,13 @@ MT.createNodeColorMap = () => {
     for(let v of values) {
       let table = env.session.style.nodeColorsTableKeys[variable];
       key = table.findIndex( k => k === v);
+      // A value shown now but not in the keys (#384) is appended with the next colour, which then
+      // stays with it: the colour table reads the keys and the table by index, so both get it
+      if (key === -1) {
+        table.push(v);
+        key = table.length - 1;
+        nodeColors = env.session.style.nodeColorsTable[variable] = MT.extendPalette(nodeColors, table.length, 'node', variable);
+      }
       tempNodeColors.push(nodeColors[key]);
     }
     nodeColors = env.temp.style.nodeColor = tempNodeColors; // temp node color maps saved only under timeline
@@ -153,7 +160,7 @@ MT.createLinkColorMap = () => {
   if(env.session.style.linkColorsTable[variable]) {
     linkColors = env.session.style.linkColorsTable[variable];
   } else {
-    linkColors = env.session.style.linkColorsTable[variable] = [...session.style.linkColors];
+    linkColors = env.session.style.linkColorsTable[variable] = [...env.session.style.linkColors];
   }
 
   // A node is found by either its _id or its id (as text, so 1 and "1" match);
@@ -234,7 +241,7 @@ MT.createLinkColorMap = () => {
       // byId (above) is for; this branch is the only one that uses it
       const timelineIndex = byId(env.session.network.timelineNodes);
       let linksTL = MT.getVisibleLinks();
-      let linkColorsTL = [...session.style.linkColors];
+      let linkColorsTL = [...env.session.style.linkColors];
       let i = 0,
         n = linksTL.length,
         l;
@@ -283,6 +290,13 @@ MT.createLinkColorMap = () => {
     for(let v of values) {
       let table = env.session.style.linkColorsTableKeys[variable];
       key = table.findIndex( k => k === v);
+      // A value shown now but not in the keys (#384) is appended with the next colour, which then
+      // stays with it: the colour table reads the keys and the table by index, so both get it
+      if (key === -1) {
+        table.push(v);
+        key = table.length - 1;
+        linkColors = env.session.style.linkColorsTable[variable] = MT.extendPalette(linkColors, table.length, 'link', variable);
+      }
       tempLinkColors.push(linkColors[key]);
     }
     linkColors = env.temp.style.linkColor = tempLinkColors; // temp link color maps saved only under timeline

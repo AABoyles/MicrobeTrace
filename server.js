@@ -4,7 +4,6 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const redirectToHTTPS = require("express-http-to-https").redirectToHTTPS;
-const expressStaticGzip = require("express-static-gzip");
 
 // What is served (#210). Either SITE_DIR, a directory holding exactly the
 // published files (the Docker image builds one with scripts/build-site.js), or,
@@ -83,7 +82,7 @@ app.use((_req, res, next) => {
 });
 
 // Whether the file the static middleware is sending is a hashed bundle. It is given the file's own
-// path, which may be a .br or .gz sibling of the bundle (expressStaticGzip), so that is stripped.
+// path, which may be the .br or .gz copy of the bundle (sendCompressed below), so that is stripped.
 function isHashedBundle(file) {
   const rel = "/" + path.relative(root, file).split(path.sep).join("/");
   return HASHED_BUNDLE.test(rel.replace(/\.(?:br|gz)$/, ""));
@@ -110,11 +109,10 @@ app.get("/health", (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// 6. Static file serving (Brotli / Gzip), only for files the app needs (#210)
+// 6. Static file serving, only for files the app needs (#210), compressed when it can be
 // A path outside the served set is a 404, never index.html: a missing .js file
 // must not answer with HTML (a service worker could cache it under a script
-// URL). expressStaticGzip then finds .br/.gz siblings of the files that pass.
-// "/" is served as index.html by the static middleware; the app has no
+// URL). "/" is served as index.html by the static middleware; the app has no
 // client-side routes (it uses the #hash only), so nothing else falls back to it.
 // ---------------------------------------------------------------------------
 if (served) {
@@ -157,18 +155,87 @@ if (served) {
   });
 }
 
-app.use(
-  expressStaticGzip(root, {
-    enableBrotli: true,
-    orderPreference: ["br", "gz"],
-    serveStatic: {
-      index: "index.html",
-      setHeaders: (res, file) => {
-        if (isHashedBundle(file)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      },
-    },
-  })
-);
+// The .br and .gz copies scripts/build-site.js writes beside the site's text files (#350), as a map
+// from each file's URL path to the encodings it has a copy in, best first. They are listed once, at
+// startup, from the files the server may send: the development server's list has none (they are only
+// built into _site/), so it no longer walks the whole repository, node_modules and all, looking for
+// them. A request's path is only ever looked up in this map, never used to look at the disk.
+const ENCODINGS = [["br", ".br"], ["gzip", ".gz"]];
+function compressedCopies() {
+  const files = served ? [...served] : fs.readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
+  const present = new Set(files);
+  const copies = new Map();
+  for (const file of present) {
+    const encodings = ENCODINGS.filter(([, ext]) => present.has(file + ext)).map(([encoding]) => encoding);
+    if (encodings.length) copies.set("/" + file, encodings);
+  }
+  return copies;
+}
+const copies = compressedCopies();
+
+// The encoding to send, of those a file has a copy in, for a request's Accept-Encoding header, or
+// null for the file itself. The client's q-values decide; on a tie the smaller copy (Brotli) wins.
+// "*" stands for any encoding not named, and a q of 0 refuses one. Identity (the file itself) wins
+// only when the client names it with a higher q than every copy it would take.
+function chooseEncoding(header, encodings) {
+  const q = new Map();
+  for (const part of (header || "").split(",")) {
+    const [name, ...params] = part.split(";").map(item => item.trim().toLowerCase());
+    if (!name) continue;
+    const weight = params.map(param => /^q=([0-9.]+)$/.exec(param)).find(Boolean);
+    const value = weight ? Number(weight[1]) : 1;
+    q.set(name, Number.isFinite(value) ? value : 0);
+  }
+  let best = null;
+  let bestQ = 0;
+  for (const encoding of encodings) {
+    const value = q.has(encoding) ? q.get(encoding) : q.get("*") ?? 0;
+    if (value > bestQ) [best, bestQ] = [encoding, value];
+  }
+  return best && (q.get("identity") ?? 0) <= bestQ ? best : null;
+}
+
+// Sends the chosen copy by pointing the static middleware at it, and says what it is: the encoding,
+// and the type of the file it is a copy of (looked up from that file's name, so a name the type list
+// doesn't know is application/octet-stream, as it is when the file itself is sent). Every response
+// for a file with copies varies by Accept-Encoding, so a cache never hands one client another's.
+function sendCompressed(req, res, next) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(req.path);
+  } catch {
+    return next();
+  }
+  const file = pathname.endsWith("/") ? pathname + "index.html" : pathname;
+  const encodings = copies.get(file);
+  if (!encodings) return next();
+  res.vary("Accept-Encoding");
+  const encoding = chooseEncoding(req.get("Accept-Encoding"), encodings);
+  if (!encoding) return next();
+  const original = req.url;
+  const search = original.includes("?") ? original.slice(original.indexOf("?")) : "";
+  const urlPath = req.path.endsWith("/") ? req.path + "index.html" : req.path;
+  req.url = urlPath + ENCODINGS.find(([name]) => name === encoding)[1] + search;
+  res.setHeader("Content-Encoding", encoding);
+  res.type(path.extname(file) || "application/octet-stream");
+  staticFiles(req, res, err => {
+    // The copy was listed at startup but has gone: send the file itself, as if there were no copy
+    req.url = original;
+    res.removeHeader("Content-Encoding");
+    res.removeHeader("Content-Type");
+    next(err);
+  });
+}
+
+const staticFiles = express.static(root, {
+  index: "index.html",
+  setHeaders: (res, file) => {
+    if (isHashedBundle(file)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  },
+});
+app.use(sendCompressed, staticFiles);
 
 // ---------------------------------------------------------------------------
 // 7. Explicit 404 for anything that reaches here

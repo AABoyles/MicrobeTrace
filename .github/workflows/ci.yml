@@ -37,7 +37,9 @@ jobs:
       # threshold in package.json (#175). It was 64% until the WebMCP tools became modules
       # (#340): loaded with new Function before, their 4,600 lines were never counted, and
       # their handlers are tested by the E2E specs, so counting them took the total from
-      # 64.4% to 60.9% (67.3% without them). The threshold is the new baseline, 60%.
+      # 64.4% to 60.9% (67.3% without them). Unit tests of the WebMCP query, style and session
+      # tools against a real MT, and of colors.js, export.js and links-clusters.js, took it to
+      # 81.6%, so the threshold is 80%.
       - run: npm run coverage
       # ESLint (eslint.config.js): errors fail the build; warnings are counted, not fatal (#243)
       - run: npm run lint

@@ -303,72 +303,117 @@ MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', qual
   return new Promise(resolve => canvas.toBlob(resolve, type, quality));
 };
 
-MT.unparseSVG = svgNode => {
-  svgNode.setAttribute("xlink", "http://www.w3.org/1999/xlink");
-  let selectorTextArr = [];
+// The simple selectors a selector is made of, as the keys the copied rules are matched
+// by: '#id', '.class' and a lower-case tag name. An escaped character in a name is
+// unescaped, so '#a\.b' is the id 'a.b'. Returns null for text this does not evaluate,
+// so the rule is left out rather than guessed at (#383).
+const selectorKeys = text => {
+  const keys = [];
+  const leftover = text.replace(/([.#])((?:\\.|[\w-])+)|([a-zA-Z][\w-]*)|\*|[\s>+~]/g, (m, mark, name, tag) => {
+    if (mark) keys.push(mark + name.replace(/\\(.)/g, '$1'));
+    else if (tag) keys.push(tag.toLowerCase());
+    return '';
+  });
+  return leftover ? null : keys;
+};
 
-  // Add Parent element Id and Classes to the list
-  selectorTextArr.push("#" + svgNode.id);
-  let nClasses = svgNode.classList.length;
-  for (let c = 0; c < nClasses; c++) {
-    if (!("." + svgNode.classList[c]).includes(selectorTextArr)) {
-      selectorTextArr.push("." + svgNode.classList[c]);
-    }
-  }
-
-  // Add Children element Ids and Classes to the list
-  let nodes = svgNode.getElementsByTagName("*");
-  let nNodes = nodes.length;
-  for (let i = 0; i < nNodes; i++) {
-    let id = nodes[i]._id;
-    if (!("#" + id).includes(selectorTextArr)) {
-      selectorTextArr.push("#" + id);
-    }
-    let classes = nodes[i].classList;
-    for (let d = 0; d < classes.length; d++) {
-      if (!("." + classes[d]).includes(selectorTextArr)) {
-        selectorTextArr.push("." + classes[d]);
-      }
-    }
-  }
-
-  // Extract CSS Rules
-  let extractedCSSText = "";
-  let nStylesheets = document.styleSheets.length;
-  for (let j = 0; j < nStylesheets; j++) {
-    let s = document.styleSheets[j];
+// Whether one selector of a rule applies to the SVG. Every key must be in the Set `present`
+// (so .nodes does not match .node, and #ab not #a). A selector with a :not(...) is then
+// checked element by element against `elements` (the SVG and its descendants): the keys
+// as a set cannot say that :not(caption) is false for a table's rows when the table has a
+// caption. Other pseudo-classes such as :hover are ignored, since they don't keep a rule
+// out of an export, and attribute selectors and pseudo-elements are left out.
+const selectorApplies = (selector, present, elements) => {
+  if (/::|\[/.test(selector)) return false;
+  const rest = selector.replace(/:not\([^()]*\)/gi, ' ').replace(/:[\w-]+(\([^()]*\))?/g, ' ');
+  const keys = selectorKeys(rest);
+  if (!keys || keys.length === 0 || !keys.every(k => present.has(k))) return false;
+  if (!/:not\(/i.test(selector)) return true;
+  const domSelector = selector.replace(/:(?!not\()[\w-]+(\([^()]*\))?/gi, '');
+  return elements.some(el => {
     try {
-      if (!s.cssRules) continue;
+      return el.matches(domSelector);
+    } catch {
+      return false;
+    }
+  });
+};
+
+// The CSS text of the rules in cssRules that style something in the SVG. A grouping rule
+// (@media, @supports, @layer) is kept as a wrapper around the rules that match, and dropped
+// when none do. A rule with a selector list keeps only the selectors that apply.
+const copyRules = (cssRules, present, elements) => {
+  let css = '';
+  for (const rule of cssRules) {
+    if (rule.selectorText) {
+      const selectors = rule.selectorText.split(',').map(s => s.trim()).filter(s => selectorApplies(s, present, elements));
+      if (selectors.length) css += `${selectors.join(', ')} { ${rule.style.cssText} }\n`;
+    } else if (rule.cssRules) {
+      const inner = copyRules(rule.cssRules, present, elements);
+      if (inner) css += `${rule.cssText.slice(0, rule.cssText.indexOf('{')).trim()} {\n${inner}}\n`;
+    }
+  }
+  return css;
+};
+
+// The SVG's markup as a standalone file, with the page's styles that apply to it. The SVG is left
+// as it was: several views pass the one on screen, which would otherwise keep each export's
+// <style> and repeat the CSS in every later export (#389).
+MT.unparseSVG = svgNode => {
+
+  // The SVG and all its descendants (HTML inside foreignObject included), and the ids,
+  // classes and tag names they have, in the form selectorKeys reads them. The page's html
+  // and body are left out of the tags: the body in a foreignObject is only a wrapper, and
+  // the page's body rules (layout, user-select) would otherwise lay it out (#383).
+  const elements = [svgNode, ...svgNode.getElementsByTagName("*")];
+  const present = new Set();
+  for (const el of elements) {
+    if (el.id) present.add('#' + el.id);
+    for (const c of el.classList) present.add('.' + c);
+    const tag = el.localName.toLowerCase();
+    if (tag !== 'html' && tag !== 'body') present.add(tag);
+  }
+
+  // Text takes the page's font (#110). It is resolved here, since the file has no page
+  // stylesheet to read it from, and only the font properties are set, not the body's layout.
+  const body = getComputedStyle(document.body);
+  let extractedCSSText = `text { font-family: ${body.fontFamily}; font-size: ${body.fontSize}; font-weight: ${body.fontWeight}; font-style: ${body.fontStyle}; }\n`;
+
+  for (const sheet of document.styleSheets) {
+    let cssRules;
+    try {
+      cssRules = sheet.cssRules;
     } catch (e) {
       if (e.name !== "SecurityError") throw e; // for Firefox
       continue;
     }
-    let cssRules = s.cssRules;
-    let nRules = cssRules.length;
-    for (let r = 0; r < nRules; r++) {
-      let rule = cssRules[r];
-      if (!rule.selectorText) continue;
-      if (rule.selectorText.includes(selectorTextArr)) {
-        extractedCSSText += rule.cssText;
-      }
-      if (rule.selectorText === 'body') {  // issue #110
-        extractedCSSText += rule.cssText.replace("body" , "text");;
-      }
-      // if (rule.selectorText == '.nodes path.selected') {  // issue #156
-      //   extractedCSSText += rule.cssText;
-      // }
-    }
+    if (cssRules) extractedCSSText += copyRules(cssRules, present, elements);
   }
-  
+
   extractedCSSText += ".nodes path.selected { stroke: rgb(255, 131, 0); stroke-width: 4px; }";  // issue #201
+
+  // The copied rules may use the page's custom properties (Bootstrap's --bs-*, the app's
+  // --mt-*), which a standalone file does not have. Each one used, including in fallbacks,
+  // gets its value here: the SVG's own (which inherits the page's), else the page's root.
+  const svgStyle = getComputedStyle(svgNode), rootStyle = getComputedStyle(document.documentElement);
+  const names = new Set(Array.from(extractedCSSText.matchAll(/var\(\s*(--[\w-]+)/g), m => m[1]));
+  const declarations = [];
+  for (const name of names) {
+    const value = svgStyle.getPropertyValue(name).trim() || rootStyle.getPropertyValue(name).trim();
+    if (value) declarations.push(`${name}: ${value};`);
+  }
+  if (declarations.length) extractedCSSText = `svg { ${declarations.join(' ')} }\n` + extractedCSSText;
 
   let styleElement = document.createElement("style");
   styleElement.setAttribute("type", "text/css");
-  styleElement.innerHTML = extractedCSSText;
+  styleElement.textContent = extractedCSSText;
   let refNode = svgNode.hasChildNodes() ? svgNode.children[0] : null;
   svgNode.insertBefore(styleElement, refNode);
-  let serializer = new XMLSerializer();
-  return serializer.serializeToString(svgNode);
+  try {
+    return new XMLSerializer().serializeToString(svgNode);
+  } finally {
+    styleElement.remove();
+  }
 };
 
 MT.exportHIVTRACE = () => {
@@ -391,7 +436,8 @@ MT.exportHIVTRACE = () => {
   return JSON.stringify(
     {
       trace_results: {
-        "Cluster sizes": env.session.data.clusters.map(c => c.size),
+        // Clusters count their members as `nodes` (MT.tagClusters, #382)
+        "Cluster sizes": env.session.data.clusters.map(c => c.nodes),
         Degrees: {
           Distribution: [],
           Model: "Waring",

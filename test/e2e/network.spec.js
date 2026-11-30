@@ -267,6 +267,19 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
     if (filetype === 'svg') {
       const svg = fs.readFileSync(await download.path(), 'utf8');
       expect((svg.match(/<line /g) || []).length).toBe(299);
+      // The legend tables in the SVG's foreignObjects keep their Bootstrap rules (#383), and
+      // text takes the font alone, not the page body's layout (#110)
+      expect(svg).toMatch(/\.table-bordered[^{]*\{/);
+      expect(svg).not.toMatch(/text \{[^}]*display:/);
+      // Every custom property the copied rules use is defined in the file, which is standalone
+      for (const [, name] of svg.matchAll(/var\((--[\w-]+)/g)) expect(svg).toContain(name + ':');
+      // No table for a legend that isn't shown (#387), and the statistics without the panel's
+      // controls (#388)
+      // (The nodes have no color variable here, so their table is neither on screen nor in the file)
+      expect(await page.locator('#node-color-table-wrapper').isVisible()).toBe(false);
+      expect(svg).not.toContain('Node None');
+      expect(svg).toContain('id="network-statistics-table"');
+      expect(svg).not.toMatch(/floater-menu-button|draghandle|<button/);
     } else {
       // The network, at the view's size, with more than its background
       const stats = await imageStats(page, download);

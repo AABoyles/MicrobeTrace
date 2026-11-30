@@ -88,7 +88,7 @@ test("the install icons are cached when first fetched, and the favicons are in t
     assert.ok(appFiles().includes(file), file + " is not in the app");
     assert.ok(!shell.includes(file), file + " is precached, but only an install fetches it");
   }
-  for (const file of ["img/favicon-32x32.png", "img/apple-touch-icon.png", "img/favicon-16x16.png"]) {
+  for (const file of ["img/favicon-32x32.png", "img/favicon-48x48.png", "img/apple-touch-icon.png"]) {
     assert.ok(shell.includes(file), file + " is not precached, but the page's icons are");
   }
 });

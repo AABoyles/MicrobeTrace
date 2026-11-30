@@ -15,7 +15,7 @@ import { cleanID, claimId } from '../../src/formats/shared.js';
 const require = createRequire(import.meta.url);
 globalThis.Papa = require('papaparse');
 globalThis.patristic = require('patristic');
-const XLSX = globalThis.XLSX = require('xlsx');
+const XLSX = globalThis.XLSX = require('@e965/xlsx');
 const { parseFasta } = require('../../workers/parse-fasta.js');
 
 const origin = ['file.csv'];

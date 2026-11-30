@@ -174,20 +174,28 @@ MT.rowSplits = (n, parts) => {
 // The metrics computed from the sequences: the distance metric first, then
 // any others chosen to compute too
 MT.computedMetrics = (widgets = env.session.style.widgets) => {
-  const metric = widgets['default-distance-metric'];
-  const also = (widgets['distance-metrics-also'] || []).filter(m => m !== metric && MT.distanceMetrics[m]);
+  // The distance metric comes from the session too, so a name that isn't one of ours (such as
+  // "constructor") falls back to the default rather than being computed (#386)
+  const named = widgets['default-distance-metric'];
+  const metric = Object.hasOwn(MT.distanceMetrics, named) ? named : MT.defaultWidgets['default-distance-metric'];
+  // Own properties only: a name like "constructor" is inherited from Object.prototype, not a metric (#386)
+  const also = (widgets['distance-metrics-also'] || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m));
   return [metric, ...new Set(also)];
 };
 
 // The metric a link field holds, if it holds a computed one. Each is kept
 // under its own name (tn93, snps…); sessions from before this kept the
 // distance metric's as distance, which they filter on.
-MT.fieldMetric = field => MT.distanceMetrics[field] ? field : null;
+// Own properties only: a field named "constructor" or "__proto__" is not a metric,
+// though Object.prototype has properties with those names (#386)
+MT.fieldMetric = field => Object.hasOwn(MT.distanceMetrics, field) ? field : null;
 
 // The threshold the stored links of a field were limited to, if a threshold
 // above it would show fewer links than the data has (sparse storage), else null.
 MT.storedThresholdBelow = (field, threshold) => {
-  const stored = (env.session.style.widgets['link-stored-thresholds'] || {})[field];
+  // Own properties only, so a field named like an object property has no stored threshold (#386)
+  const storedAll = env.session.style.widgets['link-stored-thresholds'] || {};
+  const stored = Object.hasOwn(storedAll, field) ? storedAll[field] : undefined;
   return stored != null && parseFloat(threshold) > stored ? stored : null;
 };
 

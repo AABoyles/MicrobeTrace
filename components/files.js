@@ -418,7 +418,8 @@ export function mount(root, app) {
       });
     }
     await MT.loadLibrary('alignment');
-    const canvas = await alignmentViewer(data, { showID: false });
+    // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
+    const canvas = await alignmentViewer(data, { worker: false });
     preview.innerHTML = '';
     preview.append(canvas);
   }
@@ -526,7 +527,8 @@ export function mount(root, app) {
   // A distance metric brings its own link threshold
   const thresholdInput = $('[data-setting="link-threshold"]');
   function applyMetric(resetThreshold) {
-    const metric = get('default-distance-metric'), m = MT.distanceMetrics[metric];
+    // Own properties only, as above (#386)
+    const metric = get('default-distance-metric'), m = Object.hasOwn(MT.distanceMetrics, metric) ? MT.distanceMetrics[metric] : null;
     if (!m) return;
     const step = MT.thresholdStep(m);
     [thresholdInput, document.getElementById('link-threshold')].forEach(input => {
@@ -1045,7 +1047,7 @@ export function mount(root, app) {
   const alsoMenu = MT.multiSelect($('#distance-metrics-also'));
   const showAlso = () => {
     const metric = get('default-distance-metric');
-    const chosen = (get('distance-metrics-also') || []).filter(m => m !== metric && MT.distanceMetrics[m]);
+    const chosen = (get('distance-metrics-also') || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m));
     alsoMenu.clear(true);
     alsoMenu.clearOptions();
     alsoMenu.addOptions(Array.from($('#default-distance-metric').options)
@@ -1067,7 +1069,9 @@ export function mount(root, app) {
     const option = metricMenu.selectedOptions[0];
     metricMenu.title = option ? option.title || option.text : '';
     // Visible help, not only the tooltip (#272)
-    const help = MT.metricHelp[get('default-distance-metric')];
+    // Own properties only: a session can name any metric, and "constructor" is not one (#386)
+    const metricName = get('default-distance-metric');
+    const help = Object.hasOwn(MT.metricHelp, metricName) ? MT.metricHelp[metricName] : null;
     $('#distance-metric-help').textContent = help ? help[0] : '';
     $('#default-distance-threshold-unit').textContent = help ? 'In ' + help[1] + '. Same setting as Link Threshold in Settings.' : '';
   };
@@ -1113,11 +1117,11 @@ export function mount(root, app) {
   showAmbiguityRows();
   showAlignmentRows();
   db.getItem('default-distance-metric').then(cached => {
-    if (cached && MT.distanceMetrics[cached]) settings.set('default-distance-metric', cached);
+    if (cached && Object.hasOwn(MT.distanceMetrics, cached)) settings.set('default-distance-metric', cached);
   });
   db.getItem('distance-metrics-also').then(cached => {
     if (!Array.isArray(cached)) return;
-    settings.set('distance-metrics-also', cached.filter(m => MT.distanceMetrics[m]));
+    settings.set('distance-metrics-also', cached.filter(m => Object.hasOwn(MT.distanceMetrics, m)));
     showAlso();
   });
   db.getItem('default-view').then(cached => {

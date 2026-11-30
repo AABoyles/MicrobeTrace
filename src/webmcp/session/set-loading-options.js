@@ -35,13 +35,14 @@ export default {
   execute: async (args) => {
     const MT = self.MT, settings = MT.settings, widgets = self.session.style.widgets;
     const metrics = MT.distanceMetrics;
-    if (args.distanceMetric !== undefined && !metrics[args.distanceMetric]) fail('Unknown distance metric ' + JSON.stringify(args.distanceMetric) + '. Use one of ' + Object.keys(metrics).join(', '));
+    // Own properties only: "constructor" is not a metric (#386)
+    if (args.distanceMetric !== undefined && !Object.hasOwn(metrics, args.distanceMetric)) fail('Unknown distance metric ' + JSON.stringify(args.distanceMetric) + '. Use one of ' + Object.keys(metrics).join(', '));
     if (args.ambiguityStrategy !== undefined && !STRATEGIES[args.ambiguityStrategy]) fail('Unknown ambiguityStrategy. Use one of ' + Object.keys(STRATEGIES).join(', '));
     if (args.linkStorage !== undefined && !LINK_STORAGE.includes(args.linkStorage)) fail('linkStorage must be one of ' + LINK_STORAGE.join(', '));
     if (args.defaultView !== undefined && !viewNames().includes(MT.viewName(args.defaultView))) fail('Unknown view ' + JSON.stringify(args.defaultView) + '. Use one of ' + viewNames().join(', '));
     const metric = args.distanceMetric || widgets['default-distance-metric'];
     if (args.distanceMetricsAlso !== undefined) {
-      const bad = args.distanceMetricsAlso.filter(m => !metrics[m]);
+      const bad = args.distanceMetricsAlso.filter(m => !Object.hasOwn(metrics, m));
       if (bad.length) fail('Unknown metrics in distanceMetricsAlso: ' + bad.join(', '));
     }
     const view = MT.filesView;

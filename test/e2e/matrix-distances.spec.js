@@ -1,7 +1,7 @@
 // Distance values from files (#220, #221): an Excel matrix whose top-left cell
 // is empty loads; a matrix that cannot be read is reported by name and the
 // loading dialog goes; links with no distance column have no distance (not 0) but are still shown.
-const XLSX = require('xlsx');
+const XLSX = require('@e965/xlsx');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open } = require('./helpers');
 

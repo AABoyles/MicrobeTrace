@@ -37,8 +37,9 @@ jobs:
       - run: npm ci
       - run: npm run bundle
       - run: npm run cache
-      # Publish only the files the app loads, not the whole repository (#196)
-      - run: node scripts/build-site.js _site
+      # Publish only the files the app loads, not the whole repository (#196). Pages compresses
+      # what it sends itself and ignores the .br and .gz copies the Docker image uses (#350)
+      - run: node scripts/build-site.js _site --no-compress
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
