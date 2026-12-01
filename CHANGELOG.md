@@ -4,6 +4,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Distance matrices with two different values for a pair keep the smaller and say so; decimal commas and Inf are read; a warning for near-empty sequences in resolve mode; singleton counts ignore links to hidden nodes; HIV-TRACE export counts only real clusters (#411, #413, #422)
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.

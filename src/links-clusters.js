@@ -61,6 +61,32 @@ MT.consensusReference = async (nodes, scoring) => {
   return consensus.replace(/-/g, "");
 };
 
+// A sequence with fewer than this share of unambiguous sites (A, C, G, T) says almost
+// nothing about its relatives (#422).
+MT.minUnambiguousFraction = 0.1;
+
+// The IDs of the nodes whose sequences have too few unambiguous sites for a distance to
+// mean anything, when the strategy resolves ambiguity (RESOLVE or HIVTRACE-G). Resolution
+// reads each ambiguous site as whatever matches, so a sequence that is all N is at distance
+// 0 from every sequence and joins every cluster (as in tn93) (#422). Other strategies
+// skip or average ambiguous sites, which does not make a distance 0, so they give [].
+MT.uninformativeSequences = (nodes, strategy) => {
+  const mode = String(strategy || '').toUpperCase();
+  if (mode !== 'RESOLVE' && mode !== 'HIVTRACE-G') return [];
+  const out = [];
+  for (const node of nodes) {
+    const seq = node.seq;
+    if (!seq) continue;
+    let bases = 0;
+    for (let i = 0; i < seq.length; i++) {
+      const c = seq.charCodeAt(i) | 32; // lower case
+      if (c === 97 || c === 99 || c === 103 || c === 116) bases++;
+    }
+    if (bases < MT.minUnambiguousFraction * seq.length) out.push(node._id);
+  }
+  return out;
+};
+
 MT.computeAmbiguityCounts = () => {
   return new Promise((resolve, reject) => {
     let nodes = env.session.data.nodes;
@@ -843,26 +869,29 @@ MT.updateStatistics = () => {
   if (!env.session.style.widgets["network-statistics-show"]) return;
   let vnodes = MT.getVisibleNodes();
   const g = env.session.data.graph;
+  // A node is a singleton when it has no link to another visible node. d.degree counts
+  // every visible link, including one to a node the timeline or a filter hides, so it is
+  // not used here (#422). (Looked up by ID, as the links name nodes by their ID.)
+  const visibleIds = new Set();
+  vnodes.forEach(d => { visibleIds.add('' + d._id); if (d.id != null) visibleIds.add('' + d.id); });
+  const linked = new Set();
   let linkCount = 0;
+  // (From the graph, with no link object made for each)
+  for (let x = 0; x < g.visibleCount; x++) {
+    const e = g.visible[x];
+    const s = '' + g.ids[g.source(e)], t = '' + g.ids[g.target(e)];
+    if (visibleIds.has(s) && visibleIds.has(t)) { linkCount++; linked.add(s); linked.add(t); }
+  }
   let clusterCount = 0;
-  if (env.session.style.widgets["timeline-date-field"]=== 'None') {
+  if (env.session.style.widgets["timeline-date-field"] === 'None') {
     linkCount = g.visibleCount;
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(cluster.nodes)).length;
   } else {
-    // (Looked up by ID, as the links name nodes by their ID)
-    const visibleIds = new Set();
-    vnodes.forEach(d => { visibleIds.add('' + d._id); if (d.id != null) visibleIds.add('' + d.id); });
-    // (From the graph, with no link object made for each)
-    for (let x = 0; x < g.visibleCount; x++) {
-      const e = g.visible[x];
-      if (visibleIds.has('' + g.ids[g.source(e)]) && visibleIds.has('' + g.ids[g.target(e)])) linkCount++;
-    }
-
     const sizes = new Map();
     vnodes.forEach(d => sizes.set(d.cluster, (sizes.get(d.cluster) || 0) + 1));
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(sizes.get(cluster.id))).length;
   }
-  let singletons = vnodes.filter(d => d.degree === 0).length;
+  let singletons = vnodes.filter(d => !linked.has('' + d._id) && !(d.id != null && linked.has('' + d.id))).length;
   const show = (id, n) => { document.getElementById(id).textContent = n.toLocaleString(); };
   show("numberOfSelectedNodes", vnodes.filter(d => d.selected).length);
   show("numberOfNodes", vnodes.length);

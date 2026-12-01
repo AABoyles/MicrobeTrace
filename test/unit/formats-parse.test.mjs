@@ -73,9 +73,9 @@ test('empty and unreadable distances are counted and left off, not read as 0 or 
   const text = 's,t,d\na,b,\nb,c,far\nc,d,"0,5"\nd,e,1e-3\ne,f,Infinity\n';
   const r = links.parse(text, { field1: 's', field2: 't', field3: 'd', metric: 'd', origin });
   assert.strictEqual(r.missing, 1);
-  assert.strictEqual(r.bad, 2);
+  assert.strictEqual(r.bad, 1);
   assert.strictEqual(r.badExample, 'far');
-  assert.deepStrictEqual(r.links.map(l => l.d), [undefined, undefined, 0.5, 0.001, undefined]);
+  assert.deepStrictEqual(r.links.map(l => l.d), [undefined, undefined, 0.5, 0.001, Infinity], 'Infinity is a saturated distance (#422)');
   // A distance column that is not the metric's is copied under the metric
   const other = links.parse('s,t,len\na,b,3\nb,c,\n', { field1: 's', field2: 't', field3: 'len', metric: 'tn93', origin });
   assert.deepStrictEqual(other.links.map(l => l.tn93), [3, undefined]);

@@ -61,7 +61,7 @@ export function parse(contents, options) {
     /** @type {Record<string, any>} */
     const link = Object.assign({ origin, visible: true }, copy, { source, target });
     // A file's distances are taken to be the distance metric's
-    const distance = field3 === 'None' ? null : MTGraph.parseDistance(copy[field3]);
+    const distance = field3 === 'None' ? null : MTGraph.parseDistance(copy[field3], { decimalComma: !!options.delimiter && options.delimiter !== ',' });
     if (distance === null || distance !== distance) {
       if (field3 === 'None') { result.noColumn++; link.unmeasured = true; }
       else if (distance === null) result.missing++;
