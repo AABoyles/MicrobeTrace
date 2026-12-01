@@ -74,7 +74,9 @@ export function mount(root, ctx) {
 
   // The shaded regions: each region of the kind chosen, with its count of
   // visible nodes, and the legend's title and range
-  let regions = null, shadeRequest = 0, fitShading = false;
+  // A view that opens with shading already on (a saved session, or one set while it mounts)
+  // frames the regions too, not only the nodes (#443)
+  let regions = null, shadeRequest = 0, fitShading = settings.get('map-shade') !== 'none';
   async function shade() {
     const ticket = ++shadeRequest, kind = settings.get('map-shade');
     if (!SHADE_FIELDS[kind]) {
@@ -95,7 +97,9 @@ export function mount(root, ctx) {
     regions = { kind, list, min: Math.min(...values), max: Math.max(...values),
       title: name ? 'Nodes by ' + MT.titleize(name) : 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' };
     showLegend();
-    if (fitShading) {
+    // Waits for a shading that holds nodes: one computed before the nodes are located has
+    // none, and fitting to it would leave out the regions that come next (#443)
+    if (fitShading && values.some(Boolean)) {
       fitShading = false;
       fit();
     }
@@ -612,7 +616,12 @@ export function mount(root, ctx) {
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-node-show', 'map-link-show',
       'map-node-transparency', 'map-link-transparency', 'map-node-jitter', 'map-shade-transparency'], redraw),
     events.on('node-visibility', replace),
-    ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))
+    ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule)),
+    // The docked tables change the room the fit leaves at the right, and they come after
+    // the first fit: frame again, unless the person has already panned or zoomed (#443)
+    MT.onDockChange(root, () => {
+      if (framed && !globe() && transform.k === 1 && !transform.x && !transform.y) fit();
+    })
   ];
   loadMaps();
   replace();

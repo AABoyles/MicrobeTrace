@@ -31,8 +31,22 @@ test('a large network does not pile its nodes against the edge of the space', { 
   await page.click('#launch');
   await page.waitForFunction(n => temp.network && temp.network.points.length > n, N / 2, { timeout: 120000 });
   // Lets the layout settle: the simulation doesn't stop on its own at this size
-  // (waiting for it to stop timed out), and no other event marks the end
-  await page.waitForTimeout(20000);
+  // (waiting for it to stop timed out), and no other event marks the end. So poll
+  // the nodes' extent until it holds within 1% between samples two seconds apart (#443).
+  const extent = () => page.evaluate(() => {
+    const p = temp.network.graph.getPointPositions();
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < p.length; i++) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); }
+    return hi - lo;
+  });
+  let last = await extent();
+  await expect.poll(async () => {
+    await page.waitForTimeout(2000); // the sampling interval, not a wait for a condition
+    const now = await extent();
+    const settled = Math.abs(now - last) <= 0.01 * Math.abs(now);
+    last = now;
+    return settled;
+  }, { timeout: 120000, intervals: [0] }).toBe(true);
   const edge = await page.evaluate(() => {
     const p = temp.network.graph.getPointPositions();
     const n = p.length / 2;

@@ -340,12 +340,18 @@ test('control_timeline_playback refuses when the timeline is off or not drawn, a
   assert.match(errorOf(await agent('control_timeline_playback', { action: 'play' })), /not drawn yet/);
   const played = [];
   self.MT.setTimelinePlaying = play => played.push(play);
+  // The tool reports the timeline's state from the page's button and bar: stub them,
+  // or it prints a ReferenceError that nobody checks (#443)
+  const hadDocument = 'document' in globalThis;
+  const savedDocument = globalThis.document;
+  globalThis.document = { getElementById: id => (id === 'global-timeline-wrapper' ? { style: { display: '' } } : null) };
   try {
     await agent('control_timeline_playback', { action: 'play' });
     await agent('control_timeline_playback', { action: 'pause' });
     assert.deepStrictEqual(played, [true, false]);
   } finally {
     self.MT.setTimelinePlaying = null;
+    if (hadDocument) globalThis.document = savedDocument; else delete globalThis.document;
     self.session.style.widgets['node-timeline-variable'] = 'None';
   }
 }));
