@@ -98,7 +98,7 @@
         <div class="dropdown-menu">
           <button type="button" id="HelpTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#help-modal">Help</button>
           <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="WikiTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Online Help (wiki)</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting---Caching" id="TroubleshootTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" id="TroubleshootTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
           <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Report Bug</a>
           <button type="button" id="ShortcutsTab" class="dropdown-item" data-help="help-shortcuts">Keyboard and Mouse Tips</button>
           <div class="dropdown-divider ifOnline"></div>
@@ -617,12 +617,13 @@
           <p>The View menu opens each one. A view that needs data the session doesn't have says what it needs when it opens.</p>
           <ul>
             <li><strong>Network</strong>: nodes and links; color, size and filter them by any column.</li>
-            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong>, <strong>Crosstab</strong>, <strong>Bubbles</strong>, <strong>Histogram</strong>, <strong>Scatterplot</strong> and <strong>Flow Diagram</strong>: summaries of columns.</li>
-            <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong> and <strong>Heatmap</strong>: need sequences or a distance matrix (the tree can also come from a Newick file).</li>
+            <li><strong>Graph</strong>: nodes, links or clusters as a histogram, a bar or column chart, a line plot, a scatterplot, or wind roses (one for each value of a column, under Stratify By). Dates can be counted by day, week, month or year.</li>
+            <li><strong>Bubbles</strong>: nodes as bubbles, sized and placed by the columns you choose. <strong>Sankey Diagram</strong>: flows between the values of the columns you choose. <strong>Heatmap</strong>: distances between nodes, which needs sequences or a distance matrix. <strong>Gantt</strong>: each node's dates as bars, which needs a column of dates.</li>
+            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Conflicts</strong>: where files disagree.</li>
             <li><strong>Map</strong>: needs latitude and longitude, or country, state, county or zipcode columns. It can be flat, the United States, or a globe, and can shade countries, states or counties by their counts of nodes.</li>
-            <li><strong>Timeline</strong> and <strong>Gantt</strong>: need a column of dates.</li>
-            <li><strong>Waterfall</strong>: each cluster's links. <strong>Conflicts</strong>: where files disagree.</li>
+            <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file.</li>
           </ul>
+          <p>The timeline (Settings, Timeline) plays the nodes along a date or number column, with a Play button.</p>
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
@@ -696,6 +697,11 @@
             <a href="https://aaboyles.github.io/MicrobeTrace/" target="_blank" rel="noreferrer noopener" class="ifOnline">aaboyles.github.io/MicrobeTrace</a>;
             CDC does not operate or endorse it. Report problems at
             <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="ifOnline">GitHub Issues</a>.
+          </p>
+          <p>
+            To cite MicrobeTrace, cite its preprint by DOI:
+            <a href="https://doi.org/10.1101/2020.07.22.216275" target="_blank" rel="noreferrer noopener" class="ifOnline">10.1101/2020.07.22.216275</a>.
+            This copy and CDC's MicrobeTrace share an origin, so cite the DOI for either.
           </p>
           <h4 id="privacy-heading" class="h5">Privacy</h4>
           <ul id="privacy-statement" aria-labelledby="privacy-heading">
