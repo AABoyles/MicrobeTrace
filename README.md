@@ -1,6 +1,6 @@
 [![MicrobeTrace](https://raw.githubusercontent.com/aaboyles/MicrobeTrace/master/img/android-chrome-192x192.png "MicrobeTrace")](https://aaboyles.github.io/MicrobeTrace/)
 
-# MicrobeTrace [![MicrobeTrace DOI](https://img.shields.io/badge/DOI-10.1101%2F2020.07.22.216275-blue)](https://doi.org/10.1101/2020.07.22.216275)
+# MicrobeTrace [![MicrobeTrace DOI](https://img.shields.io/badge/DOI-10.1371%2Fjournal.pcbi.1009300-blue)](https://doi.org/10.1371/journal.pcbi.1009300)
 
 *The Visualization Multitool for Molecular Epidemiology and Bioinformatics*
 
@@ -70,8 +70,8 @@ MicrobeTrace offers its features as tools for AI agents through [WebMCP](https:/
 ## To Help Us Build:
 
 * [Report Bugs or Request Features](https://github.com/aaboyles/MicrobeTrace/issues)
-* [Deploy Your Own Instance of MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Deployment)
-* [Help us Develop MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+* [Deploy Your Own Instance of MicrobeTrace](#to-run-your-own-server)
+* [Help us Develop MicrobeTrace](CONTRIBUTING.md)
 * To log timings and other developer messages to the browser console, open MicrobeTrace with `?debug` in the address, or run `localStorage.setItem('MT.debug', '1')` and reload. Both are off by default.
 
 ## License
@@ -103,7 +103,7 @@ to this project, you agree that your contribution is submitted under the
 [Apache License, Version 2.0](LICENSE), as described in section 5 of that
 license (inbound = outbound).
 
-Before you get started, please read the [Developer's Guide to MicrobeTrace.](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+Before you get started, please read [CONTRIBUTING.md](CONTRIBUTING.md), the [Development](#development) section above, and [AGENTS.md](AGENTS.md), which describes how the code is laid out and written.
 
 ## Origin and Disclaimer
 MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC).

@@ -15,8 +15,8 @@ or have something addressed, you can [open an issue in this repository](http://g
 Team members will respond to the issue as soon as possible.
 
 ## Submit a pull request
-If you would like to [contribute](https://github.com/aaboyles/MicrobeTrace/wiki/Contributing),
-please submit a pull request. In order for us to merge a pull request, it must:
+If you would like to contribute code, please read [AGENTS.md](AGENTS.md) for how
+the code is laid out and written, then submit a pull request. In order for us to merge a pull request, it must:
 * Be at least seven days old. Pull requests may be held longer if necessary
   to give people the opportunity to assess it.
 * Receive a +1 from a majority of team members associated with the request.

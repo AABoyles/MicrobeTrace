@@ -4,6 +4,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+### Documentation
+
+- The help wiki is rewritten for this version (#448): pages for every view and file format, the link threshold, alignment and the ten distance metrics, with the pages for removed features deleted. The Help menu's Troubleshoot Caching link, and the README's links for citing, deploying and developing, now reach pages that exist. The README's DOI badge cites the published paper rather than the preprint.
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.
