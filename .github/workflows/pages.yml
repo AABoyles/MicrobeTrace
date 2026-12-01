@@ -21,12 +21,14 @@ jobs:
     # tested again before a deploy; the @slow tests run nightly (e2e-full.yml)
     uses: ./.github/workflows/ci.yml
 
-  deploy:
-    needs: test
+  # The site is built and uploaded by one job and deployed by another, as in GitHub's starter
+  # workflow. In one job, deploy-pages ran a second after the upload and sometimes didn't find
+  # the artifact yet ("No artifacts named github-pages"), and re-running that failed job uploaded
+  # a second one, which it refuses too ("Multiple artifacts"). Now the deploy starts once the
+  # build job has finished, and re-running a failed deploy doesn't upload again. The build needs
+  # nothing from the tests, so it runs beside them.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -43,5 +45,14 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
+
+  deploy:
+    # Only a tested build is deployed
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
