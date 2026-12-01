@@ -580,7 +580,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, pruningFailed);
   });
   // With sparse storage, only links within the threshold at load were kept:
-  // say so beside the threshold, and when it's raised past that (#228)
+  // say so beside the threshold, and when it's raised past that (#228). Where
+  // every distance is kept on disk (#468), raising it reads the links from there.
   let warnedStored = null;
   const showStoredRange = warn => {
     const note = byId("link-threshold-note");
@@ -595,11 +596,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const over = MT.storedThresholdBelow(field, get("link-threshold")) != null;
     note.hidden = false;
+    if (MT.storedLinksAvailable(field)) {
+      note.classList.remove("text-danger");
+      warnedStored = null;
+      if (!over) {
+        note.textContent = `Links up to ${stored} are loaded. Every distance is stored in this browser, so a higher threshold loads more.`;
+        return;
+      }
+      const threshold = parseFloat(get("link-threshold"));
+      note.textContent = `Loading the links up to ${threshold} from this browser's storage...`;
+      MT.loadStoredLinks(field, threshold).then(loaded => {
+        // Gone (the browser cleared its storage): as if they had never been kept
+        if (!loaded) return showStoredRange(true);
+        MT.updateThresholdHistogram();
+        updateNetwork();
+      });
+      return;
+    }
+    const storing = MT.storingDistances(), problem = MT.storedDistancesProblem();
     note.classList.toggle("text-danger", over);
-    note.textContent = over
-      ? `Only links up to ${stored} were kept, so a higher threshold shows no more. Reload with a higher threshold, or Keep Links: All Pairs.`
-      : `Only links up to ${stored} were kept (Keep Links: Within Link Threshold).`;
-    if (over && warn && warnedStored !== stored) {
+    note.textContent = storing
+      ? (over
+        ? `Only links up to ${stored} are loaded. Every distance is being stored in this browser, and a higher threshold shows more links once that is done.`
+        : `Only links up to ${stored} were kept (Keep Links: Within Link Threshold). Every distance is being stored in this browser, so a higher threshold can show more links soon.`)
+      : over
+        ? `Only links up to ${stored} were kept, so a higher threshold shows no more. Reload with a higher threshold, or Keep Links: All Pairs.`
+        : `Only links up to ${stored} were kept (Keep Links: Within Link Threshold).`;
+    if (problem) note.textContent += " " + problem;
+    if (over && warn && !storing && warnedStored !== stored) {
       warnedStored = stored;
       MT.toast.warning(`This threshold is above ${stored}, the one the links were computed with, so no new links appear. Reload the data with a higher threshold, or Keep Links: All Pairs.`, 10);
     } else if (!over) warnedStored = null;
@@ -619,6 +643,8 @@ document.addEventListener("DOMContentLoaded", () => {
     thresholdChanged();
   });
   settings.subscribe(["link-sort-variable", "link-stored-thresholds"], () => showStoredRange(false));
+  // Once every distance is stored, a threshold already raised past the stored one loads its links
+  events.on("stored-distances-change", () => showStoredRange(false));
   // Links from a file with no distance column show at any threshold. A note
   // beside the threshold says so until it is dismissed; a toast covered the
   // summary and vanished (#426). Loading a file like that again brings it back
