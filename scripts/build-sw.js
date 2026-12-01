@@ -70,8 +70,9 @@ function appFiles() {
 const SHELL_DIRS = ["fonts", "img", "workers", "vendor"];
 // The bundles are named here by their plain names and listed as their hashed names (#355, bundle-names.js).
 // dist/bundles.json is in the shell too: MT.loadLibrary reads it to find the lazy bundles, offline as well.
+// package.json is not (#421): the page has the version written in, and doesn't fetch it.
 const SHELL_FILES = [
-  "index.html", "manifest.json", "favicon.ico", "humans.txt", "package.json",
+  "index.html", "manifest.json", "favicon.ico", "humans.txt",
   "dist/bundle.primary.js", "dist/bundle.primary.css", "dist/bundles.json", "components/files.html", "components/files.js"
 ];
 const NOT_SHELL = ["vendor/cosmos.min.js"];

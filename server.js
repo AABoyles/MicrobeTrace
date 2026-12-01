@@ -151,18 +151,20 @@ app.get("/health", (_req, res) => {
 if (served) {
   // The development server answers for index.html with the hashed bundle names, as the published
   // page has (#355): the committed file names the plain ones, which are not built. The page is
-  // made once and again whenever index.html or dist/bundles.json changes (an edit, or a rebuild while
+  // made once and again whenever index.html, dist/bundles.json or package.json changes (an edit, or a rebuild while
   // the server runs), not on each request, so a request never reads the disk (CodeQL). The watchers
   // poll, which survives a rebuild replacing the files, and don't keep the process alive.
+  // The version is written into the page as the published one has it (#421), but without the commit.
   const { withBundleNames, readBundles } = require("./scripts/bundle-names.js");
-  const sources = [path.join(root, "index.html"), path.join(root, "dist", "bundles.json")];
+  const { withVersion, appVersion } = require("./scripts/build-site.js");
+  const sources = [path.join(root, "index.html"), path.join(root, "dist", "bundles.json"), path.join(root, "package.json")];
   // (The page and the error that stopped it being made are kept apart, so only the page is ever sent:
   // the error goes to the error handler, which logs it and shows a fixed message.)
   let page = null;
   let pageError = null;
   const makePage = () => {
     try {
-      page = withBundleNames(fs.readFileSync(sources[0], "utf8"), readBundles());
+      page = withVersion(withBundleNames(fs.readFileSync(sources[0], "utf8"), readBundles()), appVersion());
       pageError = null;
     } catch (err) {
       page = null;

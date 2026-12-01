@@ -26,6 +26,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
 - Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
+- A first visit downloads less and is ready sooner on a slow connection: the version is written into the page instead of fetched, the Files view's HTML is preloaded, and the service worker installs after the page has loaded and reuses what the page downloaded instead of fetching it all again (#421).
 
 ### Reliability and performance
 

@@ -105,7 +105,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }, { action: "Reload" });
     };
-    navigator.serviceWorker.register("sw.js").then(registration => {
+    // Registered once the page has loaded (#421): installing the worker downloads the app shell,
+    // which on a first visit would otherwise compete with the page's own files for a slow connection.
+    const register = () => navigator.serviceWorker.register("sw.js").then(registration => {
       if (!registration) return;
       // Only an update has a controller already; the first install needs no prompt
       if (registration.waiting && navigator.serviceWorker.controller) offerUpdate(registration.waiting);
@@ -118,6 +120,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }).catch(error => {
       console.error("Service Worker Registration failed with " + error);
     });
+    if (document.readyState === "complete") register();
+    else addEventListener("load", register, { once: true });
   }
 
   MT.resetSession();
@@ -1364,10 +1368,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Starting up -----------------------------------------------------------------
 
-  fetch("package.json").then(r => r.json()).then(r => {
-    MT.manifest = r;
-    byId("version").textContent = r.commit ? r.version + " (" + r.commit + ")" : r.version;
-  });
+  // The server and the site build write the version (and the commit) into the page, so
+  // startup needn't fetch package.json for it (#421). A page served straight from the
+  // repository by some other server has no version written in, and still fetches it.
+  const showVersion = ({ version, commit }) => {
+    MT.manifest = { version, commit: commit || null };
+    byId("version").textContent = commit ? version + " (" + commit + ")" : version;
+  };
+  const written = byId("version").dataset;
+  if (written.version) showVersion(written);
+  else fetch("package.json").then(r => r.json()).then(showVersion);
 
   MTBind(byId("global-settings-modal"), settings);
   MTBind(byId("search-form"), settings);

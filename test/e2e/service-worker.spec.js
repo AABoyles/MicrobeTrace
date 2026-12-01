@@ -127,6 +127,19 @@ test('everything a first visit fetches is in the shell, so it is cached before t
   expect(missing).toEqual([]);
 });
 
+test('the version is written into the page, so startup does not fetch package.json (#421)', async ({ page }) => {
+  const requested = [];
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
+  await page.goto('/index.html');
+  await page.waitForFunction(() => typeof layout !== 'undefined');
+  const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  await expect(page.locator('#version')).toHaveText(version);
+  expect(await page.evaluate(() => MT.manifest.version)).toBe(version);
+  // The worker registers once the page has loaded, and installs without the page fetching package.json
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  expect(requested).not.toContain('/package.json');
+});
+
 test('files are revalidated, not cached for a year; a hashed bundle is, since its name changes with its content (#211, #355)', async ({ request }) => {
   for (const url of ['/index.html', '/src/index.js', '/dist/bundle.primary.js', '/fonts/bootstrap-icons.woff2']) {
     const response = await request.get(url);
