@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { idOf, viewSchema, openSchema, rootOf, need, settingsOf, publicRecord, otherControls } from './helpers.js';
 

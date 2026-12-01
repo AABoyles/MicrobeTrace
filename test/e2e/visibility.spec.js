@@ -69,7 +69,18 @@ test('links that stay visible and in their cluster keep their objects, and the l
   expect(result).toEqual({ listed: true, reused: true, some: true, shrank: true, fresh: true, statistics: true });
 });
 
+// Resolves once no link-visibility event has come for longer than the threshold's
+// debounce (300 ms, #416), so an update still finishing from an earlier change
+// isn't counted, and one that would follow the first has had its chance to come
+const quiet = () => page.evaluate(() => new Promise(resolve => {
+  let timer;
+  const off = MT.events.on('link-visibility', () => { clearTimeout(timer); timer = setTimeout(done, 400); });
+  const done = () => { off(); resolve(); };
+  timer = setTimeout(done, 400);
+}));
+
 test('a run of changes is applied once, with the last value', async () => {
+  await quiet();
   const events = await page.evaluate(() => {
     window.updates = 0;
     MT.events.on('link-visibility', () => updates++);
@@ -79,8 +90,9 @@ test('a run of changes is applied once, with the last value', async () => {
   expect(events).toBe(0);
   await expect.poll(() => page.evaluate(() => updates)).toBeGreaterThan(0);
   // Waits to see that no second update follows the first: the changes are
-  // batched a frame later, or after 100 ms in a background tab
-  await frames(page, 12);
+  // batched a frame later, or after 100 ms in a background tab, and the end of
+  // the run is debounced
+  await quiet();
   expect(await page.evaluate(() => updates)).toBe(1);
   expect(await page.evaluate(() => MT.getVisibleLinks().length === session.data.graph.visibleCount && session.style.widgets['link-threshold'])).toBe(0.015);
 });

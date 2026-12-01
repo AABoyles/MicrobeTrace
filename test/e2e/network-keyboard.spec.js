@@ -87,6 +87,9 @@ test('N and P step through the nodes, and the focused node is described and ring
 });
 
 test('the arrow keys move to the nearest node that way', async () => {
+  // Positions are compared before and after each key, so the layout has to
+  // have stopped moving them (it stops once settled, #415)
+  await page.waitForFunction(() => !temp.network.graph.isSimulationRunning, null, { timeout: 60000 });
   await network().focus();
   await page.evaluate(() => temp.network.focus(Math.floor(temp.network.points.length / 2)));
   for (const [key, axis, sign] of [['ArrowRight', 0, 1], ['ArrowLeft', 0, -1], ['ArrowDown', 1, 1], ['ArrowUp', 1, -1]]) {

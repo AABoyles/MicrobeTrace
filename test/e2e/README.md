@@ -78,6 +78,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
+| `data-change.spec.js` | The table and aggregation redrawing when data is written through MT.session outside a load (new nodes, a new field), as a WebMCP edit does |
 | `network.spec.js` | The network: sizes, shapes, colors, labels, tooltips, links, physics, polygons, selection, pinning, the node menu (including copying), restoring and export |
 | `no-links.spec.js` | The network says why it has no links when every distance is above the threshold, offers the tree view for a lone Newick file, and a tree with no branch lengths is refused (#424, #408) |
 | `network-idle.spec.js` | A network left alone does no work: its layout stops once settled, positions are read back from the GPU only after they change (#415), and a run of threshold changes redraws it at its first and last (#416) |

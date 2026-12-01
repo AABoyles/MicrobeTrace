@@ -1,3 +1,4 @@
+// @ts-check
 // Colors: scales, palettes and the color maps.
 //
 // The color scales and palettes, the node, link and polygon color tables, and
@@ -58,9 +59,9 @@ MT.extendPalette = (colors, n, kind, variable) => {
 };
 
 MT.createNodeColorMap = () => {
-  let variable = env.session.style.widgets["node-color-variable"];
+  let variable = MT.settings.get("node-color-variable");
   if (variable === "None") {
-    env.temp.style.nodeColorMap = () => env.session.style.widgets["node-color"];
+    env.temp.style.nodeColorMap = () => MT.settings.get("node-color");
     return [];
   }
   
@@ -95,7 +96,7 @@ MT.createNodeColorMap = () => {
     );
   }
 
-  if (env.session.style.widgets["node-timeline-variable"] === 'None') {
+  if (MT.settings.get("node-timeline-variable") === 'None') {
     env.session.style.nodeColorsTableKeys[variable] = values;
     env.session.style.nodeColorsTable[variable] = nodeColors;
   } else {
@@ -149,10 +150,10 @@ MT.createNodeColorMap = () => {
 };
 
 MT.createLinkColorMap = () => {
-  let variable = env.session.style.widgets["link-color-variable"];
+  let variable = MT.settings.get("link-color-variable");
   if (variable === "None") {
-    env.temp.style.linkColorMap = () => env.session.style.widgets["link-color"];
-    env.temp.style.linkAlphaMap = () => 1 - env.session.style.widgets["link-opacity"];
+    env.temp.style.linkColorMap = () => MT.settings.get("link-color");
+    env.temp.style.linkAlphaMap = () => 1 - MT.settings.get("link-opacity");
     return [];
   }
 
@@ -229,7 +230,7 @@ MT.createLinkColorMap = () => {
     );
   }
 
-  if (env.session.style.widgets["node-timeline-variable"] === 'None') {
+  if (MT.settings.get("node-timeline-variable") === 'None') {
     env.session.style.linkColorsTableKeys[variable] = values;
     env.session.style.linkColorsTable[variable] = linkColors;
   } else {
@@ -310,23 +311,25 @@ MT.createLinkColorMap = () => {
 };
 
 MT.createPolygonColorMap = () => {
-  if (!env.temp.polygonGroups || !env.session.style.widgets["polygons-color-show"]) {
-    env.temp.style.polygonColorMap = () => env.session.style.widgets["polygon-color"];
+  if (!env.temp.polygonGroups || !MT.settings.get("polygons-color-show")) {
+    env.temp.style.polygonColorMap = () => MT.settings.get("polygon-color");
     return [];
   }
 
   let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
+  // Names can be numbers written as text; the sorts below treat them as numbers (#433)
+  /** @type {any[]} */
   let values = Object.keys(aggregates);
 
-  if (env.session.style.widgets["polygon-color-table-counts-sort"] === "ASC")
+  if (MT.settings.get("polygon-color-table-counts-sort") === "ASC")
     values.sort(function(a, b) { return aggregates[a] - aggregates[b] });
-  else if (env.session.style.widgets["polygon-color-table-counts-sort"] === "DESC")
+  else if (MT.settings.get("polygon-color-table-counts-sort") === "DESC")
     values.sort(function(a, b) { return aggregates[b] - aggregates[a] });
-  if (env.session.style.widgets["polygon-color-table-name-sort"] === "ASC")
+  if (MT.settings.get("polygon-color-table-name-sort") === "ASC")
     values.sort(function(a, b) { return a - b });
-  else if (env.session.style.widgets["polygon-color-table-name-sort"] === "DESC")
+  else if (MT.settings.get("polygon-color-table-name-sort") === "DESC")
     values.sort(function(a, b) { return b - a });
 
   if (values.length > env.session.style.polygonColors.length) {

@@ -338,8 +338,7 @@ function render(view) {
     return;
   }
   const start = Date.now();
-  // While the global timeline plays, positions are kept in its nodes. (The
-  // Epi Curve's date field is set then too, but also on its own.)
+  // While the global timeline plays, positions are kept in its nodes.
   const timeline = view.get('node-timeline-variable') !== 'None';
   const newNodes = app.MT.getVisibleNodes(true);
   if (newNodes.length === 0 && !timeline) return;
@@ -387,16 +386,9 @@ function render(view) {
   app.MT.time('Network render', start);
 }
 
-// Strategic initial positioning: known positions are kept, foci-based groups
-// are placed on tight hex grids, connected components use BFS from highest-
-// degree nodes, and true orphans fall back to a random circle.
-function initialPositions(view) {
-  const n = view.points.length;
-  const pos = new Float32Array(2 * n);
-  const placed = new Uint8Array(n);
-  const linkDist = 50 + 1.4 * parseFloat(view.get('link-length'));
-
-  // Step 1: Preserve cached positions (from previous render, pinned nodes).
+// Step 1 of initialPositions: preserve cached positions (from the previous
+// render, and pinned nodes)
+function keepKnownPositions(view, pos, placed) {
   view.points.forEach((d, i) => {
     const x = d.fixed && isNumber(d.fx) ? d.fx : d.x,
           y = d.fixed && isNumber(d.fy) ? d.fy : d.y;
@@ -406,61 +398,63 @@ function initialPositions(view) {
       placed[i] = 1;
     }
   });
+}
 
-  // Step 2: Foci-based hex layout.  Group nodes by the foci variable
-  // (same logic as updateGroups) and place same-foci nodes in a tight
-  // hex packing, then arrange group centers on a coarser grid.
+// Step 2: foci-based hex layout. Group nodes by the foci variable (same logic
+// as updateGroups) and place same-foci nodes in a tight hex packing, then
+// arrange group centers on a coarser grid.
+function placeGroupsOnGrid(view, pos, placed, linkDist) {
   const fociVar = view.get('polygons-foci');
-  if (view.get('polygons-show') && fociVar && fociVar !== 'None') {
-    const byKey = new Map();
-    view.points.forEach((d, i) => {
-      if (placed[i]) return;
-      const key = '' + d[fociVar];
-      if (!key || key === 'undefined' || key === 'null') return;
-      if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key).push(i);
-    });
+  const byKey = new Map();
+  view.points.forEach((d, i) => {
+    if (placed[i]) return;
+    const key = '' + d[fociVar];
+    if (!key || key === 'undefined' || key === 'null') return;
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(i);
+  });
 
-    // Place each group on a staggered grid, nodes within each group in a
-    // golden-angle spiral (hex packing).
-    const spacing = 3 * linkDist;
-    const cols = Math.max(1, Math.ceil(Math.sqrt(byKey.size)));
+  // Place each group on a staggered grid, nodes within each group in a
+  // golden-angle spiral (hex packing).
+  const spacing = 3 * linkDist;
+  const cols = Math.max(1, Math.ceil(Math.sqrt(byKey.size)));
 
-    let groupIdx = 0;
-    byKey.forEach(indices => {
-      if (indices.length < 3) return; // too small — let BFS handle it
+  let groupIdx = 0;
+  byKey.forEach(indices => {
+    if (indices.length < 3) return; // too small — let BFS handle it
 
-      const groupR = 3 * Math.sqrt(indices.length) + 10;
-      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const groupR = 3 * Math.sqrt(indices.length) + 10;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
-      for (let j = 0; j < indices.length; j++) {
-        const i = indices[j];
-        const r = groupR * Math.sqrt(j / indices.length);
-        const a = j * goldenAngle;
-        pos[2 * i] = r * Math.cos(a);
-        pos[2 * i + 1] = r * Math.sin(a);
-      }
+    for (let j = 0; j < indices.length; j++) {
+      const i = indices[j];
+      const r = groupR * Math.sqrt(j / indices.length);
+      const a = j * goldenAngle;
+      pos[2 * i] = r * Math.cos(a);
+      pos[2 * i + 1] = r * Math.sin(a);
+    }
 
-      // Offset this group's positions by its grid position.
-      const col = groupIdx % cols;
-      const row = Math.floor(groupIdx / cols);
-      const ox = (row % 2 === 1) ? spacing * 0.5 : 0;
-      const cx = (col - cols / 2) * spacing + ox;
-      const cy = (row - Math.ceil(byKey.size / cols) / 2) * spacing;
-      const jitter = byKey.size > 3 ? spacing * 0.1 : 0;
+    // Offset this group's positions by its grid position.
+    const col = groupIdx % cols;
+    const row = Math.floor(groupIdx / cols);
+    const ox = (row % 2 === 1) ? spacing * 0.5 : 0;
+    const cx = (col - cols / 2) * spacing + ox;
+    const cy = (row - Math.ceil(byKey.size / cols) / 2) * spacing;
+    const jitter = byKey.size > 3 ? spacing * 0.1 : 0;
 
-      for (let j = 0; j < indices.length; j++) {
-        const i = indices[j];
-        pos[2 * i] += cx + (Math.random() - 0.5) * jitter;
-        pos[2 * i + 1] += cy + (Math.random() - 0.5) * jitter;
-        placed[i] = 1;
-      }
-      groupIdx++;
-    });
-  }
+    for (let j = 0; j < indices.length; j++) {
+      const i = indices[j];
+      pos[2 * i] += cx + (Math.random() - 0.5) * jitter;
+      pos[2 * i + 1] += cy + (Math.random() - 0.5) * jitter;
+      placed[i] = 1;
+    }
+    groupIdx++;
+  });
+}
 
-  // Step 3: BFS from placed nodes — each placed neighbor anchors its
-  // unplaced links nearby.
+// Step 3: BFS from placed nodes — each placed neighbor anchors its unplaced
+// links nearby.
+function placeBesideNeighbors(view, pos, placed) {
   for (let i = 0; i < view.links.length; i++) {
     const s = view.pointIndex.get(view.links[i].source),
           t = view.pointIndex.get(view.links[i].target);
@@ -475,8 +469,11 @@ function initialPositions(view) {
       placed[s] = 1;
     }
   }
+}
 
-  // Step 4: True orphans — random circle fallback.
+// Step 4: true orphans — random circle fallback.
+function placeOnCircle(pos, placed) {
+  const n = placed.length;
   const spread = 10 * Math.sqrt(n) + 50;
   for (let i = 0; i < n; i++) {
     if (placed[i]) continue;
@@ -485,7 +482,22 @@ function initialPositions(view) {
     pos[2 * i] = SPACE / 2 + r * Math.cos(a);
     pos[2 * i + 1] = SPACE / 2 + r * Math.sin(a);
   }
+}
 
+// Strategic initial positioning: known positions are kept, foci-based groups
+// are placed on tight hex grids, connected components use BFS from highest-
+// degree nodes, and true orphans fall back to a random circle. (Exported for
+// its unit test, #434.)
+export function initialPositions(view) {
+  const n = view.points.length;
+  const pos = new Float32Array(2 * n);
+  const placed = new Uint8Array(n);
+  const linkDist = 50 + 1.4 * parseFloat(view.get('link-length'));
+  keepKnownPositions(view, pos, placed);
+  const fociVar = view.get('polygons-foci');
+  if (view.get('polygons-show') && fociVar && fociVar !== 'None') placeGroupsOnGrid(view, pos, placed, linkDist);
+  placeBesideNeighbors(view, pos, placed);
+  placeOnCircle(pos, placed);
   return pos;
 }
 
@@ -520,11 +532,9 @@ function fit(view, duration = 750, p = view.positions.get()) {
 function clickHandler(view, index, position, event) {
   const n = view.points[index];
   if (!n) return;
-  const node = app.session.data.nodes.find(d => d._id == n._id); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+  const node = app.MT.nodeById(n._id);
   if (!node) return;
-  const was = node.selected;
-  if (!(event && event.ctrlKey)) app.session.data.nodes.forEach(d => d.selected = false);
-  node.selected = !was;
+  app.MT.clickSelect(node, !!(event && event.ctrlKey));
   // The keyboard carries on from the node clicked
   view.focused = index;
   view.focusId = n._id;
@@ -581,7 +591,7 @@ function bindContextMenu(view) {
     const fromKeys = view.menu.contains(document.activeElement);
     hideContextMenu(view);
     if (!view.menuNode) return;
-    const node = app.session.data.nodes.find(d => d._id == view.menuNode._id) || view.menuNode; // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+    const node = app.MT.nodeById(view.menuNode._id) || view.menuNode;
     const modal = view.$('.network-attribute-modal');
     if (fromKeys) modal.addEventListener('hidden.bs.modal', () => view.container.focus(), { once: true });
     // Its ID first (_id), then the attributes that aren't MicrobeTrace's own
@@ -1009,20 +1019,13 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// Polygon colors by group, listed in a table where each can be changed
-function showPolygonTable(view) {
-  if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
-    view.polygonTable.innerHTML = '';
-    view.polygonWrapper.hidden = true;
-    return;
-  }
+// The polygon table's header row: its title (which can be edited, and is kept
+// for the grouping variable), Count with its sort button, Frequency and Color
+function polygonTableHeader(view, header, counts, frequencies) {
   const sortLink = app.MT.sortButton;
   const flip = key => view.settings.set(key, view.get(key) === 'ASC' ? 'DESC' : 'ASC');
   const foci = view.get('polygons-foci');
   const title = app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-  const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
-  view.polygonTable.innerHTML = '<tr></tr>';
-  const header = view.polygonTable.querySelector('tr');
   const nameHeader = document.createElement('th');
   nameHeader.className = 'p-1';
   nameHeader.contentEditable = true;
@@ -1053,58 +1056,87 @@ function showPolygonTable(view) {
     app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
     app.session.style.overwrite.polygonColorHeaderTitle = nameHeader.firstChild.textContent;
   });
+}
 
-  if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
-  const aggregates = app.MT.createPolygonColorMap();
+// The groups, sorted by their counts in aggregates and then by name, as the
+// table's settings say
+function sortedPolygonValues(view, aggregates) {
   const values = Object.keys(aggregates);
   if (view.get('polygon-color-table-counts-sort') === 'ASC') values.sort((a, b) => aggregates[a] - aggregates[b]);
   else if (view.get('polygon-color-table-counts-sort') === 'DESC') values.sort((a, b) => aggregates[b] - aggregates[a]);
   if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => a - b);
   else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => b - a);
+  return values;
+}
+
+// Opens the shared transparency slider by the click e, for the ith group;
+// remap applies the new transparency
+function editPolygonTransparency(view, i, e, remap) {
+  const wrapper = document.getElementById('color-transparency-wrapper');
+  const slider = document.getElementById('color-transparency');
+  Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
+  slider.value = app.session.style.polygonAlphas[i];
+  slider.addEventListener('change', () => {
+    app.session.style.polygonAlphas.splice(i, 1, parseFloat(slider.value));
+    remap();
+    wrapper.style.display = 'none';
+    drawOverlays(view);
+  }, { once: true });
+}
+
+// The polygon table's row for the ith of values: its name, count, frequency,
+// color and transparency, each of which (but the numbers) can be changed
+function polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }) {
+  const value = values[i];
+  app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
+  app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
+  const row = document.createElement('tr');
+  row.innerHTML = `<td data-value="${app.MT.escape(value)}">${app.MT.escape(app.session.style.polygonValueNames[value] || app.MT.valueLabel(value))}</td>` +
+    (counts ? `<td>${aggregates[value]}</td>` : '') +
+    (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : '') +
+    `<td><input type="color">${app.MT.transparencyButton}</td>`;
+  // (Set as a property: the color comes from the session, and could be markup)
+  row.querySelector('input').value = app.temp.style.polygonColorMap(value);
+  app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
+  row.querySelector('input').addEventListener('change', e => {
+    app.session.style.polygonColors.splice(i, 1, e.target.value);
+    remap();
+    drawOverlays(view);
+  });
+  // Transparency, with the shared slider
+  row.querySelector('a').addEventListener('click', e => editPolygonTransparency(view, i, e, remap));
+  // Double-click a value (or press F2 or Enter on it) to rename it
+  const name = row.querySelector('td');
+  app.MT.renamable(name);
+  name.addEventListener('focusout', () => {
+    name.contentEditable = false;
+    app.session.style.polygonValueNames[value] = name.textContent;
+    app.MT.nameRow(row, name.textContent);
+  });
+  return row;
+}
+
+// Polygon colors by group, listed in a table where each can be changed
+function showPolygonTable(view) {
+  if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
+    view.polygonTable.innerHTML = '';
+    view.polygonWrapper.hidden = true;
+    return;
+  }
+  const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
+  view.polygonTable.innerHTML = '<tr></tr>';
+  polygonTableHeader(view, view.polygonTable.querySelector('tr'), counts, frequencies);
+
+  if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
+  const aggregates = app.MT.createPolygonColorMap();
+  const values = sortedPolygonValues(view, aggregates);
   const total = values.reduce((sum, v) => sum + aggregates[v], 0);
   const remap = () => {
     app.temp.style.polygonColorMap = d3.scaleOrdinal(app.session.style.polygonColors).domain(values);
     app.temp.style.polygonAlphaMap = d3.scaleOrdinal(app.session.style.polygonAlphas).domain(values);
   };
-
   values.forEach((value, i) => {
-    app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
-    app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
-    const row = document.createElement('tr');
-    row.innerHTML = `<td data-value="${app.MT.escape(value)}">${app.MT.escape(app.session.style.polygonValueNames[value] || app.MT.valueLabel(value))}</td>` +
-      (counts ? `<td>${aggregates[value]}</td>` : '') +
-      (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : '') +
-      `<td><input type="color">${app.MT.transparencyButton}</td>`;
-    // (Set as a property: the color comes from the session, and could be markup)
-    row.querySelector('input').value = app.temp.style.polygonColorMap(value);
-    app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
-    row.querySelector('input').addEventListener('change', e => {
-      app.session.style.polygonColors.splice(i, 1, e.target.value);
-      remap();
-      drawOverlays(view);
-    });
-    // Transparency, with the shared slider
-    row.querySelector('a').addEventListener('click', e => {
-      const wrapper = document.getElementById('color-transparency-wrapper');
-      const slider = document.getElementById('color-transparency');
-      Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
-      slider.value = app.session.style.polygonAlphas[i];
-      slider.addEventListener('change', () => {
-        app.session.style.polygonAlphas.splice(i, 1, parseFloat(slider.value));
-        remap();
-        wrapper.style.display = 'none';
-        drawOverlays(view);
-      }, { once: true });
-    });
-    // Double-click a value (or press F2 or Enter on it) to rename it
-    const name = row.querySelector('td');
-    app.MT.renamable(name);
-    name.addEventListener('focusout', () => {
-      name.contentEditable = false;
-      app.session.style.polygonValueNames[value] = name.textContent;
-      app.MT.nameRow(row, name.textContent);
-    });
-    view.polygonTable.append(row);
+    view.polygonTable.append(polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }));
   });
   remap();
   app.MT.sortable(view.polygonTable, { items: 'tr' });
@@ -1328,45 +1360,42 @@ function sizeCanvas(view, canvas) {
   return ctx;
 }
 
-function paintOverlays(view) {
-  if (!view.graph) return;
-  const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
-  const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
-  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
+// Gridlines every 100 pixels, on the underlay
+function paintGridlines(under, w, h) {
+  under.strokeStyle = 'lightgray';
+  under.lineWidth = 1;
+  under.beginPath();
+  for (let d = 0; d * 100 <= Math.max(w, h); d++) {
+    under.moveTo(0, d * 100); under.lineTo(w, d * 100);
+    under.moveTo(d * 100, 0); under.lineTo(d * 100, h);
+  }
+  under.stroke();
+}
 
-  if (view.get('network-gridlines-show')) {
-    under.strokeStyle = 'lightgray';
-    under.lineWidth = 1;
+// A rounded hull around each group's nodes, on the underlay
+function paintPolygons(view, under, k, tracked) {
+  view.groups.forEach(group => {
+    const hull = d3.polygonHull(group.indices.map(i => view.graph.spaceToScreenPosition(spacePosition(view, i, tracked))));
+    if (!hull) return;
+    const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
+    under.globalAlpha = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
+    under.fillStyle = under.strokeStyle = fill;
+    under.lineWidth = 40 * k;
+    under.lineJoin = 'round';
     under.beginPath();
-    for (let d = 0; d * 100 <= Math.max(w, h); d++) {
-      under.moveTo(0, d * 100); under.lineTo(w, d * 100);
-      under.moveTo(d * 100, 0); under.lineTo(d * 100, h);
-    }
+    hull.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
+    under.closePath();
+    under.fill();
     under.stroke();
-  }
+    view.drawn.polygons++;
+  });
+  under.globalAlpha = 1;
+}
 
-  if (view.get('polygons-show')) {
-    view.groups.forEach(group => {
-      const hull = d3.polygonHull(group.indices.map(i => view.graph.spaceToScreenPosition(spacePosition(view, i, tracked))));
-      if (!hull) return;
-      const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
-      under.globalAlpha = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
-      under.fillStyle = under.strokeStyle = fill;
-      under.lineWidth = 40 * k;
-      under.lineJoin = 'round';
-      under.beginPath();
-      hull.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
-      under.closePath();
-      under.fill();
-      under.stroke();
-      view.drawn.polygons++;
-    });
-    under.globalAlpha = 1;
-  }
-
-  // Labels in the contrast color with a halo of the background, skipping
-  // any that would run into one already drawn (or off the view)
+// Labels in the contrast color with a halo of the background, skipping
+// any that would run into one already drawn (or off the view). This leaves
+// the overlay's fill and stroke in those colors, for the focus ring.
+function paintNodeLabels(view, over, w, h) {
   over.fillStyle = d3.hsl(view.get('background-color')).l < 0.5 ? '#ffffff' : '#000000';
   over.strokeStyle = view.get('background-color');
   over.lineWidth = 3;
@@ -1385,53 +1414,69 @@ function paintOverlays(view) {
     over.fillText(text, x, y);
     view.drawn.labels++;
   });
+}
 
+// The link label variable along the sampled links, turned to read left to
+// right, while it is big enough to read
+function paintLinkLabels(view, over, k) {
   const linkLabel = view.get('link-label-variable');
-  if (linkLabel && linkLabel !== 'None' && view.links.length) {
-    const size = 16 * k;
-    if (size >= 4) {
-      const { indices, positions, angles } = view.graph.getSampledLinks();
-      over.font = size + 'px sans-serif';
-      over.textAlign = 'center';
-      indices.forEach((l, i) => {
-        const text = view.links[l] && view.links[l][linkLabel];
-        if (text == null) return;
-        const [x, y] = view.graph.spaceToScreenPosition([positions[2 * i], positions[2 * i + 1]]);
-        let angle = angles[i];
-        if (angle > Math.PI / 2) angle -= Math.PI;
-        if (angle < -Math.PI / 2) angle += Math.PI;
-        over.save();
-        over.translate(x, y);
-        over.rotate(angle);
-        over.fillText(text, 0, view.get('link-width') * k + 2 + size);
-        over.restore();
-      });
-    }
-  }
+  if (!linkLabel || linkLabel === 'None' || !view.links.length) return;
+  const size = 16 * k;
+  if (size < 4) return;
+  const { indices, positions, angles } = view.graph.getSampledLinks();
+  over.font = size + 'px sans-serif';
+  over.textAlign = 'center';
+  indices.forEach((l, i) => {
+    const text = view.links[l] && view.links[l][linkLabel];
+    if (text == null) return;
+    const [x, y] = view.graph.spaceToScreenPosition([positions[2 * i], positions[2 * i + 1]]);
+    let angle = angles[i];
+    if (angle > Math.PI / 2) angle -= Math.PI;
+    if (angle < -Math.PI / 2) angle += Math.PI;
+    over.save();
+    over.translate(x, y);
+    over.rotate(angle);
+    over.fillText(text, 0, view.get('link-width') * k + 2 + size);
+    over.restore();
+  });
+}
 
-  // The keyboard's node: a ring in the contrast color with a halo of the
-  // background, and its ID above it
-  if (ringed(view)) {
-    const p = spacePosition(view, view.focused, tracked);
-    if (isNumber(p[0]) && isNumber(p[1])) {
-      const [x, y] = view.graph.spaceToScreenPosition(p);
-      const r = Math.max(6, view.diameters[view.focused] * k / 2) + 5;
-      over.beginPath();
-      over.arc(x, y, r, 0, 2 * Math.PI);
-      over.lineWidth = 6;
-      over.stroke();
-      over.lineWidth = 2.5;
-      over.strokeStyle = over.fillStyle;
-      over.stroke();
-      over.font = 'bold 14px sans-serif';
-      over.textAlign = 'center';
-      over.lineWidth = 3;
-      over.strokeStyle = view.get('background-color');
-      over.strokeText(view.points[view.focused]._id, x, y - r - 6);
-      over.fillText(view.points[view.focused]._id, x, y - r - 6);
-      view.drawn.focus = 1;
-    }
-  }
+// The keyboard's node: a ring in the contrast color with a halo of the
+// background, and its ID above it
+function paintFocusRing(view, over, k, tracked) {
+  const p = spacePosition(view, view.focused, tracked);
+  if (!isNumber(p[0]) || !isNumber(p[1])) return;
+  const [x, y] = view.graph.spaceToScreenPosition(p);
+  const r = Math.max(6, view.diameters[view.focused] * k / 2) + 5;
+  over.beginPath();
+  over.arc(x, y, r, 0, 2 * Math.PI);
+  over.lineWidth = 6;
+  over.stroke();
+  over.lineWidth = 2.5;
+  over.strokeStyle = over.fillStyle;
+  over.stroke();
+  over.font = 'bold 14px sans-serif';
+  over.textAlign = 'center';
+  over.lineWidth = 3;
+  over.strokeStyle = view.get('background-color');
+  over.strokeText(view.points[view.focused]._id, x, y - r - 6);
+  over.fillText(view.points[view.focused]._id, x, y - r - 6);
+  view.drawn.focus = 1;
+}
+
+// Draws what goes under the nodes (gridlines, polygons) and over them
+// (labels, the focus ring) on their two canvases
+function paintOverlays(view) {
+  if (!view.graph) return;
+  const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
+  const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
+  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
+  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
+  if (view.get('network-gridlines-show')) paintGridlines(under, w, h);
+  if (view.get('polygons-show')) paintPolygons(view, under, k, tracked);
+  paintNodeLabels(view, over, w, h);
+  paintLinkLabels(view, over, k);
+  if (ringed(view)) paintFocusRing(view, over, k, tracked);
 }
 
 // Node hover is found here with cosmos.gl's synchronous point query: its own
@@ -1829,7 +1874,6 @@ function subscribeSettings(view, floaters) {
     settings.subscribe(['node-symbol', 'node-radius', 'node-radius-max', 'node-radius-min', 'node-radius-variable'], () => redrawNodes(view)),
     settings.subscribe(['node-symbol-variable', 'node-symbol-table-counts', 'node-symbol-table-frequencies'], () => showSymbolTable(view)),
     settings.subscribe('node-symbol-table-show', show => { symbolWrapper.hidden = !show || view.get('node-symbol-variable') === 'None'; }),
-    settings.subscribe('node-border-width', () => events.emit('node-border-change')),
     settings.subscribe(['node-charge', 'network-gravity', 'network-friction', 'network-link-strength', 'link-length'], () => reheat(view)),
     settings.subscribe('link-directed', () => updateArrows(view)),
     settings.subscribe('link-dash-variable', () => updateLinkColor(view)),

@@ -17,6 +17,10 @@
 // plain title as markup, and names come from the loaded files)
 
 export function installUI(MT, env) {
+// A value as text in markup: the one escape for HTML built as a string, such as a table cell or
+// a tooltip (#437). Text set with textContent, toasts among it (#398), needs none.
+MT.escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "\\": "&#x5C;" })[c]);
+
 MT.columnTitle = (title, definition) => ({ ...definition, title, titleFormatter: () => document.createTextNode(title) });
 
 MT.titleize = title => {

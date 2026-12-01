@@ -1745,8 +1745,7 @@ body.timeline-open #main-panel {
     width: 100%;
     border-right: none;
   }
-  .floater,
-  .floating-table {
+  .floater {
     max-width: 100%;
   }
   #search {

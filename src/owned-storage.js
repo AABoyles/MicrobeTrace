@@ -1,3 +1,4 @@
+// @ts-check
 // What MicrobeTrace keeps in the browser, and how to delete only that (#397).
 // The page shares its origin with other sites (GitHub Pages serves every
 // project of an account from one), so "delete everything" must not clear

@@ -1,3 +1,4 @@
+// @ts-check
 import { idOf, viewSchema, need, layoutState } from './helpers.js';
 
 export default {

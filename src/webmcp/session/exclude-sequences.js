@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, bool } from '../schema.js';
 import { dataLoaded, filesView, unique, checksSchema, pendingSequences } from './helpers.js';
 

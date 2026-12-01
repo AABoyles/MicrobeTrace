@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData } from '../core.js';
 import { obj, str } from '../schema.js';
 import { quote, stashOf } from './helpers.js';

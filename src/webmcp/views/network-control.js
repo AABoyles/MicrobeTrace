@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, waitFor } from '../core.js';
 import { GRAPH_WAIT_MS, settle, need, networkHandle, networkState } from './helpers.js';
 

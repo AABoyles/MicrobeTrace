@@ -1,3 +1,4 @@
+// @ts-check
 // The table view, loaded as an ES module by src/views.js (#339). Library globals (Tabulator,
 // XLSX) stay globals; MT, the session and temp come from ctx.
 export const libraries = ['table'];
@@ -129,7 +130,19 @@ export function mount(root, ctx) {
   });
   belowControls.observe(controls);
 
+  // Data written outside a load (a WebMCP edit, an exclusion) changes the rows, and a new field
+  // changes the columns on offer. Writes come in bunches, so redraw once (#435).
+  let dataTimer;
+  const onDataChange = what => {
+    clearTimeout(dataTimer);
+    dataTimer = setTimeout(() => {
+      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) showColumns();
+      showData();
+    }, 0);
+  };
+
   const stop = [
+    events.on('session-data-change', onDataChange),
     events.on('link-visibility', showData),
     events.on('node-values-change', () => { if (dataset === 'nodes') showData(); }),
     events.on('node-selected', view => { if (view !== 'table') restyle(); }),
@@ -142,6 +155,7 @@ export function mount(root, ctx) {
     resize: () => table.redraw(),
     destroy() {
       stop.forEach(fn => fn());
+      clearTimeout(dataTimer);
       belowControls.disconnect();
       if (columnsMenu) columnsMenu.destroy();
       table.destroy();

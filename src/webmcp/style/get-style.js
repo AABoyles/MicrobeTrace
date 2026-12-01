@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, bool } from '../schema.js';
 import { T, W, readOnly, legend, STYLE_KEYS } from './helpers.js';
 

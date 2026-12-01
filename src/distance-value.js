@@ -1,3 +1,4 @@
+// @ts-check
 // Reads one distance from text. Shared by src/graph.js (link lists) and
 // workers/parse-csv-matrix.js (matrices), so the two read a value the same way (#422).
 //

@@ -1,3 +1,4 @@
+// @ts-check
 // WebMCP tools for reading and analysing the loaded network. Everything here is
 // read-only: it never changes the data, the settings or the views.
 //

@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str } from '../schema.js';
 import { timeoutSchema, replacing, bytesOf, loading, summary, openJSON, sessionInZip } from './helpers.js';

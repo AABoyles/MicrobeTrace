@@ -1,3 +1,4 @@
+// @ts-check
 // The aggregation view, loaded as an ES module by src/views.js (#339). Library globals (JSZip, XLSX) stay globals; MT and the session come from ctx.
 export const libraries = ['table'];
 
@@ -103,11 +104,24 @@ export function mount(root, ctx) {
   addVariable('node cluster');
   update();
   const stop = ['link-visibility', 'node-visibility'].map(type => events.on(type, update));
+  // Data written outside a load changes the counts, and a new field the variables on offer (#435).
+  // Writes come in bunches, so redraw once.
+  let dataTimer;
+  stop.push(events.on('session-data-change', what => {
+    clearTimeout(dataTimer);
+    dataTimer = setTimeout(() => {
+      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) {
+        list.querySelectorAll('select').forEach(select => fill(select, select.value));
+      }
+      update();
+    }, 0);
+  }));
 
   return {
     resize: () => tables.forEach(table => table.redraw()),
     destroy() {
       stop.forEach(fn => fn());
+      clearTimeout(dataTimer);
       MT.sortable(list, 'destroy');
       tables.forEach(table => table.destroy());
     }

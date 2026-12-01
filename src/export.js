@@ -1,3 +1,4 @@
+// @ts-check
 // Export: file names, tables, plots, images, CSV and SVG.
 //
 // Default and clean file names, the table export menu, SVG and plot
@@ -156,6 +157,7 @@ MT.svgExport = (root, getSVG, settings, formats = {}, done) => {
   modal.addEventListener('show.bs.modal', showDimensions);
 
   // Saves the file; resolves to its base name. A filename of undefined is the dialog's own field.
+  /** @param {{ filetype: string, filename: string, scale?: number, quality?: number }} options */
   const run = async ({ filetype, filename, scale, quality }) => {
     const name = MT.cleanFilename(filename === undefined ? field('export-filename').value : filename, [filetype, 'jpg', 'png', 'jpeg', 'webp', 'svg'], ['microbetrace', exportName(root), MT.today()].filter(Boolean).join('-'));
     if (formats[filetype]) {
@@ -210,6 +212,7 @@ MT.exportBlob = (text, type, filename) => MT.saveAs(new Blob([text], { type: typ
 // first-seen order (Papa would use the first row's alone), unless opts.columns
 // says otherwise. Rows that are arrays, or {fields, data}, pass through.
 MT.toCSV = (rows, opts = {}) => {
+  /** @type {any} */
   const config = { escapeFormulae: /^[=+\-@\t\r]/, ...opts };
   if (Array.isArray(rows) && !config.columns && rows.some(r => r && typeof r === 'object' && !Array.isArray(r))) {
     const seen = new Set();
@@ -250,7 +253,7 @@ const blobToDataURL = blob => new Promise((resolve, reject) => {
 // Draws an SVG element as a raster image, as a Blob. An SVG drawn as an
 // image can't reach the page, so the stylesheet rules that apply inside it
 // and the images it links are copied into it first.
-MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', quality } = {}) => {
+MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', quality } = /** @type {any} */ ({})) => {
   const box = svg.getBoundingClientRect();
   const width = box.width || parseFloat(svg.getAttribute('width')), height = box.height || parseFloat(svg.getAttribute('height'));
   const copy = svg.cloneNode(true);
@@ -431,12 +434,16 @@ MT.exportHIVTRACE = () => {
   // Edges whose direction is known, and why the rest are not: derived from the data. A
   // link between nodes without a date in the timeline's date field cannot be directed by
   // date. No date field means no reason is known, so none is given (#413).
-  const dateField = env.session.style.widgets["timeline-date-field"];
+  const dateField = MT.settings.get("timeline-date-field");
   const hasDate = id => {
-    const node = env.session.data.nodes.find(d => d._id == id); // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+    const node = MT.nodeById(id);
     const v = node && node[dateField];
     return v != null && v !== "";
   };
+  // Each node's place in the node list, which HIV-TRACE's edges name their ends by (-1 for none)
+  const positions = new Map();
+  env.session.data.nodes.forEach((d, i) => { if (!positions.has(String(d._id))) positions.set(String(d._id), i); });
+  const position = id => positions.has(String(id)) ? positions.get(String(id)) : -1;
   const directed = links.filter(l => l.directed).length;
   const reasons = {};
   if (dateField && dateField !== "None") {
@@ -473,12 +480,12 @@ MT.exportHIVTRACE = () => {
         Edges: links.map(l => ({
           attributes: ["BULK"],
           directed: false,
-          length: l[env.session.style.widgets["link-sort-variable"]],
+          length: l[MT.settings.get("link-sort-variable")],
           removed: false,
           sequences: [l.source, l.target],
-          source: env.session.data.nodes.findIndex(d => d._id == l.source), // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+          source: position(l.source),
           support: 0,
-          target: env.session.data.nodes.findIndex(d => d._id == l.target) // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+          target: position(l.target)
         })),
         "HIV Stages": {
           "A-1": 0,
@@ -512,7 +519,7 @@ MT.exportHIVTRACE = () => {
           "contaminant-ids": [],
           contaminants: "remove",
           "edge-filtering": "remove",
-          threshold: env.session.style.widgets["link-threshold"]
+          threshold: MT.settings.get("link-threshold")
         }
       }
     },

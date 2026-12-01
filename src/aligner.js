@@ -1,3 +1,4 @@
+// @ts-check
 // MTAlignerScoring: the scores the Smith-Waterman aligner (bioseq.align, run
 // in workers/align-sw.js) is given, built from the four "costs" on the files
 // page, and the band. The preview, the consensus and the real run all build

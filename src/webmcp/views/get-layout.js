@@ -1,3 +1,4 @@
+// @ts-check
 import { layoutState } from './helpers.js';
 
 export default {

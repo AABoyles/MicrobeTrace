@@ -514,8 +514,7 @@ export function mount(root, ctx) {
     select(node, e.ctrlKey || e.metaKey);
   });
   function select(d, add) {
-    if (!add) ctx.session.data.nodes.forEach(node => { if (node !== d) node.selected = false; });
-    d.selected = !d.selected;
+    MT.clickSelect(d, add);
     events.emit('node-selected', 'geo_map');
   }
 

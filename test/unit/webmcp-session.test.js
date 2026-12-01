@@ -175,7 +175,6 @@ MT.reset = () => {
   ctx.temp = MT.tempSkeleton();
   MT.filesView = fakeView();
 };
-MT.escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '/': '&#x2F;', '\\': '&#x5C;' })[c]);
 MT.sessionText = format => (format === 'hivtrace' ? '{"trace_results":{}}' : JSON.stringify(ctx.session));
 MT.saveSession = async opts => { calls.push(['saveSession', opts]); return (opts.name || 'microbetrace') + '.' + (opts.format || 'microbetrace'); };
 MT.loadLibrary = async name => { calls.push(['loadLibrary', name]); };

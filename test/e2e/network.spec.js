@@ -153,11 +153,24 @@ test('polygons group the nodes, and can be colored by group', async () => {
 test('Ctrl+dragging selects the nodes inside', async () => {
   await view().locator('button[title="Network Settings"]').click();
   await expect(pane()).toBeHidden();
-  const box = await view().locator('canvas').first().boundingBox();
+  // The pane slides away, and the canvas with it: drag only once it has stopped, or the
+  // rectangle's corner can land off the page
+  const canvas = view().locator('canvas').first();
+  let box = await canvas.boundingBox(), settled = 0;
+  await expect.poll(async () => {
+    const next = await canvas.boundingBox();
+    settled = JSON.stringify(next) === JSON.stringify(box) ? settled + 1 : 0;
+    box = next;
+    return settled;
+  }, { intervals: [100] }).toBeGreaterThanOrEqual(3);
+  // (The view can sit partly off the page, so keep the corners on it)
+  const { width: pageWidth, height: pageHeight } = page.viewportSize();
+  const left = Math.max(box.x, 0) + 4, top = Math.max(box.y, 0) + 4;
+  const right = Math.min(box.x + box.width, pageWidth) - 4, bottom = Math.min(box.y + box.height, pageHeight) - 4;
   await page.keyboard.down('Control');
-  await page.mouse.move(box.x + 2, box.y + 2);
+  await page.mouse.move(left, top);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 2, box.y + box.height - 2, { steps: 5 });
+  await page.mouse.move(right, bottom, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Control');
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBeGreaterThan(0);
@@ -255,6 +268,91 @@ test('the network follows the panel size', async () => {
   await expect.poll(width).toBeLessThan(before - 200);
   await page.setViewportSize({ width: 1400, height: 900 });
   await expect.poll(width).toBe(before);
+});
+
+// What one frame of the overlays draws, recorded from the canvases' calls:
+// pinned down before the function that paints them was split into helpers (#434)
+test('the overlays draw gridlines, polygons, and node and link labels', async () => {
+  await page.evaluate(() => temp.network.graph.pause());
+  await set('network-gridlines-show', true);
+  await set('polygons-show', true);
+  await set('node-label-variable', '_id');
+  await set('link-label-variable', 'tn93');
+  await expect.poll(() => page.evaluate(() => temp.network.drawn.polygons)).toBeGreaterThan(0);
+  const { calls, drawn } = await page.evaluate(async () => {
+    // (drawn, the counts, are of the last frame too)
+    const proto = CanvasRenderingContext2D.prototype, names = ['clearRect', 'fill', 'fillText', 'strokeText', 'rotate', 'lineTo', 'stroke'];
+    const saved = names.map(n => proto[n]), calls = [];
+    names.forEach((n, i) => {
+      proto[n] = function(...args) {
+        const layer = this.canvas.classList.contains('network-underlay') ? 'under' : this.canvas.classList.contains('network-overlay') ? 'over' : null;
+        // Each frame starts by clearing the underlay: keep only the last frame's calls
+        if (layer === 'under' && n === 'clearRect') calls.length = 0;
+        else if (layer) calls.push({ layer, n, fill: String(this.fillStyle), stroke: String(this.strokeStyle), alpha: this.globalAlpha, text: n.endsWith('Text') ? String(args[0]) : null });
+        return saved[i].apply(this, args);
+      };
+    });
+    // (A focus event repaints the overlays; the node isn't keyed, so there's no ring)
+    document.querySelector('.network-view').dispatchEvent(new Event('focus'));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    names.forEach((n, i) => { proto[n] = saved[i]; });
+    return { calls, drawn: { ...temp.network.drawn } };
+  });
+  const under = calls.filter(c => c.layer === 'under'), over = calls.filter(c => c.layer === 'over');
+  // The gridlines first, in light gray, then a filled and stroked hull per polygon at 0.4 alpha
+  expect(under[0]).toMatchObject({ n: 'lineTo', stroke: '#d3d3d3' });
+  const gridStroke = under.findIndex(c => c.n === 'stroke');
+  expect(under.slice(0, gridStroke).every(c => c.n === 'lineTo')).toBe(true);
+  const hulls = under.slice(gridStroke + 1).filter(c => c.n === 'fill');
+  expect(hulls.length).toBe(drawn.polygons);
+  expect(hulls.every(c => c.alpha === 0.4)).toBe(true);
+  // Node labels drawn with a halo, as many as were counted; then link labels, rotated
+  const halos = over.filter(c => c.n === 'strokeText');
+  expect(halos.length).toBe(drawn.labels);
+  expect(drawn.labels).toBeGreaterThan(0);
+  const firstRotate = over.findIndex(c => c.n === 'rotate');
+  expect(firstRotate).toBeGreaterThan(-1);
+  expect(over.slice(firstRotate).filter(c => c.n === 'fillText').length).toBe(over.slice(firstRotate).filter(c => c.n === 'rotate').length);
+  expect(over.slice(0, firstRotate).filter(c => c.n === 'fillText').length).toBe(drawn.labels);
+  expect(drawn.focus).toBe(0);
+  await set('link-label-variable', 'None');
+  await set('node-label-variable', 'None');
+  await set('polygons-show', false);
+  await set('network-gridlines-show', false);
+});
+
+// The polygon color table's sorting, colors and transparency, pinned down
+// before the function that draws it was split into helpers (#434)
+test('the polygon color table sorts by count, and sets colors and transparency', async () => {
+  await set('polygons-show', true);
+  await set('polygons-color-show', true);
+  const table = view().locator('.polygon-color-table');
+  await expect(table).toBeVisible();
+  await expect(table.locator('th')).toHaveText([/^Polygon /, /Count/, 'Color']);
+  const counts = () => table.locator('tr').evaluateAll(trs => trs.slice(1).map(tr => +tr.cells[1].textContent));
+  const values = () => table.locator('td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
+  const get = key => page.evaluate(key => session.style.widgets[key], key);
+  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  expect([await get('polygon-color-table-name-sort'), await get('polygon-color-table-counts-sort')]).toEqual(['', 'ASC']);
+  const up = await counts();
+  expect(up.length).toBeGreaterThan(1);
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  const down = await counts();
+  expect(down).toEqual([...down].sort((a, b) => b - a));
+  // A new color, then a transparency, for the first group
+  const first = (await values())[0];
+  await table.locator('input[type=color]').first().evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
+  expect(await page.evaluate(v => [temp.style.polygonColorMap(v), session.style.polygonColors[0]], first)).toEqual(['#123456', '#123456']);
+  await table.locator('a[title="Transparency"]').first().click();
+  await page.locator('#color-transparency').evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('change')); });
+  await expect(page.locator('#color-transparency-wrapper')).toBeHidden();
+  expect(await page.evaluate(v => [temp.style.polygonAlphaMap(v), session.style.polygonAlphas[0]], first)).toEqual([0.25, 0.25]);
+  await set('polygon-color-table-name-sort', 'ASC');
+  await set('polygon-color-table-counts-sort', 'DESC');
+  await set('polygons-color-show', false);
+  await set('polygons-show', false);
+  await expect(table).toBeHidden();
 });
 
 for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'network-test.png']]) {

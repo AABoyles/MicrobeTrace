@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { hasLayout, layoutState, applyLayout } from './helpers.js';
 

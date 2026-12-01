@@ -1,3 +1,4 @@
+// @ts-check
 import { page } from '../core.js';
 import { RO, clip, P, nodeSelectProps, selectNodes } from './helpers.js';
 import { header } from '../../formats/fasta.js';

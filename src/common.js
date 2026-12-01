@@ -1,3 +1,4 @@
+// @ts-check
 // Session model, settings and events, and the work pipeline.
 //
 // The session's shape and how it is reset, the node and link model, the
@@ -16,6 +17,7 @@
 // and the libraries are read as globals. The body of createMT is not indented, so that the
 // diff of the change that wrapped it stays small.
 import { db } from './db.js';
+import { encodeFiles } from './file-bytes.js';
 import { MTDates } from './dates.js';
 import { MTEvents } from './events.js';
 import { MTGraph } from './graph.js';
@@ -80,12 +82,6 @@ MT.defaultWidgets = {
   "polygon-color-table-show": true,
   "network-gridlines-show": false,
   "node-label-orientation": "Right",
-  "3DNet-link-tooltip-variable": "None",
-  "3DNet-link-transparency": 0,
-  "3DNet-link-width": 1.6,
-  "3DNet-node-tooltip-variable": "_id",
-  "3DNet-node-radius": 4,
-  "3DNet-node-radius-variable": "None",
   "align-sw": false,
   "align-none": true,
   "ambiguity-resolution-strategy": "AVERAGE",
@@ -359,7 +355,9 @@ MT.attachGraph = data => {
 // "Invalid string length" (#414).
 MT.sessionJSON = () => {
   try {
-    return JSON.stringify(env.session);
+    // (A spreadsheet's bytes are saved as base64, since JSON has none)
+    const files = encodeFiles(env.session.files);
+    return JSON.stringify(files === env.session.files ? env.session : Object.assign({}, env.session, { files }));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     const n = env.session.data && env.session.data.nodes ? env.session.data.nodes.length : 0;
@@ -373,13 +371,13 @@ MT.tempSkeleton = () => ({
   mapData: {},
   messageTimeout: null,
   style: {
-    linkAlphaMap: () => 1 - env.session.style.widgets["link-opacity"],
-    linkColorMap: () => env.session.style.widgets["link-color"],
+    linkAlphaMap: () => 1 - MT.settings.get("link-opacity"),
+    linkColorMap: () => MT.settings.get("link-color"),
     nodeAlphaMap: () => 1,
-    nodeColorMap: () => env.session.style.widgets["node-color"],
-    nodeSymbolMap: () => env.session.style.widgets["node-symbol"],
+    nodeColorMap: () => MT.settings.get("node-color"),
+    nodeSymbolMap: () => MT.settings.get("node-symbol"),
     polygonAlphaMap: () => 0.5,
-    polygonColorMap: () => env.session.style.widgets["polygon-color"]
+    polygonColorMap: () => MT.settings.get("polygon-color")
   },
   trees: {}
 });
@@ -424,6 +422,26 @@ MT.session = makeSession(MT, env);
 MT.addNodeField = MT.session.addNodeField;
 MT.addNode = MT.session.addNode;
 MT.addLink = MT.session.addLink;
+
+// The node with an ID, or undefined. IDs from files, links, views and agents may be numbers or
+// text, so they're matched as text (#437). MT.session keeps session.data.nodeIndex in step with
+// the nodes it adds; code (mostly tests) that sets session.data.nodes itself leaves the index
+// behind, and then the nodes are searched instead.
+MT.nodeById = id => {
+  if (id == null) return undefined;
+  const d = env.session.data, key = String(id), index = d.nodeIndex;
+  if (index && index.size === d.nodes.length) return index.get(key);
+  return d.nodes.find(n => String(n._id) === key);
+};
+
+// What a click on a node does to the selection, in every view that has one: the node alone is
+// selected, or with add (Ctrl or Cmd held) it is added or removed. A click on the one node already
+// selected deselects it. The caller emits node-selected, naming itself (#437).
+MT.clickSelect = (node, add) => {
+  const was = node.selected;
+  if (!add) env.session.data.nodes.forEach(d => { d.selected = false; });
+  node.selected = !was;
+};
 
 // Each file's value for a node's field, top file first, marking the one used
 MT.provenance = (id, field) => env.session.data.sources.provenance('' + id, field);
@@ -547,7 +565,7 @@ MT.debug = (...args) => { if (MT.debugging) console.log(...args); };
 // start is the Date.now() value from when the work began
 MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
 
-MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = {}) => {
+MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = /** @type {any} */ ({})) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
     const computer = worker || new Worker(script, { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
@@ -601,7 +619,7 @@ MT.progress = (text, done, total) => {
   bar.classList.toggle("progress-bar-striped", !known);
   bar.classList.toggle("progress-bar-animated", !known);
   bar.style.width = known ? percent + "%" : "100%";
-  bar.setAttribute("aria-valuenow", known ? percent : 0);
+  bar.setAttribute("aria-valuenow", String(known ? percent : 0));
   const modal = document.getElementById("loading-information-modal");
   if (modal) modal.setAttribute("aria-busy", "true");
 };
@@ -635,16 +653,16 @@ MT.viewComputing = (root, what) => {
     </div>`;
   root.append(box);
   const status = box.querySelector('[role="status"]');
-  const card = box.querySelector(".view-computing-card");
+  const card = /** @type {HTMLElement} */ (box.querySelector(".view-computing-card"));
   const text = box.querySelector(".view-computing-text");
-  const bar = box.querySelector(".progress-bar");
-  const cancelButton = box.querySelector(".view-computing-cancel");
-  const retryButton = box.querySelector(".view-computing-retry");
+  const bar = /** @type {HTMLElement} */ (box.querySelector(".progress-bar"));
+  const cancelButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-cancel"));
+  const retryButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-retry"));
   let current = null, last = null, destroyed = false, announced = -1;
 
   // mode: "busy" (Cancel), "stopped" (Retry) or "idle" (nothing shown)
   const setState = (message, mode) => {
-    const focused = box.contains(document.activeElement) ? document.activeElement : null;
+    const focused = /** @type {HTMLElement | null} */ (box.contains(document.activeElement) ? document.activeElement : null);
     card.hidden = mode === "idle";
     cancelButton.hidden = mode !== "busy";
     retryButton.hidden = mode !== "stopped";
@@ -662,7 +680,7 @@ MT.viewComputing = (root, what) => {
     const percent = Math.max(0, Math.min(100, Math.round(100 * fraction)));
     bar.classList.remove("progress-bar-striped", "progress-bar-animated");
     bar.style.width = percent + "%";
-    bar.setAttribute("aria-valuenow", percent);
+    bar.setAttribute("aria-valuenow", String(percent));
     text.textContent = `Computing ${what} (${percent}%)...`;
     if (Math.floor(percent / 10) !== announced) {
       announced = Math.floor(percent / 10);
@@ -676,7 +694,7 @@ MT.viewComputing = (root, what) => {
     if (was) was.cancel();
     setState("", "idle");
   };
-  const run = (work, done = () => {}) => {
+  const run = (work, done = /** @type {(result?: any) => void} */ (() => {})) => {
     if (destroyed) return Promise.resolve();
     if (current) {
       const superseded = current;
@@ -778,7 +796,7 @@ MT.setAutostash = enabled => {
   db.setItem('stash-auto', enabled ? 'true' : 'false');
   if (!enabled && env.temp.autostash) clearInterval(env.temp.autostash.interval);
   const radio = document.querySelector('input[name="stash-auto"][value="' + (enabled ? 'true' : 'false') + '"]');
-  if (radio) radio.checked = true;
+  if (radio) /** @type {HTMLInputElement} */ (radio).checked = true;
 };
 
 // Reads a date field (see src/dates.js): null if it is not a date.

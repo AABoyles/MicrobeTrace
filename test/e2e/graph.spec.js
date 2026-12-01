@@ -317,7 +317,7 @@ test('a session with the old views opens a graph for each, with its settings', a
   expect(await widget('sankey-showNodes')).toBe(false);
 });
 
-test('nodes the epi curve’s brush hid stay hidden, by the timeline, where they can be shown again', async () => {
+test('nodes an old session had hidden by date stay hidden, by the timeline, where they can be shown again', async () => {
   await oldSession({ layout: stack('network', 'timeline'), widgets: { 'timeline-date-field': 'date' }, state: { timeEnd: new Date(2020, 5, 1).getTime() } });
   await expect.poll(ids).toEqual(['network', 'graph']);
   await expect(page.locator('#global-timeline-wrapper')).toBeVisible();

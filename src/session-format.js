@@ -1,3 +1,4 @@
+// @ts-check
 // MTSessionFormat: the version of the saved-session format and a check that
 // a parsed file really is a session we can open (#226). Run it before the
 // current session is replaced, so a wrong file leaves it untouched.
@@ -79,6 +80,11 @@ function validate(session) {
   }
   if (session.files !== undefined && !Array.isArray(session.files)) {
     return { ok: false, error: 'This file is not a valid MicrobeTrace session: "files" is malformed.' };
+  }
+  // A spreadsheet's bytes, saved as base64 (see src/file-bytes.js)
+  if (Array.isArray(session.files) && session.files.some(f => isObject(f) && f.contentsBase64 !== undefined &&
+      (typeof f.contentsBase64 !== 'string' || !BASE64.test(f.contentsBase64)))) {
+    return { ok: false, error: 'This file is not a valid MicrobeTrace session: a saved spreadsheet\'s contents are malformed.' };
   }
   return { ok: true, version };
 }

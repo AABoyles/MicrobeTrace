@@ -1,3 +1,4 @@
+// @ts-check
 // WebMCP tools for loading data and managing sessions: adding files and
 // choosing how each is read, the loading options, launching, the demo,
 // opening and saving sessions, stashes, and the sequence audit.

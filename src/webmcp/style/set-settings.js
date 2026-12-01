@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, bool } from '../schema.js';
 import { counts, controls, allKeys, coerce, applyAll, rank } from './helpers.js';

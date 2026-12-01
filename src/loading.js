@@ -1,3 +1,4 @@
+// @ts-check
 // Loading: files, sessions, generated sequences, fields, geodata and the demo.
 //
 // Reads the files a user adds, applies a saved session or the HIVTRACE and
@@ -15,6 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { MTDates } from './dates.js';
+import { decodeFiles } from './file-bytes.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
 import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
@@ -48,7 +50,7 @@ MT.processSVG = svg => {
         color: link.getAttribute("stroke"),
         origin: ["Scraped MicrobeTrace SVG"]
       };
-      base[env.session.style.widgets['default-distance-metric']] = 0;
+      base[MT.settings.get('default-distance-metric')] = 0;
       MT.addLink(base);
     });
     MT.session.addLinkField("color");
@@ -67,7 +69,7 @@ MT.processSVG = svg => {
         target: target + "",
         origin: ["Scraped SVG"]
       };
-      base[env.session.style.widgets['default-distance-metric']] = 0;
+      base[MT.settings.get('default-distance-metric')] = 0;
       MT.addLink(base);
     });
   }
@@ -111,9 +113,9 @@ MT.applySession = oldSession => {
   MT.events.emit("stop-force-simulation"); // stop previous network ticks so previous polygon won't show up
 
   MT.reset();
-  const launch = document.getElementById("launch");
+  const launch = /** @type {HTMLButtonElement | null} */ (document.getElementById("launch"));
   if (launch) launch.disabled = true;
-  env.session.files = oldSession.files || [];
+  env.session.files = decodeFiles(oldSession.files || []);
   env.session.state = oldSession.state || env.session.state;
   env.session.style = Object.assign({},
     env.session.style,
@@ -141,8 +143,8 @@ MT.applySession = oldSession => {
   return true;
 };
 
-// The epi curve's brush hid the nodes after a date, which the global timeline now
-// does (#366): a session saved with nodes hidden so has the timeline at that date,
+// Sessions from before 0.8.0 hid the nodes after a date with the epi curve's brush; the global
+// timeline does that now (#366): a session saved with nodes hidden so has the timeline at that date,
 // where it can be moved or turned off.
 const keepBrushedDates = () => {
   const widgets = env.session.style.widgets, field = widgets["timeline-date-field"];
@@ -205,7 +207,7 @@ MT.applyHIVTrace = hivtrace => {
     MT.addNodeField(key);
   });
   let n = hivtrace["trace_results"]["Edges"].length;
-  let metric = env.session.style.widgets['default-distance-metric'];
+  let metric = MT.settings.get('default-distance-metric');
   for (let i = 0; i < n; i++) {
     let link = hivtrace["trace_results"]["Edges"][i];
     let newLink = {
@@ -240,23 +242,21 @@ MT.applyGHOST = ghost => {
     let newLink = Object.assign({}, link, { 
       source: "" + link.source, 
       target: "" + link.target, 
-      [env.session.style.widgets['default-distance-metric']]: parseFloat(link.dist), 
+      [MT.settings.get('default-distance-metric')]: parseFloat(link.dist), 
       origin: ["GHOST Import"], visible: true });     
     MT.addLink(newLink);   
   }
-  MT.session.addLinkField(env.session.style.widgets['default-distance-metric'], "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
-//	MT.finishUp(); 
+  MT.session.addLinkField(MT.settings.get('default-distance-metric'), "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
   MT.runHamsters();
 }; 
-
-let decoder = new TextDecoder("utf-8");
-MT.decode = x => decoder.decode(x);
 
 MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "The FASTA parser" }).then(data => {
   MT.time('FASTA Transit', data.start);
   return data.nodes;
 });
 
+// Nothing calls this yet: whether to wire MEGA import in is still open (#303), so the parser and
+// workers/parse-mega.js stay until it is decided (#436).
 MT.parseMEGA = text => MT.runWorker("workers/parse-mega.js", text, { name: "The MEGA parser" }).then(data => {
   MT.time('MEGA Transit', data.start);
   return data.nodes;
@@ -279,7 +279,7 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
       const links = data.links;
       const tl = links.length;
       // Distances go under the distance metric, which the threshold filters on (#213)
-      const field = env.session.style.widgets["default-distance-metric"];
+      const field = MT.settings.get("default-distance-metric");
       MT.session.addLinkField(field);
       // (A matrix can hold millions of links, so they are made as they are added)
       nl += MT.session.addLinks((function*() { for (const link of links) yield MTGraph.distanceLink(Object.assign(link, { origin: origin }), field); })());
@@ -303,6 +303,61 @@ MT.maxGeneratedSequences = 250000;
 // How long generated sequences are, when no seed or reference is given
 MT.generatedSeedLength = 2100;
 
+// The codons that generated sequences swap, in this order (some twice) (#434)
+const sampleCodons = [
+  "GCA", "GCC", "GCG", "GCT", "AAC", "AAT", "GAC", "GAT", "TGC", "TGT", "GAC", "GAT",
+  "GAA", "GAG", "TTC", "TTT", "GGA", "GGC", "GGG", "GGT", "CAC", "CAT", "ATA", "ATC",
+  "ATT", "AAA", "AAG", "CTA", "CTC", "CTG", "CTT", "TTA", "TTG", "ATG", "AAC", "AAT",
+  "CCA", "CCC", "CCG", "CCT", "CAA", "CAG", "AGA", "AGG", "CGA", "CGC", "CGG", "CGT",
+  "AGC", "AGT", "TCA", "TCC", "TCG", "TCT", "ACA", "ACC", "ACG", "ACT", "GTA", "GTC",
+  "GTG", "GTT", "TGG", "TAC", "TAT", "CAA", "CAG", "GAA", "GAG"
+];
+
+// n picks from vec, at random
+const sample = (vec, n) => {
+  let samples = [];
+  for (let x = 0; x < n; x++) {
+    let idx = Math.floor(MT.r01() * vec.length);
+    samples.push(vec[idx]);
+  }
+  return samples;
+};
+
+// A new sequence from one of seqs, or null when the codons picked to replace
+// aren't in the last one (the caller tries again): one to ten codons swapped,
+// then up to snps random bases changed across a sequence as long as seed
+const mutateSequence = (seqs, snps, seed) => {
+  // number codons to vary
+  let nCodons = Math.floor(MT.r01() * 10) + 1;
+
+  // randomly select this many to check for existence
+  let randomCodonSet = sample(sampleCodons, nCodons).join("");
+
+  // try again if not present
+  if (seqs[seqs.length - 1].seq.indexOf(randomCodonSet) === -1) return null;
+
+  // sequence to mutate
+  let oldseed = seqs[Math.floor(MT.r01() * seqs.length)].seq;
+
+  // select codons to replace randomCodonSet
+  let replacementCodonSet = sample(sampleCodons, nCodons).join("");
+
+  // replace codon set
+  let newseed = oldseed.replace(randomCodonSet, replacementCodonSet);
+
+  // add snp substitutions randomly across entire sequence
+  // - randomly sample addedSNP
+  // - randomly pick SNPS to replace
+  let addedSNPs = Math.floor(MT.r01() * snps);
+  for (let j = 0; j < addedSNPs; j++) {
+    let randomSNP = sample(["A", "C", "G", "T"], 1)[0];
+    let locOfSNP = Math.floor(MT.r01() * seed.length);
+    newseed =
+      newseed.substr(0, locOfSNP) + randomSNP + newseed.substr(locOfSNP + 1);
+  }
+  return newseed;
+};
+
 MT.generateSeqs = (idPrefix, count, snps, seed) => {
   let start = Date.now();
   if (!count) count = 1000;
@@ -311,122 +366,13 @@ MT.generateSeqs = (idPrefix, count, snps, seed) => {
   // No reference to start from (the consensus is built later, from the data)
   if (!seed) seed = Array.from({ length: MT.generatedSeedLength }, () => "ACGT"[Math.floor(MT.r01() * 4)]).join("");
 
-  let sampleCodons = [
-    "GCA",
-    "GCC",
-    "GCG",
-    "GCT",
-    "AAC",
-    "AAT",
-    "GAC",
-    "GAT",
-    "TGC",
-    "TGT",
-    "GAC",
-    "GAT",
-    "GAA",
-    "GAG",
-    "TTC",
-    "TTT",
-    "GGA",
-    "GGC",
-    "GGG",
-    "GGT",
-    "CAC",
-    "CAT",
-    "ATA",
-    "ATC",
-    "ATT",
-    "AAA",
-    "AAG",
-    "CTA",
-    "CTC",
-    "CTG",
-    "CTT",
-    "TTA",
-    "TTG",
-    "ATG",
-    "AAC",
-    "AAT",
-    "CCA",
-    "CCC",
-    "CCG",
-    "CCT",
-    "CAA",
-    "CAG",
-    "AGA",
-    "AGG",
-    "CGA",
-    "CGC",
-    "CGG",
-    "CGT",
-    "AGC",
-    "AGT",
-    "TCA",
-    "TCC",
-    "TCG",
-    "TCT",
-    "ACA",
-    "ACC",
-    "ACG",
-    "ACT",
-    "GTA",
-    "GTC",
-    "GTG",
-    "GTT",
-    "TGG",
-    "TAC",
-    "TAT",
-    "CAA",
-    "CAG",
-    "GAA",
-    "GAG"
-  ];
-  let sampleSNPs = ["A", "C", "G", "T"];
-
-  let sample = (vec, nCodons) => {
-    let samples = [];
-    for (let x = 0; x < nCodons; x++) {
-      let idx = Math.floor(MT.r01() * vec.length);
-      samples.push(vec[idx]);
-    }
-    return samples;
-  }
-
   let seqs = [];
 
   seqs.push({ id: idPrefix + "0", seq: seed });
 
   while (seqs.length < count) {
-    // number codons to vary
-    let nCodons = Math.floor(MT.r01() * 10) + 1;
-
-    // randomly select this many to check for existence
-    let randomCodonSet = sample(sampleCodons, nCodons).join("");
-
-    // try again if not present
-    if (seqs[seqs.length - 1].seq.indexOf(randomCodonSet) === -1) continue;
-
-    // sequence to mutate
-    let oldseed = seqs[Math.floor(MT.r01() * seqs.length)].seq;
-
-    // select codons to replace randomCodonSet
-    let replacementCodonSet = sample(sampleCodons, nCodons).join("");
-
-    // replace codon set
-    let newseed = oldseed.replace(randomCodonSet, replacementCodonSet);
-
-    // add snp substitutions randomly across entire sequence
-    // - randomly sample addedSNP
-    // - randomly pick SNPS to replace
-    let addedSNPs = Math.floor(MT.r01() * snps);
-    for (let j = 0; j < addedSNPs; j++) {
-      let randomSNP = sample(sampleSNPs, 1)[0];
-      let locOfSNP = Math.floor(MT.r01() * seed.length);
-      newseed =
-        newseed.substr(0, locOfSNP) + randomSNP + newseed.substr(locOfSNP + 1);
-    }
-
+    const newseed = mutateSequence(seqs, snps, seed);
+    if (newseed === null) continue;
     seqs.push({ id: idPrefix + "" + seqs.length, seq: newseed });
   }
   MT.time('Sequence spawn', start);
@@ -557,8 +503,8 @@ MT.numericFields = (items, fields) => choosable(fields).filter(field => {
 // (as spreadsheets give), though MT.parseDate reads them: a column of years is
 // also a column of numbers, so it's drawn as numbers, and the timeline and the
 // Gantt chart still read it as years.
-MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) : MTDates.isDayNumber(value) ||
-  typeof value === 'string' && isNaN(value) && !!MT.parseDate(value, order);
+MT.isDate = (value, order) => value instanceof Date ? !isNaN(/** @type {any} */ (value)) : MTDates.isDayNumber(value) ||
+  typeof value === 'string' && isNaN(/** @type {any} */ (value)) && !!MT.parseDate(value, order);
 
 // A column's values read as dates: how many are present, how many read, and
 // how many distinct dates they are, all in the column's order
@@ -575,7 +521,7 @@ MT.dateColumn = values => {
 MT.dateFields = (items, fields) => choosable(fields).filter(field => {
   const { present, readable, distinct } = MT.dateColumn(valuesOf(items, field));
   return readable > 0 && readable * 2 >= present && distinct >= 2;
-}).sort((a, b) => /date|time|day/i.test(b) - /date|time|day/i.test(a));
+}).sort((a, b) => Number(/date|time|day/i.test(b)) - Number(/date|time|day/i.test(a)));
 
 // Says, when a file is read, how each date field was read: values that
 // couldn't be (so are undated), and columns whose day-first and month-first
@@ -820,7 +766,7 @@ MT.demoAvailable = async () => {
 // The demo buttons say when they need a connection, rather than failing
 MT.updateDemoButtons = async () => {
   const available = await MT.demoAvailable();
-  document.querySelectorAll(".demo-button, .view-needs-demo").forEach(button => {
+  document.querySelectorAll(".demo-button, .view-needs-demo").forEach((/** @type {any} */ button) => {
     button.disabled = !available;
     button.textContent = available ? "Try the demo data" : "Demo data needs a connection";
   });

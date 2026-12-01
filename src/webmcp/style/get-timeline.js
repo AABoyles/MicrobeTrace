@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { T, readOnly, timelineState, dateFields } from './helpers.js';
 

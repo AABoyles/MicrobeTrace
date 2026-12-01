@@ -39,24 +39,10 @@ const rules = {
 };
 
 // session.data is written through src/session.js, which tells the views what changed (#338).
-// The selectors catch assignments into session.data (or self.session.data), delete, ++ and --,
-// and calls that mutate what is in it: array methods (push, splice, sort, ...) and the Map,
-// Set and node-source methods (set, delete, clear, add, reset, prefer, pick). They can't follow
-// an alias (`const nodes = session.data.nodes; nodes.push(...)`), which code review must.
-// Only src/session.js is exempt (see the last block).
-const inSessionData = "MemberExpression[property.name='data']:matches([object.name='session'], [object.property.name='session'])";
-const sessionDataMessage = "Write session.data through src/session.js (MT.session.addNode, setReference, ...), which emits events, not directly (#338)";
-const mutators = "push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin|set|delete|clear|add|reset|prefer|pick";
-const noDirectData = [
-  { selector: "AssignmentExpression > " + inSessionData + ".left", message: sessionDataMessage },
-  { selector: "AssignmentExpression > MemberExpression.left:has(" + inSessionData + ")", message: sessionDataMessage },
-  { selector: "UpdateExpression > MemberExpression.argument:has(" + inSessionData + ")", message: sessionDataMessage },
-  { selector: "UnaryExpression[operator='delete'] > MemberExpression.argument:has(" + inSessionData + ")", message: sessionDataMessage },
-  {
-    selector: "CallExpression > MemberExpression.callee[property.name=/^(" + mutators + ")$/]:has(" + inSessionData + ")",
-    message: sessionDataMessage,
-  },
-];
+// scripts/eslint-rules/no-direct-data.js catches assignments into session.data, delete, ++, --
+// and mutating calls on what is in it, also through simple aliases (#432). Only src/session.js
+// is exempt (see the last block).
+const dataPlugin = { rules: { "no-direct-data": require("./scripts/eslint-rules/no-direct-data.js") } };
 
 // Settings are written through MT.settings.set, so that subscribers hear about them (#327).
 // The selectors catch X.widgets[k] =, X.widgets.k = and widgets[k] = in the app code.
@@ -71,7 +57,7 @@ const widgetSelectors = [
     message: "Write settings through MT.settings.set (src/settings.js), not a widgets object directly (#327)",
   },
 ];
-const noDirectWidgets = { "no-restricted-syntax": ["error", ...noDirectData, ...widgetSelectors] };
+const noDirectWidgets = { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "error" };
 
 const common = { ecmaVersion: "latest" };
 
@@ -90,22 +76,25 @@ module.exports = [
     files: ["src/**/*.js"],
     ignores: classicScripts,
     languageOptions: { ...common, sourceType: "module", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
+    plugins: { mt: dataPlugin },
     rules: { ...rules, ...noDirectWidgets },
   },
   {
     files: classicScripts,
     languageOptions: { ...common, sourceType: "script", globals: { ...globals.browser, ...appGlobals, ...libGlobals } },
+    plugins: { mt: dataPlugin },
     rules: { ...rules, ...noDirectWidgets },
   },
   {
     files: moduleViews,
     languageOptions: { ...common, sourceType: "module", globals: { ...globals.browser, ...libGlobals } },
+    plugins: { mt: dataPlugin },
     rules: { ...rules, ...noDirectWidgets },
   },
   {
     // The owner of session.data may write it (#338); it still may not write settings
     files: ["src/session.js"],
-    rules: { "no-restricted-syntax": ["error", ...widgetSelectors] },
+    rules: { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "off" },
   },
   {
     files: ["workers/*.js"],
