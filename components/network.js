@@ -1325,45 +1325,42 @@ function sizeCanvas(view, canvas) {
   return ctx;
 }
 
-function paintOverlays(view) {
-  if (!view.graph) return;
-  const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
-  const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
-  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
+// Gridlines every 100 pixels, on the underlay
+function paintGridlines(under, w, h) {
+  under.strokeStyle = 'lightgray';
+  under.lineWidth = 1;
+  under.beginPath();
+  for (let d = 0; d * 100 <= Math.max(w, h); d++) {
+    under.moveTo(0, d * 100); under.lineTo(w, d * 100);
+    under.moveTo(d * 100, 0); under.lineTo(d * 100, h);
+  }
+  under.stroke();
+}
 
-  if (view.get('network-gridlines-show')) {
-    under.strokeStyle = 'lightgray';
-    under.lineWidth = 1;
+// A rounded hull around each group's nodes, on the underlay
+function paintPolygons(view, under, k, tracked) {
+  view.groups.forEach(group => {
+    const hull = d3.polygonHull(group.indices.map(i => view.graph.spaceToScreenPosition(spacePosition(view, i, tracked))));
+    if (!hull) return;
+    const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
+    under.globalAlpha = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
+    under.fillStyle = under.strokeStyle = fill;
+    under.lineWidth = 40 * k;
+    under.lineJoin = 'round';
     under.beginPath();
-    for (let d = 0; d * 100 <= Math.max(w, h); d++) {
-      under.moveTo(0, d * 100); under.lineTo(w, d * 100);
-      under.moveTo(d * 100, 0); under.lineTo(d * 100, h);
-    }
+    hull.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
+    under.closePath();
+    under.fill();
     under.stroke();
-  }
+    view.drawn.polygons++;
+  });
+  under.globalAlpha = 1;
+}
 
-  if (view.get('polygons-show')) {
-    view.groups.forEach(group => {
-      const hull = d3.polygonHull(group.indices.map(i => view.graph.spaceToScreenPosition(spacePosition(view, i, tracked))));
-      if (!hull) return;
-      const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
-      under.globalAlpha = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
-      under.fillStyle = under.strokeStyle = fill;
-      under.lineWidth = 40 * k;
-      under.lineJoin = 'round';
-      under.beginPath();
-      hull.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
-      under.closePath();
-      under.fill();
-      under.stroke();
-      view.drawn.polygons++;
-    });
-    under.globalAlpha = 1;
-  }
-
-  // Labels in the contrast color with a halo of the background, skipping
-  // any that would run into one already drawn (or off the view)
+// Labels in the contrast color with a halo of the background, skipping
+// any that would run into one already drawn (or off the view). This leaves
+// the overlay's fill and stroke in those colors, for the focus ring.
+function paintNodeLabels(view, over, w, h) {
   over.fillStyle = d3.hsl(view.get('background-color')).l < 0.5 ? '#ffffff' : '#000000';
   over.strokeStyle = view.get('background-color');
   over.lineWidth = 3;
@@ -1382,53 +1379,69 @@ function paintOverlays(view) {
     over.fillText(text, x, y);
     view.drawn.labels++;
   });
+}
 
+// The link label variable along the sampled links, turned to read left to
+// right, while it is big enough to read
+function paintLinkLabels(view, over, k) {
   const linkLabel = view.get('link-label-variable');
-  if (linkLabel && linkLabel !== 'None' && view.links.length) {
-    const size = 16 * k;
-    if (size >= 4) {
-      const { indices, positions, angles } = view.graph.getSampledLinks();
-      over.font = size + 'px sans-serif';
-      over.textAlign = 'center';
-      indices.forEach((l, i) => {
-        const text = view.links[l] && view.links[l][linkLabel];
-        if (text == null) return;
-        const [x, y] = view.graph.spaceToScreenPosition([positions[2 * i], positions[2 * i + 1]]);
-        let angle = angles[i];
-        if (angle > Math.PI / 2) angle -= Math.PI;
-        if (angle < -Math.PI / 2) angle += Math.PI;
-        over.save();
-        over.translate(x, y);
-        over.rotate(angle);
-        over.fillText(text, 0, view.get('link-width') * k + 2 + size);
-        over.restore();
-      });
-    }
-  }
+  if (!linkLabel || linkLabel === 'None' || !view.links.length) return;
+  const size = 16 * k;
+  if (size < 4) return;
+  const { indices, positions, angles } = view.graph.getSampledLinks();
+  over.font = size + 'px sans-serif';
+  over.textAlign = 'center';
+  indices.forEach((l, i) => {
+    const text = view.links[l] && view.links[l][linkLabel];
+    if (text == null) return;
+    const [x, y] = view.graph.spaceToScreenPosition([positions[2 * i], positions[2 * i + 1]]);
+    let angle = angles[i];
+    if (angle > Math.PI / 2) angle -= Math.PI;
+    if (angle < -Math.PI / 2) angle += Math.PI;
+    over.save();
+    over.translate(x, y);
+    over.rotate(angle);
+    over.fillText(text, 0, view.get('link-width') * k + 2 + size);
+    over.restore();
+  });
+}
 
-  // The keyboard's node: a ring in the contrast color with a halo of the
-  // background, and its ID above it
-  if (ringed(view)) {
-    const p = spacePosition(view, view.focused, tracked);
-    if (isNumber(p[0]) && isNumber(p[1])) {
-      const [x, y] = view.graph.spaceToScreenPosition(p);
-      const r = Math.max(6, view.diameters[view.focused] * k / 2) + 5;
-      over.beginPath();
-      over.arc(x, y, r, 0, 2 * Math.PI);
-      over.lineWidth = 6;
-      over.stroke();
-      over.lineWidth = 2.5;
-      over.strokeStyle = over.fillStyle;
-      over.stroke();
-      over.font = 'bold 14px sans-serif';
-      over.textAlign = 'center';
-      over.lineWidth = 3;
-      over.strokeStyle = view.get('background-color');
-      over.strokeText(view.points[view.focused]._id, x, y - r - 6);
-      over.fillText(view.points[view.focused]._id, x, y - r - 6);
-      view.drawn.focus = 1;
-    }
-  }
+// The keyboard's node: a ring in the contrast color with a halo of the
+// background, and its ID above it
+function paintFocusRing(view, over, k, tracked) {
+  const p = spacePosition(view, view.focused, tracked);
+  if (!isNumber(p[0]) || !isNumber(p[1])) return;
+  const [x, y] = view.graph.spaceToScreenPosition(p);
+  const r = Math.max(6, view.diameters[view.focused] * k / 2) + 5;
+  over.beginPath();
+  over.arc(x, y, r, 0, 2 * Math.PI);
+  over.lineWidth = 6;
+  over.stroke();
+  over.lineWidth = 2.5;
+  over.strokeStyle = over.fillStyle;
+  over.stroke();
+  over.font = 'bold 14px sans-serif';
+  over.textAlign = 'center';
+  over.lineWidth = 3;
+  over.strokeStyle = view.get('background-color');
+  over.strokeText(view.points[view.focused]._id, x, y - r - 6);
+  over.fillText(view.points[view.focused]._id, x, y - r - 6);
+  view.drawn.focus = 1;
+}
+
+// Draws what goes under the nodes (gridlines, polygons) and over them
+// (labels, the focus ring) on their two canvases
+function paintOverlays(view) {
+  if (!view.graph) return;
+  const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
+  const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
+  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
+  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
+  if (view.get('network-gridlines-show')) paintGridlines(under, w, h);
+  if (view.get('polygons-show')) paintPolygons(view, under, k, tracked);
+  paintNodeLabels(view, over, w, h);
+  paintLinkLabels(view, over, k);
+  if (ringed(view)) paintFocusRing(view, over, k, tracked);
 }
 
 // Node hover is found here with cosmos.gl's synchronous point query: its own

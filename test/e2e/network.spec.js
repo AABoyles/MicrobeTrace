@@ -257,6 +257,57 @@ test('the network follows the panel size', async () => {
   await expect.poll(width).toBe(before);
 });
 
+// What one frame of the overlays draws, recorded from the canvases' calls:
+// pinned down before the function that paints them was split into helpers (#434)
+test('the overlays draw gridlines, polygons, and node and link labels', async () => {
+  await page.evaluate(() => temp.network.graph.pause());
+  await set('network-gridlines-show', true);
+  await set('polygons-show', true);
+  await set('node-label-variable', '_id');
+  await set('link-label-variable', 'tn93');
+  await expect.poll(() => page.evaluate(() => temp.network.drawn.polygons)).toBeGreaterThan(0);
+  const { calls, drawn } = await page.evaluate(async () => {
+    // (drawn, the counts, are of the last frame too)
+    const proto = CanvasRenderingContext2D.prototype, names = ['clearRect', 'fill', 'fillText', 'strokeText', 'rotate', 'lineTo', 'stroke'];
+    const saved = names.map(n => proto[n]), calls = [];
+    names.forEach((n, i) => {
+      proto[n] = function(...args) {
+        const layer = this.canvas.classList.contains('network-underlay') ? 'under' : this.canvas.classList.contains('network-overlay') ? 'over' : null;
+        // Each frame starts by clearing the underlay: keep only the last frame's calls
+        if (layer === 'under' && n === 'clearRect') calls.length = 0;
+        else if (layer) calls.push({ layer, n, fill: String(this.fillStyle), stroke: String(this.strokeStyle), alpha: this.globalAlpha, text: n.endsWith('Text') ? String(args[0]) : null });
+        return saved[i].apply(this, args);
+      };
+    });
+    // (A focus event repaints the overlays; the node isn't keyed, so there's no ring)
+    document.querySelector('.network-view').dispatchEvent(new Event('focus'));
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    names.forEach((n, i) => { proto[n] = saved[i]; });
+    return { calls, drawn: { ...temp.network.drawn } };
+  });
+  const under = calls.filter(c => c.layer === 'under'), over = calls.filter(c => c.layer === 'over');
+  // The gridlines first, in light gray, then a filled and stroked hull per polygon at 0.4 alpha
+  expect(under[0]).toMatchObject({ n: 'lineTo', stroke: '#d3d3d3' });
+  const gridStroke = under.findIndex(c => c.n === 'stroke');
+  expect(under.slice(0, gridStroke).every(c => c.n === 'lineTo')).toBe(true);
+  const hulls = under.slice(gridStroke + 1).filter(c => c.n === 'fill');
+  expect(hulls.length).toBe(drawn.polygons);
+  expect(hulls.every(c => c.alpha === 0.4)).toBe(true);
+  // Node labels drawn with a halo, as many as were counted; then link labels, rotated
+  const halos = over.filter(c => c.n === 'strokeText');
+  expect(halos.length).toBe(drawn.labels);
+  expect(drawn.labels).toBeGreaterThan(0);
+  const firstRotate = over.findIndex(c => c.n === 'rotate');
+  expect(firstRotate).toBeGreaterThan(-1);
+  expect(over.slice(firstRotate).filter(c => c.n === 'fillText').length).toBe(over.slice(firstRotate).filter(c => c.n === 'rotate').length);
+  expect(over.slice(0, firstRotate).filter(c => c.n === 'fillText').length).toBe(drawn.labels);
+  expect(drawn.focus).toBe(0);
+  await set('link-label-variable', 'None');
+  await set('node-label-variable', 'None');
+  await set('polygons-show', false);
+  await set('network-gridlines-show', false);
+});
+
 for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'network-test.png']]) {
   test(`exports ${filetype}`, async () => {
     const modal = await openExport(page, view(), 'Export Network');
