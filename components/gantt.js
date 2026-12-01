@@ -40,9 +40,10 @@ export function mount(root, ctx) {
   const setDates = value => settings.set('gantt-dates', value);
   const update = (i, change) => setDates(dates().map((d, j) => j === i ? { ...d, ...change } : d));
 
-  // A node's date: spreadsheet day numbers, or anything MT.parseDate reads in
-  // the order its field's dates are written in
-  const dateOf = (value, order) => MT.parseDate(typeof value === 'number' ? (value - 25567) * 24 * 60 * 60 * 1000 : value, order);
+  // A node's date: anything MT.parseDate reads in the order its field's dates
+  // are written in. Years (2020) and yyyymmdd numbers (20200314) are read as
+  // MT.parseDate reads them (#407); other numbers are spreadsheet day numbers.
+  const dateOf = (value, order) => MT.parseDate(typeof value === 'number' && !MTDates.isDateNumber(value) ? (value - 25567) * 24 * 60 * 60 * 1000 : value, order);
   const orderOf = field => MTDates.dateOrderOf(ctx.session.data.nodes.map(d => d[field])).order;
 
   function bars() {

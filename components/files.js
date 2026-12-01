@@ -776,6 +776,7 @@ export function mount(root, app) {
         fail(file, 'FASTA', parsed.problem);
         return false;
       }
+      MT.addNodeField(...parsed.fields);
       newNodes += MT.session.addNodes(parsed.nodes, source);
       tallyIds(ctx, parsed);
       MT.time('FASTA Merge', start);

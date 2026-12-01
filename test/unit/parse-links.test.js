@@ -17,6 +17,12 @@ test('rows are typed except the ID columns, and the header is reported', () => {
   assert.strictEqual(out.rows[1].distance, null);
 });
 
+test('a code with a leading zero keeps it (#410)', () => {
+  const out = parse({ text: 'a,b,zip,n\nx,y,02139,7\n', field1: 'a', field2: 'b' });
+  assert.strictEqual(out.rows[0].zip, '02139');
+  assert.strictEqual(out.rows[0].n, 7);
+});
+
 // A link list cut off (#172). Each whole row is a link; a row cut before its
 // distance has none, and the app counts that as a missing distance, not a link.
 test('a row cut before its distance comes back without one', () => {

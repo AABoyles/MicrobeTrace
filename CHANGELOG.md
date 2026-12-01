@@ -14,6 +14,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - **Sessions of thousands of sequences save, stash and autostash.** Computed distances are saved as one compact triangle per metric rather than a link object per pair (2,000 sequences: 20 MB instead of 411 MB, in 0.03 s instead of 2 s; 5,000 sequences, which failed, now save as 89 MB). Such files need this version to open; older files still open. A session too large to save says so, and autostash no longer reads the layout back from the GPU every minute. (#414)
 
+- Years (2020) and yyyymmdd dates (20200314) in CSV files are read as dates, not as moments in 1970 (#407).
+- ZIP codes and other codes keep their leading zeros, ZIP and county codes that lost them still find their places, and the Map says how many nodes it couldn't place (#410).
+- A FASTA header's first word is the sequence's ID and the rest its `description` field, which FASTA exports write back (#412).
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

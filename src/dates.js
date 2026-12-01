@@ -62,16 +62,53 @@ function dateOrderOf(values) {
   return { order: 'mdy', status: ambiguous ? 'ambiguous' : 'none' };
 }
 
-// Reads a date field: a Date, a time in milliseconds, or text. Dates written
-// without a time (2020, 2020-03, 2020-03-14 or 20200314) are local midnight,
-// as people mean them (Date alone reads the dashed ones as UTC). Numeric
-// dates with / - or . are read in the order given ('mdy' by default; see
+// The day a whole number written as a date names, or null (#407). A CSV's
+// numbers arrive as numbers, so a year column (2020) or a yyyymmdd one
+// (20200314) reaches parseDate as a number, which Date would read as
+// milliseconds into 1970. The rule:
+//   - 1000 to 2999 is that year (1 January, local midnight);
+//   - eight digits that make a real day from 1000-01-01 to 2999-12-31 are
+//     yyyymmdd (20200314 is 14 March 2020; 20201345 is no day, so not a date);
+//   - any other number is a time in milliseconds, as Date reads it. Times the
+//     app keeps (the timeline's end, saved sessions) are all of this kind, and
+//     no real date falls in the first few hours of 1970, so nothing is lost.
+// Spreadsheet day numbers (43900 for 10 March 2020) are not read: a five-digit
+// number is as likely a count as a date, and spreadsheets read here give their
+// dates as text already (see sheetRows in src/formats/shared.js). The Gantt
+// chart reads them, as it always has, for numbers that this rule leaves alone.
+function dateOfNumber(value) {
+  if (!Number.isInteger(value)) return null;
+  if (value >= 1000 && value <= 2999) return localDate(value, 1, 1, [0, 0, 0]);
+  if (value >= 10000101 && value <= 29991231) {
+    return localDate(Math.floor(value / 10000), Math.floor(value / 100) % 100, value % 100, [0, 0, 0]);
+  }
+  return null;
+}
+
+// Whether a number is one that dateOfNumber reads as a year or a day
+const isDateNumber = value => typeof value === 'number' && dateOfNumber(value) !== null;
+
+// Whether a value is a whole number of 8 digits (as a number or as text) that
+// is a day written yyyymmdd (#407). Unlike a year, such a number is almost
+// never anything else, so a column of them is a column of dates.
+const isDayNumber = value => {
+  const n = typeof value === 'string' && /^\s*\d{8}\s*$/.test(value) ? +value : value;
+  return typeof n === 'number' && n >= 10000101 && dateOfNumber(n) !== null;
+};
+
+// Reads a date field: a Date, a number, or text. Dates written without a time
+// (2020, 2020-03, 2020-03-14 or 20200314, as text or as numbers) are local
+// midnight, as people mean them (Date alone reads the dashed ones as UTC).
+// Other numbers are times in milliseconds (see dateOfNumber). Numeric dates
+// with / - or . are read in the order given ('mdy' by default; see
 // dateOrderOf). Anything else is read as Date reads it. Returns null if it
 // isn't a date.
 function parseDate(value, order = 'mdy') {
   if (value == null || value === '') return null;
   let time;
-  if (value instanceof Date || typeof value === 'number') {
+  if (typeof value === 'number') {
+    time = dateOfNumber(value) || new Date(value);
+  } else if (value instanceof Date) {
     time = new Date(value);
   } else {
     const text = String(value).trim();
@@ -105,4 +142,4 @@ function shownAt(value, end, order) {
   return time <= until;
 }
 
-export const MTDates = { parseDate, dateOrderOf, isUndated, countUndated, shownAt };
+export const MTDates = { parseDate, isDateNumber, isDayNumber, dateOrderOf, isUndated, countUndated, shownAt };

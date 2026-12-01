@@ -75,8 +75,9 @@ function publishedPackageJson(source) {
 // without preloading these they arrive one level of the graph per round trip. Workers are
 // not in the graph (new Worker() doesn't import them), and a dynamic import() isn't followed,
 // so the lazy views, the WebMCP tools and the lazy bundles stay out. Only the files of
-// src/ and components/files.js come from the page's modules; workers/flat-tree.js is the
-// one worker that's also imported on the main thread (links-clusters.js), so it is in.
+// src/ and components/files.js come from the page's modules; workers/flat-tree.js and
+// workers/cells.js are the worker helpers also imported on the main thread (by
+// links-clusters.js and the formats), so they are in.
 function startupModules() {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const queue = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]);

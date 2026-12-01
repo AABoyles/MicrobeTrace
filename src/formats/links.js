@@ -1,6 +1,7 @@
 // @ts-check
 import { MTGraph } from '../graph.js';
 import { cleanID, sheetRows } from './shared.js';
+import { typeRow } from '../../workers/cells.js';
 
 // A link list: a row for each link, with a source and a target column, perhaps a
 // distance, and any other fields (#337). What a file is when it is no other kind, so
@@ -14,16 +15,16 @@ export const matchName = () => false;
 
 // A link list's rows as objects, and its column names: the contents' own header, read
 // as the link-list worker (workers/parse-links.js) reads it, which does the same off
-// the main thread. The two ID columns are kept as text: 007 and 1E3 are names (#219).
+// the main thread. The two ID columns are kept as text: 007 and 1E3 are names (#219);
+// the others are typed as workers/cells.js says (#410).
 export function readRows(contents, { field1, field2, delimiter, sheet }) {
   if (sheet) return { rows: sheetRows(contents), fields: [] };
   let result = { rows: [], fields: [] };
   Papa.parse(contents, {
     delimiter: delimiter || ',',
     header: true,
-    dynamicTyping: field => field != field1 && field != field2, // eslint-disable-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
     skipEmptyLines: true,
-    complete: output => { result = { rows: output.data, fields: output.meta.fields || [] }; }
+    complete: output => { result = { rows: output.data.map(row => typeRow(row, [field1, field2])), fields: output.meta.fields || [] }; }
   });
   return result;
 }

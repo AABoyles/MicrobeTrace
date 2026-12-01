@@ -45,6 +45,30 @@ test('FASTA gives a node for each sequence, and says when there are none', () =>
   assert.deepStrictEqual(none.nodes, []);
 });
 
+test('FASTA keeps a header\'s description as a node field, and writes it back in the header (#412)', () => {
+  const result = fasta.parse('', { sequences: parseFasta('>MN908947.3 SARS-CoV-2 Wuhan-Hu-1\nAC\n>b\nGT\n'), origin });
+  assert.deepStrictEqual(result.nodes, [
+    { _id: 'MN908947.3', seq: 'AC', origin, description: 'SARS-CoV-2 Wuhan-Hu-1' },
+    { _id: 'b', seq: 'GT', origin }
+  ]);
+  assert.deepStrictEqual(result.fields, ['description']);
+  assert.deepStrictEqual(fasta.parse('', { sequences: parseFasta('>a\nAC\n'), origin }).fields, []);
+  assert.strictEqual(fasta.header(result.nodes[0]), 'MN908947.3 SARS-CoV-2 Wuhan-Hu-1');
+  assert.strictEqual(fasta.header(result.nodes[1]), 'b');
+  assert.strictEqual(fasta.header({ _id: 'x', description: 'two\nlines ' }), 'x two lines');
+  assert.strictEqual(fasta.header({ _id: 'x', description: null }), 'x');
+  // Written and read again, the file is the same
+  const written = result.nodes.map(n => '>' + fasta.header(n) + '\n' + n.seq).join('\n');
+  assert.deepStrictEqual(fasta.parse('', { sequences: parseFasta(written), origin }).nodes, result.nodes);
+});
+
+test('a node list keeps ZIP codes\' leading zeros, and reads years and yyyymmdd days as numbers (#407, #410)', () => {
+  const r = nodes.parse('id,zip,year,day,n\na,02139,2020,20200314,0.5\n', { field1: 'id', field2: 'None', origin });
+  assert.deepStrictEqual(r.nodes[0], { _id: 'a', seq: '', origin, zip: '02139', year: 2020, day: 20200314, n: 0.5 });
+  const l = links.parse('s,t,zip\na,b,02139\n', { field1: 's', field2: 't', field3: 'None', metric: 'd', origin });
+  assert.strictEqual(l.links[0].zip, '02139');
+});
+
 test('FASTA counts repeated and blank IDs, keeping the repeats for the caller to merge', () => {
   const result = fasta.parse('', { sequences: parseFasta('>a\nAC\n>a\nGT\n>\nTT\n> b \nCC\n'), origin });
   assert.deepStrictEqual(result.nodes.map(n => n._id), ['a', 'a', 'b']);
