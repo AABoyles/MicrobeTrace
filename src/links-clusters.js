@@ -216,6 +216,19 @@ MT.computedMetrics = (widgets = env.session.style.widgets) => {
 // though Object.prototype has properties with those names (#386)
 MT.fieldMetric = field => Object.hasOwn(MT.distanceMetrics, field) ? field : null;
 
+// Why the network shows no link, when the data has links and every one is farther apart than the
+// link threshold: '' otherwise (#424). Without it a launch looks like a broken network.
+MT.noLinkNote = () => {
+  const g = env.session.data.graph;
+  if (!g || !g.edgeCount || g.visibleCount > 0) return '';
+  const field = MT.settings.get('link-sort-variable'), threshold = Number(MT.settings.get('link-threshold'));
+  if (!field || !Number.isFinite(threshold)) return '';
+  let smallest = Infinity, measured = 0;
+  g.forEachValue(field, v => { if (typeof v === 'number') { measured++; if (v < smallest) smallest = v; } });
+  if (!measured || !Number.isFinite(smallest) || smallest <= threshold) return '';
+  return `No link is within ${threshold}; the smallest distance is ${Number(smallest.toPrecision(4))}. Raise the link threshold.`;
+};
+
 // The threshold the stored links of a field were limited to, if a threshold
 // above it would show fewer links than the data has (sparse storage), else null.
 MT.storedThresholdBelow = (field, threshold) => {

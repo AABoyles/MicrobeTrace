@@ -8,6 +8,10 @@
   <div class="network-brush" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair;">
     <div class="network-brush-rect" style="position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1);"></div>
   </div>
+  <div class="network-no-links alert alert-warning small py-2 px-3 mb-0" role="status" hidden style="position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5;">
+    <span class="network-no-links-text"></span>
+    <button type="button" class="btn btn-light btn-sm ms-2 network-no-links-tree" hidden>Open the Phylogenetic Tree view</button>
+  </div>
 </div>
 <div class="network-live visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <p id="network-keys-summary" class="visually-hidden">Arrow keys move to the nearest node in that direction, N and P step through every node, L follows the focused node's links, Enter selects, G selects the node's neighbours (again: nodes further out), C selects the node's cluster, A selects every node, F pins, M opens the node menu, Escape clears the selection, and question mark lists the keys. The Table view lists the same nodes.</p>

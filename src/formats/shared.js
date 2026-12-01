@@ -27,6 +27,17 @@ export const isNumber = c => !blankCell(c) && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?
 // A cell as a name: without the spaces and quotes around it
 export const cleanCell = c => blankCell(c) ? '' : ('' + c).replace(/^[\s"']+|[\s"']+$/g, '');
 
+// Why a text cannot be read at all, or '' when it can: it is empty, or it is binary (a picture or
+// a document renamed .csv), which reads as text with NULs and replacement characters (#430).
+// Anything but a string (a spreadsheet's bytes) is left to its own reader.
+export function textProblem(contents) {
+  if (typeof contents !== 'string') return '';
+  if (contents.trim() === '') return 'The file is empty.';
+  const sample = contents.slice(0, 4096);
+  const odd = (sample.match(/[\u0000-\u0008\u000e-\u001f\ufffd]/g) || []).length;
+  return sample.includes('\u0000') || odd > 0.05 * sample.length ? 'This isn\u2019t a text file.' : '';
+}
+
 // The first rows of a delimited text, and the delimiter they were read with (a comma
 // unless the rows say it is a tab, semicolon or bar). `usable` is false for what
 // cannot be a table of columns: fewer than two rows, or one column.

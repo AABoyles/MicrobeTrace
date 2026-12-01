@@ -73,6 +73,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
 | `network.spec.js` | The network: sizes, shapes, colors, labels, tooltips, links, physics, polygons, selection, pinning, the node menu (including copying), restoring and export |
+| `no-links.spec.js` | The network says why it has no links when every distance is above the threshold, offers the tree view for a lone Newick file, and a tree with no branch lengths is refused (#424, #408) |
 | `geo_map.spec.js` | The map (drawn with d3): placing nodes from coordinates and places, links, outlines, transparency, jitter, selection, tooltips, redraws, zooming and panning by mouse and keyboard, the United States and globe projections (turning, autorotation), shading regions by their counts (the choropleth) under a legend, user GeoJSON, export, sessions from when the globe and the choropleth were views, and no requests to other servers |
 | `waterfall.spec.js` | The waterfall: clusters, their nodes, a node's links, redraws and background |
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |
