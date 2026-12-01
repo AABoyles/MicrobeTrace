@@ -3,6 +3,9 @@
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
 ## Unreleased
+
+- The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
+
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).

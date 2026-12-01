@@ -225,11 +225,13 @@ MT.settings.subscribe(['link-prune', 'filtering-epsilon', 'link-sort-variable', 
 const { MTWebMCP: W } = require('../../src/webmcp.js');
 require('../../src/webmcp/index.js');
 
+// Results with text from the data come in { untrusted: true, data } (#405)
+const unwrap = v => (v && v.untrusted === true && "data" in v ? v.data : v);
 const call = (name, args = {}) => W.callAsAgent(name, args);
 const errorOf = r => (r.isError ? r.content[0].text : null);
 function ok(r) {
   assert.ok(!r.isError, errorOf(r));
-  return JSON.parse(r.content[0].text);
+  return unwrap(JSON.parse(r.content[0].text));
 }
 async function fails(name, args, pattern) {
   const r = await call(name, args);

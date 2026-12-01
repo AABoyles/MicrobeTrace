@@ -90,7 +90,7 @@ test('images of every view', async () => {
     const img = r.content.find(c => c.type === 'image');
     expect(img, view).toBeTruthy();
     expect(img.mimeType).toBe('image/png');
-    const meta = JSON.parse(r.content.find(c => c.type === 'text').text);
+    const meta = JSON.parse(r.content.find(c => c.type === 'text').text).data;
     expect(meta.width, view).toBeLessThanOrEqual(600);
     const colors = await page.evaluate(async data => {
       const i = new Image(); i.src = 'data:image/png;base64,' + data; await i.decode();

@@ -10,6 +10,7 @@ import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
+import { zipProblem } from './zip-limits.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -381,6 +382,8 @@ document.addEventListener("DOMContentLoaded", () => {
           zip.forEach((relativePath, zipEntry) => {
             if (!zipEntry.dir && /\.(microbetrace|hivtrace|json)$/i.test(zipEntry.name)) entries.push(zipEntry);
           });
+          const tooBig = zipProblem(file.name, entries);
+          if (tooBig) return MT.toast.error(tooBig);
           if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
           entries.forEach(zipEntry => zipEntry.async("string").then(c => MT.processJSON(c, zipEntry.name.split(".").pop().toLowerCase())));
         }, error => {
@@ -1196,7 +1199,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   //#298: match case and match whole words, then search again. The buttons
   // show whether they're on.
-  [["casesensitivebutton", "search-case-sensitive"], ["wholewordbutton", "search-whole-word"]].forEach(([id, key]) => {
+  [["casesensitivebutton", "search-case-sensitive"], ["wholewordbutton", "search-whole-word"], ["regexbutton", "search-regex"]].forEach(([id, key]) => {
     const button = byId(id);
     const show = pressed => {
       button.classList.toggle("active", !!pressed);
@@ -1217,7 +1220,11 @@ document.addEventListener("DOMContentLoaded", () => {
   showField(get("search-field"));
 
   // A search for value selects the nodes whose search field matches it
+  // Typed text is plain text unless the user turns on the regex button (#402): a pattern such as
+  // (a|a)*b could otherwise freeze the page on every keystroke.
+  const escapeText = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = value => {
+    if (!get("search-regex")) value = escapeText(value);
     if (get("search-whole-word")) value = "\\b" + value + "\\b";
     return get("search-case-sensitive") ? new RegExp(value) : new RegExp(value, "i");
   };
@@ -1234,7 +1241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const v = li.dataset.value;
     search.value = v;
     hideResults();
-    selectMatches(pattern(v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), v);
+    selectMatches(new RegExp(get("search-whole-word") ? "\\b" + escapeText(v) + "\\b" : escapeText(v), get("search-case-sensitive") ? "" : "i"), v);
     events.emit("node-selected");
   };
 

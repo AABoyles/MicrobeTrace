@@ -65,6 +65,11 @@ test('WebMCP is off until the user turns it on, for this tab only', async ({ pag
   expect(asAgent.isError).toBe(true);
   expect(asAgent.content[0].text).toMatch(/turned off/);
 
+  // Nor by calling setEnabled with no user gesture (#405)
+  // (Playwright's evaluate counts as a gesture, which lasts about 5 seconds; wait it out inside the page)
+  expect(await page.evaluate(() => new Promise(done => setTimeout(() => done([navigator.userActivation.isActive, MTWebMCP.setEnabled(true)]), 6500)))).toEqual([false, false]);
+  expect(await page.evaluate(() => MTWebMCP.enabled())).toBe(false);
+
   // A script can't turn it on through the switch
   await page.evaluate(() => {
     const box = document.getElementById('webmcp-enabled');
