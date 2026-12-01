@@ -153,11 +153,24 @@ test('polygons group the nodes, and can be colored by group', async () => {
 test('Ctrl+dragging selects the nodes inside', async () => {
   await view().locator('button[title="Network Settings"]').click();
   await expect(pane()).toBeHidden();
-  const box = await view().locator('canvas').first().boundingBox();
+  // The pane slides away, and the canvas with it: drag only once it has stopped, or the
+  // rectangle's corner can land off the page
+  const canvas = view().locator('canvas').first();
+  let box = await canvas.boundingBox(), settled = 0;
+  await expect.poll(async () => {
+    const next = await canvas.boundingBox();
+    settled = JSON.stringify(next) === JSON.stringify(box) ? settled + 1 : 0;
+    box = next;
+    return settled;
+  }, { intervals: [100] }).toBeGreaterThanOrEqual(3);
+  // (The view can sit partly off the page, so keep the corners on it)
+  const { width: pageWidth, height: pageHeight } = page.viewportSize();
+  const left = Math.max(box.x, 0) + 4, top = Math.max(box.y, 0) + 4;
+  const right = Math.min(box.x + box.width, pageWidth) - 4, bottom = Math.min(box.y + box.height, pageHeight) - 4;
   await page.keyboard.down('Control');
-  await page.mouse.move(box.x + 2, box.y + 2);
+  await page.mouse.move(left, top);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 2, box.y + box.height - 2, { steps: 5 });
+  await page.mouse.move(right, bottom, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Control');
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBeGreaterThan(0);
