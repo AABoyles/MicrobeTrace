@@ -11,6 +11,10 @@
 // metric (see MTGraph.saveDistances), and lists only the other links in
 // data.links. Older versions would open such a file without its computed
 // links, so they refuse it instead.
+//
+// The analysis log (#453), session.analysisLog, needed no new version: older versions ignore
+// it, and a session without one opens with an empty log. It is cleaned when opened
+// (src/analysis-log.js), so a malformed one is dropped rather than refused.
 
 const CURRENT_VERSION = 2;
 

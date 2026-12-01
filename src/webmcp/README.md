@@ -99,6 +99,7 @@ write outside the page (downloads, browser storage), or do something unspecified
 | `load_demo` | when data or pending files would be replaced |
 | `generate_sequences` | with `launch: true` when a network is already loaded |
 | `save_session` | with `download: true` |
+| `get_analysis_report` | with `download: true` |
 | `export_view` | when downloading (the default) |
 
 Reading tools do **not** ask, including the bulk ones (`get_session_json`, `save_session` without
@@ -268,12 +269,12 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 99 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 105 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
 
-### Session and data loading (`src/webmcp/session/`, 24 tools)
+### Session and data loading (`src/webmcp/session/`, 25 tools)
 
 | Tool | Read-only? | What it does |
 |---|---|---|
@@ -290,18 +291,20 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `open_session` | No (consequential) | Opens a saved `.microbetrace`, HIV-TRACE or GHOST session, replacing current data. |
 | `get_session_json` | Yes | Returns the session as the Save dialog would write it (`microbetrace` or `hivtrace`), without downloading. |
 | `save_session` | No (consequential) | Saves the session like the Save dialog. Can download the file and/or return its JSON text. |
+| `get_analysis_report` | No (consequential) | How the network was produced (files with sizes and SHA-256, parameters, versions, counts, the analysis log), as the Save dialog's Analysis report. Can download the report page and/or return its HTML. |
 | `new_session` | No (consequential) | Discards the current session and starts empty. Takes `confirm: true`, and the user must still allow it. |
 | `get_session_info` | Yes | Describes the loaded session: counts, fields, distance metric and threshold, load time, files, open views, loading log. |
 | `list_stashes` | Yes | Lists sessions stashed in this browser, newest first. |
 | `stash_session` | No | Stashes the current session in this browser under a name. |
 | `recall_stash` | No (consequential) | Loads a stashed session by key or name, replacing current data. |
 | `delete_stash` | No (consequential) | Permanently deletes a stashed session. |
+| `compare_clusters` | No | Compares the current clusters with a stash's (at its saved threshold or the current one), without replacing the session; sets the node field `cluster_change`. |
 | `get_autostash` | Yes | Says whether autostash is on. When on, the session is stashed each minute after it loads. |
 | `set_autostash` | No | Turns autostash on or off. |
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |
 | `exclude_sequences` | No (consequential) | Manages the node IDs left out when files are launched (add, remove or set). |
 
-### Querying data (`src/webmcp/query/`, 22 tools)
+### Querying data (`src/webmcp/query/`, 24 tools)
 
 All of these are read-only.
 
@@ -318,6 +321,7 @@ All of these are read-only.
 | `get_link` | Yes | The link between two nodes, in either order: distances, origin files, visibility. |
 | `list_clusters` | Yes | Lists clusters with size, links, distance sums and visibility. |
 | `get_cluster` | Yes | One cluster in detail: statistics, paged members, internal links, and optional breakdowns by field. |
+| `get_cluster_growth` | Yes | Each cluster's size, first and last dates, members in two recent windows and growth per year, flagged by the user's own criteria (the Cluster Growth view's figures). |
 | `crosstab` | Yes | Counts nodes by the combinations of two fields, as the Crosstab view does. |
 | `aggregate` | Yes | Groups nodes by one or more fields and computes statistics per group (a pivot table or GROUP BY). |
 | `get_distance_matrix` | Yes | Pairwise link values for a metric, as labels and a square matrix. |
@@ -328,19 +332,22 @@ All of these are read-only.
 | `get_provenance` | Yes | For a node, each file's value for each field, and which one is used. |
 | `shortest_path` | Yes | The shortest path between two nodes through links. |
 | `get_degree_distribution` | Yes | A histogram of links per node, summary statistics, and the hub nodes. |
+| `get_threshold_sweep` | Yes | Links, clusters, the largest cluster and singletons at each threshold of a range (the Threshold Sweep in Settings > Filtering), by the current filter variable and pruning. |
 | `get_centrality` | Yes | Degree, betweenness and closeness centrality for nodes. |
 
-### Settings, filtering, selection and styling (`src/webmcp/style/`, 39 tools)
+### Settings, filtering, selection and styling (`src/webmcp/style/`, 41 tools)
 
 | Tool | Read-only? | What it does |
 |---|---|---|
 | `list_settings` | Yes | Lists the settings behind the Settings dialog and the views' controls. |
 | `get_settings` | Yes | Reads the value, default and type of settings by key. |
 | `set_settings` | No | Changes settings by key, through the settings store, so views react as they would to a control. |
-| `get_filter_state` | Yes | Reports the link filter variable and threshold, nearest-neighbor pruning, minimum cluster size, timeline, and visible counts. |
+| `get_filter_state` | Yes | Reports the link filter variable and threshold, nearest-neighbor pruning, minimum cluster size, timeline, node filters, and visible counts. |
 | `set_link_filter` | No | Sets the link filter variable and threshold. Links at or below the threshold are visible. |
 | `set_cluster_minimum_size` | No | Hides clusters with fewer nodes than the given size. |
-| `reveal_all` | No | Sets the minimum cluster size to 1 and makes every cluster, node and link visible. |
+| `reveal_all` | No | Sets the minimum cluster size to 1, clears the node filters, and makes every cluster, node and link visible. |
+| `set_node_filters` | No | Hides the nodes whose values fail rules (equals, one of, range, before, after, contains), combined with all or any, in every view. Returns each rule's count. |
+| `clear_node_filters` | No | Removes every node filter. |
 | `set_timeline` | No | Turns on the global timeline for a node date field, and/or moves its handle. |
 | `clear_timeline` | No | Turns the global timeline off. |
 | `get_timeline` | Yes | Reports the timeline variable, dates, handle position, whether it is playing, and node counts. |

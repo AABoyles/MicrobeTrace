@@ -13,6 +13,8 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 
+import { buildPalette, readPalette, applyValues } from './palette.js';
+
 // A color (or transparency) for each value, as the color tables list them.
 // Their values are text ("0", "null"), so a value is looked up as text too:
 // a d3 scale would give 0 or null a new color of its own, unlike its row's.
@@ -372,5 +374,81 @@ MT.gridColor = (settings, opacity = 0.15) => {
   const color = d3.color(settings.get('background-color-contrast'));
   color.opacity = opacity;
   return color + '';
+};
+
+// Palettes (#451): the colors and shapes of each field's values, saved as a file with no data in
+// it (the format is at the top of src/palette.js). Saving writes every table the session has.
+// Loading gives the values of the field the views are colored (or shaped) by their palette
+// entries, and leaves any value the palette does not name as it is.
+MT.savePalette = () => {
+  const palette = buildPalette(env.session.style);
+  const fields = ['nodeColors', 'linkColors', 'nodeShapes'].reduce((n, s) => n + Object.keys(palette[s] || {}).length, 0);
+  MT.exportBlob(JSON.stringify(palette, null, 2), 'application/json', 'microbetrace-palette.json');
+  MT.toast.success(fields ? 'Saved a palette with the colors and shapes of ' + fields + ' field' + (fields === 1 ? '' : 's') + '.' : 'Saved a palette. It has no colors or shapes yet, because nothing is colored or shaped by a field.');
+};
+
+// Gives the values of the field a kind's color table shows the palette's colors. Returns what
+// happened, as text for the user, and how many values got a color.
+function applyPaletteColors(kind, palette) {
+  const variable = MT.settings.get(kind + '-color-variable');
+  const section = palette[kind === 'node' ? 'nodeColors' : 'linkColors'] || {};
+  if (variable === 'None') return { applied: 0, text: 'Color the ' + kind + 's by a field, then load the palette again to color them.' };
+  if (!Object.hasOwn(section, variable)) {
+    const named = Object.keys(section);
+    return { applied: 0, text: 'The palette has no ' + kind + ' colors for "' + variable + '"' + (named.length ? ', only for ' + named.join(', ') : '') + '.' };
+  }
+  // The table for the field, with its values, as the color map makes them
+  if (kind === 'node') MT.createNodeColorMap(); else MT.createLinkColorMap();
+  const keys = env.session.style[kind + 'ColorsTableKeys'][variable], table = env.session.style[kind + 'ColorsTable'][variable];
+  const applied = applyValues(section[variable], keys, table);
+  // Recomputed, so the views draw the new colors (as setValueColor does for one row)
+  if (kind === 'node') MT.createNodeColorMap(); else MT.createLinkColorMap();
+  if (typeof MT.showColorTable === 'function') MT.showColorTable(kind);
+  MT.events.emit(kind + '-color-change');
+  if (!applied) return { applied, text: 'None of the values of "' + variable + '" in this data are in the palette.' };
+  return { applied, text: 'Loaded ' + applied + ' ' + kind + ' color' + (applied === 1 ? '' : 's') + ' for "' + variable + '".' };
+}
+
+// Gives the values of the node-shape field the palette's shapes. The network view builds its
+// shape table when it is shown, so the table is made here too when it does not exist yet, in the
+// view's order (most common first), and then the view is told to redraw from it.
+function applyPaletteShapes(palette) {
+  const variable = MT.settings.get('node-symbol-variable');
+  const section = palette.nodeShapes || {};
+  if (variable === 'None') return { applied: 0, text: 'Shape the nodes by a field, then load the palette again to shape them.' };
+  if (!Object.hasOwn(section, variable)) {
+    const named = Object.keys(section);
+    return { applied: 0, text: 'The palette has no node shapes for "' + variable + '"' + (named.length ? ', only for ' + named.join(', ') : '') + '.' };
+  }
+  const style = env.session.style;
+  if (!style.nodeSymbolsTableKeys[variable] || !style.nodeSymbolsTable[variable]) {
+    const counts = new Map(), values = [];
+    env.session.data.nodes.forEach(d => {
+      if (!d.visible) return;
+      const dv = d[variable];
+      if (!counts.has(String(dv))) { counts.set(String(dv), 0); values.push(dv); }
+      counts.set(String(dv), counts.get(String(dv)) + 1);
+    });
+    values.sort((a, b) => counts.get(String(b)) - counts.get(String(a)));
+    let symbols = [...style.nodeSymbols];
+    while (symbols.length < values.length && symbols.length) symbols = symbols.concat(style.nodeSymbols);
+    style.nodeSymbolsTableKeys[variable] = style.nodeSymbolsTableKeys[variable] || values;
+    style.nodeSymbolsTable[variable] = style.nodeSymbolsTable[variable] || symbols;
+  }
+  const applied = applyValues(section[variable], style.nodeSymbolsTableKeys[variable], style.nodeSymbolsTable[variable]);
+  MT.settings.notify('node-symbol-variable'); // the network view redraws its shapes from the table when this is set
+  if (!applied) return { applied, text: 'None of the values of "' + variable + '" in this data are in the palette.' };
+  return { applied, text: 'Loaded ' + applied + ' node shape' + (applied === 1 ? '' : 's') + ' for "' + variable + '".' };
+}
+
+// Loads a palette file's text (see readPalette): a refusal is shown as it is, and otherwise each
+// table is applied and the result is said in one toast. Nothing is applied from a refused file.
+MT.loadPalette = text => {
+  const read = readPalette(text, env.session.style.nodeSymbols);
+  if (!read.ok) return MT.toast.error(read.message);
+  const results = [applyPaletteColors('node', read.palette), applyPaletteColors('link', read.palette), applyPaletteShapes(read.palette)];
+  const applied = results.reduce((n, r) => n + r.applied, 0);
+  const message = results.map(r => r.text).join(' ');
+  if (applied) MT.toast.success(message); else MT.toast.warning(message);
 };
 }

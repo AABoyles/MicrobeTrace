@@ -53,11 +53,19 @@
           <button type="button" id="NewTab" class="dropdown-item">New</button>
           <button type="button" id="OpenButton" class="dropdown-item">Open…</button><input type="file" class="d-none" id="OpenTab" tabindex="-1" aria-hidden="true" aria-label="Open a session file">
           <button type="button" id="SaveDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-save-modal">Save… <span class="shortcut" data-key="S"></span></button>
+          <button type="button" id="ShareDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#share-modal">Share Without Identifiers…</button>
           <div class="dropdown-divider"></div>
           <button type="button" id="StashDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-stash-modal">Stash in Browser…</button>
           <button type="button" id="RecallDataTab" class="dropdown-item">Recall from Browser…</button>
           <div class="dropdown-divider"></div>
           <button type="button" id="AddDataTab" class="dropdown-item">Add Data</button>
+        </div>
+      </li>
+      <li class="nav-item dropdown">
+        <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Edit</button>
+        <div class="dropdown-menu">
+          <button type="button" id="UndoButton" class="dropdown-item" disabled>Undo <span class="shortcut" data-key="Z"></span></button>
+          <button type="button" id="RedoButton" class="dropdown-item" disabled>Redo <span class="shortcut" data-key="Shift+Z"></span></button>
         </div>
       </li>
       <li class="nav-item">
@@ -84,7 +92,9 @@
             <button type="button" class="dropdown-item viewbutton" data-href="aggregation">Aggregation</button>
             <button type="button" class="dropdown-item viewbutton" data-href="crosstab">Crosstab</button>
             <button type="button" class="dropdown-item viewbutton" data-href="waterfall">Waterfall</button>
+            <button type="button" class="dropdown-item viewbutton" data-href="cluster_growth">Cluster Growth</button>
             <button type="button" class="dropdown-item viewbutton" data-href="conflicts">Conflicts</button>
+            <button type="button" class="dropdown-item viewbutton" data-href="cluster_changes">Cluster Changes</button>
             <h6 class="dropdown-header">Maps</h6>
             <button type="button" class="dropdown-item viewbutton" data-href="geo_map">Map</button>
             <h6 class="dropdown-header">Phylogenetics</h6>
@@ -375,11 +385,103 @@
                     </div>
                   </div>
                 </div>
+                <details id="threshold-sweep" class="threshold-sweep mb-3">
+                  <summary>Threshold Sweep</summary>
+                  <p class="form-text small mt-1">The links, clusters (two or more nodes), largest cluster and singletons at each threshold. It counts by Filter Links on and Prune With, but not Minimum Cluster Size or the timeline. Click the chart or a threshold in the table to use it.</p>
+                  <div class="row g-2 mb-2">
+                    <div class="col-4">
+                      <label for="threshold-sweep-from" class="form-label small mb-0">From</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0">
+                    </div>
+                    <div class="col-4">
+                      <label for="threshold-sweep-to" class="form-label small mb-0">To</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0">
+                    </div>
+                    <div class="col-4">
+                      <label for="threshold-sweep-step" class="form-label small mb-0">Step</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0">
+                    </div>
+                  </div>
+                  <div id="threshold-sweep-range-help" class="form-text small">Leave a box empty for the range shown in it.</div>
+                  <svg id="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
+                  <ul class="threshold-sweep-legend list-inline small mb-1" aria-hidden="true">
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-clusters"></span> Clusters</li>
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-largest"></span> Largest Cluster</li>
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-singletons"></span> Singletons</li>
+                  </ul>
+                  <p id="threshold-sweep-status" class="form-text small mb-1" role="status" aria-live="polite"></p>
+                  <div class="threshold-sweep-table-wrap" tabindex="0" role="region" aria-label="Threshold sweep table">
+                    <table id="threshold-sweep-table" class="table table-sm table-hover small mb-1">
+                      <thead>
+                        <tr><th scope="col">Threshold</th><th scope="col">Links</th><th scope="col">Clusters</th><th scope="col">Largest Cluster</th><th scope="col">Singletons</th></tr>
+                      </thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                  <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
+                </details>
               </div>
               <div class="form-group row" title="Click to reveal all hidden elements of the network.">
                 <div class="col-4"><label for="RevealAllTab">Hidden Elements</label></div>
                 <div class="col-8">
                   <button id="RevealAllTab" type="button" class="btn btn-light btn-sm w-100">Show All Hidden</button>
+                </div>
+              </div>
+              <hr>
+              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
+                <div class="col-4">
+                  <span id="node-filters-heading">Filter Nodes</span>
+                </div>
+                <div class="col-8">
+                  <div class="row g-1 align-items-end">
+                    <div class="col-6">
+                      <label for="node-filter-field" class="form-label small mb-0">Field</label>
+                      <select id="node-filter-field" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-6">
+                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
+                      <select id="node-filter-op" class="form-select form-select-sm">
+                        <option value="equals">is</option>
+                        <option value="one-of">is one of</option>
+                        <option value="range">is a number from, to</option>
+                        <option value="before">is a date on or before</option>
+                        <option value="after">is a date on or after</option>
+                        <option value="contains">contains</option>
+                      </select>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="equals contains before after">
+                      <label for="node-filter-value" class="form-label small mb-0">Value</label>
+                      <input id="node-filter-value" type="text" class="form-control form-control-sm" list="node-filter-suggestions" autocomplete="off">
+                      <datalist id="node-filter-suggestions"></datalist>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="one-of" hidden>
+                      <label for="node-filter-values" class="form-label small mb-0">Values, one per line</label>
+                      <textarea id="node-filter-values" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-min" class="form-label small mb-0">From</label>
+                      <input id="node-filter-min" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-max" class="form-label small mb-0">To</label>
+                      <input id="node-filter-max" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-12">
+                      <button id="node-filter-add" type="button" class="btn btn-light btn-sm w-100">Add Filter</button>
+                      <div id="node-filter-error" class="form-text small text-danger" role="alert" hidden></div>
+                    </div>
+                  </div>
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100 mt-2" role="group" aria-label="Show nodes that pass">
+                    <label class="btn btn-light col" title="Show the nodes that pass every filter (AND)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-all" value="all" autocomplete="off" checked> Pass All
+                    </label>
+                    <label class="btn btn-light col" title="Show the nodes that pass at least one filter (OR)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-any" value="any" autocomplete="off"> Pass Any
+                    </label>
+                  </div>
+                  <ul id="node-filter-chips" class="node-filter-chips list-unstyled mt-2 mb-1" aria-labelledby="node-filters-heading"></ul>
+                  <div id="node-filter-summary" class="form-text small" role="status"></div>
+                  <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
                 </div>
               </div>
               <hr>
@@ -490,6 +592,23 @@
                   </select>
                 </div>
               </div>
+              <div class="form-group row" title="Save the colors and shapes of each value as a palette file, which has no data in it, or load one to color this data by its value names.">
+                <div class="col-4">Palette</div>
+                <div class="col-8">
+                  <button type="button" id="palette-save" class="btn btn-light btn-sm w-100" aria-describedby="palette-help">Save Palette</button>
+                </div>
+              </div>
+              <div class="form-group row" title="Load a palette file: its colors and shapes apply to the values of the field the nodes or links are colored or shaped by.">
+                <div class="col-4"><label for="palette-load">Load Palette</label></div>
+                <div class="col-8">
+                  <input type="file" id="palette-load" class="form-control form-control-sm" accept=".json,application/json" aria-describedby="palette-help">
+                </div>
+              </div>
+              <div class="form-group row">
+                <div class="col-8 offset-4">
+                  <div id="palette-help" class="form-text">A palette has no data in it, only the colors and shapes of each value, matched by name. See Help, Palettes.</div>
+                </div>
+              </div>
             </div>
             <div class="tab-pane fade" id="timeline-config" role="tabpanel" aria-labelledby="timeline-tab">
               <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
@@ -538,17 +657,19 @@
             </div>
             <div class="col-6">
               <label for="save-file-format" class="form-label small mb-1">Format</label>
-              <select id="save-file-format" class="form-select form-select-sm" title="What would you like to save: the whole session, or its network for HIV-TRACE?">
+              <select id="save-file-format" class="form-select form-select-sm" title="What would you like to save: the whole session, its network for HIV-TRACE, or a report of the analysis?">
                 <option value="microbetrace" selected>MicrobeTrace session</option>
                 <option value="hivtrace">HIV-TRACE</option>
+                <option value="report">Analysis report</option>
               </select>
             </div>
           </div>
           <ul id="save-format-help" class="small text-muted ps-3 mb-2">
             <li><strong>MicrobeTrace session</strong>: everything, to carry on later. Reopen it with File &gt; Open.</li>
             <li><strong>HIV-TRACE</strong>: the network in the format HIV-TRACE writes, to use with other tools.</li>
+            <li><strong>Analysis report</strong>: a web page to read, share or print to PDF. It lists the data files with their sizes and SHA-256 hashes, the settings, the counts, pictures of the views on screen and the log of how the network was made.</li>
           </ul>
-          <div class="form-group row" title="Should MicrobeTrace compress this save file?">
+          <div id="save-compress-row" class="form-group row" title="Should MicrobeTrace compress this save file?">
             <div class="col">
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="save-file-compress" checked aria-describedby="save-compress-help">
@@ -561,6 +682,55 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="button" id="save-data" class="btn btn-primary" data-bs-dismiss="modal">Save</button>
+        </div>
+      </div><!-- /.modal-content -->
+    </div><!-- /.modal-dialog -->
+  </div><!-- /.modal -->
+
+  <div id="share-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="share-modal-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="share-modal-title" class="modal-title h5">Share Without Identifiers</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-warning small" id="share-warning">
+            <strong>This is not anonymisation.</strong> It removes the IDs and the columns you choose, and blurs the dates you choose. People can still be recognised from small populations, rare values, the sequences themselves and dates. Check what you share against your own rules before you share it. Nothing is sent anywhere; the copy is made in this browser and your open session is not changed.
+          </div>
+          <div class="form-group row mb-2">
+            <div class="col-6">
+              <label for="share-file-name" class="form-label small mb-1">File Name</label>
+              <input type="text" id="share-file-name" class="form-control form-control-sm" placeholder="Filename">
+            </div>
+            <div class="col-6">
+              <label for="share-format" class="form-label small mb-1">Format of the lists</label>
+              <select id="share-format" class="form-select form-select-sm">
+                <option value="csv" selected>CSV</option>
+                <option value="xlsx">XLSX</option>
+              </select>
+            </div>
+          </div>
+          <fieldset class="mb-2">
+            <legend class="form-label small mb-1">Make</legend>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-session" checked><label class="form-check-label" for="share-session">A MicrobeTrace session (without the loaded files, which hold every ID and value)</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-nodes"><label class="form-check-label" for="share-nodes">The node list</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-links"><label class="form-check-label" for="share-links">The link list (the visible links)</label></div>
+            <div id="share-nothing" class="form-text text-danger" hidden>Choose at least one thing to make.</div>
+            <div class="form-text">More than one file is put in one .zip.</div>
+          </fieldset>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="share-rename" checked aria-describedby="share-rename-help">
+            <label class="form-check-label" for="share-rename">Replace IDs with random pseudonyms</label>
+            <div id="share-rename-help" class="form-text">The same node gets the same pseudonym in every file made here. A separate key file (original ID and pseudonym) is saved with it: keep it apart from what you share, as it undoes the change.</div>
+          </div>
+          <h3 class="h6">Columns</h3>
+          <div id="share-no-fields" class="form-text" hidden>There are no columns to choose from.</div>
+          <table class="table table-sm align-middle mb-0"><tbody id="share-fields"></tbody></table>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="share-data" class="btn btn-primary">Make the files</button>
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
@@ -624,6 +794,7 @@
             <li><a href="#help-views" data-help="help-views">The views</a></li>
             <li><a href="#help-thresholds" data-help="help-thresholds">Thresholds and links</a></li>
             <li><a href="#help-saving" data-help="help-saving">Saving, stashing and exporting</a></li>
+            <li><a href="#help-palettes" data-help="help-palettes">Palettes</a></li>
             <li><a href="#help-maps" data-help="help-maps">Maps</a></li>
             <li><a href="#help-shortcuts" data-help="help-shortcuts">Mouse and keyboard shortcuts</a></li>
           </ul>
@@ -644,9 +815,9 @@
           <p>The View menu opens each one. A view that needs data the session doesn't have says what it needs when it opens.</p>
           <ul>
             <li><strong>Network</strong>: nodes and links; color, size and filter them by any column.</li>
-            <li><strong>Graph</strong>: nodes, links or clusters as a histogram, a bar or column chart, a line plot, a scatterplot, or wind roses (one for each value of a column, under Stratify By). Dates can be counted by day, week, month or year.</li>
+            <li><strong>Graph</strong>: nodes, links or clusters as a histogram, a bar or column chart, a line plot, a scatterplot, or wind roses (one for each value of a column, under Stratify By). Dates can be counted by day, week, month or year. Scatterplots and line plots zoom with the wheel or the toolbar, move by dragging or with the arrow keys, and Reset Zoom shows all of them again (line plots zoom along the x axis only).</li>
             <li><strong>Bubbles</strong>: nodes as bubbles, sized and placed by the columns you choose. <strong>Sankey Diagram</strong>: flows between the values of the columns you choose. <strong>Heatmap</strong>: distances between nodes, which needs sequences or a distance matrix. <strong>Gantt</strong>: each node's dates as bars, which needs a column of dates.</li>
-            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Conflicts</strong>: where files disagree.</li>
+            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Cluster Growth</strong>: each cluster's size, dates and recent members, flagged by criteria you set (not an official classification). <strong>Conflicts</strong>: where files disagree. <strong>Cluster Changes</strong>: this session's clusters compared with an earlier run's (a session file or a stash, read beside this one): which are new, grown, shrunk, merged, split, unchanged or dissolved, and which nodes joined or left. Clusters are matched by their members' IDs, at the earlier session's own saved threshold unless you choose this session's; the network can be colored by the change, and the table exported.</li>
             <li><strong>Map</strong>: needs latitude and longitude, or country, state, county or zipcode columns. It can be flat, the United States, or a globe, and can shade countries, states or counties by their counts of nodes.</li>
             <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file.</li>
           </ul>
@@ -654,13 +825,27 @@
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
+          <p>To see what a threshold does before choosing it, open <strong>Threshold Sweep</strong> under the Link Threshold. It charts and lists the links, the clusters (two or more nodes), the largest cluster and the singletons at each threshold in a range (by default 0 to twice the metric&rsquo;s usual threshold: 0 to 0.03 for TN93), and marks the current threshold. Click the chart or a threshold in the table to use it, and <strong>Export CSV</strong> to save the table. It counts by the variable links are filtered on and the pruning, but not the minimum cluster size or the timeline.</p>
+          <p><strong>Filter Nodes</strong> (Settings, Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Show All Hidden clears them.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>
             <li><strong>File, Save</strong> writes the whole session to a <code>.microbetrace</code> file you can open later (File, Open). Nothing is sent anywhere.</li>
+            <li><strong>Share Without Identifiers</strong> makes a copy of the session, or of the node and link lists, with random pseudonyms for the IDs (and a separate key file), chosen dates cut to a month or year, and chosen columns left out. It is not anonymisation: small populations, rare values, sequences and dates can still identify people.</li>
             <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace offers to restore the last session at startup.</li>
+            <li><strong>File, Save</strong> with the format <strong>Analysis report</strong> writes a web page that records how the network was made: the data files (with their sizes and SHA-256 hashes, to check they are the files you meant), the settings, the counts, pictures of the views on screen and the analysis log. The log lists each launch, each session opened and each change to the metric, threshold, pruning, cluster size or timeline, and is saved with the session. Open the report in a browser and print it to make a PDF. It holds no script and works offline.</li>
             <li>Each view's download button exports what it shows: an image (PNG, JPEG, SVG), or for the tree a Newick file. The Table view exports its rows.</li>
           </ul>
+
+          <h3 id="help-palettes" class="h6">Palettes</h3>
+          <p>A palette keeps the colors and shapes of each value, so you can use them again on another dataset without entering them again. In <strong>Settings, Styling</strong>, <strong>Save Palette</strong> writes a <code>microbetrace-palette.json</code> file. It has no data in it, only this (the sections a session has no tables for are left out):</p>
+          <pre class="small"><code>{
+  "microbetracePalette": 1,
+  "nodeColors": { "&lt;node field&gt;": { "&lt;value&gt;": "#rrggbb" } },
+  "linkColors": { "&lt;link field&gt;": { "&lt;value&gt;": "#rrggbb" } },
+  "nodeShapes": { "&lt;node field&gt;": { "&lt;value&gt;": "symbolCircle" } }
+}</code></pre>
+          <p><strong>Load Palette</strong> reads such a file and applies it to the field the nodes are colored or shaped by (and the links, by their color field). Values are matched by name: each value the palette names gets its color or shape, and the others keep theirs. A palette for another field is not applied, and the message says which fields it has. A file is refused, with a message and nothing changed, if it is not a palette or has a color that is not <code>#rgb</code> or <code>#rrggbb</code>, or a shape the app does not draw. Node and link sizes are not saved.</p>
 
           <h3 id="help-maps" class="h6">Maps</h3>
           <p>Everything the map draws (its countries, states, counties and places) comes with MicrobeTrace, so it works offline and asks nothing of any other server. Choose its projection in its settings: <strong>Flat</strong>, <strong>United States</strong> (with Alaska and Hawaii inset) or <strong>Globe</strong>. Drag it to move it (or turn the globe), and zoom with the wheel or the toolbar. Under <strong>Shading</strong>, it can color countries, states or counties by how many nodes each holds. To draw other places, load your own GeoJSON file under <strong>User-Provided</strong>.</p>
@@ -669,6 +854,7 @@
           <ul>
             <li><kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>&#8984;</kbd>+<kbd>F</kbd> on a Mac): search nodes by ID.</li>
             <li><kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>&#8984;</kbd>+<kbd>S</kbd>): save.</li>
+            <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>&#8984;</kbd>+<kbd>Z</kbd>): undo the last change to a setting or to the selection (Edit, Undo). <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes it. Loading data can't be undone, and opening or starting a session clears what could be.</li>
             <li>Network view, with the view focused: arrow keys move between nodes, <kbd>N</kbd> and <kbd>P</kbd> step through them, <kbd>L</kbd> follows links, <kbd>Enter</kbd> selects, <kbd>G</kbd> selects a node's neighbours (press again to take in the nodes one more link out), <kbd>F</kbd> pins, <kbd>M</kbd> opens the node menu, <kbd>Esc</kbd> clears, and <kbd>?</kbd> lists the keys.</li>
           </ul>
           <div id="help-shortcuts-table">

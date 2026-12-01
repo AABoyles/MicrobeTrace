@@ -11,6 +11,11 @@ import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
+import { installShare } from './share.js';
+import { PALETTE_MAX_CHARS } from './palette.js';
+import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
+import { installNodeFilterUI } from './node-filters-ui.js';
+import { emptyFilters } from './node-filters.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -361,7 +366,20 @@ document.addEventListener("DOMContentLoaded", () => {
     return file + "." + format;
   };
 
+  installShare(MT, { byId, on, modal, getSession: () => self.session });
+  // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
+  const showCompress = () => { byId("save-compress-row").hidden = byId("save-file-format").value === "report"; };
+  on("save-file-format", "change", showCompress);
+  byId("session-save-modal").addEventListener("show.bs.modal", showCompress);
+
   on("save-data", "click", () => {
+    if (byId("save-file-format").value === "report") {
+      MT.saveReport({ name: byId("save-file-name").value }).then(file => MT.toast.success("Saved the report as " + file), error => {
+        console.error(error);
+        MT.toast.error("The report couldn't be made: " + (error && error.message ? error.message : error));
+      });
+      return;
+    }
     const compress = byId("save-file-compress").checked;
     MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
@@ -403,6 +421,16 @@ document.addEventListener("DOMContentLoaded", () => {
         file.text().then(text => MT.processJSON(text, extension));
       }
     });
+  });
+
+  // Palettes (#451): saved and loaded from Settings, Styling
+  on("palette-save", "click", () => MT.savePalette());
+  on("palette-load", "change", async e => {
+    const input = e.target, file = input.files[0];
+    input.value = ""; // so that choosing the same file again fires the change
+    if (!file) return;
+    if (file.size > PALETTE_MAX_CHARS) return MT.toast.error("This file is larger than 1 MB, so it is not a palette.");
+    MT.loadPalette(await file.text());
   });
 
   on("AddDataTab", "click", e => {
@@ -697,15 +725,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all)
+  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all). It
+  // clears the node filters too, which hide nodes as well (#456).
   MT.revealAll = () => {
     settings.set("cluster-minimum-size", 1);
+    const rules = (get("node-filters") || {}).rules;
+    if (Array.isArray(rules) && rules.length) settings.set("node-filters", emptyFilters());
     MT.setClusterVisibility();
     MT.setNodeVisibility();
     MT.setLinkVisibility();
     MT.updateStatistics();
   };
   on("RevealAllTab", "click", () => MT.revealAll());
+
+  // Settings > Filtering > Filter Nodes (#456)
+  installNodeFilterUI(MT, self);
 
   // The network statistics -----------------------------------------------------
 
@@ -1453,8 +1487,27 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".shortcut").forEach(hint => {
     hint.textContent = (mac ? "⌘" : "Ctrl+") + hint.dataset.key;
   });
+  // Undo and redo (#457). Edit, Undo and Redo enable with what the history holds.
+  const undoButton = byId("UndoButton"), redoButton = byId("RedoButton");
+  const showHistory = () => {
+    undoButton.disabled = !MT.history.canUndo;
+    redoButton.disabled = !MT.history.canRedo;
+  };
+  MT.history.onChange(showHistory);
+  undoButton.addEventListener("click", () => MT.history.undo());
+  redoButton.addEventListener("click", () => MT.history.redo());
+  // Text being typed has an undo of its own, which the keys keep
+  const typingIn = el => !!el && (el.isContentEditable || el.tagName === "TEXTAREA" ||
+    (el.tagName === "INPUT" && !["checkbox", "radio", "range", "color", "button", "submit", "file"].includes(el.type)));
   document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if ((key === "z" || key === "y") && !e.altKey && !typingIn(document.activeElement)) {
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) MT.history.redo();
+      else MT.history.undo();
+      return;
+    }
     if (e.key === "f" && !search.disabled) {
       e.preventDefault();
       search.focus();
@@ -1497,6 +1550,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (["cluster", "degree"].includes(get("node-color-variable"))) showColorTable("node");
   });
 
+  // The analysis log (#453): changes to the settings that decide the network, and sequences
+  // excluded or brought back once there is a network
+  MT.watchAnalysisSettings();
+  let excluded = session.data.nodeExclusions.length;
+  events.on("session-data-change", what => {
+    const now = session.data.nodeExclusions.length;
+    if (what.includes("reset")) { excluded = now; return; }
+    if (!what.includes("exclusions") || now === excluded) return;
+    if (session.data.nodes.length) MT.logAnalysis("exclude", (now > excluded ? "Excluded " : "Brought back ") + Math.abs(now - excluded).toLocaleString("en-US") + (Math.abs(now - excluded) === 1 ? " sequence" : " sequences") + " (" + now.toLocaleString("en-US") + " excluded in all).");
+    excluded = now;
+  });
+
   // Starting up -----------------------------------------------------------------
 
   // The server and the site build write the version (and the commit) into the page, so
@@ -1511,6 +1576,7 @@ document.addEventListener("DOMContentLoaded", () => {
   else fetch("package.json").then(r => r.json()).then(showVersion);
 
   MTBind(byId("global-settings-modal"), settings);
+  installThresholdSweepPanel(MT);
   MTBind(byId("search-form"), settings);
   showRows();
   if (navigator.onLine) MT.showOnline(document);

@@ -21,6 +21,7 @@ import { encodeFiles } from './file-bytes.js';
 import { MTDates } from './dates.js';
 import { MTEvents } from './events.js';
 import { MTGraph } from './graph.js';
+import { MTHistory } from './history.js';
 import { MTNodeSources } from './nodes.js';
 import { MTSessionFormat } from './session-format.js';
 import { MTSettings } from './settings.js';
@@ -33,6 +34,7 @@ import { installColors } from './colors.js';
 import { installExport } from './export.js';
 import { installViews } from './views.js';
 import { installUI } from './ui.js';
+import { installAnalysisLog } from './analysis-log.js';
 
 export function createMT(env = self) {
 const MT = {};
@@ -88,11 +90,22 @@ MT.defaultWidgets = {
   "ambiguity-threshold": 0.015,
   "background-color": "auto", // the theme's page color (#427); a hex color is the user's own
   "background-color-contrast": "#000000",
+  // The cluster growth view (#455). The field "None" means the timeline's, else the first date column.
+  "cluster-growth-field": "None",
+  "cluster-growth-reference": "latest",
+  "cluster-growth-reference-date": "",
+  "cluster-growth-short": 12,
+  "cluster-growth-long": 36,
+  "cluster-growth-flag-window": "short",
+  "cluster-growth-min-recent": 3,
+  "cluster-growth-min-growth": 0,
   "bubble-x": "None",
   "bubble-y": "None",
   "bubble-charge": 1.5,
   "bubble-size": null, // fits the view
   "cluster-minimum-size": 1,
+  // The Cluster Changes view finds the earlier run's clusters at its own saved threshold, or the current one (#454)
+  "cluster-changes-threshold": "saved",
   "default-distance-metric": "tn93",
   "distance-metrics-also": [],
   "default-view": "network",
@@ -141,6 +154,11 @@ MT.defaultWidgets = {
   "link-width-variable": "None",
   "link-width-max": 27,
   "link-width-min": 3,
+  // The threshold sweep's range in Settings > Filtering (#452): null for the default,
+  // 0 to twice the metric's default threshold (see src/threshold-sweep.js)
+  "threshold-sweep-from": null,
+  "threshold-sweep-to": null,
+  "threshold-sweep-step": null,
   "map-counties-show": false,
   "map-countries-show": true,
   "map-field-lat": "None",
@@ -176,6 +194,8 @@ MT.defaultWidgets = {
   "node-color-table-counts": true,
   "node-color-table-frequencies": false,
   "node-color-variable": "None",
+  // Rules on node values that hide the nodes failing them (#456; see src/node-filters.js)
+  "node-filters": { match: "all", rules: [] },
   "node-highlight": false,
   "node-label-size": 16,
   "node-label-variable": "None",
@@ -231,6 +251,8 @@ MT.sessionSkeleton = () => ({
   formatVersion: MTSessionFormat.CURRENT_VERSION,
   data: MT.dataSkeleton(),
   files: [],
+  // How the network was produced (#453): see src/analysis-log.js
+  analysisLog: [],
   layout: {
     content: [
       {
@@ -754,6 +776,7 @@ MT.reset = () => {
   // The controls show the new session's settings (and the statistics hide,
   // having no network)
   MT.settings.reload();
+  knownSelection = [];
   MT.enableSearch(false);
   // A new layout also drops the stateChanged listeners the old views added
   MT.createLayout();
@@ -783,6 +806,52 @@ MT.settings = new MTSettings(() => env.session.style.widgets, (key, value) => {
 });
 MT.events = new MTEvents();
 
+// Undo and redo for settings and the selection (#457). Settings are recorded by
+// MT.settings.set itself, so a setting any view adds is covered with no code of
+// its own. Only changes made while a person's input event (a click, a key, a
+// control's input or change) is being handled are steps: a load, a default or a timer
+// isn't. The selection is noted when node-selected is emitted, as the IDs selected
+// before and after.
+const selectedIds = () => (env.session.data.nodes || []).filter(d => d.selected).map(d => String(d._id));
+let knownSelection = [];
+// The person's input event being handled, if any. window.event can't say: while a handler emits
+// node-selected, that event is the current one. Set on the way down, cleared on the way back up.
+let userEvent = null;
+const USER_EVENTS = ['click', 'dblclick', 'input', 'change', 'keydown', 'keyup', 'pointerdown', 'pointerup',
+  'pointermove', 'mousedown', 'mouseup', 'mousemove', 'contextmenu', 'drop'];
+if (typeof addEventListener === 'function') {
+  USER_EVENTS.forEach(type => {
+    addEventListener(type, e => {
+      userEvent = e;
+      setTimeout(() => { if (userEvent === e) userEvent = null; }, 0);
+    }, true);
+    addEventListener(type, () => { userEvent = null; });
+  });
+}
+MT.history = new MTHistory({
+  apply: (entry, value) => {
+    if (entry.kind === 'setting') {
+      MT.settings.set(entry.key, value, { record: false });
+    } else {
+      const ids = new Set(value);
+      env.session.data.nodes.forEach(d => { d.selected = ids.has(String(d._id)); });
+      knownSelection = value;
+      MT.events.emit('node-selected');
+    }
+  },
+  gesture: () => userEvent !== null,
+  source: () => userEvent
+});
+MT.settings.history = MT.history;
+MT.events.on('node-selected', () => {
+  const now = selectedIds();
+  const before = knownSelection;
+  knownSelection = now;
+  MT.history.record('selection', 'selection', before, now);
+});
+// A new or loaded session starts with a clean history and its own selection
+MT.events.on('session-loaded', () => { MT.history.clear(); knownSelection = selectedIds(); });
+
 // Today, as YYYY-MM-DD in local time
 MT.today = () => {
   const d = new Date(), pad = n => String(n).padStart(2, '0');
@@ -808,6 +877,7 @@ installColors(MT, env);
 installExport(MT, env);
 installViews(MT, env);
 installUI(MT, env);
+installAnalysisLog(MT, env);
 
 return MT;
 }

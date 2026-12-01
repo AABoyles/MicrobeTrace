@@ -27,7 +27,9 @@ import getConflicts from './get-conflicts.js';
 import getProvenance from './get-provenance.js';
 import shortestPath from './shortest-path.js';
 import getDegreeDistribution from './get-degree-distribution.js';
+import getThresholdSweep from './get-threshold-sweep.js';
 import getCentrality from './get-centrality.js';
+import getClusterGrowth from './get-cluster-growth.js';
 
 // In the order the tools are listed to an agent
 export default [
@@ -52,5 +54,7 @@ export default [
   getProvenance,
   shortestPath,
   getDegreeDistribution,
+  getThresholdSweep,
   getCentrality,
+  getClusterGrowth,
 ];

@@ -37,8 +37,10 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 
 | File | Covers |
 |---|---|
+| `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |
+| `palette-file.spec.js` | Settings, Styling: Save Palette writes the colors and shapes of each value as a file with no data, Load Palette applies it to the demo by value name, a hostile palette file is refused with nothing changed, and the Help section (#451) |
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |
 | `ui.spec.js` | The license dialog, menus, the settings dialog, toggle buttons |
 | `global.spec.js` | The page around the views: filtering, the color tables and colors, statistics, search, reading dates, the global timeline, saving and reopening sessions, stashes, New Session |
@@ -70,12 +72,17 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `link-patterns.spec.js` | Links told apart without color: a dash pattern by variable drawn per link and listed in the link legend (saved with the session, past three values repeating), and the shape suggestion for a categorical node color with more than six values, once per variable |
 | `missing-values.spec.js` | Nodes missing values, from CSV and spreadsheets: missing dates filled with the earliest date, missing numbers (latitudes, counts) left missing, and which values count as dates |
 | `conflicts.spec.js` | The Conflicts view: where files disagree, using another file's value for a node or another file's values for a field, the notice after launching, other views following, and sessions keeping the choices |
+| `cluster_changes.spec.js` | The Cluster Changes view (#454): an earlier session file or stash compared beside this one without replacing it, at its own saved threshold or this session's, the changes labelled and listed, nodes colored by them, the table exported, a file that isn't a session refused, and the compare_clusters tool |
 | `provenance.spec.js` | Where node values come from: files that disagree (the top file winning, others filling its gaps), tracing values to their files, reordering files, a node listed twice in a file, merging many nodes quickly, and keeping all this in saved and stashed sessions |
+| `report.spec.js` | The analysis report (#453): File > Save as Analysis report downloads one page with the files' sizes and SHA-256 hashes, the parameters, versions, counts, a figure of the network and the analysis log, with a hostile file name shown as text and no script; the log is saved with the session and comes back on opening it; `get_analysis_report` gives the same facts |
 | `binder.spec.js` | `src/binder.js` on every control type |
+| `history.spec.js` | Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Edit menu) of a color, the link threshold and a selection; text boxes keep their own undo; a reload clears the history |
 | `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
-| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |
+| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
+| `threshold-sweep.spec.js` | The threshold sweep in Settings > Filtering (#452): its table and chart agreeing with the network, the current threshold marked, click-to-set from the table and chart, a new range, pruning respected, and the CSV export |
+| `node-filters.spec.js` | Settings > Filtering > Filter Nodes (#456): rules on node values hiding nodes in the Network, the Table and its CSV export, as chips with counts; Pass All and Pass Any; range and date rules; composing with the timeline and the minimum cluster size; Show All Hidden clearing them; the WebMCP tools; values shown as text |
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
 | `data-change.spec.js` | The table and aggregation redrawing when data is written through MT.session outside a load (new nodes, a new field), as a WebMCP edit does |
@@ -85,6 +92,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `demo-hints.spec.js` | The demo's map picks its `zip` column in each copy of the view, location columns are found by name and by their values, and links with no distance get a dismissible note beside the link threshold instead of a toast |
 | `geo_map.spec.js` | The map (drawn with d3): placing nodes from coordinates and places, links, outlines, transparency, jitter, selection, tooltips, redraws, zooming and panning by mouse and keyboard, the United States and globe projections (turning, autorotation), shading regions by their counts (the choropleth) under a legend, user GeoJSON, export, sessions from when the globe and the choropleth were views, and no requests to other servers |
 | `waterfall.spec.js` | The waterfall: clusters, their nodes, a node's links, redraws and background |
+| `cluster-growth.spec.js` | The Cluster Growth view: a row per cluster, the user's own flagging criteria (labelled as such), undated nodes reported, row clicks selecting the cluster, CSV export, and the WebMCP tool |
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |
 | `gantt.spec.js` | The Gantt chart: adding, changing and removing dates, colors, redraws, restoring and export |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |

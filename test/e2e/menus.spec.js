@@ -172,7 +172,7 @@ test('the search options show when they are on, however they were set', async ()
 test('the File menu starts with New, says where stashes go, and shows its shortcut', async () => {
   const items = await openMenu('File');
   const labels = await items.locator('.dropdown-item').allInnerTexts();
-  expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
+  expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', 'Share Without Identifiers…', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
   await expect(items.locator('#SaveDataTab .shortcut')).toHaveText('Ctrl+S');
   await closeMenu();
 });
@@ -186,7 +186,7 @@ test('the View menu has the network above two columns of grouped views', async (
   expect(headings.length).toBe(2);
   expect(Math.abs(headings[0] - headings[1])).toBeLessThan(2);
   expect(network.y + network.height).toBeLessThanOrEqual(headings[0] + 1);
-  await expect(items.locator('.viewbutton')).toHaveCount(14);
+  await expect(items.locator('.viewbutton')).toHaveCount(16);
   const views = await items.locator('.viewbutton').allInnerTexts();
   expect(views).toContain('Crosstab');
   expect(views).not.toContain('CrossTab');

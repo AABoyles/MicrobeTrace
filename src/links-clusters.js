@@ -17,6 +17,7 @@
 // stays small.
 import { db } from './db.js';
 import { MTDates } from './dates.js';
+import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
 // The tree workers' flat arrays, shared with them (#369, #334)
 import * as MTFlatTree from '../workers/flat-tree.js';
@@ -566,18 +567,8 @@ MT.finishUp = async (oldSession) => {
     });
   });
   
-  // The global menus of node and link variables
-  const fill = (id, fields, none = false) => {
-    const select = document.getElementById(id);
-    MT.fillSelect(select, fields, { none });
-    select.value = MT.settings.get(id);
-  };
-  fill("search-field", env.session.data.nodeFields);
+  MT.fillFieldMenus();
   MT.enableSearch(true);
-  fill("link-sort-variable", env.session.data.linkFields);
-  fill("node-color-variable", env.session.data.nodeFields, true);
-  fill("node-timeline-variable", env.session.data.nodeFields, true);
-  fill("link-color-variable", env.session.data.linkFields, true);
   try {
     MT.updateThresholdHistogram();
   } catch (error) {
@@ -600,6 +591,8 @@ MT.finishUp = async (oldSession) => {
     MT.setNodeVisibility(true);
     ["cluster", "link", "node"].forEach(thing => MT.events.emit(thing + "-visibility"));
     MT.showStatistics();
+    // A launch is logged once its network is built (an opened session logged itself, #453)
+    if (!oldSession) MT.logLaunch();
     MT.events.emit("session-loaded");
     MT.updateAllViewNeeds();
   });
@@ -653,6 +646,22 @@ MT.finishUp = async (oldSession) => {
     MT.progressDone();
     MT.hideModal("loading-information-modal");
   }, 1200);
+};
+
+// The global menus of node and link variables, filled from the session's fields.
+// A field computed after loading (the Cluster Changes view's, #454) fills them again.
+MT.fillFieldMenus = () => {
+  const fill = (id, fields, none = false) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    MT.fillSelect(select, fields, { none });
+    select.value = MT.settings.get(id);
+  };
+  fill("search-field", env.session.data.nodeFields);
+  fill("link-sort-variable", env.session.data.linkFields);
+  fill("node-color-variable", env.session.data.nodeFields, true);
+  fill("node-timeline-variable", env.session.data.nodeFields, true);
+  fill("link-color-variable", env.session.data.linkFields, true);
 };
 
 // A component of one node is a singleton, not a cluster: the statistics count
@@ -745,6 +754,33 @@ MT.nodeTimes = field => {
   return times;
 };
 
+// The node filters (Settings > Filtering > Filter Nodes, #456) over the
+// nodes: null when there are none. Kept in temp for the chips' counts, the
+// Table and the visible links, with the IDs of the nodes they hide.
+MT.applyNodeFilters = () => {
+  const nodes = env.session.data.nodes;
+  const result = evaluateFilters(nodes, MT.settings.get("node-filters"));
+  if (result) {
+    result.hidden = new Set();
+    nodes.forEach((d, i) => {
+      if (result.pass[i]) return;
+      result.hidden.add('' + d._id);
+      if (d.id != null) result.hidden.add('' + d.id);
+    });
+  }
+  env.temp.nodeFilter = result;
+  return result;
+};
+
+// Whether the node filters keep a node (by its ID, which outlasts its place in the list)
+MT.keptByNodeFilters = node => {
+  const f = env.temp.nodeFilter;
+  return !f || !f.hidden.has('' + node._id);
+};
+
+// Clusters are worked out before the node filters, as before the timeline: a
+// filter hides nodes, it doesn't split clusters, and the minimum cluster size
+// counts every node of a cluster (#456)
 MT.setNodeVisibility = silent => { 
   let start = Date.now();
   let dateField = MT.settings.get("timeline-date-field");
@@ -754,6 +790,7 @@ MT.setNodeVisibility = silent => {
   let timeEnd = dateField !== "None" && MT.parseDate(env.session.state.timeEnd);
   const times = timeEnd ? MT.nodeTimes(dateField) : null;
   const until = timeEnd ? +timeEnd : 0;
+  const filter = MT.applyNodeFilters();
   for (let i = 0; i < n; i++) {
     let node = nodes[i];
     node.visible = true;
@@ -763,6 +800,7 @@ MT.setNodeVisibility = silent => {
     }
     // Nodes after the timeline's date are hidden; undated ones stay
     if (timeEnd) node.visible = node.visible && !(times[i] > until);
+    if (filter && !filter.pass[i]) node.visible = false;
   }
   if (!silent) MT.events.emit("node-visibility");
   MT.time('Node Visibility Setting', start);
@@ -873,16 +911,20 @@ MT.getVisibleLinks = copy => {
     }
     cache = env.temp.visibleLinks = { graph: g, version: g.version, nodeCluster: g.nodeCluster, fields, visibleVersion: g.visibleVersion, edges: g.visible.slice(0, g.visibleCount), links };
   }
-  if (copy) return cache.links.map(link => Object.assign({}, link, { origin: link.origin.slice() }));
-  return cache.links.slice();
+  // A link to a node the filters hide is hidden with it (#456)
+  const hidden = env.temp.nodeFilter ? env.temp.nodeFilter.hidden : null;
+  const links = hidden && hidden.size ? cache.links.filter(link => !hidden.has('' + link.source) && !hidden.has('' + link.target)) : cache.links.slice();
+  if (copy) return links.map(link => Object.assign({}, link, { origin: link.origin.slice() }));
+  return links;
 };
 
 // The visible clusters, lone nodes among them. (The Crosstab, Aggregation and
 // Graph views name this by their dataset, so a search for its name may not find it.)
 MT.getVisibleClusters = () => env.session.data.clusters.filter(cluster => cluster.visible);
 
-MT.updateStatistics = () => {
-  if (!MT.settings.get("network-statistics-show")) return;
+// What the statistics panel counts, of what is visible: nodes, the selected ones, links,
+// singletons and clusters. The analysis report counts the same way (#453).
+MT.networkCounts = () => {
   let vnodes = MT.getVisibleNodes();
   const g = env.session.data.graph;
   // A node is a singleton when it has no link to another visible node. d.degree counts
@@ -908,11 +950,17 @@ MT.updateStatistics = () => {
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(sizes.get(cluster.id))).length;
   }
   let singletons = vnodes.filter(d => !linked.has('' + d._id) && !(d.id != null && linked.has('' + d.id))).length;
+  return { nodes: vnodes.length, selected: vnodes.filter(d => d.selected).length, links: linkCount, singletons, clusters: clusterCount };
+};
+
+MT.updateStatistics = () => {
+  if (!MT.settings.get("network-statistics-show")) return;
+  const counts = MT.networkCounts();
   const show = (id, n) => { document.getElementById(id).textContent = n.toLocaleString(); };
-  show("numberOfSelectedNodes", vnodes.filter(d => d.selected).length);
-  show("numberOfNodes", vnodes.length);
-  show("numberOfVisibleLinks", linkCount);
-  show("numberOfSingletonNodes", singletons);
-  show("numberOfDisjointComponents", clusterCount); // #187
+  show("numberOfSelectedNodes", counts.selected);
+  show("numberOfNodes", counts.nodes);
+  show("numberOfVisibleLinks", counts.links);
+  show("numberOfSingletonNodes", counts.singletons);
+  show("numberOfDisjointComponents", counts.clusters); // #187
 };
 }

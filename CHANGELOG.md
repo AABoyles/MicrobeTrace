@@ -4,8 +4,17 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Undo and redo (Edit menu, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac) for changes to settings and to the selection, up to 100 steps; loading data is not undoable (Fixes #457)
+- Settings, Styling has Save Palette and Load Palette: a palette file holds the colors and shapes of each value (no data) and applies them to another dataset by value name (#451)
+- Settings > Filtering has a Threshold Sweep: a chart and table of links, clusters, the largest cluster and singletons over a range of thresholds, with the current one marked, click to use one, CSV export, and a `get_threshold_sweep` WebMCP tool (Fixes #452)
+- Settings > Filtering > Filter Nodes hides nodes by their values (is, one of, a number range, a date before or after, contains), combined with all or any, in every view and export, as chips with counts; WebMCP's set_node_filters and clear_node_filters set them (Fixes #456)
+- New Cluster Changes view: compare this session's clusters with an earlier run's (a session file or a stash, read beside it) to see which are new, grown, shrunk, merged, split or dissolved, color the network by the change and export the table; WebMCP's compare_clusters does the same (#454)
+- File > Save can write an analysis report: one page, ready to print to PDF, with the data files' sizes and SHA-256 hashes, the parameters, versions, counts, pictures of the views on screen and a log of how the network was made, which is now saved with the session (Fixes #453)
+- The Graph view zooms and pans again in scatterplots and line plots (wheel, drag, + and - and the arrow keys, toolbar buttons with a reset); line plots zoom along the x axis only, and the SVG and PNG exports show what is on screen (Fixes #450)
 - The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
+- File > Share Without Identifiers makes a session, node list or link list with random pseudonyms for IDs, chosen dates cut to a month or year and chosen columns left out, with a separate key file; it says it is not anonymisation (Fixes #458)
 - Views and WebMCP share one node lookup, click selection, HTML escape and search function, and read settings through the store; a too-large save's message is no longer shown escaped (Fixes #437)
+- A Cluster Growth view lists each cluster's size, first and last dates, members in the last 12 and 36 months (windows and reference date are settings) and growth per year, flagged by criteria you set (not an official classification), with a WebMCP get_cluster_growth tool (Fixes #455)
 
 ### Map and link notes
 

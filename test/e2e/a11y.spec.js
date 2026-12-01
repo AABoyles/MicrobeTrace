@@ -39,7 +39,7 @@ async function axe(page, context = null, rules) {
 }
 const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key, value), [key, value]);
 const views = ['table', 'aggregation', 'crosstab', 'graph', 'heatmap', 'gantt', 'bubbles',
-  'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'sequences'];
+  'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'cluster_growth', 'sequences'];
 async function opened(view) {
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
   await page.evaluate(view => { const item = layout.contentItems.find(i => i.componentType === view); item.parent.setActiveComponentItem(item, true); }, view);
@@ -167,6 +167,9 @@ for (const scheme of themes) {
   test(`axe finds nothing in the main dialogs (${scheme})`, async () => {
     await theme(page, scheme);
     const found = [];
+    // With the threshold sweep open and drawn, so its chart and table are checked too (#452)
+    await page.evaluate(() => { document.getElementById('threshold-sweep').open = true; });
+    await expect(page.locator('#threshold-sweep tbody tr').first()).toBeAttached();
     for (const dialog of ['#global-settings-modal', '#session-save-modal', '#session-stash-modal', '#session-recall-modal',
       '#help-modal', '#about-modal', '#delete-everything-modal', '#licenseAgreement', '#loading-information-modal',
       '#exit-modal', '#replace-modal', '#recover-modal']) await scanDialog(page, dialog, found);

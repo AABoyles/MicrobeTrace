@@ -126,6 +126,17 @@ export function makeSession(MT, root) {
   S.addNodeField = (...names) => { if (addNew(data().nodeFields, names)) changed('fields'); };
   S.addLinkField = (...names) => { if (addNew(data().linkFields, names)) changed('fields'); };
 
+  // A computed node field (one the app works out, as the Cluster Changes view's comparison,
+  // #454): every node gets valueOf(node), the field is listed, and the views hear of it as
+  // they do of a file's values, so coloring by it follows
+  S.setNodeValues = (field, valueOf) => {
+    data().nodes.forEach(node => { node[field] = valueOf(node); });
+    S.addNodeField(field);
+    if (!MT.events) return;
+    MT.events.emit('node-values-change', field);
+    MT.events.emit('node-visibility');
+  };
+
   // Which nodes are left out of what is loaded next (by ID), as a list or by one ID
   S.excludeNodes = ids => {
     if (addNew(data().nodeExclusions, [].concat(ids).map(String))) changed('exclusions');

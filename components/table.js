@@ -60,8 +60,11 @@ export function mount(root, ctx) {
   };
 
   // Every node and cluster, but only the links that are visible: the full
-  // set includes every computed distance (n² of them).
-  const items = () => dataset === 'links' ? MT.getVisibleLinks() : ctx.session.data[dataset];
+  // set includes every computed distance (n² of them). Nodes the node filters
+  // hide are left out, as in every view; the timeline and the minimum cluster
+  // size leave the table whole, as they always have (#456).
+  const items = () => dataset === 'links' ? MT.getVisibleLinks()
+    : dataset === 'nodes' ? ctx.session.data.nodes.filter(MT.keptByNodeFilters) : ctx.session.data[dataset];
 
   async function showData() {
     await built;

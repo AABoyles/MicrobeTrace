@@ -18,12 +18,14 @@ import generateSequences from './generate-sequences.js';
 import openSession from './open-session.js';
 import getSessionJson from './get-session-json.js';
 import saveSession from './save-session.js';
+import getAnalysisReport from './get-analysis-report.js';
 import newSession from './new-session.js';
 import getSessionInfo from './get-session-info.js';
 import listStashes from './list-stashes.js';
 import stashSession from './stash-session.js';
 import recallStash from './recall-stash.js';
 import deleteStash from './delete-stash.js';
+import compareClusters from './compare-clusters.js';
 import getAutostash from './get-autostash.js';
 import setAutostash from './set-autostash.js';
 import auditSequences from './audit-sequences.js';
@@ -44,12 +46,14 @@ export default [
   openSession,
   getSessionJson,
   saveSession,
+  getAnalysisReport,
   newSession,
   getSessionInfo,
   listStashes,
   stashSession,
   recallStash,
   deleteStash,
+  compareClusters,
   getAutostash,
   setAutostash,
   auditSequences,
