@@ -156,7 +156,9 @@ export function coerce(key, value, ctl) {
       // (multi-field tooltips)
     } else {
       if (typeof value !== 'string') bad('expected text, got ' + JSON.stringify(value));
-      if (/^#[0-9a-f]{6}$/i.test(ref)) value = toHex(value);
+      // (The background's default is "auto", the theme's color, not a hex color, #427)
+      if (key === 'background-color' && value === 'auto') { /* kept as "auto" */ }
+      else if (/^#[0-9a-f]{6}$/i.test(ref) || key === 'background-color') value = toHex(value);
       else if (c && c.options && c.options.length && (c.control === 'select' || c.control === 'radio') && !c.options.some(o => o.value === value || (o.value === '' && o.label === value))) {
         bad('must be one of ' + c.options.map(o => JSON.stringify(o.value)).join(', '));
       }

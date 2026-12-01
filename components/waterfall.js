@@ -80,7 +80,10 @@ export function mount(root, ctx) {
     MT.getVisibleNeighbors(node).forEach(({ neighbor, link }) => item(lists.links, neighbor, link[metric], details(link)));
   }
 
-  const setBackground = () => { $('.waterfall').style.backgroundColor = settings.get('background-color'); };
+  const setBackground = () => {
+    $('.waterfall').style.backgroundColor = settings.get('background-color');
+    $('.waterfall').style.color = settings.get('background-color-contrast');
+  };
 
   const stop = [
     events.on('background-color-change', setBackground),

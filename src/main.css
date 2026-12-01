@@ -1301,10 +1301,10 @@ body.timeline-open #main-panel {
 }
 
 /* Waterfall View */
-/* (The view draws on its own background, white unless it's set, so its text
-   is dark whatever the theme) */
+/* (The view draws on its own background, the theme's unless one is set, and its
+   text takes the contrast color the view sets, #427) */
 .waterfall {
-  color: #212529;
+  color: var(--bs-body-color);
   padding: 30px;
   height: 100%;
 }
@@ -1312,13 +1312,13 @@ body.timeline-open #main-panel {
 .waterfall-note {
   margin: 0.75rem 0.25rem;
   font-size: 0.875rem;
-  color: #5c636a;
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 .waterfall h2 {
   padding: 0.75rem 1.25rem;
   border: 1px solid lightgray;
   border-radius: 0.25rem;
-  background: white;
+  background: transparent;
   margin-bottom: 0;
 }
 .hideIfNotActive {

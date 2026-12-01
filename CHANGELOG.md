@@ -3,6 +3,8 @@
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
 ## Unreleased
+
+- The network, graph, sankey, tree and waterfall draw on the theme's background; Settings, Styling has a Light, Dark or System theme choice kept in this browser; an old session's saved white stays white (#427). Legend headers clear of their options button and the network toolbar, Save's Format menu in full, and Gantt labels at 12 px with scrolling rows (#428, #429).
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).
