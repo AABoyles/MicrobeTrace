@@ -53,6 +53,7 @@
           <button type="button" id="NewTab" class="dropdown-item">New</button>
           <button type="button" id="OpenButton" class="dropdown-item">Open…</button><input type="file" class="d-none" id="OpenTab" tabindex="-1" aria-hidden="true" aria-label="Open a session file">
           <button type="button" id="SaveDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-save-modal">Save… <span class="shortcut" data-key="S"></span></button>
+          <button type="button" id="ShareDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#share-modal">Share Without Identifiers…</button>
           <div class="dropdown-divider"></div>
           <button type="button" id="StashDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-stash-modal">Stash in Browser…</button>
           <button type="button" id="RecallDataTab" class="dropdown-item">Recall from Browser…</button>
@@ -566,6 +567,55 @@
     </div><!-- /.modal-dialog -->
   </div><!-- /.modal -->
 
+  <div id="share-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="share-modal-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="share-modal-title" class="modal-title h5">Share Without Identifiers</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-warning small" id="share-warning">
+            <strong>This is not anonymisation.</strong> It removes the IDs and the columns you choose, and blurs the dates you choose. People can still be recognised from small populations, rare values, the sequences themselves and dates. Check what you share against your own rules before you share it. Nothing is sent anywhere; the copy is made in this browser and your open session is not changed.
+          </div>
+          <div class="form-group row mb-2">
+            <div class="col-6">
+              <label for="share-file-name" class="form-label small mb-1">File Name</label>
+              <input type="text" id="share-file-name" class="form-control form-control-sm" placeholder="Filename">
+            </div>
+            <div class="col-6">
+              <label for="share-format" class="form-label small mb-1">Format of the lists</label>
+              <select id="share-format" class="form-select form-select-sm">
+                <option value="csv" selected>CSV</option>
+                <option value="xlsx">XLSX</option>
+              </select>
+            </div>
+          </div>
+          <fieldset class="mb-2">
+            <legend class="form-label small mb-1">Make</legend>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-session" checked><label class="form-check-label" for="share-session">A MicrobeTrace session (without the loaded files, which hold every ID and value)</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-nodes"><label class="form-check-label" for="share-nodes">The node list</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="share-links"><label class="form-check-label" for="share-links">The link list (the visible links)</label></div>
+            <div id="share-nothing" class="form-text text-danger" hidden>Choose at least one thing to make.</div>
+            <div class="form-text">More than one file is put in one .zip.</div>
+          </fieldset>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="share-rename" checked aria-describedby="share-rename-help">
+            <label class="form-check-label" for="share-rename">Replace IDs with random pseudonyms</label>
+            <div id="share-rename-help" class="form-text">The same node gets the same pseudonym in every file made here. A separate key file (original ID and pseudonym) is saved with it: keep it apart from what you share, as it undoes the change.</div>
+          </div>
+          <h3 class="h6">Columns</h3>
+          <div id="share-no-fields" class="form-text" hidden>There are no columns to choose from.</div>
+          <table class="table table-sm align-middle mb-0"><tbody id="share-fields"></tbody></table>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="share-data" class="btn btn-primary">Make the files</button>
+        </div>
+      </div><!-- /.modal-content -->
+    </div><!-- /.modal-dialog -->
+  </div><!-- /.modal -->
+
   <div id="session-stash-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-stash-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
@@ -658,6 +708,7 @@
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>
             <li><strong>File, Save</strong> writes the whole session to a <code>.microbetrace</code> file you can open later (File, Open). Nothing is sent anywhere.</li>
+            <li><strong>Share Without Identifiers</strong> makes a copy of the session, or of the node and link lists, with random pseudonyms for the IDs (and a separate key file), chosen dates cut to a month or year, and chosen columns left out. It is not anonymisation: small populations, rare values, sequences and dates can still identify people.</li>
             <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace offers to restore the last session at startup.</li>
             <li>Each view's download button exports what it shows: an image (PNG, JPEG, SVG), or for the tree a Newick file. The Table view exports its rows.</li>
           </ul>
