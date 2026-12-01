@@ -1,6 +1,7 @@
 import { fail } from '../core.js';
 import { same } from '../schema.js';
 import { MTWebMCP } from '../../webmcp.js';
+import { normalizeFilters, describeRule } from '../../node-filters.js';
 
 export const T = MTWebMCP;
 
@@ -173,7 +174,7 @@ export function coerce(key, value, ctl) {
 
 // Settings that drive the network filter: setting them reruns clustering and
 // visibility, which finishes a moment later
-const FILTER_KEYS = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'link-threshold', 'cluster-minimum-size'];
+const FILTER_KEYS = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'link-threshold', 'cluster-minimum-size', 'node-filters'];
 
 function visibilityWaiter(timeout = 120000) {
   let off, timer;
@@ -247,6 +248,7 @@ export function filterState(bins) {
     epsilon: Math.pow(10, w['filtering-epsilon']),
     clusterMinimumSize: w['cluster-minimum-size'],
     timelineVariable: w['node-timeline-variable'],
+    nodeFilters: nodeFilterState().filters,
     counts: counts()
   };
   if (data.nodes.length) {
@@ -260,6 +262,23 @@ export function filterState(bins) {
     state.singletons = data.clusters.filter(c => c.nodes === 1).length;
   }
   return state;
+}
+
+// The node filters (#456) with what each does now: the nodes it fails (with
+// match all, the nodes it removes) and matches, and the nodes kept
+export function nodeFilterState() {
+  const filters = normalizeFilters(W()['node-filters']);
+  const result = self.temp && self.temp.nodeFilter;
+  const counted = result && result.rules.length === filters.rules.length ? result : null;
+  return {
+    filters: {
+      match: filters.match,
+      rules: filters.rules.map((rule, i) => Object.assign({}, rule, { description: describeRule(rule) },
+        counted ? { fails: counted.counts[i].fails, matches: counted.counts[i].matches } : {})),
+      kept: counted ? counted.kept : self.session.data.nodes.length
+    },
+    counts: counts()
+  };
 }
 
 const iso = v => { const d = self.MT.parseDate(v); return d ? d.toISOString() : null; };

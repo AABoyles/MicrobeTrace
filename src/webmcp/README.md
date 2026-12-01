@@ -268,7 +268,7 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 99 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 101 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
@@ -330,17 +330,19 @@ All of these are read-only.
 | `get_degree_distribution` | Yes | A histogram of links per node, summary statistics, and the hub nodes. |
 | `get_centrality` | Yes | Degree, betweenness and closeness centrality for nodes. |
 
-### Settings, filtering, selection and styling (`src/webmcp/style/`, 39 tools)
+### Settings, filtering, selection and styling (`src/webmcp/style/`, 41 tools)
 
 | Tool | Read-only? | What it does |
 |---|---|---|
 | `list_settings` | Yes | Lists the settings behind the Settings dialog and the views' controls. |
 | `get_settings` | Yes | Reads the value, default and type of settings by key. |
 | `set_settings` | No | Changes settings by key, through the settings store, so views react as they would to a control. |
-| `get_filter_state` | Yes | Reports the link filter variable and threshold, nearest-neighbor pruning, minimum cluster size, timeline, and visible counts. |
+| `get_filter_state` | Yes | Reports the link filter variable and threshold, nearest-neighbor pruning, minimum cluster size, timeline, node filters, and visible counts. |
 | `set_link_filter` | No | Sets the link filter variable and threshold. Links at or below the threshold are visible. |
 | `set_cluster_minimum_size` | No | Hides clusters with fewer nodes than the given size. |
-| `reveal_all` | No | Sets the minimum cluster size to 1 and makes every cluster, node and link visible. |
+| `reveal_all` | No | Sets the minimum cluster size to 1, clears the node filters, and makes every cluster, node and link visible. |
+| `set_node_filters` | No | Hides the nodes whose values fail rules (equals, one of, range, before, after, contains), combined with all or any, in every view. Returns each rule's count. |
+| `clear_node_filters` | No | Removes every node filter. |
 | `set_timeline` | No | Turns on the global timeline for a node date field, and/or moves its handle. |
 | `clear_timeline` | No | Turns the global timeline off. |
 | `get_timeline` | Yes | Reports the timeline variable, dates, handle position, whether it is playing, and node counts. |

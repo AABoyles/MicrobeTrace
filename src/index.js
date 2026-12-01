@@ -11,6 +11,8 @@ import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
+import { installNodeFilterUI } from './node-filters-ui.js';
+import { emptyFilters } from './node-filters.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -689,15 +691,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all)
+  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all). It
+  // clears the node filters too, which hide nodes as well (#456).
   MT.revealAll = () => {
     settings.set("cluster-minimum-size", 1);
+    const rules = (get("node-filters") || {}).rules;
+    if (Array.isArray(rules) && rules.length) settings.set("node-filters", emptyFilters());
     MT.setClusterVisibility();
     MT.setNodeVisibility();
     MT.setLinkVisibility();
     MT.updateStatistics();
   };
   on("RevealAllTab", "click", () => MT.revealAll());
+
+  // Settings > Filtering > Filter Nodes (#456)
+  installNodeFilterUI(MT, self);
 
   // The network statistics -----------------------------------------------------
 

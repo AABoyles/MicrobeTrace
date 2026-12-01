@@ -1826,3 +1826,32 @@ a[data-mt-name].icon-action {
   min-height: 24px;
   line-height: 24px;
 }
+
+/* Settings > Filtering > Filter Nodes: one chip per rule (#456) */
+.node-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.node-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 6px 2px 10px;
+  border: 1px solid var(--mt-border);
+  border-radius: 1rem;
+  background-color: var(--mt-surface);
+  color: var(--mt-strong);
+  font-size: 0.8rem;
+}
+.node-filter-chip-text {
+  overflow-wrap: anywhere;
+}
+.node-filter-chip-count {
+  color: var(--mt-muted-strong);
+  white-space: nowrap;
+}
+.node-filter-chip .btn-close {
+  font-size: 0.6rem;
+}

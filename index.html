@@ -383,6 +383,63 @@
                 </div>
               </div>
               <hr>
+              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
+                <div class="col-4">
+                  <span id="node-filters-heading">Filter Nodes</span>
+                </div>
+                <div class="col-8">
+                  <div class="row g-1 align-items-end">
+                    <div class="col-6">
+                      <label for="node-filter-field" class="form-label small mb-0">Field</label>
+                      <select id="node-filter-field" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-6">
+                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
+                      <select id="node-filter-op" class="form-select form-select-sm">
+                        <option value="equals">is</option>
+                        <option value="one-of">is one of</option>
+                        <option value="range">is a number from, to</option>
+                        <option value="before">is a date on or before</option>
+                        <option value="after">is a date on or after</option>
+                        <option value="contains">contains</option>
+                      </select>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="equals contains before after">
+                      <label for="node-filter-value" class="form-label small mb-0">Value</label>
+                      <input id="node-filter-value" type="text" class="form-control form-control-sm" list="node-filter-suggestions" autocomplete="off">
+                      <datalist id="node-filter-suggestions"></datalist>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="one-of" hidden>
+                      <label for="node-filter-values" class="form-label small mb-0">Values, one per line</label>
+                      <textarea id="node-filter-values" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-min" class="form-label small mb-0">From</label>
+                      <input id="node-filter-min" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-max" class="form-label small mb-0">To</label>
+                      <input id="node-filter-max" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-12">
+                      <button id="node-filter-add" type="button" class="btn btn-light btn-sm w-100">Add Filter</button>
+                      <div id="node-filter-error" class="form-text small text-danger" role="alert" hidden></div>
+                    </div>
+                  </div>
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100 mt-2" role="group" aria-label="Show nodes that pass">
+                    <label class="btn btn-light col" title="Show the nodes that pass every filter (AND)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-all" value="all" autocomplete="off" checked> Pass All
+                    </label>
+                    <label class="btn btn-light col" title="Show the nodes that pass at least one filter (OR)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-any" value="any" autocomplete="off"> Pass Any
+                    </label>
+                  </div>
+                  <ul id="node-filter-chips" class="node-filter-chips list-unstyled mt-2 mb-1" aria-labelledby="node-filters-heading"></ul>
+                  <div id="node-filter-summary" class="form-text small" role="status"></div>
+                  <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
+                </div>
+              </div>
+              <hr>
               <div class="form-group row" title="Display a table of overview statistics for the network">
                 <div class="col-4">Statistics</div>
                 <div class="col-8">
@@ -654,6 +711,7 @@
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
+          <p><strong>Filter Nodes</strong> (Settings, Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Show All Hidden clears them.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>
