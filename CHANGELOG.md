@@ -4,6 +4,11 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+### Performance
+
+- A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
+- Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.

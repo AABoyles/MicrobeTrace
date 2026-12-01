@@ -194,6 +194,12 @@
               <div id="loading-progress-bar" class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
             </div>
           </div>
+          <div id="too-many-links" class="mb-3" role="group" aria-labelledby="too-many-links-text" hidden>
+            <p id="too-many-links-text" role="alert"></p>
+            <label for="too-many-links-threshold" class="form-label">Link threshold</label>
+            <input type="number" id="too-many-links-threshold" class="form-control form-control-sm" min="0" step="any" aria-describedby="too-many-links-count">
+            <div id="too-many-links-count" class="form-text" aria-live="polite"></div>
+          </div>
           <a class="btn btn-link px-0" data-bs-toggle="collapse" href="#loading-information-collapse" role="button"
             aria-expanded="true" aria-controls="loading-information-collapse">Details</a>
           <div id="loading-information-collapse" class="show">
@@ -201,7 +207,9 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button type="button" id="too-many-links-all" class="btn btn-secondary me-auto" hidden>Draw All Links</button>
           <button type="button" id="loading-cancel" class="btn btn-secondary" title="Stop loading and go back to the files">Cancel</button>
+          <button type="button" id="too-many-links-lower" class="btn btn-primary" hidden>Draw at This Threshold</button>
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->

@@ -128,6 +128,8 @@ MT.defaultWidgets = {
   "link-directed": false,
   "link-label-variable": "None",
   "link-length": 0.125,
+  // Above this many links within the threshold, a load asks before drawing them (#423)
+  "link-draw-limit": 200000,
   "link-opacity": 0,
   "link-prune": "none",
   "link-sort-variable": "tn93",

@@ -8,6 +8,7 @@ import { MTBind } from '../src/binder.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
+import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -986,7 +987,10 @@ export function mount(root, app) {
     // Where files disagree about nodes, say so (the top file's values are used)
     const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
     if (differ) message(` - ${differ.toLocaleString()} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
-    if (!app.session.meta.anySequences) return MT.runHamsters();
+    if (!app.session.meta.anySequences) {
+      await checkLinkCount();
+      return MT.runHamsters();
+    }
     MT.addNodeField('seq');
     const nodes = app.session.data.nodes;
     const subset = nodes.filter(d => d.seq);
@@ -1038,9 +1042,85 @@ export function mount(root, app) {
     message(` - Computed ${k.toLocaleString()} distances between sequences; ${within.toLocaleString()} links are within the link threshold (${threshold}).`);
     const also = MT.computedMetrics().slice(1);
     if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
+    await checkLinkCount();
     step = 'drawing the network';
     MT.progress('Drawing the network');
     return MT.runHamsters();
+  }
+
+  // Too many links to draw quickly: drawing a million froze the page for
+  // 18 seconds with no way out (#423). The distances are known by now, so the
+  // links within the threshold are counted before anything is drawn, and above
+  // the limit (link-draw-limit) the loading dialog asks whether to lower the
+  // threshold (to one it suggests, which draws no more than the limit) or to
+  // draw them all. Its Cancel stops the load as at any other step.
+  async function checkLinkCount() {
+    const limit = get('link-draw-limit');
+    // Pruned links (nearest neighbours, a spanning tree) are few whatever the threshold
+    if (!(limit > 0) || get('link-prune') !== 'none') return;
+    const g = app.session.data.graph, field = get('link-sort-variable');
+    const threshold = parseFloat(get('link-threshold'));
+    // As the network will count them (finishUp recomputes this list)
+    const shown = g.computeVisible(field, threshold, false, () => true).length;
+    if (shown <= limit) return;
+    // The distances within the threshold, sorted, to suggest a threshold and to
+    // count the links at another. Dense storage holds Float32 distances and
+    // compares them with the threshold rounded to Float32, so these do too.
+    const rounding = g.denseValues(field) ? Math.fround : x => x;
+    const t = rounding(threshold);
+    let values = new Float64Array(shown), k = 0;
+    g.forEachValue(field, v => {
+      if (typeof v !== 'number') v = parseFloat(v); // XLSX link files give strings
+      if (v <= t && k < values.length) values[k++] = v;
+    });
+    values = values.subarray(0, k).sort();
+    // Links from files with no distance column show at any threshold
+    const always = shown - k;
+    const suggested = suggestThreshold(values, limit, always);
+    const linksAt = x => always + countAtMost(values, rounding(x));
+    message(` - ${shown.toLocaleString()} links are within the link threshold, more than the ${limit.toLocaleString()} that draw quickly.`);
+
+    const byId = id => document.getElementById(id);
+    const box = byId('too-many-links'), input = byId('too-many-links-threshold'), count = byId('too-many-links-count');
+    const lower = byId('too-many-links-lower'), all = byId('too-many-links-all'), cancel = byId('loading-cancel');
+    byId('too-many-links-text').textContent = `${linkCountText(shown)} links are within the link threshold (${threshold}). ` +
+      'Drawing that many can freeze the page for a while. Lower the threshold, or draw them all anyway?';
+    input.value = String(suggested ?? threshold);
+    const showCount = () => {
+      const x = parseFloat(input.value);
+      lower.disabled = !(x >= 0);
+      count.textContent = !(x >= 0) ? 'Enter a threshold of 0 or more.' :
+        x > threshold ? `More than ${linkCountText(shown)} links at this threshold.` :
+          `${linkCountText(linksAt(x))} links at this threshold.`;
+    };
+    showCount();
+    const progress = byId('loading-progress');
+    progress.hidden = true;
+    [box, lower, all].forEach(el => { el.hidden = false; });
+    lower.focus();
+
+    // (Cancel's own handler, set up above, has dropped the load by the time this hears it)
+    const listening = new AbortController(), signal = listening.signal;
+    const choice = await new Promise(resolve => {
+      lower.addEventListener('click', () => resolve('lower'), { signal });
+      all.addEventListener('click', () => resolve('all'), { signal });
+      cancel.addEventListener('click', () => resolve('cancel'), { signal });
+      input.addEventListener('input', showCount, { signal });
+      input.addEventListener('keydown', event => { if (event.key === 'Enter' && !lower.disabled) resolve('lower'); }, { signal });
+    });
+    listening.abort();
+    [box, lower, all].forEach(el => { el.hidden = true; });
+    if (choice === 'cancel' || MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
+    if (choice === 'all') {
+      message(` - Drawing all ${shown.toLocaleString()} links, as asked.`);
+      return;
+    }
+    const chosen = parseFloat(input.value);
+    settings.set('link-threshold', chosen);
+    message(` - Lowered the link threshold to ${chosen}, which shows ${linksAt(chosen).toLocaleString()} links.`);
+    // The new threshold is applied a frame later (MT.updateNetwork); that is let
+    // happen before the network is put together, rather than during it
+    await new Promise(resolve => setTimeout(resolve, 150));
   }
 
   // Other metrics to compute too: any but the distance metric
