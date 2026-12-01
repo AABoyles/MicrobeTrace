@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { T, readOnly, strList, nodes } from './helpers.js';
 

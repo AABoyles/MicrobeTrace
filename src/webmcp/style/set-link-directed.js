@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, bool } from '../schema.js';
 import { applyAll, result } from './helpers.js';
 

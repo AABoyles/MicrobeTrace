@@ -1,3 +1,4 @@
+// @ts-check
 // Loading: files, sessions, generated sequences, fields, geodata and the demo.
 //
 // Reads the files a user adds, applies a saved session or the HIVTRACE and
@@ -111,7 +112,7 @@ MT.applySession = oldSession => {
   MT.events.emit("stop-force-simulation"); // stop previous network ticks so previous polygon won't show up
 
   MT.reset();
-  const launch = document.getElementById("launch");
+  const launch = /** @type {HTMLButtonElement | null} */ (document.getElementById("launch"));
   if (launch) launch.disabled = true;
   env.session.files = oldSession.files || [];
   env.session.state = oldSession.state || env.session.state;
@@ -555,8 +556,8 @@ MT.numericFields = (items, fields) => choosable(fields).filter(field => {
 // (as spreadsheets give), though MT.parseDate reads them: a column of years is
 // also a column of numbers, so it's drawn as numbers, and the timeline and the
 // Gantt chart still read it as years.
-MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) : MTDates.isDayNumber(value) ||
-  typeof value === 'string' && isNaN(value) && !!MT.parseDate(value, order);
+MT.isDate = (value, order) => value instanceof Date ? !isNaN(/** @type {any} */ (value)) : MTDates.isDayNumber(value) ||
+  typeof value === 'string' && isNaN(/** @type {any} */ (value)) && !!MT.parseDate(value, order);
 
 // A column's values read as dates: how many are present, how many read, and
 // how many distinct dates they are, all in the column's order
@@ -573,7 +574,7 @@ MT.dateColumn = values => {
 MT.dateFields = (items, fields) => choosable(fields).filter(field => {
   const { present, readable, distinct } = MT.dateColumn(valuesOf(items, field));
   return readable > 0 && readable * 2 >= present && distinct >= 2;
-}).sort((a, b) => /date|time|day/i.test(b) - /date|time|day/i.test(a));
+}).sort((a, b) => Number(/date|time|day/i.test(b)) - Number(/date|time|day/i.test(a)));
 
 // Says, when a file is read, how each date field was read: values that
 // couldn't be (so are undated), and columns whose day-first and month-first
@@ -818,7 +819,7 @@ MT.demoAvailable = async () => {
 // The demo buttons say when they need a connection, rather than failing
 MT.updateDemoButtons = async () => {
   const available = await MT.demoAvailable();
-  document.querySelectorAll(".demo-button, .view-needs-demo").forEach(button => {
+  document.querySelectorAll(".demo-button, .view-needs-demo").forEach((/** @type {any} */ button) => {
     button.disabled = !available;
     button.textContent = available ? "Try the demo data" : "Demo data needs a connection";
   });

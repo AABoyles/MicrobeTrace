@@ -1,3 +1,4 @@
+// @ts-check
 // Geography the map view needs that doesn't touch the page: putting GeoJSON polygons the
 // right way round for d3, and upgrading the settings of sessions saved when the map, the
 // globe and the choropleth were three views.

@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { RO, MT_, nodeSelectProps, selectNodes } from './helpers.js';
 

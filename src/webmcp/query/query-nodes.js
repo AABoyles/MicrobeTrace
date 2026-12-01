@@ -1,3 +1,4 @@
+// @ts-check
 import { sort, page, schemas } from '../core.js';
 import { RO, P, nodeSelectProps, selectNodes, nodeOut, seqProps } from './helpers.js';
 

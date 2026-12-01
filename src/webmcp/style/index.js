@@ -1,3 +1,4 @@
+// @ts-check
 // WebMCP tools for MicrobeTrace's global settings, filtering, selection,
 // node and link styling, color tables and the global timeline.
 // See src/webmcp.js for how tools are defined.

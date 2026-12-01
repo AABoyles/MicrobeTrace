@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { T, S, W, nodes, checkVariable, timelineState, drawnRange, dateFields } from './helpers.js';

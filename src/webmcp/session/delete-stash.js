@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { quote, listStashes, findStash, stashRef } from './helpers.js';
 import { db } from '../../db.js';

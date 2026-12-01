@@ -1,3 +1,4 @@
+// @ts-check
 // The phylogenetic_tree view, loaded as an ES module by src/views.js (#339). Library globals stay globals;
 // MT, the session and temp come from ctx.
 

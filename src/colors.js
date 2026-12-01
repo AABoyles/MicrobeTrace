@@ -1,3 +1,4 @@
+// @ts-check
 // Colors: scales, palettes and the color maps.
 //
 // The color scales and palettes, the node, link and polygon color tables, and
@@ -318,6 +319,8 @@ MT.createPolygonColorMap = () => {
   let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
+  // Names can be numbers written as text; the sorts below treat them as numbers (#433)
+  /** @type {any[]} */
   let values = Object.keys(aggregates);
 
   if (MT.settings.get("polygon-color-table-counts-sort") === "ASC")

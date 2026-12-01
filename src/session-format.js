@@ -1,3 +1,4 @@
+// @ts-check
 // MTSessionFormat: the version of the saved-session format and a check that
 // a parsed file really is a session we can open (#226). Run it before the
 // current session is replaced, so a wrong file leaves it untouched.

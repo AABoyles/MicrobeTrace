@@ -1,3 +1,4 @@
+// @ts-check
 // WebMCP tools for views: which views exist and are open, where they sit in the
 // layout, each view's own settings and buttons, and pictures and exports of
 // what a view shows. (Global settings, filtering and colors are in style.js;

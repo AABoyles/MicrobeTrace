@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str, num, bool } from '../schema.js';
 import { dataLoaded, unique, STRATEGIES, viewNames, readOptions } from './helpers.js';

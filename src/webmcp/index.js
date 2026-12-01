@@ -1,3 +1,4 @@
+// @ts-check
 // Defines every WebMCP tool with MTWebMCP (src/webmcp.js). Each tool is a file
 // of its own under session/, query/, style/ and views/, with its schema next to
 // its handler; the group's index.js lists them. The order here is the order

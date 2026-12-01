@@ -1,3 +1,4 @@
+// @ts-check
 // The aggregation view, loaded as an ES module by src/views.js (#339). Library globals (JSZip, XLSX) stay globals; MT and the session come from ctx.
 export const libraries = ['table'];
 

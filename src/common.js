@@ -1,3 +1,4 @@
+// @ts-check
 // Session model, settings and events, and the work pipeline.
 //
 // The session's shape and how it is reset, the node and link model, the
@@ -561,7 +562,7 @@ MT.debug = (...args) => { if (MT.debugging) console.log(...args); };
 // start is the Date.now() value from when the work began
 MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
 
-MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = {}) => {
+MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = /** @type {any} */ ({})) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
     const computer = worker || new Worker(script, { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
@@ -615,7 +616,7 @@ MT.progress = (text, done, total) => {
   bar.classList.toggle("progress-bar-striped", !known);
   bar.classList.toggle("progress-bar-animated", !known);
   bar.style.width = known ? percent + "%" : "100%";
-  bar.setAttribute("aria-valuenow", known ? percent : 0);
+  bar.setAttribute("aria-valuenow", String(known ? percent : 0));
   const modal = document.getElementById("loading-information-modal");
   if (modal) modal.setAttribute("aria-busy", "true");
 };
@@ -649,16 +650,16 @@ MT.viewComputing = (root, what) => {
     </div>`;
   root.append(box);
   const status = box.querySelector('[role="status"]');
-  const card = box.querySelector(".view-computing-card");
+  const card = /** @type {HTMLElement} */ (box.querySelector(".view-computing-card"));
   const text = box.querySelector(".view-computing-text");
-  const bar = box.querySelector(".progress-bar");
-  const cancelButton = box.querySelector(".view-computing-cancel");
-  const retryButton = box.querySelector(".view-computing-retry");
+  const bar = /** @type {HTMLElement} */ (box.querySelector(".progress-bar"));
+  const cancelButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-cancel"));
+  const retryButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-retry"));
   let current = null, last = null, destroyed = false, announced = -1;
 
   // mode: "busy" (Cancel), "stopped" (Retry) or "idle" (nothing shown)
   const setState = (message, mode) => {
-    const focused = box.contains(document.activeElement) ? document.activeElement : null;
+    const focused = /** @type {HTMLElement | null} */ (box.contains(document.activeElement) ? document.activeElement : null);
     card.hidden = mode === "idle";
     cancelButton.hidden = mode !== "busy";
     retryButton.hidden = mode !== "stopped";
@@ -676,7 +677,7 @@ MT.viewComputing = (root, what) => {
     const percent = Math.max(0, Math.min(100, Math.round(100 * fraction)));
     bar.classList.remove("progress-bar-striped", "progress-bar-animated");
     bar.style.width = percent + "%";
-    bar.setAttribute("aria-valuenow", percent);
+    bar.setAttribute("aria-valuenow", String(percent));
     text.textContent = `Computing ${what} (${percent}%)...`;
     if (Math.floor(percent / 10) !== announced) {
       announced = Math.floor(percent / 10);
@@ -690,7 +691,7 @@ MT.viewComputing = (root, what) => {
     if (was) was.cancel();
     setState("", "idle");
   };
-  const run = (work, done = () => {}) => {
+  const run = (work, done = /** @type {(result?: any) => void} */ (() => {})) => {
     if (destroyed) return Promise.resolve();
     if (current) {
       const superseded = current;
@@ -792,7 +793,7 @@ MT.setAutostash = enabled => {
   db.setItem('stash-auto', enabled ? 'true' : 'false');
   if (!enabled && env.temp.autostash) clearInterval(env.temp.autostash.interval);
   const radio = document.querySelector('input[name="stash-auto"][value="' + (enabled ? 'true' : 'false') + '"]');
-  if (radio) radio.checked = true;
+  if (radio) /** @type {HTMLInputElement} */ (radio).checked = true;
 };
 
 // Reads a date field (see src/dates.js): null if it is not a date.

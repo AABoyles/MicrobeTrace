@@ -1,3 +1,4 @@
+// @ts-check
 import { VIEWS, items, idOf, itemOf, rootOf, isShown, isActive } from './helpers.js';
 
 export default {

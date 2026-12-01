@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { S, W, timelineState } from './helpers.js';
 

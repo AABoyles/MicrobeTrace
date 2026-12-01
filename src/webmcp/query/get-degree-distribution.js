@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData } from '../core.js';
 import { RO, round, scopeSchema, adjacency, quantile } from './helpers.js';
 

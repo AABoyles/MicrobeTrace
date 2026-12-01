@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, bool } from '../schema.js';
 import { T, counts, applySetting, KINDS, refreshTable, STYLE_KEYS } from './helpers.js';
 

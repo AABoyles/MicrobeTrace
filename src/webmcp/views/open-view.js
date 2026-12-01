@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { idOf, viewSchema, hasLayout, items, itemOf, mounted, activate, launch, checkView, need, nextId, snapshot, layoutState, applyLayout } from './helpers.js';
 

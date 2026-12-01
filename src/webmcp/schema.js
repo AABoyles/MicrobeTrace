@@ -1,3 +1,4 @@
+// @ts-check
 // Shared by the WebMCP tool modules: the JSON Schema builders for their
 // inputSchema, and the deep equality the tools use to tell whether a setting
 // already has the value asked for.
