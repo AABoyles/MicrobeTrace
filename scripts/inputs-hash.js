@@ -6,11 +6,13 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { usedIconNames } = require("./icon-names");
 
 const root = path.join(__dirname, "..");
 
 const FILES = ["package-lock.json", "postcss.config.js", "scripts/bundle.js",
-  "scripts/minify-css.js", "scripts/write-versions.js", "scripts/inputs-hash.js", "scripts/bundle-names.js"];
+  "scripts/minify-css.js", "scripts/write-versions.js", "scripts/inputs-hash.js", "scripts/bundle-names.js", "scripts/icon-names.js",
+  "scripts/legal-notices.js"];
 const DIRECTORIES = ["scripts/entries"];
 
 // Paths use "/" whatever the platform, so the hash is the same on Windows (#328).
@@ -30,6 +32,8 @@ function inputsHash(base = root) {
     const bytes = fs.readFileSync(path.join(base, file));
     hash.update(file + "\0" + bytes.length + "\0").update(bytes);
   }
+  // The icon names the app uses decide the icon CSS and font (#420)
+  hash.update("icons\0" + [...usedIconNames(base)].sort().join(" "));
   return hash.digest("hex");
 }
 

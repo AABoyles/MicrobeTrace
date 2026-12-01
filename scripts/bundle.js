@@ -16,6 +16,8 @@ const minifyCss = require('./minify-css');
 const writeVersions = require('./write-versions');
 const { inputsHash } = require('./inputs-hash');
 const { writeBundles } = require('./bundle-names');
+const { usedIconNames, RUNTIME_ICONS } = require('./icon-names');
+const { packageDir, packagesIn, noticeBlock } = require('./legal-notices');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -88,8 +90,17 @@ function concat(files, tmp, separator) {
 
 // Copies an ES module library into vendor/ without its source map comment, as the map
 // is not copied with it (a browser would look for it and report a 404)
+// The package's copyright notice goes at the end (#439)
 function copyModule(from, to) {
-  fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '').trimEnd() + '\n');
+  const dir = packageDir(from);
+  fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '').trimEnd() + '\n' + noticeBlock([dir]));
+}
+
+// Builds with esbuild and returns the file's bytes with the copyright notices of the packages inside it
+// (#439). esbuild's legalComments keep only `/*!` comments, which D3, Tabulator and others don't have.
+async function buildWithNotices(options, outfile) {
+  const result = await esbuild.build(Object.assign({ metafile: true, write: false, outfile }, options));
+  return Buffer.concat([Buffer.from(result.outputFiles[0].contents), Buffer.from(noticeBlock(packagesIn(result.metafile)))]);
 }
 
 // bx-distance-models, the WebAssembly distance engine (#335). Its npm package is
@@ -111,33 +122,7 @@ function copyBx() {
 const ICON_ROOT = path.join(__dirname, '..');
 const ICON_CSS = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/bootstrap-icons.min.css');
 const ICON_FONT = path.join(ICON_ROOT, 'node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2');
-const ICON_SOURCES = ['index.html', 'src', 'components'];
-// Icons that no scan of the markup finds. main.css draws the section arrow by its code point
-// (content: "\F282", which is bi-chevron-down), not by class name. geo_map.js swaps the
-// play and pause classes of one button when it runs, so a helper could name either one; the
-// scan finds both literals today, and they are listed so the font keeps them if that changes.
-const RUNTIME_ICONS = ['chevron-down', 'play-fill', 'pause-fill'];
-
-// Every file under a directory (or the file itself), relative to the repo root
-function listFiles(rel) {
-  const full = path.join(ICON_ROOT, rel);
-  if (fs.statSync(full).isFile()) return [rel];
-  return fs.readdirSync(full, { withFileTypes: true }).flatMap(entry => listFiles(rel + '/' + entry.name));
-}
-
-// The names of the icons the app uses: each bi-* name in ICON_SOURCES, and RUNTIME_ICONS.
-// The lookbehind stops a match inside a longer word, and "bi-" alone (as in the
-// [class*="bi-"] selector in src/ui.js) names nothing.
-function usedIconNames() {
-  const names = new Set(RUNTIME_ICONS);
-  for (const source of ICON_SOURCES) {
-    for (const file of listFiles(source)) {
-      const text = fs.readFileSync(path.join(ICON_ROOT, file), 'utf8');
-      for (const m of text.matchAll(/(?<![\w-])bi-([a-z0-9]+(?:-[a-z0-9]+)*)/g)) names.add(m[1]);
-    }
-  }
-  return names;
-}
+// (the scan itself is in scripts/icon-names.js, so the inputs hash can use it, #420)
 
 // The icon stylesheet with only the rules for `names`, and the glyphs those icons draw. Every
 // other rule (the comment, @font-face and the base .bi rule) is kept. The font URL drops its
@@ -215,18 +200,18 @@ async function build(tmp) {
   // and bx-distance-models is copied by copyBx() below.
   copyModule('node_modules/bioseq/dist/index.js', 'vendor/bioseq.mjs');
   copyModule('node_modules/patristic/dist/patristic.mjs', 'vendor/patristic.mjs');
-  await esbuild.build({
+  fs.writeFileSync('vendor/papaparse.mjs', await buildWithNotices({
     stdin: { contents: "import Papa from 'papaparse'; export default Papa;", resolveDir: process.cwd() },
     bundle: true, minify: true, format: 'esm', target: 'es2020', legalComments: 'eof',
-    logLevel: 'warning', outfile: 'vendor/papaparse.mjs'
-  });
+    logLevel: 'warning'
+  }, 'vendor/papaparse.mjs'));
   copyBx();
   // cosmos.gl (3.6 shifts its many-body grid every tick itself, so it needs no patch)
-  await esbuild.build({
+  fs.writeFileSync('vendor/cosmos.min.js', await buildWithNotices({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],
-    bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020',
-    logLevel: 'warning', outfile: 'vendor/cosmos.min.js'
-  });
+    bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020', legalComments: 'eof',
+    logLevel: 'warning'
+  }, 'vendor/cosmos.min.js'));
   // The woff is no longer shipped (#353), so an old copy left in fonts/ by an earlier build goes too
   fs.rmSync(path.join('fonts', 'bootstrap-icons.woff'), { force: true });
   await writeIconFont(icons.glyphs);
@@ -238,13 +223,12 @@ async function build(tmp) {
   // The libraries' licence comments are kept, gathered at the end of each bundle, as
   // the joined prebuilt files kept them before (#342)
   for (const b of bundles) {
-    const result = await esbuild.build({
+    const js = await buildWithNotices({
       entryPoints: [`scripts/entries/${b.name}.js`],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
-      logLevel: 'warning', write: false,
-      outfile: path.join('dist', `bundle.${b.name}.js`)
-    });
-    built[b.name] = Object.assign(built[b.name] || {}, { js: Buffer.from(result.outputFiles[0].contents) });
+      logLevel: 'warning'
+    }, path.join('dist', `bundle.${b.name}.js`));
+    built[b.name] = Object.assign(built[b.name] || {}, { js });
   }
 
   // The files are named by a hash of their content, so a name never changes its bytes (#355)

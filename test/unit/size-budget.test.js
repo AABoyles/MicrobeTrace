@@ -1,7 +1,7 @@
 // The startup download has a budget (#356). #324 and #343 cut it from 4.9 MB to 1.6 MB,
 // and nothing else stops it from creeping back: this sums the gzipped size of the app
 // shell (scripts/build-sw.js's shellList, what a first visit downloads and the service
-// worker precaches) and fails when it is more than 5% over the figure in
+// worker precaches) and fails when it is more than 1% over the figure in
 // test/size-budget.json. It needs dist/ (`npm run bundle`). The breakdown it logs shows a
 // reviewer where the bytes are.
 const test = require("node:test");
@@ -13,7 +13,7 @@ const { shellList, root } = require("../../scripts/build-sw.js");
 
 const budgetPath = path.join(root, "test", "size-budget.json");
 const skip = fs.existsSync(path.join(root, "dist", "versions.json")) ? false : "dist/ is missing: run `npm run bundle`";
-const TOLERANCE = 0.05;
+const TOLERANCE = 0.01;
 
 const gzipped = file => zlib.gzipSync(fs.readFileSync(path.join(root, file))).length;
 // Group by directory (and the WebMCP tools apart from the rest of src/)
@@ -43,6 +43,6 @@ test("the app shell stays within its size budget (#356)", { skip }, t => {
   }
 
   const limit = Math.round(shellGzipBytes * (1 + TOLERANCE));
-  assert.ok(total <= limit, "the app shell is " + total + " bytes gzipped, more than 5% over its budget of " + shellGzipBytes +
+  assert.ok(total <= limit, "the app shell is " + total + " bytes gzipped, more than 1% over its budget of " + shellGzipBytes +
     " (test/size-budget.json). Make it smaller, or raise the budget on purpose.");
 });
