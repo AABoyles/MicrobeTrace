@@ -1289,6 +1289,11 @@ body.timeline-open #main-panel {
 }
 
 
+/* The axes' labels are never smaller than 12px: rows scroll rather than shrink (#429) */
+.gantt .y-axis,
+.gantt .x-axis {
+  font-size: 12px;
+}
 /* The Gantt chart scrolls when its rows don't fit */
 .gantt {
   height: 100%;
