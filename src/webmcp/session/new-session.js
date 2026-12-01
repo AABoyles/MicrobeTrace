@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, waitFor } from '../core.js';
 import { obj } from '../schema.js';
 import { FILES_VIEW_WAIT_MS } from './helpers.js';

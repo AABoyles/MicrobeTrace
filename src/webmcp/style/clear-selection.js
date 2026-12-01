@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { applySelection, selectionSummary } from './helpers.js';
 

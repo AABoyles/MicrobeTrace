@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, sort } from '../core.js';
 import { RO, round, scopeSchema, adjacency } from './helpers.js';
 

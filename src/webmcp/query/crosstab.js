@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, schemas } from '../core.js';
 import { W, RO, isEmpty, nodeSelectProps, selectNodes, groupKey } from './helpers.js';
 

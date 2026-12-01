@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { FORMATS, quote, replacing, bytesOf, filesView, loading, summary, fieldProps, fieldsFor, withoutUndefined, pending, openJSON, sessionInZip } from './helpers.js';

@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { T, S, W, nodes, checkVariable, applySelection, selectionSummary, modeSchema } from './helpers.js';

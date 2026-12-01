@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { filesView, checksSchema, pendingSequences } from './helpers.js';

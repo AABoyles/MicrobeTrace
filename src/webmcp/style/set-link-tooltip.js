@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, str } from '../schema.js';
 import { T, checkVariable, applyAll, result } from './helpers.js';
 

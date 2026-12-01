@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData } from '../core.js';
 import { RO, graph, isInternal, isEmpty, clip, fieldValues, entityFields, inferType } from './helpers.js';
 

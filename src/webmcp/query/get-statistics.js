@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData } from '../core.js';
 import { RO, MT_, settings, round } from './helpers.js';
 

@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, str, bool } from '../schema.js';
 import { quote, sessionText, formatSchema } from './helpers.js';
 

@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { summary } from './helpers.js';
 import { db } from '../../db.js';

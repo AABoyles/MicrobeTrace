@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, str } from '../schema.js';
 import { W, toHex, applyAll, result } from './helpers.js';
 

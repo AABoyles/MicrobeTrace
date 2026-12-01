@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData, filter, sort, page, schemas } from '../core.js';
 import { RO, P } from './helpers.js';
 

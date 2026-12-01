@@ -1,3 +1,4 @@
+// @ts-check
 // Limits on what a .zip may inflate to (#404). A zip a few kilobytes long can declare, and
 // produce, gigabytes of text, so every entry's declared uncompressed size and their running total
 // are checked against a cap before any entry is read. JSZip itself fails an entry whose real

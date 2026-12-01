@@ -1,3 +1,4 @@
+// @ts-check
 // What the tool modules take from MTWebMCP (src/webmcp.js), so each one imports
 // only the names it uses.
 

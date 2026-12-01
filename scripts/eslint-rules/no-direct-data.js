@@ -1,3 +1,4 @@
+// @ts-check
 // Lint rule: session.data is written through src/session.js, which tells the views what
 // changed (#338). The rule follows simple aliases too (#432): `const d = session.data`,
 // `const n = session.data.nodes`, `const s = self.session`, `const { data } = session`,

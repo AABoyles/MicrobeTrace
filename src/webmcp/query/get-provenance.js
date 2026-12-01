@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData, nodeById } from '../core.js';
 import { RO, MT_, clip } from './helpers.js';
 

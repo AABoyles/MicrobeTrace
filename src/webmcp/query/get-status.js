@@ -1,3 +1,4 @@
+// @ts-check
 import { RO, MT_, session_, settings, isInternal, linkFieldNames } from './helpers.js';
 
 const hasData = () => !!(session_() && session_().data && session_().data.nodes.length);

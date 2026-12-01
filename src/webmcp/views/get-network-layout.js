@@ -1,3 +1,4 @@
+// @ts-check
 import { need, networkHandle, networkState } from './helpers.js';
 
 export default {

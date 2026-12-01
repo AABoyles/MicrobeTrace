@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, nodeById } from '../core.js';
 import { RO, round, scopeSchema, visibleSet, linkFieldNames, linkOut, adjacency } from './helpers.js';
 

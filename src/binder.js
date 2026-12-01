@@ -1,3 +1,4 @@
+// @ts-check
 // MTBind(root, settings): connects the form controls inside root to settings.
 //
 // A control names the setting it shows with data-setting:

@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { W, timelineState } from './helpers.js';

@@ -1,3 +1,4 @@
+// @ts-check
 // The heatmap view, loaded as an ES module by src/views.js (#339). Library globals (d3, XLSX)
 // stay globals; MT comes from ctx.
 

@@ -1,3 +1,4 @@
+// @ts-check
 import { obj } from '../schema.js';
 import { T, counts } from './helpers.js';
 

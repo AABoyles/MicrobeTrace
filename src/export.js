@@ -1,3 +1,4 @@
+// @ts-check
 // Export: file names, tables, plots, images, CSV and SVG.
 //
 // Default and clean file names, the table export menu, SVG and plot
@@ -156,6 +157,7 @@ MT.svgExport = (root, getSVG, settings, formats = {}, done) => {
   modal.addEventListener('show.bs.modal', showDimensions);
 
   // Saves the file; resolves to its base name. A filename of undefined is the dialog's own field.
+  /** @param {{ filetype: string, filename: string, scale?: number, quality?: number }} options */
   const run = async ({ filetype, filename, scale, quality }) => {
     const name = MT.cleanFilename(filename === undefined ? field('export-filename').value : filename, [filetype, 'jpg', 'png', 'jpeg', 'webp', 'svg'], ['microbetrace', exportName(root), MT.today()].filter(Boolean).join('-'));
     if (formats[filetype]) {
@@ -210,6 +212,7 @@ MT.exportBlob = (text, type, filename) => MT.saveAs(new Blob([text], { type: typ
 // first-seen order (Papa would use the first row's alone), unless opts.columns
 // says otherwise. Rows that are arrays, or {fields, data}, pass through.
 MT.toCSV = (rows, opts = {}) => {
+  /** @type {any} */
   const config = { escapeFormulae: /^[=+\-@\t\r]/, ...opts };
   if (Array.isArray(rows) && !config.columns && rows.some(r => r && typeof r === 'object' && !Array.isArray(r))) {
     const seen = new Set();
@@ -250,7 +253,7 @@ const blobToDataURL = blob => new Promise((resolve, reject) => {
 // Draws an SVG element as a raster image, as a Blob. An SVG drawn as an
 // image can't reach the page, so the stylesheet rules that apply inside it
 // and the images it links are copied into it first.
-MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', quality } = {}) => {
+MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', quality } = /** @type {any} */ ({})) => {
   const box = svg.getBoundingClientRect();
   const width = box.width || parseFloat(svg.getAttribute('width')), height = box.height || parseFloat(svg.getAttribute('height'));
   const copy = svg.cloneNode(true);

@@ -1,3 +1,4 @@
+// @ts-check
 // The table view, loaded as an ES module by src/views.js (#339). Library globals (Tabulator,
 // XLSX) stay globals; MT, the session and temp come from ctx.
 export const libraries = ['table'];

@@ -1,3 +1,4 @@
+// @ts-check
 import { idOf, viewSchema, openSchema, rootOf, need, actionsOf, publicAction } from './helpers.js';
 
 export default {

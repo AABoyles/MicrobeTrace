@@ -1,3 +1,4 @@
+// @ts-check
 import { obj, str, bool } from '../schema.js';
 import { T, readOnly, controls, allKeys, describeSetting } from './helpers.js';
 

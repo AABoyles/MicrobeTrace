@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { RO, MT_, settings, graph, isInternal, round, nodeSelectProps, selectNodes, linkFieldNames } from './helpers.js';
 

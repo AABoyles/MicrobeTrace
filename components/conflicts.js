@@ -1,3 +1,4 @@
+// @ts-check
 // The conflicts view, loaded as an ES module by src/views.js (#339). Library globals stay globals; MT and the session come from ctx.
 export const libraries = ['table'];
 
