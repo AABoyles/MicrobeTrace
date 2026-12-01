@@ -6,6 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { inputsHash, inputFiles } = require("../../scripts/inputs-hash");
+const { ICON_SOURCES } = require("../../scripts/icon-names");
 
 const real = path.join(__dirname, "..", "..");
 
@@ -16,6 +17,8 @@ function copyInputs() {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.copyFileSync(path.join(real, file), path.join(dir, file));
   }
+  // The icon names are scanned from the app's files and are part of the hash (#420)
+  for (const source of ICON_SOURCES) fs.cpSync(path.join(real, source), path.join(dir, source), { recursive: true });
   return dir;
 }
 
@@ -59,5 +62,18 @@ test("the hash covers the lockfile, the build scripts and every entry module", (
     "scripts/minify-css.js", "scripts/write-versions.js", "postcss.config.js",
     "scripts/entries/primary.js", "scripts/entries/xlsx.js", "scripts/entries/tree.js"]) {
     assert.ok(files.includes(file), file + " is missing");
+  }
+});
+
+test("a new icon name in the app's files changes the hash, an edit without one does not (#420)", () => {
+  const dir = copyInputs();
+  try {
+    const before = inputsHash(dir);
+    fs.appendFileSync(path.join(dir, "index.html"), "\n<!-- an edit -->\n");
+    assert.strictEqual(inputsHash(dir), before);
+    fs.appendFileSync(path.join(dir, "index.html"), "\n<i class=\"bi-zzz-new-icon\"></i>\n");
+    assert.notStrictEqual(inputsHash(dir), before);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

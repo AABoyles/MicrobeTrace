@@ -120,3 +120,9 @@ test("server.js marks only the hashed bundles immutable, and everything else no-
   assert.strictEqual(serverPattern, HASHED.source.replace("^", "^\\/"));
   assert.match(server, /"Cache-Control", "no-cache"/);
 });
+
+test("the worker ignores the query string for files, so variants don't pile up in the cache (#420)", () => {
+  assert.match(template, /cache\.match\(request, \{ ignoreSearch: true \}\)/);
+  assert.match(template, /plain\.search = ""/);
+  assert.doesNotMatch(template, /cache\.put\(request,/, "a response is stored under the request's own URL, query and all");
+});

@@ -89,6 +89,9 @@ test('the worker caches the shell, then each file when it is first used, and the
 
   // A navigation is answered from the cache even online (no new index.html with
   // old scripts): plant a marker in the cached page and see it served
+  // (the real page is read first and put back after: the worker ignores the query string, #420,
+  // so a ?fresh= request would get the marker too)
+  const realPage = await page.evaluate(async name => (await (await caches.open(name)).match(new URL('index.html', location.href).href)).text(), cacheName);
   await page.evaluate(async name => {
     const cache = await caches.open(name);
     await cache.put(new URL('index.html', location.href).href,
@@ -96,10 +99,10 @@ test('the worker caches the shell, then each file when it is first used, and the
   }, cacheName);
   await page.reload();
   await expect(page).toHaveTitle('from the cache');
-  await page.evaluate(async name => {
+  await page.evaluate(async ({ name, html }) => {
     const cache = await caches.open(name);
-    await cache.put(new URL('index.html', location.href).href, await fetch('index.html?fresh=1', { cache: 'reload' }));
-  }, cacheName);
+    await cache.put(new URL('index.html', location.href).href, new Response(html, { headers: { 'content-type': 'text/html' } }));
+  }, { name: cacheName, html: realPage });
 
   await context.setOffline(true);
   await page.reload();

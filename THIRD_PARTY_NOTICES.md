@@ -15,16 +15,19 @@ licence (Apache-2.0) is in `LICENSE`, and `NOTICE` gives the project's copyright
 - **What goes into each bundle** comes from esbuild metafiles of the builds in `scripts/bundle.js`.
   Each of the bundles `primary`, `xlsx`, `table`, `sankey`, `tree` and `alignment` is
   built from an entry module in `scripts/entries/` (#342), and `vendor/cosmos.min.js` is built from
-  `@cosmos.gl/graph`. Each build was run with the options in `scripts/bundle.js` and
+  `@cosmos.gl/graph`, and `vendor/papaparse.mjs` from `papaparse`. Each build was run with the options in `scripts/bundle.js` and
   `write: false`, and every input under `node_modules/` was mapped to its package. A nested copy
-  (one under another package's `node_modules`) is listed with its own version. `vendor/bioseq.min.js`,
-  `vendor/patristic.min.js` and `vendor/papaparse.min.js` are copies of files, not builds, so the
+  (one under another package's `node_modules`) is listed with its own version. `vendor/bioseq.mjs`,
+  `vendor/patristic.mjs` and `vendor/bx_distance_models.mjs` are copies of files, not builds, so the
   package is the one copied.
 - **Prebuilt code.** One input, `bootstrap.bundle.js` (which includes Popper), is a prebuilt file,
   so esbuild sees it as a single file. The package inside it was found from the file's names, and
   its version is the installed one, since the file does not state it.
-- **Licence comments.** `scripts/bundle.js` builds `dist/` and the cosmos build with
-  `legalComments: 'eof'`, so each bundle keeps its inputs' licence comments at the end of the file.
+- **Copyright notices.** Every built or copied JavaScript file ends with a `/*! Third-party notices`
+  comment that `scripts/legal-notices.js` writes (#439): each package inside the file, its version and
+  licence, and the copyright line from its `LICENSE` file. esbuild's own `legalComments: 'eof'` is set
+  too, but it keeps only `/*!` and `@license` comments, and D3, Tabulator, d3-sankey and others have
+  none, so on its own it left those bundles without a copyright line.
 - **Upstream URLs** come from each package's `repository` or `homepage` field. Where the field
   is missing, the URL is marked.
 - **Marks.** "Not verified" means the item could not be checked from the repository or
@@ -48,7 +51,7 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 | Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.<hash>.css` (its CSS, with font paths rewritten to `../fonts/`) |
 | golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css` (base and light theme CSS) |
 | tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css`. Embeds the two `@orchidjs` packages below. |
-| PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.min.js` |
+| PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.mjs` |
 | JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.<hash>.js` |
 | SheetJS (`xlsx`, core build, from npm as `@e965/xlsx`, an unchanged republish of the SheetJS CDN release) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
 | D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.<hash>.js` embeds all of D3 (TidyTree imports it). `bundle.primary.<hash>.js`, `bundle.geo.<hash>.js` and `bundle.force.<hash>.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
@@ -63,10 +66,10 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 
 | File | Library | Version | Licence | Upstream |
 |---|---|---|---|---|
-| `vendor/bioseq.min.js` | bioseq | 0.2.0 | Apache-2.0 | https://github.com/CDCgov/bioseq-js |
-| `vendor/cosmos.min.js` | @cosmos.gl/graph (built with esbuild; see the packages it includes below) | 3.6.0 | MIT | https://github.com/cosmosgl/graph |
-| `vendor/papaparse.min.js` | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse |
-| `vendor/patristic.min.js` | Patristic | 0.7.1 | Apache-2.0 | https://github.com/CDCgov/patristic |
+| `vendor/bioseq.mjs` | bioseq | 0.2.0 | Apache-2.0 | https://github.com/CDCgov/bioseq-js |
+| `vendor/cosmos.min.js` | @cosmos.gl/graph (built with esbuild; see the packages it includes below) | 3.6.1 | MIT | https://github.com/cosmosgl/graph |
+| `vendor/papaparse.mjs` | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse |
+| `vendor/patristic.mjs` | Patristic | 0.7.1 | Apache-2.0 | https://github.com/CDCgov/patristic |
 | `vendor/bx_distance_models.mjs`, `vendor/bx_distance_models_bg.wasm` | bx-distance-models (its npm package's `--target web` build, copied by `scripts/bundle.js`, #335) | 0.2.1 | MIT | https://github.com/AABoyles/bx-distance-models |
 
 ### `fonts/`
@@ -124,7 +127,7 @@ in `package.json`, but D3 depends on it, so it is still shipped.
 
 | Package | Version | Licence | Upstream |
 |---|---|---|---|
-| @orchidjs/sifter | 1.1.0 | Apache-2.0 (no licence file in package) | https://github.com/orchidjs/sifter.js |
+| @orchidjs/sifter | 1.2.0 | Apache-2.0 (no licence file in package) | https://github.com/orchidjs/sifter.js |
 | @orchidjs/unicode-variants | 1.2.2 | Apache-2.0 | https://github.com/orchidjs/unicode-variants |
 
 ### Packages inside TidyTree (`dist/bundle.tree.<hash>.js`)
@@ -134,7 +137,7 @@ in `package.json`, but D3 depends on it, so it is still shipped.
 | patristic | 0.7.1 | Apache-2.0 | https://github.com/CDCgov/patristic |
 
 TidyTree declares Patristic as its own dependency, and shares the top-level `patristic` that
-`vendor/patristic.min.js` is copied from.
+`vendor/patristic.mjs` is copied from.
 
 ### Packages inside d3-sankey (`dist/bundle.sankey.<hash>.js`)
 
@@ -149,9 +152,8 @@ d3-sankey has older copies of these nested under it.
 
 ### Packages inside cosmos.gl (`vendor/cosmos.min.js`)
 
-Read from the esbuild metafile. The `cosmos.min.js` output is byte-for-byte the same as the file
-committed before #325. The DOMPurify licence comment is kept at the end of the file, and it names
-both Apache-2.0 and MPL-2.0. A comment for regenerator-runtime (MIT) sits in the same file, in
+Read from the esbuild metafile. The DOMPurify licence comment is kept at the end of the file, and it
+names both Apache-2.0 and MPL-2.0. A comment for regenerator-runtime (MIT) sits in the same file, in
 DOMPurify's source.
 
 | Package | Version | Licence | Upstream |
@@ -179,7 +181,7 @@ DOMPurify's source.
 | d3-timer | 3.0.2 | ISC | https://github.com/d3/d3-timer |
 | d3-transition | 3.0.2 | ISC | https://github.com/d3/d3-transition |
 | d3-zoom | 3.0.1 | ISC | https://github.com/d3/d3-zoom |
-| dompurify | 3.4.18 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
+| dompurify | 3.5.0 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
 | gl-bench | 1.0.42 | MIT | https://github.com/munrocket/gl-bench |
 | gl-matrix | 3.4.4 | MIT | https://github.com/toji/gl-matrix |
 | random | 4.1.0 | MIT | https://github.com/transitive-bullshit/random |
@@ -193,6 +195,7 @@ DOMPurify's source.
 - Packages marked "no licence file in package" have no licence file in `node_modules`. For them,
   the `license` field in `package.json` is the only source checked here. There are 4 such
   packages: 3 in cosmos.gl and `@orchidjs/sifter`.
-- The bundles in `dist/` carry no licence comments (see "How this was checked"). Of the files in
-  `vendor/`, `papaparse.min.js` keeps its own `@license` comment, and `bioseq.min.js` and
-  `patristic.min.js` do not carry a licence banner. This file is the notice for those.
+- Every JavaScript file in `dist/` and `vendor/` carries a copyright-notice block at the end (see
+  "How this was checked"), in addition to any licence comment the library had itself. This file
+  gives the licence names and upstream projects. `test/unit/third-party-notices.test.js` checks
+  its versions and file names against `dist/versions.json` and `package-lock.json`.
