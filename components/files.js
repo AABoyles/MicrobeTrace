@@ -883,7 +883,7 @@ export function mount(root, app) {
     }
     if (o.asymmetric) {
       const x = o.asymmetricExample;
-      const text = `${shownName(file)}: ${o.asymmetric.toLocaleString()} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${MT.escape(x.source)}" and "${MT.escape(x.target)}": ${x.first} and ${x.second}). The smaller distance was used.`;
+      const text = `${shownName(file)}: ${o.asymmetric.toLocaleString()} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${x.source}" and "${x.target}": ${x.first} and ${x.second}). The smaller distance was used.`;
       message(' - ' + text);
       MT.toast.warning(text);
     }
@@ -1035,7 +1035,7 @@ export function mount(root, app) {
     }
     const blank = MT.uninformativeSequences(subset, app.session.style.widgets['ambiguity-resolution-strategy']);
     if (blank.length) {
-      const text = `${blank.length.toLocaleString()} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${MT.escape(blank[0])}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
+      const text = `${blank.length.toLocaleString()} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
       message(' - ' + text);
       MT.toast.warning(text, 15);
     }
