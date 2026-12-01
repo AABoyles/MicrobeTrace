@@ -31,8 +31,8 @@ export function mount(root, ctx) {
   [xAxis, hover, hoverBox].forEach(g => g.raise());
   let placeAxis = () => {};
   scroller.addEventListener('scroll', () => placeAxis());
-  // Rows are never shorter than their labels
-  const minRow = 14;
+  // Rows are never shorter than their labels, which are 12px: more rows than fit scroll rather than shrink (#429)
+  const minRow = 18;
 
   // The dates drawn: each a start field, an end field (or None), a color and
   // a transparency
@@ -69,7 +69,7 @@ export function mount(root, ctx) {
     svg.style('display', all.length ? null : 'none');
     // Room for the longest label
     const context = document.createElement('canvas').getContext('2d');
-    context.font = '10px ' + getComputedStyle(document.body).fontFamily;
+    context.font = '12px ' + getComputedStyle(document.body).fontFamily;
     margin.left = Math.max(30, ...all.map(b => Math.ceil(context.measureText(b.row).width))) + 15;
     const visibleHeight = root.clientHeight - margin.top - margin.bottom - 5;
     // A view in a background tab has no size; it draws when it's shown

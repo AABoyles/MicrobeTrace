@@ -1,11 +1,22 @@
-// The interface is light or dark as the system is, and follows it when it
-// changes (the views draw in their own colors). This runs in the head, before
-// first paint, so the page doesn't flash the wrong theme.
+// The interface is light or dark as the user chose in Settings (Light, Dark, or
+// System, the default), and with System follows the operating system as it
+// changes (#427). The views' background follows it too (src/common.js). The
+// choice is a display preference of this browser, so it is kept in localStorage
+// and not in sessions. This runs in the head, before first paint, so the page
+// doesn't flash the wrong theme.
 (() => {
+  const KEY = 'microbetrace-theme';
   const dark = matchMedia('(prefers-color-scheme: dark)');
-  const apply = () => document.documentElement.setAttribute('data-bs-theme', dark.matches ? 'dark' : 'light');
+  let choice = 'system';
+  try { choice = localStorage.getItem(KEY) || 'system'; } catch { /* storage unavailable */ }
+  const apply = () => {
+    const theme = choice === 'light' || choice === 'dark' ? choice : dark.matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-bs-theme', theme);
+  };
   apply();
   dark.addEventListener('change', apply);
+  // Settings tells us of a new choice (it can't be read back if storage is blocked)
+  window.addEventListener('microbetrace-theme', e => { choice = e.detail; apply(); });
 })();
 
 // On GitHub Pages we can't send a frame-ancestors header, so any site could

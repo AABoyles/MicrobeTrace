@@ -78,6 +78,7 @@ const tools = () => {
 };
 
 // Runs a tool as an agent does, with WebMCP on for the test
+const unwrap = v => (v && v.untrusted === true && 'data' in v ? v.data : v);
 async function agent(name, args) {
   return W.callAsAgent(name, args);
 }
@@ -275,16 +276,16 @@ test('the filter language is checked inside its conditions, with the path to the
 test('query_nodes filters, sorts and pages the nodes of the session', withEnabled(async () => {
   self.session = makeSession(6); // ages 20..25; states alternate Texas, Georgia
   const eq = await agent('query_nodes', { filter: [{ field: 'state', op: 'eq', value: 'georgia' }] });
-  const got = JSON.parse(eq.content[0].text);
+  const got = unwrap(JSON.parse(eq.content[0].text));
   assert.strictEqual(got.total, 3);
   assert.deepStrictEqual(got.items.map(n => n._id), [1, 3, 5]);
 
-  const older = JSON.parse((await agent('query_nodes', { filter: [{ field: 'age', op: 'gte', value: 23 }], sort: [{ field: 'age', descending: true }], limit: 2 })).content[0].text);
+  const older = unwrap(JSON.parse((await agent('query_nodes', { filter: [{ field: 'age', op: 'gte', value: 23 }], sort: [{ field: 'age', descending: true }], limit: 2 })).content[0].text));
   assert.strictEqual(older.total, 3);
   assert.strictEqual(older.returned, 2);
   assert.deepStrictEqual(older.items.map(n => n.age), [25, 24]);
 
-  const count = JSON.parse((await agent('query_nodes', { filter: [{ field: 'age', op: 'gt', value: 100 }], count: true })).content[0].text);
+  const count = unwrap(JSON.parse((await agent('query_nodes', { filter: [{ field: 'age', op: 'gt', value: 100 }], count: true })).content[0].text));
   assert.deepStrictEqual(count, { total: 0 });
 }));
 
@@ -316,7 +317,7 @@ test('set_autostash turning it off calls MT.setAutostash; turning it on needs th
 
 test('save_session with download saves through MT.saveSession, with the name given (or the dialog\'s)', withEnabled(async () => {
   self.MT.calls.length = 0;
-  const r = JSON.parse((await agent('save_session', { download: false, returnContents: false, format: 'hivtrace' })).content[0].text);
+  const r = unwrap(JSON.parse((await agent('save_session', { download: false, returnContents: false, format: 'hivtrace' })).content[0].text));
   assert.deepStrictEqual(r, { format: 'hivtrace', characters: self.MT.sessionText('hivtrace').length });
   assert.deepStrictEqual(self.MT.calls, [], 'a read does not save');
   // Downloading needs the user's permission, which this page cannot give, so nothing is saved

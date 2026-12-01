@@ -18,6 +18,7 @@ const { inputsHash } = require('./inputs-hash');
 const { writeBundles } = require('./bundle-names');
 const { usedIconNames, RUNTIME_ICONS } = require('./icon-names');
 const { packageDir, packagesIn, noticeBlock } = require('./legal-notices');
+const { cosmosPlugin } = require('./patch-cosmos');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -206,9 +207,11 @@ async function build(tmp) {
     logLevel: 'warning'
   }, 'vendor/papaparse.mjs'));
   copyBx();
-  // cosmos.gl (3.6 shifts its many-body grid every tick itself, so it needs no patch)
+  // cosmos.gl (3.6 shifts its many-body grid every tick itself). It is patched to
+  // start watching its canvas's size outside a ResizeObserver callback (#431)
   fs.writeFileSync('vendor/cosmos.min.js', await buildWithNotices({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],
+    plugins: [cosmosPlugin],
     bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020', legalComments: 'eof',
     logLevel: 'warning'
   }, 'vendor/cosmos.min.js'));

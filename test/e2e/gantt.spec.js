@@ -27,6 +27,19 @@ test('opens on the first field of dates, drawn', async () => {
   await expect(view().locator('.view-message')).toBeHidden();
 });
 
+test('row labels stay readable, and rows scroll rather than shrink (#429)', async () => {
+  const labels = view().locator('.y-axis .tick text');
+  await expect.poll(() => labels.count()).toBeGreaterThan(20);
+  const size = await labels.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(size).toBeGreaterThanOrEqual(11);
+  // Neighbouring labels are at least a label's height apart, so none overlap
+  const boxes = await labels.evaluateAll(els => els.slice(0, 20).map(el => el.getBoundingClientRect().top));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i] - boxes[i - 1]).toBeGreaterThanOrEqual(11);
+  // There are more rows than fit, and the view scrolls to the rest
+  const scroll = await view().locator('.gantt').evaluate(el => [el.scrollHeight, el.clientHeight]);
+  expect(scroll[0]).toBeGreaterThan(scroll[1]);
+});
+
 test('without dates it says what to choose, and adding a date draws a bar per node that has it', async () => {
   await view().locator('.settings-toggle').click();
   await expect(pane()).toBeVisible();

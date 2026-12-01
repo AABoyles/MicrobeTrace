@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-/* global document, performance -- used inside the page, by page.waitForFunction and page.evaluate */
+/* global document, performance, PerformanceObserver, self -- used inside the page, by page.waitForFunction, page.evaluate and page.addInitScript */
 // Measures how long the app takes to start on a slow connection (#352): each run opens the
 // page in a fresh browser context, with the service worker and the HTTP cache off and Chrome
 // DevTools' "Fast 3G" network preset (150 ms latency, 1.6 Mbps down), and reports when the
-// Files view's drop zone is visible (the first thing a visitor can use), plus the
-// DOMContentLoaded and load events. The medians of the runs are printed last.
+// Files view's drop zone is visible (the first thing a visitor can use), plus first paint, the
+// largest contentful paint, the DOMContentLoaded and load events, and the requests and bytes
+// (over the wire) until the page was ready (#421). The medians of the runs are printed last.
 //
 //   node server.js                                   (or: SITE_DIR=_site node server.js, for the published site)
 //   node scripts/measure-startup.js <baseUrl> [runs] [label]
@@ -28,18 +29,35 @@ async function measureOnce(browser, url) {
     await cdp.send("Network.enable");
     await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
     await cdp.send("Network.emulateNetworkConditions", FAST_3G);
+    // Requests and bytes over the wire, counted until the page is ready (#421)
+    let requests = 0, bytes = 0, counting = true;
+    cdp.on("Network.loadingFinished", event => {
+      if (!counting) return;
+      requests++;
+      bytes += event.encodedDataLength;
+    });
+    // The largest contentful paint is only reported to an observer, so one is set up before the page runs
+    await page.addInitScript(() => {
+      self.__lcp = 0;
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) self.__lcp = entry.startTime;
+      }).observe({ type: "largest-contentful-paint", buffered: true });
+    });
     await page.goto(url, { waitUntil: "commit", timeout: 180000 });
     const ready = await page.waitForFunction(() => {
       const zone = document.querySelector("#file-table .drop-zone");
       return zone && zone.offsetParent !== null ? performance.now() : false;
     }, null, { timeout: 180000, polling: 50 });
+    counting = false;
     // loadEventEnd stays 0 until the load event has finished
     await page.waitForFunction(() => performance.getEntriesByType("navigation")[0].loadEventEnd > 0, null, { timeout: 180000 });
     const nav = await page.evaluate(() => {
       const entry = performance.getEntriesByType("navigation")[0];
-      return { dcl: entry.domContentLoadedEventEnd, load: entry.loadEventEnd };
+      const paint = performance.getEntriesByName("first-contentful-paint")[0];
+      return { fcp: paint ? paint.startTime : 0, lcp: self.__lcp, dcl: entry.domContentLoadedEventEnd, load: entry.loadEventEnd };
     });
-    return { ready: Math.round(await ready.jsonValue()), dcl: Math.round(nav.dcl), load: Math.round(nav.load) };
+    return { ready: Math.round(await ready.jsonValue()), fcp: Math.round(nav.fcp), lcp: Math.round(nav.lcp),
+      dcl: Math.round(nav.dcl), load: Math.round(nav.load), requests, kb: Math.round(bytes / 1024) };
   } finally {
     await context.close();
   }
@@ -63,7 +81,7 @@ async function measureOnce(browser, url) {
   } finally {
     await browser.close();
   }
-  const medians = Object.fromEntries(["ready", "dcl", "load"].map(key => [key, Math.round(median(results.map(r => r[key])))]));
+  const medians = Object.fromEntries(["ready", "fcp", "lcp", "dcl", "load", "requests", "kb"].map(key => [key, Math.round(median(results.map(r => r[key])))]));
   console.log(`${label} median of ${runs} runs (ms): ${JSON.stringify(medians)}`);
 })().catch(error => {
   console.error(error);

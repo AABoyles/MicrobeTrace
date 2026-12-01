@@ -173,12 +173,14 @@ test.beforeEach(() => {
 // ---------------------------------------------------------------------------------------------
 // Calling tools as an agent does
 
+// Results with text from the data come in { untrusted: true, data } (#405)
+const unwrap = v => (v && v.untrusted === true && "data" in v ? v.data : v);
 const call = (name, args = {}) => W.callAsAgent(name, args);
 const errorOf = r => (r.isError ? r.content[0].text : null);
 // The tool's result as an object; fails the test with the error if it failed
 function ok(r) {
   assert.ok(!r.isError, errorOf(r));
-  return JSON.parse(r.content[0].text);
+  return unwrap(JSON.parse(r.content[0].text));
 }
 // The error text of a failed call
 async function fails(name, args, pattern) {
@@ -759,6 +761,9 @@ test('set_node_border, set_selected_color and set_background_color set colours a
   assert.strictEqual(widget('background-color'), '#000000');
   assert.strictEqual(r.color, '#000000');
   await fails('set_background_color', { color: 'nope' }, /Not a color/);
+  // "auto" goes back to following the theme (#427)
+  ok(await call('set_background_color', { color: 'auto' }));
+  assert.strictEqual(widget('background-color'), 'auto');
 }));
 
 test('set_link_width sets fixed or scaled widths, warns about fields that are not numeric, and checks min and max', withEnabled(async () => {
@@ -836,9 +841,9 @@ test('reset_style needs the user to allow it, and then restores the defaults', w
   // The user allows a page reset: only the page's settings go back
   answer = 'allow';
   const r = ok(await call('reset_style', { scope: 'page' }));
-  assert.strictEqual(widget('background-color'), '#ffffff');
+  assert.strictEqual(widget('background-color'), 'auto');
   assert.strictEqual(widget('node-color-variable'), 'state', 'node styling is kept');
-  assert.deepStrictEqual(r.changes['background-color'], { old: '#000000', new: '#ffffff' });
+  assert.deepStrictEqual(r.changes['background-color'], { old: '#000000', new: 'auto' });
 
   // Node styling, value colours included, go back to the defaults
   ok(await call('reset_style', { scope: 'nodes' }));

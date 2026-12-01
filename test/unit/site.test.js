@@ -61,6 +61,13 @@ test("the published page names every bundle by its hashed name, and keeps its pr
     assert.ok(preloads.length > 10);
   };
   checkPage(withModulePreloads(withBundleNames(committed, manifest), startupModules()), "the rewrite");
+  // What build-site.js writes: also the version (#421) and the Files view's preload
+  const { publishedIndex } = require("../../scripts/build-site.js");
+  const published = publishedIndex(committed, manifest);
+  checkPage(published, "publishedIndex");
+  const { version } = require(path.join(root, "package.json"));
+  assert.match(published, new RegExp('<span id="version" data-version="' + version.replace(/\./g, "\\.") + '"'));
+  assert.ok(published.includes('<link rel="preload" as="fetch" crossorigin href="components/files.html">'));
   // The site, if it has been built (npm run site)
   const site = path.join(root, "_site", "index.html");
   if (fs.existsSync(site)) checkPage(fs.readFileSync(site, "utf8"), "_site/index.html");

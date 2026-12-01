@@ -119,6 +119,7 @@
       <!-- #298 -->
       <button id="casesensitivebutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match case">Aa</button>
       <button id="wholewordbutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match whole words"><span class="whole-word">ab</span></button>
+      <button id="regexbutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Use a regular expression">.*</button>
       <select id="search-field" class="form-select form-select-sm nodeValues" data-setting="search-field" title="The field to search" aria-label="Search field" disabled>
         <option value="_id">ID</option>
       </select>
@@ -368,6 +369,10 @@
                     <input type="number" class="form-control form-control-sm" id="link-threshold" data-setting="link-threshold" data-setting-on="change" step="0.001" aria-describedby="link-threshold-unit">
                     <div id="link-threshold-unit" class="form-text small"></div>
                     <div id="link-threshold-note" class="form-text small" hidden></div>
+                    <div id="unmeasured-links-note" class="alert alert-warning small py-2 mt-2 mb-0" role="status" hidden>
+                      <span id="unmeasured-links-text"></span>
+                      <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="unmeasured-links-dismiss">Dismiss</button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -469,6 +474,20 @@
                 <div class="col-4"><label for="background-color">Background</label></div>
                 <div class="col-8">
                   <input type="color" id="background-color" data-setting="background-color" class="form-control form-control-sm" value="#ffffff">
+                  <div class="form-check mt-1">
+                    <input type="checkbox" id="background-color-auto" class="form-check-input">
+                    <label for="background-color-auto" class="form-check-label">Match the theme</label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Should MicrobeTrace look light or dark? System follows your device. This is kept in this browser, not in sessions.">
+                <div class="col-4"><label for="theme-choice">Theme</label></div>
+                <div class="col-8">
+                  <select id="theme-choice" class="form-select form-select-sm">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -513,11 +532,11 @@
         </div>
         <div class="modal-body">
           <div class="form-group row">
-            <div class="col-7">
+            <div class="col-6">
               <label for="save-file-name" class="form-label small mb-1">File Name</label>
               <input type="text" id="save-file-name" class="form-control form-control-sm" title="What would you like to call your MicrobeTrace save file?" placeholder="Filename">
             </div>
-            <div class="col-5">
+            <div class="col-6">
               <label for="save-file-format" class="form-label small mb-1">Format</label>
               <select id="save-file-format" class="form-select form-select-sm" title="What would you like to save: the whole session, or its network for HIV-TRACE?">
                 <option value="microbetrace" selected>MicrobeTrace session</option>

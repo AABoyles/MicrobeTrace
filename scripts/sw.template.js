@@ -33,13 +33,16 @@ const olderBundles = () => caches.keys()
 // fetched, and a new version fetches again the ones the old version had cached (warm,
 // run when it activates).
 self.addEventListener("install", event => {
-  // Bypass the HTTP cache so a stale copy can't be frozen into the new version.
+  // Revalidate every file with the server ("no-cache"), so a stale copy can't be frozen into the
+  // new version, but take the HTTP cache's copy when the server says it is current (#421): on a
+  // first visit the page has just downloaded most of the shell, and fetching it all again
+  // ("reload", as before) nearly doubled what a first visit downloads.
   // No skipWaiting() here: the page offers the reload instead. (With no older
   // worker there is nothing to wait for, so the first install activates at once.)
   // A shell bundle an older version holds is copied, not fetched (#355); the rest are fetched.
   event.waitUntil(caches.open(CACHE).then(cache => olderBundles().then(older => {
     const urls = PRECACHE.map(file => new URL(file, scope).href);
-    return cache.addAll(urls.filter(url => !older.has(url)).map(url => new Request(url, { cache: "reload" })))
+    return cache.addAll(urls.filter(url => !older.has(url)).map(url => new Request(url, { cache: "no-cache" })))
       .then(() => Promise.all(urls.filter(url => older.has(url)).map(url => cache.put(url, older.get(url)))));
   })));
 });

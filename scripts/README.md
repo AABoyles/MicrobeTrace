@@ -45,7 +45,9 @@ _A directory for build scripts_
   its default export, `init({ module_or_path })`, first: with the `.wasm`'s URL in a browser (what
   `compute-links.js`'s `load()` does) or its bytes in Node, which can't fetch a `file:` URL (the tests
   do). `cosmos.min.js` is [cosmos.gl](https://github.com/cosmosgl/graph) (`@cosmos.gl/graph`), built
-  unpatched by esbuild; `components/network.js` adds a script element for it the first time a network
+  by esbuild with one patch, from [`patch-cosmos.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/patch-cosmos.js),
+  that starts watching its canvas's size outside a ResizeObserver callback (WebKit reported the
+  observation made inside one as an error, #431); `components/network.js` adds a script element for it the first time a network
   view opens.
 
 - [`ensure-built.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/ensure-built.js) -
@@ -67,6 +69,8 @@ _A directory for build scripts_
   The cache name hashes all of the app's files, so a changed view is a new version too.
   The precache lists the bundles by their hashed names, and `BUNDLES` lists this version's bundles:
   on an update the new cache takes a bundle an older cache has, rather than fetching it again (#355).
+  The install revalidates the shell (`cache: "no-cache"`) rather than fetching it again, and the page
+  registers the worker once it has loaded, so a first visit doesn't download the shell twice (#421).
 
 - To deploy only the files the app needs (for example, to a static host), run
   [`node scripts/build-site.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-site.js).
@@ -80,10 +84,13 @@ _A directory for build scripts_
   writes a `<link rel="modulepreload">` for each module the page imports at startup into the published
   `index.html` (#352), so they download in parallel; the committed `index.html` has none.
   It names the page's bundles by their hashed names in the published `index.html` (#355). The committed
-  `index.html` keeps the plain names.
+  `index.html` keeps the plain names. It also preloads the Files view's HTML, and writes the version
+  and commit into Help > About's `<span id="version">`, so startup doesn't fetch `package.json` (#421);
+  the development server writes the version in too.
 
 - [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files
-  view's drop zone is visible, and DOMContentLoaded and load, medianed over runs. Point it at a running
+  view's drop zone is visible, first paint, the largest contentful paint, DOMContentLoaded and load,
+  and the requests and kilobytes until ready (#421), medianed over runs. Point it at a running
   server: `node scripts/measure-startup.js http://localhost:5057 15 label`. Serve the published build with
   `SITE_DIR=_site node server.js` to measure what GitHub Pages serves.

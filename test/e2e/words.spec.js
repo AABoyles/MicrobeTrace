@@ -8,7 +8,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, loadNetwork, launchView, waitForModal } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,6 +27,8 @@ async function opened(view) {
     if (item) item.parent.setActiveComponentItem(item, true);
   }, view);
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
+  // (A view's markup and code load after it is added, so wait for that before reading its controls)
+  await viewsReady(page);
 }
 const titles = selector => page.locator(selector).evaluateAll(els => els.map(el => el.getAttribute('title')));
 

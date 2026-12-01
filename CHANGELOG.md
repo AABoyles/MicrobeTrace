@@ -3,6 +3,17 @@
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
 ## Unreleased
+
+- The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
+
+### Map and link notes
+
+- The Map finds location columns by name and by their values (zip, lat/long, county, state, country, with variants) and uses them when none is chosen, so the demo shows a map (#425). Links with no distance get a dismissible note beside the link threshold instead of a toast (#426).
+
+
+- The network, graph, sankey, tree and waterfall draw on the theme's background; Settings, Styling has a Light, Dark or System theme choice kept in this browser; an old session's saved white stays white (#427). Legend headers clear of their options button and the network toolbar, Save's Format menu in full, and Gantt labels at 12 px with scrolling rows (#428, #429).
+
+- Closing a view frees its memory (about 0.1 to 0.4 MB a view before) and stops its observers and timers; a view brought to the front draws once, not twice; WebKit no longer reports a ResizeObserver loop error (#418, #419, #431).
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).
@@ -26,6 +37,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
 - Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
+- A first visit downloads less and is ready sooner on a slow connection: the version is written into the page instead of fetched, the Files view's HTML is preloaded, and the service worker installs after the page has loaded and reuses what the page downloaded instead of fetching it all again (#421).
 
 ### Reliability and performance
 

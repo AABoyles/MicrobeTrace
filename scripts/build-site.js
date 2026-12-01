@@ -9,8 +9,8 @@
 // first (#325). The app shell comes from the service worker's precache list, so the two
 // cannot drift apart. On top of that, the site needs the worker itself, the
 // map boundary files it caches on first use, the demo session and its pieces (loaded by
-// #demo and the WebMCP demo tool), package.json (read for the version shown
-// in the app) and robots.txt.
+// #demo and the WebMCP demo tool), package.json (the version shown in the app is written into
+// index.html, #421, but a page served from the repository by another server reads it here) and robots.txt.
 //
 // It also writes a Brotli (.br) and a gzip (.gz) copy of each text file, which server.js
 // sends to browsers that accept them (#350). server.js compresses nothing itself, so
@@ -103,6 +103,40 @@ function withModulePreloads(html, modules) {
   return html.slice(0, head) + tags + html.slice(head);
 }
 
+// The Files view's HTML, fetched by views.js once the page's modules have run (#421). Without a
+// preload its request starts only then, a round trip after the last module arrives. `crossorigin`
+// makes the preload's request match fetch()'s (CORS mode, same-origin credentials), so the
+// browser uses it; without it, the preload is fetched and then thrown away.
+const VIEW_PRELOAD = '  <link rel="preload" as="fetch" crossorigin href="components/files.html">\n';
+
+function withViewPreload(html) {
+  const head = html.indexOf("</head>");
+  if (head < 0 || html.indexOf("</head>", head + 1) >= 0) throw new Error("index.html needs exactly one </head>");
+  return html.slice(0, head) + VIEW_PRELOAD + html.slice(head);
+}
+
+// The version (and the commit, when there is one) written into Help > About's <span id="version">,
+// so startup needn't fetch package.json for it (#421). src/index.js reads the data attributes.
+// server.js writes it in for development too, without the commit.
+const VERSION_SPAN = '<span id="version"></span>';
+const escapeHtml = text => String(text).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+
+function withVersion(html, version, commit) {
+  const at = html.indexOf(VERSION_SPAN);
+  if (at < 0 || html.indexOf(VERSION_SPAN, at + 1) >= 0) throw new Error("index.html needs exactly one " + VERSION_SPAN);
+  const shown = commit ? version + " (" + commit + ")" : version;
+  const span = '<span id="version" data-version="' + escapeHtml(version) + '"' +
+    (commit ? ' data-commit="' + escapeHtml(commit) + '"' : "") + ">" + escapeHtml(shown) + "</span>";
+  return html.slice(0, at) + span + html.slice(at + VERSION_SPAN.length);
+}
+
+const appVersion = () => JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
+
+// The index.html the site publishes: the hashed bundle names (#355), the version and commit
+// (#421), and the preloads (#352, #421)
+function publishedIndex(html, manifest) {
+  return withViewPreload(withModulePreloads(withVersion(withBundleNames(html, manifest), appVersion(), buildCommit()), startupModules()));
+}
 
 // Text compresses well; images, fonts (woff2 is already compressed) and anything this
 // small don't gain enough to be worth a second request path
@@ -138,7 +172,7 @@ async function compressSite(dir, files) {
   return targets;
 }
 
-module.exports = { siteFiles, publishedPackageJson, compressSite, startupModules, withModulePreloads };
+module.exports = { siteFiles, publishedPackageJson, compressSite, startupModules, withModulePreloads, withViewPreload, withVersion, appVersion, publishedIndex };
 
 async function main() {
   const args = process.argv.slice(2);
@@ -159,7 +193,7 @@ async function main() {
     const dest = path.join(out, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     if (file === "package.json") fs.writeFileSync(dest, publishedPackageJson(path.join(root, file)));
-    else if (file === "index.html") fs.writeFileSync(dest, withModulePreloads(withBundleNames(fs.readFileSync(path.join(root, file), "utf8"), manifest), startupModules()));
+    else if (file === "index.html") fs.writeFileSync(dest, publishedIndex(fs.readFileSync(path.join(root, file), "utf8"), manifest));
     else fs.copyFileSync(path.join(root, file), dest);
   }
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");

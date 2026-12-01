@@ -5,6 +5,7 @@
 // files, so VIEW_LIBRARIES.files in views.js stays a function (#339).
 
 import { MTBind } from '../src/binder.js';
+import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
@@ -67,7 +68,8 @@ export function mount(root, app) {
     $('.file-order-live').textContent = `${row.querySelector('.file-title').textContent} moved to position ${j + 1} of ${rows.length}.`;
     return true;
   };
-  new MutationObserver(refreshMoves).observe(table, { childList: true });
+  const rowWatcher = new MutationObserver(refreshMoves);
+  rowWatcher.observe(table, { childList: true });
   table.addEventListener('click', e => {
     const button = e.target.closest('.file-move-up, .file-move-down');
     if (!button) return;
@@ -170,8 +172,13 @@ export function mount(root, app) {
     }
     if (extension === 'zip') {
       const zip = await new JSZip().loadAsync(rawfile);
+      const entries = [];
+      zip.forEach((relativePath, zipEntry) => { if (!zipEntry.dir) entries.push(zipEntry); });
+      // Refuse a zip that would inflate to far too much, before reading any of it (#404)
+      const tooBig = zipProblem(rawfile.name, entries);
+      if (tooBig) { MT.toast.error(tooBig); return; }
       // Each entry is read on its own, not one after another
-      zip.forEach(async (relativePath, zipEntry) => {
+      entries.forEach(async zipEntry => {
         MT.processJSON(await zipEntry.async('string'), zipEntry.name.split('.').pop());
       });
       return;
@@ -704,7 +711,8 @@ export function mount(root, app) {
     if (noColumn) {
       const text = `${name}: no distance column was chosen, so its ${noColumn.toLocaleString()} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
       message(' - ' + text);
-      MT.toast.warning(text);
+      // A note beside the link threshold keeps this, which a toast did not (#426)
+      MT.settings.set('unmeasured-note-dismissed', false);
     }
     const parts = [];
     if (missing) parts.push(`${missing.toLocaleString()} link${missing === 1 ? ' has' : 's have'} an empty distance`);
@@ -1237,7 +1245,11 @@ export function mount(root, app) {
     setDefaultView(view);
   });
 
-  stop.push(() => MT.sortable(table, 'destroy'), () => alsoMenu.destroy());
+  // Closing the view lets go of its observer (#418). The "still working" note
+  // belongs to a load, which ends before Files closes; one left set would
+  // otherwise pop up after the view is gone.
+  stop.push(() => MT.sortable(table, 'destroy'), () => alsoMenu.destroy(), () => rowWatcher.disconnect(),
+    () => clearTimeout(app.temp.messageTimeout));
 
   // A programmatic way to do what the view does, for scripts and agents (see
   // src/webmcp/session/). It goes with the view.

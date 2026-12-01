@@ -10,6 +10,7 @@ import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
+import { zipProblem } from './zip-limits.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -105,7 +106,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }, { action: "Reload" });
     };
-    navigator.serviceWorker.register("sw.js").then(registration => {
+    // Registered once the page has loaded (#421): installing the worker downloads the app shell,
+    // which on a first visit would otherwise compete with the page's own files for a slow connection.
+    const register = () => navigator.serviceWorker.register("sw.js").then(registration => {
       if (!registration) return;
       // Only an update has a controller already; the first install needs no prompt
       if (registration.waiting && navigator.serviceWorker.controller) offerUpdate(registration.waiting);
@@ -118,6 +121,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }).catch(error => {
       console.error("Service Worker Registration failed with " + error);
     });
+    if (document.readyState === "complete") register();
+    else addEventListener("load", register, { once: true });
   }
 
   MT.resetSession();
@@ -127,10 +132,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const get = key => settings.get(key);
 
   // The page starts below the menu bar, however many rows it wraps onto
+  // (on the next frame, and only when it changes: moving the page from inside the
+  // observer resized the views' own observed elements as it ran, which WebKit
+  // reported as an uncaught "ResizeObserver loop" error, #431)
   const navbar = document.querySelector("nav.navbar");
-  new ResizeObserver(() => {
-    document.body.style.setProperty("--navbar-height", navbar.offsetHeight + "px");
-  }).observe(navbar);
+  let navbarHeight = "";
+  new ResizeObserver(() => requestAnimationFrame(() => {
+    const height = navbar.offsetHeight + "px";
+    if (height === navbarHeight) return;
+    navbarHeight = height;
+    document.body.style.setProperty("--navbar-height", height);
+  })).observe(navbar);
 
   // Dialogs can be dragged by their headers
   document.addEventListener("mousedown", e => {
@@ -381,6 +393,8 @@ document.addEventListener("DOMContentLoaded", () => {
           zip.forEach((relativePath, zipEntry) => {
             if (!zipEntry.dir && /\.(microbetrace|hivtrace|json)$/i.test(zipEntry.name)) entries.push(zipEntry);
           });
+          const tooBig = zipProblem(file.name, entries);
+          if (tooBig) return MT.toast.error(tooBig);
           if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
           entries.forEach(zipEntry => zipEntry.async("string").then(c => MT.processJSON(c, zipEntry.name.split(".").pop().toLowerCase())));
         }, error => {
@@ -553,6 +567,21 @@ document.addEventListener("DOMContentLoaded", () => {
     thresholdChanged();
   });
   settings.subscribe(["link-sort-variable", "link-stored-thresholds"], () => showStoredRange(false));
+  // Links from a file with no distance column show at any threshold. A note
+  // beside the threshold says so until it is dismissed; a toast covered the
+  // summary and vanished (#426). Loading a file like that again brings it back
+  // (see reportDistances in components/files.js).
+  const showUnmeasured = () => {
+    const note = byId("unmeasured-links-note");
+    if (!note) return;
+    const n = session.data.graph.unmeasuredCount;
+    note.hidden = !n || !!get("unmeasured-note-dismissed");
+    if (!note.hidden) byId("unmeasured-links-text").textContent = `${n.toLocaleString()} link${n === 1 ? ' has' : 's have'} no distance, because no distance column was chosen for ${n === 1 ? 'its' : 'their'} file, so ${n === 1 ? 'it shows' : 'they show'} at any link threshold.`;
+  };
+  byId("unmeasured-links-dismiss")?.addEventListener("click", () => settings.set("unmeasured-note-dismissed", true));
+  const showUnmeasuredSoon = debounce(showUnmeasured, 100);
+  settings.subscribe("unmeasured-note-dismissed", showUnmeasured);
+  events.on("session-data-change", showUnmeasuredSoon);
   // The threshold's unit follows what links are filtered on (#272)
   const showThresholdUnit = () => {
     const help = MT.metricHelp[MT.fieldMetric(get("link-sort-variable"))];
@@ -933,9 +962,39 @@ document.addEventListener("DOMContentLoaded", () => {
     events.emit("selected-color-change");
   });
   settings.subscribe("background-color", color => {
-    settings.set("background-color-contrast", MT.contrastColor(color));
+    // (The contrast of "auto" is worked out when read, from the theme)
+    if (settings.raw("background-color") !== "auto") settings.set("background-color-contrast", MT.contrastColor(color));
     events.emit("background-color-change");
   });
+  // "Auto" follows the theme, so redraw when the theme changes (#427)
+  new MutationObserver(() => {
+    if (settings.raw("background-color") === "auto") settings.notify("background-color");
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+  setupBackgroundAndTheme();
+
+  // The background's "Match the theme" box, and the interface theme (#427). The
+  // theme is a display preference of this browser, not part of a session, so it
+  // is kept in localStorage (and cleared by Delete everything, owned-storage.js);
+  // src/theme.js, which runs in the head, applies it and hears of changes by event.
+  function setupBackgroundAndTheme() {
+    const auto = byId("background-color-auto"), theme = byId("theme-choice");
+    const showAuto = () => { auto.checked = settings.raw("background-color") === "auto"; };
+    showAuto();
+    settings.subscribe("background-color", showAuto, { reload: true });
+    auto.addEventListener("change", () => {
+      // Unchecked keeps the color it showed, to edit from
+      settings.set("background-color", auto.checked ? "auto" : MT.themeBackground());
+    });
+    try { theme.value = localStorage.getItem("microbetrace-theme") || "system"; } catch { /* storage unavailable */ }
+    if (!theme.value) theme.value = "system";
+    theme.addEventListener("change", () => {
+      try {
+        if (theme.value === "system") localStorage.removeItem("microbetrace-theme");
+        else localStorage.setItem("microbetrace-theme", theme.value);
+      } catch { /* storage unavailable: it applies for this visit only */ }
+      window.dispatchEvent(new CustomEvent("microbetrace-theme", { detail: theme.value }));
+    });
+  }
 
   // The global timeline -------------------------------------------------------
 
@@ -1196,7 +1255,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   //#298: match case and match whole words, then search again. The buttons
   // show whether they're on.
-  [["casesensitivebutton", "search-case-sensitive"], ["wholewordbutton", "search-whole-word"]].forEach(([id, key]) => {
+  [["casesensitivebutton", "search-case-sensitive"], ["wholewordbutton", "search-whole-word"], ["regexbutton", "search-regex"]].forEach(([id, key]) => {
     const button = byId(id);
     const show = pressed => {
       button.classList.toggle("active", !!pressed);
@@ -1217,7 +1276,11 @@ document.addEventListener("DOMContentLoaded", () => {
   showField(get("search-field"));
 
   // A search for value selects the nodes whose search field matches it
+  // Typed text is plain text unless the user turns on the regex button (#402): a pattern such as
+  // (a|a)*b could otherwise freeze the page on every keystroke.
+  const escapeText = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = value => {
+    if (!get("search-regex")) value = escapeText(value);
     if (get("search-whole-word")) value = "\\b" + value + "\\b";
     return get("search-case-sensitive") ? new RegExp(value) : new RegExp(value, "i");
   };
@@ -1234,7 +1297,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const v = li.dataset.value;
     search.value = v;
     hideResults();
-    selectMatches(pattern(v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), v);
+    selectMatches(new RegExp(get("search-whole-word") ? "\\b" + escapeText(v) + "\\b" : escapeText(v), get("search-case-sensitive") ? "" : "i"), v);
     events.emit("node-selected");
   };
 
@@ -1364,10 +1427,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Starting up -----------------------------------------------------------------
 
-  fetch("package.json").then(r => r.json()).then(r => {
-    MT.manifest = r;
-    byId("version").textContent = r.commit ? r.version + " (" + r.commit + ")" : r.version;
-  });
+  // The server and the site build write the version (and the commit) into the page, so
+  // startup needn't fetch package.json for it (#421). A page served straight from the
+  // repository by some other server has no version written in, and still fetches it.
+  const showVersion = ({ version, commit }) => {
+    MT.manifest = { version, commit: commit || null };
+    byId("version").textContent = commit ? version + " (" + commit + ")" : version;
+  };
+  const written = byId("version").dataset;
+  if (written.version) showVersion(written);
+  else fetch("package.json").then(r => r.json()).then(showVersion);
 
   MTBind(byId("global-settings-modal"), settings);
   MTBind(byId("search-form"), settings);
