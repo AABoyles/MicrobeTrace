@@ -634,14 +634,63 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
 // precise to the most: a node takes the most precise location it has.
 MT.locationKinds = ['country', 'state', 'county', 'zipcode'];
 
-// With none of a view's location fields (prefix + kind) chosen, node fields
-// named for them are used
+// Names a column of places or coordinates is likely to have, by kind, once
+// lowercased and stripped of anything but letters and digits (#425). The
+// first match in a list wins, so the plainest name comes first.
+const LOCATION_NAMES = {
+  lat: ['lat', 'latitude', 'latdd', 'latdec', 'latdeg', 'ycoord'],
+  lon: ['lon', 'long', 'lng', 'longitude', 'londd', 'londec', 'londeg', 'xcoord'],
+  zipcode: ['zipcode', 'zip', 'zip5', 'postalcode', 'postal', 'postcode', 'zcta'],
+  county: ['county', 'countyfips', 'countyname', 'fips', 'fipscode', 'countycode'],
+  state: ['state', 'stateabbr', 'statecode', 'statename', 'usstate', 'province', 'st'],
+  country: ['country', 'countrycode', 'countryname', 'nation']
+};
+
+// Whether the values a column holds are plausible for a kind of location: most
+// of the non-empty ones among the first few hundred must look right. Names of
+// states, counties and countries are matched against the bundled outlines only
+// when they are drawn, so those kinds are accepted by name alone.
+const LOCATION_LOOKS = {
+  lat: v => { const n = parseFloat(v); return isFinite(n) && Math.abs(n) <= 90; },
+  lon: v => { const n = parseFloat(v); return isFinite(n) && Math.abs(n) <= 180; },
+  zipcode: v => /^\d{3,5}(-\d{4})?$/.test(String(v).trim())
+};
+MT.looksLikeLocation = (kind, nodes, name) => {
+  const looks = LOCATION_LOOKS[kind];
+  if (!looks) return true;
+  let seen = 0, good = 0;
+  for (const d of nodes) {
+    const v = d[name];
+    if (v == null || v === '') continue;
+    seen++;
+    if (looks(v)) good++;
+    if (seen >= 300) break;
+  }
+  return seen > 0 && good >= seen * 0.8;
+};
+
+// The node fields likely to hold each kind of location: an object of kind
+// (country, state, county, zipcode, lat, lon) to the field's name. Found by
+// name and by whether the values look right, so a "zip" column of text is
+// not taken for ZIP codes. Latitude and longitude come together or not at all.
+MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.session.data.nodes) => {
+  const squash = name => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const found = {};
+  Object.entries(LOCATION_NAMES).forEach(([kind, names]) => {
+    const candidates = fields.map(name => [names.indexOf(squash(name)), name]).filter(([rank]) => rank >= 0).sort((a, b) => a[0] - b[0]);
+    const match = candidates.find(([, name]) => MT.looksLikeLocation(kind, nodes, name));
+    if (match) found[kind] = match[1];
+  });
+  if (!found.lat || !found.lon) { delete found.lat; delete found.lon; }
+  return found;
+};
+
+// With none of a view's location fields (prefix + kind) chosen, the node
+// fields that look like them are used (#425)
 MT.pickLocationFields = (settings, prefix) => {
   const kinds = [...MT.locationKinds, 'lat', 'lon'];
   if (kinds.some(kind => ![undefined, null, 'None'].includes(settings.get(prefix + kind)))) return;
-  kinds.forEach(kind => {
-    if (env.session.data.nodeFields.includes(kind)) settings.set(prefix + kind, kind);
-  });
+  Object.entries(MT.detectLocationFields()).forEach(([kind, name]) => settings.set(prefix + kind, name));
 };
 
 // What each node is at, by kind of location: an object of functions, one for

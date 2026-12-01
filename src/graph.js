@@ -389,6 +389,14 @@ export class MTGraph {
     return this.m + (this.dense ? this.densePairs - this.dense.shadowCount : 0);
   }
 
+  // How many links come from a file with no distance column (#426): the
+  // threshold cannot judge them, so they show at any threshold.
+  get unmeasuredCount() {
+    let n = 0;
+    for (let e = 0; e < this.m; e++) if (this.flags[e] & UNMEASURED) n++;
+    return n;
+  }
+
   // The edge between node indices a and b, or -1.
   edgeBetween(a, b) {
     const e = this.explicitEdge(a, b);

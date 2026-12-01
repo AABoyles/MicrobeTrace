@@ -704,7 +704,8 @@ export function mount(root, app) {
     if (noColumn) {
       const text = `${name}: no distance column was chosen, so its ${noColumn.toLocaleString()} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
       message(' - ' + text);
-      MT.toast.warning(text);
+      // A note beside the link threshold keeps this, which a toast did not (#426)
+      MT.settings.set('unmeasured-note-dismissed', false);
     }
     const parts = [];
     if (missing) parts.push(`${missing.toLocaleString()} link${missing === 1 ? ' has' : 's have'} an empty distance`);
