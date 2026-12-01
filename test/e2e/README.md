@@ -72,6 +72,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `conflicts.spec.js` | The Conflicts view: where files disagree, using another file's value for a node or another file's values for a field, the notice after launching, other views following, and sessions keeping the choices |
 | `provenance.spec.js` | Where node values come from: files that disagree (the top file winning, others filling its gaps), tracing values to their files, reordering files, a node listed twice in a file, merging many nodes quickly, and keeping all this in saved and stashed sessions |
 | `binder.spec.js` | `src/binder.js` on every control type |
+| `history.spec.js` | Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Edit menu) of a color, the link threshold and a selection; text boxes keep their own undo; a reload clears the history |
 | `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |

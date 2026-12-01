@@ -1445,8 +1445,27 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".shortcut").forEach(hint => {
     hint.textContent = (mac ? "⌘" : "Ctrl+") + hint.dataset.key;
   });
+  // Undo and redo (#457). Edit, Undo and Redo enable with what the history holds.
+  const undoButton = byId("UndoButton"), redoButton = byId("RedoButton");
+  const showHistory = () => {
+    undoButton.disabled = !MT.history.canUndo;
+    redoButton.disabled = !MT.history.canRedo;
+  };
+  MT.history.onChange(showHistory);
+  undoButton.addEventListener("click", () => MT.history.undo());
+  redoButton.addEventListener("click", () => MT.history.redo());
+  // Text being typed has an undo of its own, which the keys keep
+  const typingIn = el => !!el && (el.isContentEditable || el.tagName === "TEXTAREA" ||
+    (el.tagName === "INPUT" && !["checkbox", "radio", "range", "color", "button", "submit", "file"].includes(el.type)));
   document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if ((key === "z" || key === "y") && !e.altKey && !typingIn(document.activeElement)) {
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) MT.history.redo();
+      else MT.history.undo();
+      return;
+    }
     if (e.key === "f" && !search.disabled) {
       e.preventDefault();
       search.focus();

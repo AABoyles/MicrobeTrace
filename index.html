@@ -60,6 +60,13 @@
           <button type="button" id="AddDataTab" class="dropdown-item">Add Data</button>
         </div>
       </li>
+      <li class="nav-item dropdown">
+        <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Edit</button>
+        <div class="dropdown-menu">
+          <button type="button" id="UndoButton" class="dropdown-item" disabled>Undo <span class="shortcut" data-key="Z"></span></button>
+          <button type="button" id="RedoButton" class="dropdown-item" disabled>Redo <span class="shortcut" data-key="Shift+Z"></span></button>
+        </div>
+      </li>
       <li class="nav-item">
         <button type="button" id="SettingsTab" class="nav-link py-0" data-bs-toggle="modal" data-bs-target="#global-settings-modal">Settings</button>
       </li>
@@ -669,6 +676,7 @@
           <ul>
             <li><kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>&#8984;</kbd>+<kbd>F</kbd> on a Mac): search nodes by ID.</li>
             <li><kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>&#8984;</kbd>+<kbd>S</kbd>): save.</li>
+            <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>&#8984;</kbd>+<kbd>Z</kbd>): undo the last change to a setting or to the selection (Edit, Undo). <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes it. Loading data can't be undone, and opening or starting a session clears what could be.</li>
             <li>Network view, with the view focused: arrow keys move between nodes, <kbd>N</kbd> and <kbd>P</kbd> step through them, <kbd>L</kbd> follows links, <kbd>Enter</kbd> selects, <kbd>G</kbd> selects a node's neighbours (press again to take in the nodes one more link out), <kbd>F</kbd> pins, <kbd>M</kbd> opens the node menu, <kbd>Esc</kbd> clears, and <kbd>?</kbd> lists the keys.</li>
           </ul>
           <div id="help-shortcuts-table">

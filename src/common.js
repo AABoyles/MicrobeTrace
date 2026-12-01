@@ -20,6 +20,7 @@ import { db } from './db.js';
 import { MTDates } from './dates.js';
 import { MTEvents } from './events.js';
 import { MTGraph } from './graph.js';
+import { MTHistory } from './history.js';
 import { MTNodeSources } from './nodes.js';
 import { MTSessionFormat } from './session-format.js';
 import { MTSettings } from './settings.js';
@@ -751,6 +752,7 @@ MT.reset = () => {
   // The controls show the new session's settings (and the statistics hide,
   // having no network)
   MT.settings.reload();
+  knownSelection = [];
   MT.enableSearch(false);
   // A new layout also drops the stateChanged listeners the old views added
   MT.createLayout();
@@ -779,6 +781,52 @@ MT.settings = new MTSettings(() => env.session.style.widgets, (key, value) => {
   return value;
 });
 MT.events = new MTEvents();
+
+// Undo and redo for settings and the selection (#457). Settings are recorded by
+// MT.settings.set itself, so a setting any view adds is covered with no code of
+// its own. Only changes made while a person's input event (a click, a key, a
+// control's input or change) is being handled are steps: a load, a default or a timer
+// isn't. The selection is noted when node-selected is emitted, as the IDs selected
+// before and after.
+const selectedIds = () => (env.session.data.nodes || []).filter(d => d.selected).map(d => String(d._id));
+let knownSelection = [];
+// The person's input event being handled, if any. window.event can't say: while a handler emits
+// node-selected, that event is the current one. Set on the way down, cleared on the way back up.
+let userEvent = null;
+const USER_EVENTS = ['click', 'dblclick', 'input', 'change', 'keydown', 'keyup', 'pointerdown', 'pointerup',
+  'pointermove', 'mousedown', 'mouseup', 'mousemove', 'contextmenu', 'drop'];
+if (typeof addEventListener === 'function') {
+  USER_EVENTS.forEach(type => {
+    addEventListener(type, e => {
+      userEvent = e;
+      setTimeout(() => { if (userEvent === e) userEvent = null; }, 0);
+    }, true);
+    addEventListener(type, () => { userEvent = null; });
+  });
+}
+MT.history = new MTHistory({
+  apply: (entry, value) => {
+    if (entry.kind === 'setting') {
+      MT.settings.set(entry.key, value, { record: false });
+    } else {
+      const ids = new Set(value);
+      env.session.data.nodes.forEach(d => { d.selected = ids.has(String(d._id)); });
+      knownSelection = value;
+      MT.events.emit('node-selected');
+    }
+  },
+  gesture: () => userEvent !== null,
+  source: () => userEvent
+});
+MT.settings.history = MT.history;
+MT.events.on('node-selected', () => {
+  const now = selectedIds();
+  const before = knownSelection;
+  knownSelection = now;
+  MT.history.record('selection', 'selection', before, now);
+});
+// A new or loaded session starts with a clean history and its own selection
+MT.events.on('session-loaded', () => { MT.history.clear(); knownSelection = selectedIds(); });
 
 // Today, as YYYY-MM-DD in local time
 MT.today = () => {

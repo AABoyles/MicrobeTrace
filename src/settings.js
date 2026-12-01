@@ -17,6 +17,8 @@ export class MTSettings {
     this.source = source;
     this.resolve = resolve;
     this.subscribers = new Map();
+    // An MTHistory, once the page makes one (#457): set() tells it what a person changed
+    this.history = null;
   }
 
   get(key) {
@@ -29,11 +31,16 @@ export class MTSettings {
     return this.source()[key];
   }
 
-  // Stores a value and notifies the key's subscribers, if it changed.
-  set(key, value) {
+  // Stores a value and notifies the key's subscribers, if it changed. With
+  // { record: false } the change is not an undo step (for code that is not
+  // answering a person, such as undo itself). A setting with no value yet is
+  // being initialised, not changed, so it isn't recorded either (#457).
+  set(key, value, { record = true } = {}) {
     const values = this.source();
-    if (values[key] === value) return;
+    const before = values[key];
+    if (before === value) return;
     values[key] = value;
+    if (record && this.history && before !== undefined) this.history.record('setting', key, before, value);
     this.notify(key);
   }
 
@@ -61,6 +68,8 @@ export class MTSettings {
   // loaded), calls the subscribers that asked to hear it: the controls showing
   // the values, not the code that acts on each change.
   reload() {
+    // What was done to the old values can't be undone onto the new ones (#457)
+    if (this.history) this.history.clear();
     Array.from(this.subscribers.keys()).forEach(key => this.notify(key, fn => fn.reload));
   }
 }
