@@ -161,3 +161,16 @@ test('restoreData adds nodes and links, merges field lists and drops an ID field
   assert.deepStrictEqual(d.linkFields, ['source', 'distance']);
   assert.deepStrictEqual(d.nodeExclusions, ['Z']);
 });
+
+test('restoreData makes an older session\'s aligned sequence (_seq) the sequence (#462)', () => {
+  const { root, S } = setup();
+  S.restoreData({
+    nodes: [{ _id: 'A', seq: 'ACGTTGCA', _seq: 'ACGT---TGCA' }, { _id: 'B', seq: 'ACGTAAATGCA' }, { _id: 'C', seq: '---', _seq: '' }],
+    links: []
+  });
+  const [a, b, c] = root.session.data.nodes;
+  assert.strictEqual(a.seq, 'ACGT---TGCA');
+  assert.strictEqual(b.seq, 'ACGTAAATGCA');
+  assert.strictEqual(c.seq, '---');
+  assert.ok(root.session.data.nodes.every(d => !('_seq' in d)));
+});

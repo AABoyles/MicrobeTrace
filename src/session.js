@@ -205,7 +205,18 @@ export function makeSession(MT, root) {
   S.restoreData = saved => {
     const nodes = saved.nodes, links = saved.links;
     // (Older sessions saved each node's encoded sequence, which is rebuilt when needed)
-    for (let i = 0; i < nodes.length; i++) { delete nodes[i]._seqInt; S.addNode(nodes[i]); }
+    // and sessions from before #462 kept the aligned sequence as _seq beside the loaded one,
+    // while the distances were computed from the loaded one. The aligned one is the sequence
+    // now, as a fresh load makes it; the saved distances stay as they were computed.
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      delete node._seqInt;
+      if (typeof node._seq === 'string') {
+        if (node._seq) node.seq = node._seq;
+        delete node._seq;
+      }
+      S.addNode(node);
+    }
     const d = data();
     // The computed distances (sessions from #414 on), before the links: see MTGraph.restoreDistances
     if (saved.distances) d.graph.restoreDistances(saved.distances);

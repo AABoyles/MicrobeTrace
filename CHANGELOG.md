@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Turning on alignment now changes the distances: links, clusters, the tree, the Sequences view and FASTA export use the aligned sequences, not the ones as loaded (Fixes #462)
 - Undo and redo (Edit menu, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac) for changes to settings and to the selection, up to 100 steps; loading data is not undoable (Fixes #457)
 - Settings, Styling has Save Palette and Load Palette: a palette file holds the colors and shapes of each value (no data) and applies them to another dataset by value name (#451)
 - Settings > Filtering has a Threshold Sweep: a chart and table of links, clusters, the largest cluster and singletons over a range of thresholds, with the current one marked, click to use one, CSV export, and a `get_threshold_sweep` WebMCP tool (Fixes #452)

@@ -429,6 +429,18 @@ MT.lengthWarnings = (fit, unaligned) => {
   return warnings;
 };
 
+// Aligns the nodes' sequences to the reference, in place: each node's seq becomes
+// its aligned sequence, and it gets the aligner's _score, _padding and _cigar.
+// scoring is the aligner's {match, gap, band}. Resolves to what MT.fitToReference
+// reported, for MT.lengthWarnings.
+MT.alignSequences = async (nodes, reference, scoring) => {
+  const output = await MT.align({ reference, isLocal: false, ...scoring, nodes });
+  const start = Date.now();
+  for (let j = 0; j < nodes.length; j++) Object.assign(nodes[j], output[j]);
+  MT.time('Alignment Merge', start);
+  return output.fit;
+};
+
 MT.align = params => {
   return new Promise((resolve, reject) => {
     if (params.aligner === "none") {
@@ -449,6 +461,13 @@ MT.align = params => {
         if (minPadding > d._padding) minPadding = d._padding;
       }
       const fit = MT.fitToReference(subset, referenceLength, minPadding, originals);
+      // The aligned sequence becomes the sequence: the distances, the consensus, the
+      // tree, the Sequences view and FASTA export all read seq, and a load re-reads
+      // the files, so nothing needs the sequence as it was loaded (#462)
+      for (let i = 0; i < n; i++) {
+        subset[i].seq = subset[i]._seq;
+        delete subset[i]._seq;
+      }
       MT.addNodeField('_score', '_padding', '_cigar');
       MT.time('Alignment Padding', start);
       subset.fit = fit;

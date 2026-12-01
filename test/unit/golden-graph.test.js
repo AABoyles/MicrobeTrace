@@ -187,6 +187,39 @@ test('the Smith-Waterman worker gaps a two-base deletion where it is', async () 
   assert.strictEqual(node._padding, 0);
 });
 
+// #462: the aligner's output used to sit in _seq while the distances were computed
+// from seq, the sequence as loaded, so turning on alignment changed nothing.
+test('distances after alignment are those of the aligned sequences', async () => {
+  const widgets = { 'default-distance-metric': 'snps', 'link-storage': 'all', 'ambiguity-resolution-strategy': 'SKIP' };
+  const reference = 'ACGTTGCAAGCTTGCAGGCATCCGATTACGGATC';
+  // A deletion (b), an insertion (c) and a point change (d): position by position,
+  // b and c differ from a at nearly every site after the indel
+  const loaded = {
+    a: reference,
+    b: reference.slice(0, 10) + reference.slice(13),
+    c: reference.slice(0, 20) + 'TT' + reference.slice(20),
+    d: reference.slice(0, 5) + 'T' + reference.slice(6)
+  };
+  const ids = Object.keys(loaded);
+  const { MT, session } = loadApp(widgets);
+  const nodes = session.data.nodes = ids.map((id, index) => ({ _id: id, seq: loaded[id], index }));
+  const scoring = MTAlignerScoring({ match: 1, mismatch: 1, gapOpen: 5, gapExtend: 2 });
+  await MT.alignSequences(nodes, reference, scoring);
+  assert.ok(nodes.every(d => d.seq.length === reference.length && !('_seq' in d)));
+  assert.strictEqual(nodes[1].seq, reference.slice(0, 10) + '---' + reference.slice(13));
+  await MT.computeLinks(nodes.slice());
+  const got = Array.from(MT.getCondensedDM('snps', ids).tri);
+
+  // The same distances computed straight from the aligned sequences
+  const fresh = loadApp(widgets);
+  const aligned = fresh.session.data.nodes = nodes.map((d, index) => ({ _id: d._id, seq: d.seq, index }));
+  await fresh.MT.computeLinks(aligned.slice());
+  assert.deepStrictEqual(got, Array.from(fresh.MT.getCondensedDM('snps', ids).tri));
+  // Pairs (a,b) (a,c) (a,d) (b,c) (b,d) (c,d): the insertion falls outside the
+  // reference's coordinates, so c matches a; gaps are skipped, so b differs from no one
+  assert.deepStrictEqual(got, [0, 0, 1, 0, 1, 1]);
+});
+
 // #232: a pair with no distance is no edge, not a zero-weight one
 test('MT.computeMST treats a missing link as no edge', async () => {
   const toy = { nodes: ['a', 'b', 'c', 'd'], distances: [['a', 'b', 0.5], ['c', 'd', 0.4]] };

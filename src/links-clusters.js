@@ -56,7 +56,7 @@ MT.consensusReference = async (nodes, scoring) => {
   // Copies, so the caller's nodes keep no trace of this alignment
   const aligned = await MT.align({ nodes: usable.map(seq => ({ seq })), reference: medoid, ...scoring });
   // A sequence the aligner could place nowhere would vote gap at every site
-  const placed = aligned.filter(d => /[^-]/.test(d._seq)).map(d => ({ seq: d._seq }));
+  const placed = aligned.filter(d => /[^-]/.test(d.seq)).map(d => ({ seq: d.seq }));
   if (!placed.length) return medoid;
   const consensus = await MT.computeConsensus(placed);
   return consensus.replace(/-/g, "");

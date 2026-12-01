@@ -33,7 +33,7 @@ test('MT.align reports the sequences it truncated', async () => {
   const out = await MT.align({ nodes, reference, aligner: 'sw', match: [1, -1], gap: [-5, -2] });
   assert.strictEqual(out.fit.truncated, 1); // the 20 extra bases the aligner dropped
   assert.strictEqual(out.fit.padded, 1);
-  assert.ok(out.every(d => d._seq.length === reference.length));
+  assert.ok(out.every(d => d.seq.length === reference.length && !('_seq' in d)));
   assert.ok(MT.lengthWarnings(out.fit).length >= 1);
 });
 

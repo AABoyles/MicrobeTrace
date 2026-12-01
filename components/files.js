@@ -1060,19 +1060,8 @@ export function mount(root, app) {
     if (align){
       message('Aligning Sequences...');
       step = 'aligning the sequences';
-      let output = await MT.align({
-        reference: app.session.data.reference,
-        isLocal: false,
-        ...alignerScoring(),
-        nodes: subset
-      });
-      const start = Date.now();
-      const m = subset.length;
-      for (let j = 0; j < m; j++) {
-        Object.assign(subset[j], output[j]);
-      }
-      MT.time('Alignment Merge', start);
-      reportLengths(MT.lengthWarnings(output.fit));
+      const fit = await MT.alignSequences(subset, app.session.data.reference, alignerScoring());
+      reportLengths(MT.lengthWarnings(fit));
     } else {
       reportLengths(MT.lengthWarnings(null, subset.map(d => d.seq.length)));
     }
