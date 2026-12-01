@@ -10,6 +10,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - Distance matrices with two different values for a pair keep the smaller and say so; decimal commas and Inf are read; a warning for near-empty sequences in resolve mode; singleton counts ignore links to hidden nodes; HIV-TRACE export counts only real clusters (#411, #413, #422)
 
+### Saving
+
+- **Sessions of thousands of sequences save, stash and autostash.** Computed distances are saved as one compact triangle per metric rather than a link object per pair (2,000 sequences: 20 MB instead of 411 MB, in 0.03 s instead of 2 s; 5,000 sequences, which failed, now save as 89 MB). Such files need this version to open; older files still open. A session too large to save says so, and autostash no longer reads the layout back from the GPU every minute. (#414)
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

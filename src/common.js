@@ -331,7 +331,37 @@ MT.attachGraph = data => {
       links.forEach(l => this.graph.addLink(l));
     }
   });
+  // What a saved session keeps of the data (#414): the links that are not
+  // computed distances as link objects, and the computed distances as
+  // data.distances (see MTGraph.saveDistances), not a link object per pair.
+  // session.data.links itself is still every link.
+  Object.defineProperty(data, 'toJSON', {
+    configurable: true,
+    writable: true,
+    value() {
+      const out = {};
+      Object.keys(this).forEach(key => { out[key] = key === 'links' ? MT.getSavedLinks(this) : this[key]; });
+      const distances = this.graph.saveDistances();
+      if (distances) out.distances = distances;
+      return out;
+    }
+  });
   return data;
+};
+
+// The session as the text a saved file or a stash holds. A session too big for
+// one string (the longest a browser makes is about 500 million characters)
+// fails with an Error that says so, marked tooLarge, rather than the browser's
+// "Invalid string length" (#414).
+MT.sessionJSON = () => {
+  try {
+    return JSON.stringify(env.session);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    const n = env.session.data && env.session.data.nodes ? env.session.data.nodes.length : 0;
+    throw Object.assign(new Error("This session is too large to save: with " + n.toLocaleString() +
+      " nodes, its text is longer than this browser can make. Export what you need from the views instead, or load fewer sequences."), { tooLarge: true, cause: error });
+  }
 };
 
 MT.tempSkeleton = () => ({
@@ -443,7 +473,18 @@ MT.getVisibleNeighbors = id => {
   return out;
 };
 
-// Every link as an object (what session files store).
+// The links a saved session lists (#414): every link but the computed
+// distances that no file gave, which it keeps as data.distances.
+MT.getSavedLinks = data => {
+  data = data || env.session.data;
+  const g = data.graph;
+  const visible = new Set(g.visible.subarray(0, g.visibleCount));
+  const out = [];
+  for (let e = 0; e < g.m; e++) out.push(MT.linkObject(e, visible.has(e), data));
+  return out;
+};
+
+// Every link as an object (what session files stored before #414).
 MT.getAllLinks = data => {
   data = data || env.session.data;
   const g = data.graph;
