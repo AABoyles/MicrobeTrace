@@ -22,6 +22,11 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - The help wiki is rewritten for this version (#448): pages for every view and file format, the link threshold, alignment and the ten distance metrics, with the pages for removed features deleted. The Help menu's Troubleshoot Caching link, and the README's links for citing, deploying and developing, now reach pages that exist. The README's DOI badge cites the published paper rather than the preprint.
 
+### Performance
+
+- A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
+- Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

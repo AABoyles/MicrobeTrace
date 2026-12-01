@@ -92,7 +92,7 @@ test('the progress text names the steps, with a percentage for the distances, in
 
 test('there is no Close that leaves the work running, and no joke toast', async () => {
   await open(page);
-  await expect(page.locator('#loading-information-modal .modal-footer button')).toHaveText(['Cancel']);
+  await expect(page.locator('#loading-information-modal .modal-footer button:not([hidden])')).toHaveText(['Cancel']);
   expect(await page.evaluate(() => document.body.innerHTML.includes('reverse the DNA'))).toBe(false);
 });
 
