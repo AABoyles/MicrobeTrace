@@ -17,6 +17,7 @@
 // and the libraries are read as globals. The body of createMT is not indented, so that the
 // diff of the change that wrapped it stays small.
 import { db } from './db.js';
+import { encodeFiles } from './file-bytes.js';
 import { MTDates } from './dates.js';
 import { MTEvents } from './events.js';
 import { MTGraph } from './graph.js';
@@ -354,7 +355,9 @@ MT.attachGraph = data => {
 // "Invalid string length" (#414).
 MT.sessionJSON = () => {
   try {
-    return JSON.stringify(env.session);
+    // (A spreadsheet's bytes are saved as base64, since JSON has none)
+    const files = encodeFiles(env.session.files);
+    return JSON.stringify(files === env.session.files ? env.session : Object.assign({}, env.session, { files }));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     const n = env.session.data && env.session.data.nodes ? env.session.data.nodes.length : 0;

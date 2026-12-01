@@ -249,6 +249,13 @@ test('adds an excel file as base64 and a session by file name', async () => {
   const session = (await call('get_session_json')).contents;
   const opened = await call('add_file', { name: 'x.microbetrace', contents: session });
   expect(opened).toMatchObject({ opened: 'session', nodes: 3 });
+  // The spreadsheet's bytes came back with the session (saved as base64): JSON
+  // used to write {} for them, and the Files view then threw (#466)
+  expect(await page.evaluate(() => session.files.find(f => f.name === 'edges.xlsx').contents instanceof ArrayBuffer)).toBe(true);
+  await page.evaluate(() => MT.launchView('files'));
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await expect(page.locator('#file-table .file-problem')).toBeHidden();
+  expect(await call('list_pending_files')).toMatchObject({ pendingFiles: [expect.objectContaining({ name: 'edges.xlsx', format: 'link' })] });
 });
 
 test('had no page errors', () => {

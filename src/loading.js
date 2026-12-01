@@ -16,6 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { MTDates } from './dates.js';
+import { decodeFiles } from './file-bytes.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
 import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
@@ -114,7 +115,7 @@ MT.applySession = oldSession => {
   MT.reset();
   const launch = /** @type {HTMLButtonElement | null} */ (document.getElementById("launch"));
   if (launch) launch.disabled = true;
-  env.session.files = oldSession.files || [];
+  env.session.files = decodeFiles(oldSession.files || []);
   env.session.state = oldSession.state || env.session.state;
   env.session.style = Object.assign({},
     env.session.style,
