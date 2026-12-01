@@ -80,3 +80,20 @@ test('MEGA: leading blank/comment/BOM, CRLF, multi-record, empty', () => {
   assert.deepStrictEqual(parseMega('﻿\r\n;c\r\n#a\r\nac\r\ngt\r\n#b\r\nTT\r\n'), [{ id: 'a', seq: '#ACGT' }, { id: 'b', seq: '#TT' }]);
   assert.deepStrictEqual(parseMega(''), []);
 });
+
+// A header's first word is its ID and the rest its description, so that an
+// accession matches the node and link lists that name it (#412)
+test('the first word of a header is the ID, and the rest the description', () => {
+  assert.deepStrictEqual(parseFasta('>MN908947.3 Severe acute respiratory syndrome coronavirus 2 isolate Wuhan-Hu-1\nACGT\n>b\nGG\n>c\tsome\t note \nTT\n'), [
+    { id: 'MN908947.3', description: 'Severe acute respiratory syndrome coronavirus 2 isolate Wuhan-Hu-1', seq: 'ACGT' },
+    { id: 'b', seq: 'GG' },
+    { id: 'c', description: 'some\t note', seq: 'TT' }
+  ]);
+});
+test('headers whose first words are the same are kept whole, not merged (#412)', () => {
+  assert.deepStrictEqual(parseFasta('>Sample 1\nAC\n>Sample 2\nGT\n>Other\nTT\n'),
+    [{ id: 'Sample 1', seq: 'AC' }, { id: 'Sample 2', seq: 'GT' }, { id: 'Other', seq: 'TT' }]);
+  // A header repeated whole is a repeat, as before, and is split as any other
+  assert.deepStrictEqual(parseFasta('>a x\nAC\n>a x\nGT\n'),
+    [{ id: 'a', description: 'x', seq: 'AC' }, { id: 'a', description: 'x', seq: 'GT' }]);
+});

@@ -1,7 +1,9 @@
 import { page } from '../core.js';
 import { RO, clip, P, nodeSelectProps, selectNodes } from './helpers.js';
+import { header } from '../../formats/fasta.js';
 
-const fasta = (nodes, wrap) => nodes.map(n => '>' + n._id + '\n' + (wrap ? String(n.seq).replace(new RegExp('(.{' + wrap + '})', 'g'), '$1\n').trim() : n.seq)).join('\n') + '\n';
+// Each header is the ID and the description the file came with (#412)
+const fasta = (nodes, wrap) => nodes.map(n => '>' + header(n) + '\n' + (wrap ? String(n.seq).replace(new RegExp('(.{' + wrap + '})', 'g'), '$1\n').trim() : n.seq)).join('\n') + '\n';
 
 export default {
   name: 'get_sequences',
@@ -22,7 +24,7 @@ export default {
     const result = page(nodes, { offset: args.offset, limit: args.limit == null ? 25 : args.limit });
     const items = result.items.map(n => ({ _id: n._id, seq: args.maxLength ? n.seq.slice(0, args.maxLength) : n.seq }));
     if (args.format === 'fasta') {
-      result.fasta = fasta(items.map(n => ({ _id: n._id, seq: n.seq })), args.wrap);
+      result.fasta = fasta(items.map((n, i) => ({ _id: n._id, description: result.items[i].description, seq: n.seq })), args.wrap);
       delete result.items;
     } else {
       result.items = result.items.map(n => ({ id: n._id, length: n.seq.length, seq: args.maxLength ? clip(n.seq, args.maxLength) : n.seq }));

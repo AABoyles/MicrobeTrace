@@ -4,6 +4,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Years (2020) and yyyymmdd dates (20200314) in CSV files are read as dates, not as moments in 1970 (#407).
+- ZIP codes and other codes keep their leading zeros, ZIP and county codes that lost them still find their places, and the Map says how many nodes it couldn't place (#410).
+- A FASTA header's first word is the sequence's ID and the rest its `description` field, which FASTA exports write back (#412).
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.
