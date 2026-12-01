@@ -469,6 +469,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Changes that come close together (the arrow keys held on the threshold, a
   // setting changed twice) are applied once, with the last values, a frame later
   let updateQueued = false;
+  // The threshold the last update applied, read when it ran rather than when it
+  // was asked for: a run of changes made at once has all landed by then
+  let appliedThreshold;
   const updateNetwork = () => {
     if (updateQueued) return;
     updateQueued = true;
@@ -477,6 +480,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (ran) return;
       ran = true;
       updateQueued = false;
+      appliedThreshold = get("link-threshold");
       applyFilters();
     };
     // (A tab in the background draws no frames)
@@ -557,7 +561,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // A run of threshold changes (the arrow keys or the spinner, a step at a
   // time) redraws the network at its first change and its last, not at every
   // step: each took seconds at 10,000 nodes (#416)
-  const thresholdChanged = debounce(updateNetwork, 300);
+  // The end of the run is skipped when the update at its start already applied
+  // its last value, as when the whole run came at once
+  const thresholdChanged = debounce(() => {
+    if (updateQueued || get("link-threshold") !== appliedThreshold) updateNetwork();
+  }, 300);
   settings.subscribe("link-threshold", threshold => {
     settings.set("link-thresholds", Object.assign({}, get("link-thresholds"), { [get("link-sort-variable")]: threshold }));
     MT.markThreshold(threshold);
