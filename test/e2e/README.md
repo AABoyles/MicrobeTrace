@@ -79,7 +79,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `history.spec.js` | Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Edit menu) of a color, the link threshold and a selection; text boxes keep their own undo; a reload clears the history |
 | `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
-| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |
+| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
 | `threshold-sweep.spec.js` | The threshold sweep in Settings > Filtering (#452): its table and chart agreeing with the network, the current threshold marked, click-to-set from the table and chart, a new range, pruning respected, and the CSV export |
 | `node-filters.spec.js` | Settings > Filtering > Filter Nodes (#456): rules on node values hiding nodes in the Network, the Table and its CSV export, as chips with counts; Pass All and Pass Any; range and date rules; composing with the timeline and the minimum cluster size; Show All Hidden clearing them; the WebMCP tools; values shown as text |
