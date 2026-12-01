@@ -13,6 +13,7 @@ import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { installShare } from './share.js';
 import { PALETTE_MAX_CHARS } from './palette.js';
+import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -1536,6 +1537,7 @@ document.addEventListener("DOMContentLoaded", () => {
   else fetch("package.json").then(r => r.json()).then(showVersion);
 
   MTBind(byId("global-settings-modal"), settings);
+  installThresholdSweepPanel(MT);
   MTBind(byId("search-form"), settings);
   showRows();
   if (navigator.onLine) MT.showOnline(document);

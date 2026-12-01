@@ -384,6 +384,41 @@
                     </div>
                   </div>
                 </div>
+                <details id="threshold-sweep" class="threshold-sweep mb-3">
+                  <summary>Threshold Sweep</summary>
+                  <p class="form-text small mt-1">The links, clusters (two or more nodes), largest cluster and singletons at each threshold. It counts by Filter Links on and Prune With, but not Minimum Cluster Size or the timeline. Click the chart or a threshold in the table to use it.</p>
+                  <div class="row g-2 mb-2">
+                    <div class="col-4">
+                      <label for="threshold-sweep-from" class="form-label small mb-0">From</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0">
+                    </div>
+                    <div class="col-4">
+                      <label for="threshold-sweep-to" class="form-label small mb-0">To</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0">
+                    </div>
+                    <div class="col-4">
+                      <label for="threshold-sweep-step" class="form-label small mb-0">Step</label>
+                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0">
+                    </div>
+                  </div>
+                  <div id="threshold-sweep-range-help" class="form-text small">Leave a box empty for the range shown in it.</div>
+                  <svg id="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
+                  <ul class="threshold-sweep-legend list-inline small mb-1" aria-hidden="true">
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-clusters"></span> Clusters</li>
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-largest"></span> Largest Cluster</li>
+                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-singletons"></span> Singletons</li>
+                  </ul>
+                  <p id="threshold-sweep-status" class="form-text small mb-1" role="status" aria-live="polite"></p>
+                  <div class="threshold-sweep-table-wrap" tabindex="0" role="region" aria-label="Threshold sweep table">
+                    <table id="threshold-sweep-table" class="table table-sm table-hover small mb-1">
+                      <thead>
+                        <tr><th scope="col">Threshold</th><th scope="col">Links</th><th scope="col">Clusters</th><th scope="col">Largest Cluster</th><th scope="col">Singletons</th></tr>
+                      </thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                  <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
+                </details>
               </div>
               <div class="form-group row" title="Click to reveal all hidden elements of the network.">
                 <div class="col-4"><label for="RevealAllTab">Hidden Elements</label></div>
@@ -730,6 +765,7 @@
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
+          <p>To see what a threshold does before choosing it, open <strong>Threshold Sweep</strong> under the Link Threshold. It charts and lists the links, the clusters (two or more nodes), the largest cluster and the singletons at each threshold in a range (by default 0 to twice the metric&rsquo;s usual threshold: 0 to 0.03 for TN93), and marks the current threshold. Click the chart or a threshold in the table to use it, and <strong>Export CSV</strong> to save the table. It counts by the variable links are filtered on and the pruning, but not the minimum cluster size or the timeline.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>

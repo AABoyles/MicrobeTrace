@@ -49,6 +49,7 @@ export default [
   { name: 'get_provenance', title: 'Get provenance', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'shortest_path', title: 'Shortest path', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'get_degree_distribution', title: 'Degree distribution', group: 'query', readOnly: true, consequential: false, asksUser: false },
+  { name: 'get_threshold_sweep', title: 'Threshold sweep', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'get_centrality', title: 'Node centrality', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'get_cluster_growth', title: 'Get cluster growth', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'list_settings', title: 'List settings', group: 'style', readOnly: true, consequential: false, asksUser: false },

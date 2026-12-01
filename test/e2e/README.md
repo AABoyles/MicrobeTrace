@@ -79,6 +79,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
+| `threshold-sweep.spec.js` | The threshold sweep in Settings > Filtering (#452): its table and chart agreeing with the network, the current threshold marked, click-to-set from the table and chart, a new range, pruning respected, and the CSV export |
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
 | `data-change.spec.js` | The table and aggregation redrawing when data is written through MT.session outside a load (new nodes, a new field), as a WebMCP edit does |

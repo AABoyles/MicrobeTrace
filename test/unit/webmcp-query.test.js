@@ -148,6 +148,7 @@ test('every query tool that needs data says so when none is loaded', withEnabled
     ['get_provenance', { id: 'A1' }],
     ['shortest_path', { source: 'A1', target: 'A2' }],
     ['get_degree_distribution', {}],
+    ['get_threshold_sweep', {}],
     ['get_centrality', {}]
   ];
   for (const [name, args] of needData) {
@@ -822,6 +823,30 @@ test('get_degree_distribution counts stored links, leaves out hidden nodes, and 
   const shown = await ok('get_degree_distribution');
   assert.strictEqual(shown.nodes, 8);
   assert.strictEqual(shown.singletons, 0);
+}));
+
+test('get_threshold_sweep counts links, clusters, the largest cluster and singletons at each threshold (#452)', withEnabled(async () => {
+  await network();
+  const r = await ok('get_threshold_sweep', { from: 0, to: 0.03, step: 0.005 });
+  assert.strictEqual(r.field, 'tn93');
+  assert.strictEqual(r.pruned, null);
+  assert.strictEqual(r.current, 0.03);
+  assert.strictEqual(r.nodes, 9);
+  assert.deepStrictEqual(r.rows.map(x => [x.threshold, x.links, x.clusters, x.largest_cluster, x.singletons]), [
+    [0, 0, 0, 1, 9],
+    [0.005, 1, 1, 2, 7],
+    [0.01, 3, 3, 2, 3],
+    [0.015, 3, 3, 2, 3],
+    [0.02, 4, 3, 3, 2],
+    [0.025, 5, 3, 3, 1],
+    [0.03, 5, 3, 3, 1]
+  ]);
+  // The default range for TN93: 0 to 0.03 in steps of 0.0005
+  const fallback = await ok('get_threshold_sweep');
+  assert.deepStrictEqual([fallback.from, fallback.to, fallback.step, fallback.rows.length], [0, 0.03, 0.0005, 61]);
+  assert.deepStrictEqual(fallback.rows[30], { threshold: 0.015, links: 3, clusters: 3, largest_cluster: 2, singletons: 3 });
+  assert.match(await failure('get_threshold_sweep', { from: 0, to: 1, step: 0 }), /makes no thresholds/);
+  assert.match(await failure('get_threshold_sweep', { from: 0, to: 1, step: 0.0001 }), /at most 1000/);
 }));
 
 test('get_centrality gives betweenness, closeness and degree, and ranks the top nodes by the one asked for', withEnabled(async () => {
