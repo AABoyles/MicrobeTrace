@@ -155,6 +155,37 @@ test('binary, empty and one-column files each say what is wrong (#430)', async (
   await expect(problem('one.csv')).toHaveText('This file has one column; a link list needs at least two.');
 });
 
+// A file's row: the columns it suggests, what keeps it from loading, and its
+// Resave and Remove buttons, pinned down before the row was split into
+// helpers (#434)
+test('a file row names what it lacks, resaves the file and removes it', async () => {
+  await open(page);
+  const problem = name => row(name).locator('.file-problem');
+  const selects = name => row(name).locator('select');
+  await page.setInputFiles('#data-files', file('pairs.csv', 'a,b,c\n1,2,0.1\n3,4,0.2\n'));
+  await expect(active('pairs.csv')).toHaveText('Link');
+  // No column is named for what it holds, so Source and Target are taken in
+  // order, and a link's distance stays None
+  expect(await selects('pairs.csv').evaluateAll(s => s.map(s => s.value))).toEqual(['a', 'b', 'None']);
+  await expect(problem('pairs.csv')).toBeHidden();
+  await selects('pairs.csv').nth(1).selectOption('a');
+  await expect(problem('pairs.csv')).toHaveText('Source and Target need to be different columns.');
+  await selects('pairs.csv').nth(1).selectOption('None');
+  await expect(problem('pairs.csv')).toHaveText('Choose the Source and Target columns.');
+  await row('pairs.csv').locator('label', { hasText: 'Node' }).click();
+  // Changing the kind matches the columns again, and a node's Sequence stays None
+  expect(await selects('pairs.csv').evaluateAll(s => s.slice(0, 2).map(s => s.value))).toEqual(['a', 'None']);
+  await expect(row('pairs.csv').locator('.file-field label').first()).toHaveText('ID');
+  await selects('pairs.csv').first().selectOption('None');
+  await expect(problem('pairs.csv')).toHaveText('Choose the ID column.');
+  const [download] = await Promise.all([page.waitForEvent('download'), row('pairs.csv').locator('a[title="Resave this file"]').click()]);
+  expect(download.suggestedFilename()).toBe('pairs.csv');
+  await row('pairs.csv').locator('a[title="Remove this file"]').click();
+  await expect(rows()).toHaveCount(0);
+  expect(await page.evaluate(() => session.files.length)).toBe(0);
+  await expect(page.locator('.drop-zone-group')).toBeVisible();
+});
+
 test('prose, which has no columns to split, is called a one-column file', async () => {
   await open(page);
   await page.setInputFiles('#data-files', file('notes.txt', 'just some words\nand some more\n'));

@@ -782,18 +782,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The color tables ----------------------------------------------------------
 
-  // A table of the colors of each value of the node (or link) color variable,
-  // in which each color, transparency and name can be changed
-  function showColorTable(kind) {
-    const variable = get(kind + "-color-variable");
-    const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
+  // The color table's header row: its title (which can be edited, and is kept
+  // for the variable, #295), Count with its sort button, Frequency and Color
+  function colorTableHeader(kind, variable, header, counts, frequencies) {
     const widget = name => kind + "-color-table-" + name;
-    if (variable === "None") {
-      table.innerHTML = "";
-      wrapper.style.display = "none";
-      events.emit(kind + "-color-change");
-      return;
-    }
     const Kind = kind === "node" ? "Node" : "Link";
     const sortLink = (key, other) => {
       const a = MT.sortButton();
@@ -806,9 +798,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const overwrite = session.style.overwrite || {};
     const title = overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : Kind + " " + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-    const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
-    table.innerHTML = "<tr></tr>";
-    const header = table.querySelector("tr");
     const nameHeader = document.createElement("th");
     nameHeader.className = "p-1";
     nameHeader.contentEditable = true;
@@ -828,12 +817,11 @@ document.addEventListener("DOMContentLoaded", () => {
       session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
       session.style.overwrite[kind + "ColorHeaderTitle"] = nameHeader.firstChild.textContent;
     });
+  }
 
-    const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
-    const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
-    const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
-    const values = Object.keys(aggregates);
-    const nameSort = get(widget("name-sort")), countSort = get(widget("counts-sort"));
+  // Sorts values in place by name (as numbers, if they are), then by their
+  // counts in aggregates, each "ASC", "DESC" or unsorted
+  function sortColorValues(values, aggregates, nameSort, countSort) {
     if (isNaN(values[0])) { // String sorting
       if (nameSort === "ASC") values.sort();
       else if (nameSort === "DESC") values.sort((a, b) => a > b ? -1 : b > a ? 1 : 0);
@@ -843,55 +831,90 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (countSort === "ASC") values.sort((a, b) => aggregates[a] - aggregates[b]);
     else if (countSort === "DESC") values.sort((a, b) => aggregates[b] - aggregates[a]);
+  }
 
+  // A value's new color, kept in the session's table for the variable (or the
+  // timeline's copy of it, while the timeline is on)
+  function setValueColor(kind, variable, value, color) {
     // The maps and their saved values: nodeColorMap, nodeColorsTable and so on
-    const colorMap = kind + "ColorMap", alphaMap = kind + "AlphaMap", alphas = kind + "Alphas";
-    const savedColors = kind + "ColorsTable", savedKeys = kind + "ColorsTableKeys";
+    const colorMap = kind + "ColorMap", savedColors = kind + "ColorsTable", savedKeys = kind + "ColorsTableKeys";
     // During the timeline the colors are kept separately (as linkColorsKeys, for links)
     const timelineColors = kind + "Color", timelineKeys = kind === "node" ? "nodeColorKeys" : "linkColorsKeys";
+    const key = session.style[savedKeys][variable].findIndex(k => k === value);
+    session.style[savedColors][variable].splice(key, 1, color);
+    if (get("node-timeline-variable") === "None") {
+      temp.style[colorMap] = MT.colorScale(session.style[savedColors][variable], session.style[savedKeys][variable]);
+    } else {
+      const timelineKey = temp.style[timelineKeys].findIndex(k => k === value);
+      temp.style[timelineColors].splice(timelineKey, 1, color);
+      temp.style[colorMap] = MT.colorScale(temp.style[timelineColors], temp.style[timelineKeys]);
+    }
+    events.emit(kind + "-color-change");
+  }
 
+  // Opens the shared transparency slider by the click e, for the ith of values
+  function editValueTransparency(kind, values, i, e) {
+    const alphaMap = kind + "AlphaMap", alphas = kind + "Alphas";
+    const slider = byId("color-transparency"), sliderWrapper = byId("color-transparency-wrapper");
+    Object.assign(sliderWrapper.style, { top: (e.clientY + 129) + "px", left: e.clientX + "px", display: "block" });
+    slider.value = session.style[alphas][i];
+    slider.addEventListener("change", () => {
+      session.style[alphas].splice(i, 1, parseFloat(slider.value));
+      temp.style[alphaMap] = MT.colorScale(session.style[alphas], values);
+      sliderWrapper.style.display = "none";
+      events.emit(kind + "-color-change");
+    }, { once: true });
+  }
+
+  // The color table's row for the ith of values: its name, count, frequency,
+  // color and transparency, each of which (but the numbers) can be changed
+  function colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }) {
+    const value = values[i];
+    const row = document.createElement("tr");
+    row.innerHTML = `<td data-value="${MT.escape(value)}">${MT.escape(names[value] || MT.valueLabel(value))}</td>` +
+      (counts ? `<td>${aggregates[value]}</td>` : "") +
+      (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : "") +
+      `<td><input type="color">${MT.transparencyButton}</td>`;
+    // (Set as a property: the color comes from the session, and could be markup)
+    row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
+    MT.nameRow(row, names[value] || MT.valueLabel(value));
+    row.querySelector("input").addEventListener("change", e => setValueColor(kind, variable, value, e.target.value));
+    // Transparency, with the shared slider
+    row.querySelector("a").addEventListener("click", e => editValueTransparency(kind, values, i, e));
+    // Double-click a value (or press F2 or Enter on it) to rename it
+    const name = row.querySelector("td");
+    MT.renamable(name);
+    name.addEventListener("focusout", () => {
+      name.contentEditable = false;
+      names[value] = name.textContent;
+      MT.nameRow(row, name.textContent);
+    });
+    return row;
+  }
+
+  // A table of the colors of each value of the node (or link) color variable,
+  // in which each color, transparency and name can be changed
+  function showColorTable(kind) {
+    const variable = get(kind + "-color-variable");
+    const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
+    const widget = name => kind + "-color-table-" + name;
+    if (variable === "None") {
+      table.innerHTML = "";
+      wrapper.style.display = "none";
+      events.emit(kind + "-color-change");
+      return;
+    }
+    const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
+    table.innerHTML = "<tr></tr>";
+    colorTableHeader(kind, variable, table.querySelector("tr"), counts, frequencies);
+
+    const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
+    const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
+    const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
+    const values = Object.keys(aggregates);
+    sortColorValues(values, aggregates, get(widget("name-sort")), get(widget("counts-sort")));
     values.forEach((value, i) => {
-      const row = document.createElement("tr");
-      row.innerHTML = `<td data-value="${MT.escape(value)}">${MT.escape(names[value] || MT.valueLabel(value))}</td>` +
-        (counts ? `<td>${aggregates[value]}</td>` : "") +
-        (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : "") +
-        `<td><input type="color">${MT.transparencyButton}</td>`;
-      // (Set as a property: the color comes from the session, and could be markup)
-      row.querySelector("input").value = temp.style[colorMap](value);
-      MT.nameRow(row, names[value] || MT.valueLabel(value));
-      row.querySelector("input").addEventListener("change", e => {
-        const key = session.style[savedKeys][variable].findIndex(k => k === value);
-        session.style[savedColors][variable].splice(key, 1, e.target.value);
-        if (get("node-timeline-variable") === "None") {
-          temp.style[colorMap] = MT.colorScale(session.style[savedColors][variable], session.style[savedKeys][variable]);
-        } else {
-          const timelineKey = temp.style[timelineKeys].findIndex(k => k === value);
-          temp.style[timelineColors].splice(timelineKey, 1, e.target.value);
-          temp.style[colorMap] = MT.colorScale(temp.style[timelineColors], temp.style[timelineKeys]);
-        }
-        events.emit(kind + "-color-change");
-      });
-      // Transparency, with the shared slider
-      row.querySelector("a").addEventListener("click", e => {
-        const slider = byId("color-transparency"), sliderWrapper = byId("color-transparency-wrapper");
-        Object.assign(sliderWrapper.style, { top: (e.clientY + 129) + "px", left: e.clientX + "px", display: "block" });
-        slider.value = session.style[alphas][i];
-        slider.addEventListener("change", () => {
-          session.style[alphas].splice(i, 1, parseFloat(slider.value));
-          temp.style[alphaMap] = MT.colorScale(session.style[alphas], values);
-          sliderWrapper.style.display = "none";
-          events.emit(kind + "-color-change");
-        }, { once: true });
-      });
-      // Double-click a value (or press F2 or Enter on it) to rename it
-      const name = row.querySelector("td");
-      MT.renamable(name);
-      name.addEventListener("focusout", () => {
-        name.contentEditable = false;
-        names[value] = name.textContent;
-        MT.nameRow(row, name.textContent);
-      });
-      table.append(row);
+      table.append(colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }));
     });
 
     MT.sortable(table, { items: "tr" });
@@ -995,7 +1018,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The global timeline -------------------------------------------------------
 
-  // The global timeline: a slider over the dates of the timeline variable that
   // The timeline's bar sits below the views, which shrink to make room for it
   function showTimelineBar(open) {
     const bar = byId("global-timeline-wrapper");
@@ -1004,6 +1026,195 @@ document.addEventListener("DOMContentLoaded", () => {
     document.body.classList.toggle("timeline-open", open);
   }
 
+  // A new timeline variable starts over from the whole network, if the old one
+  // had left part of it hidden
+  function showWholeNetworkAgain() {
+    if (MT.parseDate(session.state.timeEnd) < MT.parseDate(session.state.timeTarget)) {
+      session.state.timeEnd = session.state.timeTarget;
+      MT.setNodeVisibility(false);
+      MT.setLinkVisibility(false);
+      MT.updateStatistics();
+    }
+  }
+
+  // Turns the timeline off: every node is shown again, and the nodes are
+  // pinned or not as they were before the timeline pinned them
+  function hideTimeline(pin) {
+    byId("global-timeline-field").innerHTML = "";
+    settings.set("timeline-date-field", 'None');
+    showTimelineBar(false);
+    if (pin) pin.disabled = false;
+    if(pin && !session.network.timelinePinned) {
+      pin.click();
+      MT.updatePinNodes(false);
+    }
+    session.network.timelineNodes = [];
+    MT.setNodeVisibility(false);
+    MT.setLinkVisibility(false);
+    MT.updateStatistics();
+  }
+
+  // The nodes stay pinned while the timeline is on, so that they don't move as
+  // it plays. Whether they were pinned already is kept for hideTimeline, unless
+  // this is a saved session's timeline, which kept it itself.
+  function pinForTimeline(pin, loadingJsonFile) {
+    if (!pin || pin.disabled) return;
+    if (!loadingJsonFile) {
+      session.network.timelinePinned= session.network.allPinned;
+      if(!session.network.allPinned) {
+        MT.updatePinNodes(true);
+        pin.click();
+      }
+      session.network.timelineNodes = MT.getNetworkNodes();
+    }
+    pin.disabled = true;
+  }
+
+  // The first and last dates of the timeline variable, or a span to show when
+  // fewer than two nodes have one. (From the dates read once for the steps,
+  // not from copies of the nodes.)
+  function timelineDomain(field) {
+    const dated = Array.from(MT.nodeTimes(field)).filter(time => !isNaN(time));
+    if (dated.length < 2) return [+new Date(2000, 1, 1), +new Date()];
+    return [dated.reduce((a, b) => Math.min(a, b)), dated.reduce((a, b) => Math.max(a, b))];
+  }
+
+  // The formats of the dates on the ticks and the handle: finer for shorter spans
+  function timelineDateFormats(days) {
+    var formatDateIntoYear = d3.timeFormat("%Y");
+    var formatDateIntoMonthYear = d3.timeFormat("%b %y");
+    var formatDateIntoMonth = d3.timeFormat("%b");
+    var formatDateMonthYear = d3.timeFormat("%b %Y");
+    var formatDateDateMonth = d3.timeFormat("%b %_d");
+    return {
+      // Each year named where it starts (or on the first tick)
+      tick: (d, i) => {
+        if (days<184) return formatDateDateMonth(d);
+        else if (days<367) return d.getMonth() === 0 || i === 0 ? formatDateMonthYear(d) : formatDateIntoMonth(d);
+        else if (days<367*5) return formatDateIntoMonthYear(d);
+        else return formatDateIntoYear(d);
+      },
+      handle: d => {
+        if (days<367) return formatDateDateMonth(d);
+        else return formatDateMonthYear(d);
+      }
+    };
+  }
+
+  // Draws the timeline for the dates of field: its track, ticks, handle and
+  // label. Returns what the functions below work on: the scale x, the handle's
+  // place (current) and the end of the track (target).
+  function drawTimeline(field) {
+    const [startDate, endDate] = timelineDomain(field);
+    const formats = timelineDateFormats(Math.floor((endDate - startDate) / 864e5));
+    var margin = {top:50, right:50, bottom:0, left:50},
+      network = document.querySelector(".network-view"),
+      width = (((network && network.parentElement.clientWidth) || window.innerWidth) * 4 / 5) - margin.left - margin.right,
+      height = 200 - margin.top - margin.bottom;
+    var svgTimeline = d3.select("#global-timeline")
+        .append("svg")
+        .attr("width", width + margin.left + margin.right)
+        .attr("height", 120);
+    var playButton = d3.select("#timeline-play-button");
+    if (playButton.text() === "Pause") playButton.text("Play");
+    var x = d3.scaleTime()
+        .domain([startDate, endDate])
+        .range([0, width])
+        .clamp(true)
+        .nice();
+    // The handle starts at the end, as the network does, showing every node
+    const tl = { x, start: startDate, current: width, target: width, playButton, formatHandle: formats.handle };
+    // (Centered, as wide on each side as its title)
+    var slider = svgTimeline.append("g")
+        .attr("class", "slider")
+        .attr("transform", "translate(" + margin.left + "," + height/2 + ")");
+    slider.append("line")
+        .attr("class", "track")
+        .attr("x1", x.range()[0])
+        .attr("x2", x.range()[1])
+      .select(function() { return this.parentNode.appendChild(this.cloneNode(true)); })
+        .attr("class", "track-inset")
+      .select(function() { return this.parentNode.appendChild(this.cloneNode(true)); })
+        .attr("class", "track-overlay")
+        .call(d3.drag()
+            .on("start.interrupt", function() { slider.interrupt(); })
+            .on("start drag", function(event) {
+              tl.current = event.x;
+              moveTimeline(tl, x.invert(tl.current));
+              if (playButton.text() === "Pause") {
+                playButton.text("Play");
+                clearInterval(session.timeline);
+              }
+            })
+        );
+    slider.insert("g", ".track-overlay")
+      .attr("class", "ticks")
+      .attr("transform", "translate(0," + 18 + ")")
+      .selectAll("text")
+      .data(x.ticks(12))
+      .enter()
+      .append("text")
+      .attr("x", x)
+      .attr("y", 10)
+      .attr("text-anchor", "middle")
+      .text(function(d, i) { return formats.tick(d, i); });
+    tl.handle = slider.insert("circle", ".track-overlay")
+        .attr("class", "handle")
+        .attr("r", 9)
+        .attr("cx", width);
+    tl.label = slider.append("text")
+        .attr("class", "label")
+        .attr("text-anchor", "middle")
+        .attr("x", width)
+        .text(formats.handle(endDate))
+        .attr("transform", "translate(0," + (-20) + ")");
+    return tl;
+  }
+
+  // Puts the timeline's handle and its label at date h
+  function placeTimelineHandle(tl, h) {
+    tl.handle.attr("cx", tl.x(h));
+    tl.label
+      .attr("x", tl.x(h))
+      .text(tl.formatHandle(h));
+  }
+
+  // Moves the handle to date h, and shows the network as of that date
+  function moveTimeline(tl, h) {
+    placeTimelineHandle(tl, h);
+    session.state.timeEnd = h;
+    // The visible links don't depend on the date (only which of them have
+    // both nodes shown), so they aren't worked out again at each step
+    MT.setNodeVisibility(true);
+    events.emitTogether(["node-visibility", "link-visibility"]);
+    MT.updateStatistics();
+  }
+
+  // One step of playing: it stops once past the end of the track
+  function stepTimeline(tl) {
+    moveTimeline(tl, tl.x.invert(tl.current));
+    if (tl.current > tl.target) {
+      tl.current = 0;
+      clearInterval(session.timeline);
+      tl.playButton.text("Play");
+      return;
+    }
+    tl.current = tl.current + (tl.target/151);
+  }
+
+  function toggleTimelinePlayback(tl) {
+    if (tl.playButton.text() === "Pause") {
+      tl.playButton.text("Play");
+      clearInterval(session.timeline);
+    } else {
+      tl.playButton.text("Pause");
+      // From the start again, once it's reached the end
+      if (tl.current >= tl.target) tl.current = 0;
+      session.timeline = setInterval(() => stepTimeline(tl), 200);
+    }
+  }
+
+  // The global timeline: a slider over the dates of the timeline variable that
   // shows the network as of each date. Showing it again for the same variable
   // (previous == variable, as when a session is loaded) keeps its place.
   MT.showTimeline = (variable = get("node-timeline-variable"), previous = variable) => {
@@ -1013,201 +1224,41 @@ document.addEventListener("DOMContentLoaded", () => {
       MT.setTimelinePlaying = null;
       const pin = document.getElementById("pinbutton");
       let loadingJsonFile = previous === variable;
-      if (previous !== 'None' && !loadingJsonFile) {
-        // change timeline variable when end time not reaching target time - redraw netwrok to start fresh
-        if (MT.parseDate(session.state.timeEnd) < MT.parseDate(session.state.timeTarget)) {
-          session.state.timeEnd = session.state.timeTarget;
-          MT.setNodeVisibility(false);
-          MT.setLinkVisibility(false);
-          MT.updateStatistics();
-        }
-      }
+      if (previous !== 'None' && !loadingJsonFile) showWholeNetworkAgain();
       // Already stored when the change came from the setting itself, so this notifies
       // only when showTimeline is called directly with another variable
       settings.set("node-timeline-variable", variable);
       if (variable === "None") {
-        document.getElementById("global-timeline-field").innerHTML = "";
-        settings.set("timeline-date-field", 'None');
-        showTimelineBar(false);
-        if (pin) pin.disabled = false;
-        if(pin && !session.network.timelinePinned) {
-          pin.click();
-          MT.updatePinNodes(false);
-        }
-        session.network.timelineNodes = [];
-        MT.setNodeVisibility(false);
-        MT.setLinkVisibility(false);
-        MT.updateStatistics();
+        hideTimeline(pin);
         return;
       }
       if(!temp.style.nodeColor) showColorTable("node");
-      if (pin && !pin.disabled){
-        if (!loadingJsonFile) {
-          session.network.timelinePinned= session.network.allPinned;
-          if(!session.network.allPinned) {
-            MT.updatePinNodes(true);
-            pin.click();
-          }
-          session.network.timelineNodes = MT.getNetworkNodes();
-        }
-        pin.disabled = true;
-      }
+      pinForTimeline(pin, loadingJsonFile);
       let globalTimelineField =  (session.style.overwrite && variable == session.style.overwrite.globalTimelineFieldVariable ? session.style.overwrite.globalTimelineField : MT.titleize(variable)); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
       document.getElementById("global-timeline-field").textContent = globalTimelineField;
-  
-      var formatDateIntoYear = d3.timeFormat("%Y");
-      var formatDateIntoMonthYear = d3.timeFormat("%b %y");
-      var formatDateIntoMonth = d3.timeFormat("%b");
-      var formatDateMonthYear = d3.timeFormat("%b %Y");
-      var formatDateDateMonth = d3.timeFormat("%b %_d");
 
-      let timeDomainStart, timeDomainEnd;
-      let field = variable;
-      // (From the dates read once for the steps, not from copies of the nodes)
-      const dated = Array.from(MT.nodeTimes(field)).filter(time => !isNaN(time));
-      if (dated.length < 2) {
-        dated.length = 0;
-        dated.push(+new Date(2000, 1, 1), +new Date());
-      }
-      timeDomainStart = dated.reduce((a, b) => Math.min(a, b));
-      timeDomainEnd = dated.reduce((a, b) => Math.max(a, b));
-
-      var days = Math.floor((timeDomainEnd - timeDomainStart) / 864e5);
-      // Each year named where it starts (or on the first tick)
-      var tickDateFormat = (d, i) => {
-        if (days<184) return formatDateDateMonth(d);
-        else if (days<367) return d.getMonth() === 0 || i === 0 ? formatDateMonthYear(d) : formatDateIntoMonth(d);
-        else if (days<367*5) return formatDateIntoMonthYear(d);
-        else return formatDateIntoYear(d);		
-      }
-      var handleDateFormat = d => {
-        if (days<367) return formatDateDateMonth(d);
-        else return formatDateMonthYear(d);		
-      }
-      let startDate = timeDomainStart;
-      let endDate = timeDomainEnd;
-      var margin = {top:50, right:50, bottom:0, left:50},
-        network = document.querySelector(".network-view"),
-        width = (((network && network.parentElement.clientWidth) || window.innerWidth) * 4 / 5) - margin.left - margin.right,
-        height = 200 - margin.top - margin.bottom;
-      var svgTimeline = d3.select("#global-timeline")
-          .append("svg")
-          .attr("width", width + margin.left + margin.right)
-          .attr("height", 120);  
-
-          ////////// slider //////////
-      var currentValue = 0;
-      var targetValue = width;
-      var playButton = d3.select("#timeline-play-button");
-      if (playButton.text() === "Pause") playButton.text("Play");
-      var x = d3.scaleTime()
-          .domain([startDate, endDate])
-          .range([0, targetValue])
-          .clamp(true)
-          .nice();
-      // (Centered, as wide on each side as its title)
-      var slider = svgTimeline.append("g")
-          .attr("class", "slider")
-          .attr("transform", "translate(" + margin.left + "," + height/2 + ")");
-      slider.append("line")
-          .attr("class", "track")
-          .attr("x1", x.range()[0])
-          .attr("x2", x.range()[1])
-        .select(function() { return this.parentNode.appendChild(this.cloneNode(true)); })
-          .attr("class", "track-inset")
-        .select(function() { return this.parentNode.appendChild(this.cloneNode(true)); })
-          .attr("class", "track-overlay")
-          .call(d3.drag()
-              .on("start.interrupt", function() { slider.interrupt(); })
-              .on("start drag", function(event) {
-                currentValue = event.x;
-                update(x.invert(currentValue));
-                if (playButton.text() === "Pause") {
-                  playButton.text("Play"); 
-                  clearInterval(session.timeline);
-                }
-              })
-          );
-      slider.insert("g", ".track-overlay")
-        .attr("class", "ticks")
-        .attr("transform", "translate(0," + 18 + ")")
-        .selectAll("text")
-        .data(x.ticks(12))
-        .enter()
-        .append("text")
-        .attr("x", x)
-        .attr("y", 10)
-        .attr("text-anchor", "middle")
-        .text(function(d, i) { return tickDateFormat(d, i); });
-      var handle = slider.insert("circle", ".track-overlay")
-          .attr("class", "handle")
-          .attr("r", 9);
-      // The handle starts at the end, as the network does, showing every node
-      currentValue = targetValue;
-      handle.attr("cx", targetValue);
-      var label = slider.append("text")  
-          .attr("class", "label")
-          .attr("text-anchor", "middle")
-          .attr("x", targetValue)
-          .text(handleDateFormat(endDate))
-          .attr("transform", "translate(0," + (-20) + ")")
-      const togglePlayback = () => {
-        if (playButton.text() === "Pause") {
-          playButton.text("Play");
-          clearInterval(session.timeline);
-        } else {
-          playButton.text("Pause");
-          // From the start again, once it's reached the end
-          if (currentValue >= targetValue) currentValue = 0;
-          session.timeline = setInterval(step, 200);
-        }
-      };
-      playButton.on("click", togglePlayback);
+      const tl = drawTimeline(variable);
+      tl.playButton.on("click", () => toggleTimelinePlayback(tl));
       // Plays or pauses the animation, as the Play button does (WebMCP's control_timeline_playback)
       MT.setTimelinePlaying = play => {
-        if (play != (playButton.text() === "Pause")) togglePlayback(); // eslint-disable-line eqeqeq -- play may arrive from WebMCP as 1 or 0, which must match a boolean
+        if (play != (tl.playButton.text() === "Pause")) toggleTimelinePlayback(tl); // eslint-disable-line eqeqeq -- play may arrive from WebMCP as 1 or 0, which must match a boolean
       };
-      function step() { 
-        update(x.invert(currentValue));
-        if (currentValue > targetValue) { 
-          currentValue = 0;
-          clearInterval(session.timeline);
-          playButton.text("Play");
-          return;
-        }
-        currentValue = currentValue + (targetValue/151);
-      }
-      session.state.timeStart = startDate;
-      session.state.timeTarget = x.invert(targetValue);
+      session.state.timeStart = tl.start;
+      session.state.timeTarget = tl.x.invert(tl.target);
       // After the times above, so that any redraw this causes sees them
-      settings.set("timeline-date-field", field);
+      settings.set("timeline-date-field", variable);
       if (loadingJsonFile && MT.parseDate(session.state.timeEnd) < MT.parseDate(session.state.timeTarget)) {
         let t = MT.parseDate(session.state.timeEnd);
-        currentValue = x(t);
-        handle.attr("cx", x(t));
-        label
-          .attr("x", x(t))
-          .text(handleDateFormat(t));
+        tl.current = tl.x(t);
+        placeTimelineHandle(tl, t);
       }
       showTimelineBar(true);
       // Moves the timeline's handle to a date (for scripts and agents)
       MT.scrubTimeline = date => {
         const h = MT.parseDate(date);
-        currentValue = x(h);
-        update(h);
+        tl.current = tl.x(h);
+        moveTimeline(tl, h);
       };
-      function update(h) {
-        handle.attr("cx", x(h));
-        label
-          .attr("x", x(h))
-          .text(handleDateFormat(h));
-        session.state.timeEnd = h;
-        // The visible links don't depend on the date (only which of them have
-        // both nodes shown), so they aren't worked out again at each step
-        MT.setNodeVisibility(true);
-        events.emitTogether(["node-visibility", "link-visibility"]);
-        MT.updateStatistics();
-      }
   };
 
   // The timeline variable it last showed: a new choice starts it over

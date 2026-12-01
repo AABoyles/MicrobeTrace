@@ -242,11 +242,10 @@ export function mount(root, app) {
   const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['newick', 'Newick']];
   let rowCount = 0;
 
-  function addRow(file, kind, headers, detected) {
-    const row = document.createElement('div');
-    row.className = 'file-table-row';
-    const group = 'file-kind-' + (rowCount++);
-    row.innerHTML = `
+  // A file row's markup, with the kind buttons in the radio group named group.
+  // Nothing loaded goes in it: the file's name is set as text afterwards.
+  function fileRowMarkup(kind, group) {
+    return `
       <div class="row w-100">
         <div class="file-name col">
           <span class="bi bi-grip-vertical file-grip" title="Drag to reorder"></span>
@@ -270,21 +269,19 @@ export function mount(root, app) {
           <select class="form-select form-select-sm"></select>
         </div>`).join('')}
       </div>`;
-    row.querySelector('.file-title').textContent = file.name;
-    // Say how the kind was chosen, so it can be checked (and changed with the buttons)
-    const note = row.querySelector('.file-detected');
-    if (detected) {
-      const d = delimiterNames[file.delimiter];
-      note.textContent = detected + (d && d !== 'comma' && !['fasta', 'newick'].includes(kind) ? ` (${d}-separated)` : '') + '. Change it with the buttons if that is wrong.';
-      note.hidden = false;
-    }
-    rowOf.set(file, row);
-    headersOf.set(file, headers);
-    const fields = Array.from(row.querySelectorAll('.file-field'));
-    const selects = fields.map(f => f.querySelector('select'));
-    selects.forEach(select => MT.fillSelect(select, headers, { none: true }));
-    const kindOf = () => row.querySelector(`input[name="${group}"]:checked`).value;
+  }
 
+  // Says how the kind was chosen, so it can be checked (and changed with the buttons)
+  function showDetected(row, file, kind, detected) {
+    if (!detected) return;
+    const note = row.querySelector('.file-detected');
+    const d = delimiterNames[file.delimiter];
+    note.textContent = detected + (d && d !== 'comma' && !['fasta', 'newick'].includes(kind) ? ` (${d}-separated)` : '') + '. Change it with the buttons if that is wrong.';
+    note.hidden = false;
+  }
+
+  // The row's Remove and Resave buttons
+  function bindFileActions(row, file) {
     row.querySelector('a[title="Remove this file"]').addEventListener('click', e => {
       e.preventDefault();
       const i = app.session.files.indexOf(file);
@@ -298,28 +295,63 @@ export function mount(root, app) {
       e.preventDefault();
       MT.saveAs(new Blob([file.contents], { type: file.type || 'text' }), file.name);
     });
+  }
 
-    // The fields named for what they hold, or the next column
-    function matchHeaders(type) {
-      if (file.field1) {
-        //#291 restore to previous variable selection if available
-        selects.forEach((s, i) => { s.value = file['field' + (i + 1)]; });
-        return;
-      }
-      const names = [
-        type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
-        type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
-        ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
-      ];
-      names.forEach((list, i) => {
-        selects[i].value = 'None';
-        list.forEach(title => { if (headers.includes(title)) selects[i].value = title; });
-        // A node's sequence and a link's distance stay None when no field is named for them
-        if (selects[i].value === 'None' && !(i === 1 && type === 'node') && !(i === 2 && type === 'link') && headers[i] !== undefined) {
-          selects[i].value = headers[i];
-        }
-      });
+  // Chooses the fields named for what they hold, or the next column, in the
+  // file's selects for a file of the given type
+  function matchHeaders(file, selects, headers, type) {
+    if (file.field1) {
+      //#291 restore to previous variable selection if available
+      selects.forEach((s, i) => { s.value = file['field' + (i + 1)]; });
+      return;
     }
+    const names = [
+      type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
+      type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
+      ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
+    ];
+    names.forEach((list, i) => {
+      selects[i].value = 'None';
+      list.forEach(title => { if (headers.includes(title)) selects[i].value = title; });
+      // A node's sequence and a link's distance stay None when no field is named for them
+      if (selects[i].value === 'None' && !(i === 1 && type === 'node') && !(i === 2 && type === 'link') && headers[i] !== undefined) {
+        selects[i].value = headers[i];
+      }
+    });
+  }
+
+  // What keeps a file from being read as type, with first and second as its
+  // first two fields, if anything
+  function fileProblem(file, headers, type, first, second) {
+    const unreadable = textProblem(file.contents); // (#430)
+    if (unreadable) return unreadable;
+    if (type === 'link') {
+      if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
+      if (headers.length < 2) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a link list.`;
+      if (first === 'None' || second === 'None') return 'Choose the Source and Target columns.';
+      if (first === second) return 'Source and Target need to be different columns.';
+    }
+    if (type === 'node') {
+      if (!headers.length) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a node list.`;
+      if (first === 'None') return 'Choose the ID column.';
+    }
+    return '';
+  }
+
+  function addRow(file, kind, headers, detected) {
+    const row = document.createElement('div');
+    row.className = 'file-table-row';
+    const group = 'file-kind-' + (rowCount++);
+    row.innerHTML = fileRowMarkup(kind, group);
+    row.querySelector('.file-title').textContent = file.name;
+    showDetected(row, file, kind, detected);
+    rowOf.set(file, row);
+    headersOf.set(file, headers);
+    const fields = Array.from(row.querySelectorAll('.file-field'));
+    const selects = fields.map(f => f.querySelector('select'));
+    selects.forEach(select => MT.fillSelect(select, headers, { none: true }));
+    const kindOf = () => row.querySelector(`input[name="${group}"]:checked`).value;
+    bindFileActions(row, file);
 
     function update() {
       file.format = kindOf();
@@ -334,33 +366,18 @@ export function mount(root, app) {
       show(fields[2], type === 'link');
       if (rematch && (type === 'node' || type === 'link')) {
         delete file.field1;
-        matchHeaders(type);
+        matchHeaders(file, selects, headers, type);
       }
       update();
     }
 
     // What keeps this file from being read as what it's marked, if anything
-    problems.set(row, () => {
-      const type = kindOf(), [first, second] = selects.map(select => select.value);
-      const unreadable = textProblem(file.contents); // (#430)
-      if (unreadable) return unreadable;
-      if (type === 'link') {
-        if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
-        if (headers.length < 2) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a link list.`;
-        if (first === 'None' || second === 'None') return 'Choose the Source and Target columns.';
-        if (first === second) return 'Source and Target need to be different columns.';
-      }
-      if (type === 'node') {
-        if (!headers.length) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a node list.`;
-        if (first === 'None') return 'Choose the ID column.';
-      }
-      return '';
-    });
+    problems.set(row, () => fileProblem(file, headers, kindOf(), selects[0].value, selects[1].value));
     table.append(row);
     fileOf.set(row, file);
     MT.sortable(table, 'reload');
     showOrderHint();
-    matchHeaders(kind);
+    matchHeaders(file, selects, headers, kind);
     refit(false);
     checkLaunch();
     row.querySelectorAll(`input[name="${group}"]`).forEach(input => input.addEventListener('change', () => {
