@@ -57,6 +57,8 @@ jobs:
         env:
           TIER: ${{ inputs.tier }}
           SHARD: ${{ matrix.shard }}
+          # The nightly run fails on a test that only passes on retry (#443)
+          E2E_FAIL_ON_FLAKY: ${{ github.event_name == 'schedule' && '1' || '' }}
         # A shard of the slow tier can hold no tests, which isn't a failure
         run: |
           case "$TIER" in

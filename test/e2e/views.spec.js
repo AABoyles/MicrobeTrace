@@ -19,25 +19,29 @@ test('network statistics', async () => {
   expect(errors).toEqual([]);
 });
 
-// What each view draws, in its own element
+// What each view draws, in its own element, and how many of them the fixture's data
+// calls for (#443): a count above zero passes for a view that drew one stray element.
+// `nodes` and `components` are the fixture's 310 nodes and 63 disjoint components;
+// `min` is for views whose element count depends on the layout (a scrolling table
+// draws only the rows in sight).
 const content = {
-  network: 'canvas',
-  table: '.tabulator-row',
-  heatmap: '.heatmap-svg .cells',
-  graph: '.graph-svg .bar',
-  sankey_diagram: '.sankey-nodes rect',
-  crosstab: '#crosstab-field-x option', // the table waits for two fields to be chosen
-  aggregation: '.tabulator-row',
-  phylogenetic_tree: 'svg circle',
-  geo_map: 'canvas.map-canvas',
-  bubbles: 'svg circle',
-  gantt: 'svg',
-  waterfall: '.waterfall-clusters .list-group-item',
-  sequences: '.sequences-panel canvas',
-  conflicts: '.view-message:not([hidden])' // the fixture's files don't disagree
+  network: { selector: 'canvas', min: 3 }, // the graph, its overlay and the labels
+  table: { selector: '.tabulator-row', min: 20 },
+  heatmap: { selector: '.heatmap-svg .cells', min: 1 },
+  graph: { selector: '.graph-svg .bar', min: 2 },
+  sankey_diagram: { selector: '.sankey-nodes rect', min: 4 },
+  crosstab: { selector: '#crosstab-field-x option', min: 3 }, // the table waits for two fields to be chosen
+  aggregation: { selector: '.tabulator-row', min: 20 },
+  phylogenetic_tree: { selector: 'svg circle', min: ({ nodes }) => nodes }, // a leaf for each node, and the joins
+  geo_map: { selector: 'canvas.map-canvas', min: 1 },
+  bubbles: { selector: 'svg circle', exact: ({ nodes }) => nodes }, // one for each node
+  gantt: { selector: 'svg', min: 1 },
+  waterfall: { selector: '.waterfall-clusters .list-group-item', exact: ({ components }) => components },
+  sequences: { selector: '.sequences-panel canvas', min: 2 },
+  conflicts: { selector: '.view-message:not([hidden])', exact: () => 1 } // the fixture's files don't disagree
 };
 
-for (const [view, selector] of Object.entries(content)) {
+for (const [view, { selector, min, exact }] of Object.entries(content)) {
   test(`${view} view`, async () => {
     errors.length = 0;
     await launchView(page, view);
@@ -45,7 +49,10 @@ for (const [view, selector] of Object.entries(content)) {
       const item = layout.contentItems.find(i => i.componentType === view);
       return item && item.element;
     }, view);
-    await expect.poll(() => item.evaluate((el, selector) => el.querySelectorAll(selector).length, selector), { timeout: 30000 }).toBeGreaterThan(0);
+    const count = () => item.evaluate((el, selector) => el.querySelectorAll(selector).length, selector);
+    const stats = await page.evaluate(() => ({ nodes: session.data.nodes.length, components: Number(document.getElementById('numberOfDisjointComponents').textContent) }));
+    if (exact) await expect.poll(count, { timeout: 30000 }).toBe(exact(stats));
+    else await expect.poll(count, { timeout: 30000 }).toBeGreaterThanOrEqual(typeof min === 'function' ? min(stats) : min);
     // Errors can come a little after the first draw: wait for the view to
     // finish opening, and a few frames more
     await viewsReady(page);

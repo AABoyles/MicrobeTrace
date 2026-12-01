@@ -2,7 +2,7 @@
 // and every view must not break it, and anything that does (an inline script,
 // an event-handler attribute, an eval) fails here by name, not as a vague error.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./helpers');
 
 const views = ['network', 'table', 'heatmap', 'graph', 'sankey_diagram', 'crosstab', 'aggregation',
   'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'sequences', 'conflicts', 'files'];
@@ -37,7 +37,7 @@ test('opening the page and every view raises no policy violation', async ({ page
   }
   // A violation can be reported a moment after the view's first frame: the last
   // view's is the only one not already followed by another view's opening
-  await page.waitForTimeout(200);
+  await frames(page, 12);
   expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(errors.filter(e => /Content Security Policy/i.test(e))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'))).toMatch(/^(light|dark)$/);

@@ -6,7 +6,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { watchErrors, open, launchView, viewsReady } = require('./helpers');
+const { watchErrors, open, launchView, viewsReady, frames } = require('./helpers');
 
 const security = name => path.join(__dirname, '../security', name);
 const files = [
@@ -61,7 +61,7 @@ for (const name of files) {
     // A payload's effects would show up soon after the views draw: wait for the
     // draws, then a moment for the effects (a failed image's error event, say)
     await viewsReady(page);
-    await page.waitForTimeout(250);
+    await frames(page, 15);
 
     // Neither the markup nor its effects: no dialog, request, element or toast
     // (The payloads' text may well be shown: as text)

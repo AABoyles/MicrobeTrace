@@ -3,7 +3,7 @@
 // links are built once for all the views and kept while they don't change, a
 // run of changes is applied once, and the dates are read once.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -80,7 +80,7 @@ test('a run of changes is applied once, with the last value', async () => {
   await expect.poll(() => page.evaluate(() => updates)).toBeGreaterThan(0);
   // Waits to see that no second update follows the first: the changes are
   // batched a frame later, or after 100 ms in a background tab
-  await page.waitForTimeout(150);
+  await frames(page, 12);
   expect(await page.evaluate(() => updates)).toBe(1);
   expect(await page.evaluate(() => MT.getVisibleLinks().length === session.data.graph.visibleCount && session.style.widgets['link-threshold'])).toBe(0.015);
 });
@@ -94,7 +94,7 @@ test('a view that listens to node and link visibility redraws once for a change'
   });
   await setThreshold(0.01);
   // Waits to see that no second redraw follows the first (see above: 100 ms at most)
-  await page.waitForTimeout(150);
+  await frames(page, 12);
   expect(await page.evaluate(() => { offRedraw(); return drawn; })).toBe(1);
   await setThreshold(0.015);
 });
