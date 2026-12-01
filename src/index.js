@@ -7,6 +7,7 @@
 import './mt.js';
 import { db } from './db.js';
 import { MTBind } from './binder.js';
+import { debounce } from './debounce.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -531,11 +532,15 @@ document.addEventListener("DOMContentLoaded", () => {
       MT.toast.warning(`This threshold is above ${stored}, the one the links were computed with, so no new links appear. Reload the data with a higher threshold, or Keep Links: All Pairs.`, 10);
     } else if (!over) warnedStored = null;
   };
+  // A run of threshold changes (the arrow keys or the spinner, a step at a
+  // time) redraws the network at its first change and its last, not at every
+  // step: each took seconds at 10,000 nodes (#416)
+  const thresholdChanged = debounce(updateNetwork, 300);
   settings.subscribe("link-threshold", threshold => {
     settings.set("link-thresholds", Object.assign({}, get("link-thresholds"), { [get("link-sort-variable")]: threshold }));
     MT.markThreshold(threshold);
     showStoredRange(true);
-    updateNetwork();
+    thresholdChanged();
   });
   settings.subscribe(["link-sort-variable", "link-stored-thresholds"], () => showStoredRange(false));
   // The threshold's unit follows what links are filtered on (#272)

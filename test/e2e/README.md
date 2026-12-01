@@ -73,6 +73,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
 | `network.spec.js` | The network: sizes, shapes, colors, labels, tooltips, links, physics, polygons, selection, pinning, the node menu (including copying), restoring and export |
+| `network-idle.spec.js` | A network left alone does no work: its layout stops once settled, positions are read back from the GPU only after they change (#415), and a run of threshold changes redraws it at its first and last (#416) |
 | `geo_map.spec.js` | The map (drawn with d3): placing nodes from coordinates and places, links, outlines, transparency, jitter, selection, tooltips, redraws, zooming and panning by mouse and keyboard, the United States and globe projections (turning, autorotation), shading regions by their counts (the choropleth) under a legend, user GeoJSON, export, sessions from when the globe and the choropleth were views, and no requests to other servers |
 | `waterfall.spec.js` | The waterfall: clusters, their nodes, a node's links, redraws and background |
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |

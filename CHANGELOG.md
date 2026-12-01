@@ -4,6 +4,11 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+### Reliability and performance
+
+- The network's layout stops once it has settled (or after 30 seconds), and its positions are read back from the GPU only when they have moved; it read them every 0.7 s for as long as the layout ran, which never ended at a few thousand nodes and slowed the page and every other view (#415).
+- A run of threshold changes (the arrow keys or the spinner) redraws the network at its first and last change, not at every step (#416).
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.
