@@ -16,6 +16,12 @@ updates:
         # each new version gets a pull request of its own, to compare with SheetJS's release (#359)
         exclude-patterns:
           - "@e965/xlsx"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -1,10 +1,12 @@
 # syntax=docker/dockerfile:1
-# MicrobeTrace server image (#198).
+# MicrobeTrace server image (#198). The base images are pinned by digest (#406);
+# Dependabot's docker ecosystem proposes newer ones.
 #
 #   docker build -t microbetrace .
 #   docker run -p 5000:5000 microbetrace
 #
-# Set FORCE_HTTPS=1 only behind a proxy that terminates TLS (see README).
+# Set FORCE_HTTPS=1 only behind a proxy that terminates TLS. TRUST_PROXY (default 1, the
+# number of proxies in front) and CANONICAL_HOST (the host to redirect to) tune it (see README).
 
 # Bundle dist/, vendor/ and fonts/ and the service worker (none of them are
 # committed, #325), then build the published site (exactly the files the app
@@ -14,7 +16,7 @@
 # cache mount keeps npm's download cache between builds without putting it in the
 # image. The build stage runs as root, so npm's cache is /root/.npm (npm config get
 # cache). The -dev image has npm; the runtime image does not need it.
-FROM dhi.io/node:26-alpine-dev AS build
+FROM dhi.io/node:26-alpine-dev@sha256:1246202f6b3c4825b480f8978be89789f554129e59f96a3197715923fb57b821 AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -25,7 +27,7 @@ ARG GIT_COMMIT=
 RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site && npm prune --omit=dev
 
 # Runtime: the non-dev image, which runs as the unprivileged user "node" (uid 1000)
-FROM dhi.io/node:26-alpine
+FROM dhi.io/node:26-alpine@sha256:abf64d4df2ba2551760b129fb9583594b5185dea5f0b3d032f4520c5d5438f4a
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=5000 \
