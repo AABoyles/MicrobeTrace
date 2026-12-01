@@ -8,6 +8,7 @@ import { MTBind } from '../src/binder.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
+import { textProblem } from '../src/formats/shared.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -333,7 +334,10 @@ export function mount(root, app) {
     // What keeps this file from being read as what it's marked, if anything
     problems.set(row, () => {
       const type = kindOf(), [first, second] = selects.map(select => select.value);
+      const unreadable = textProblem(file.contents); // (#430)
+      if (unreadable) return unreadable;
       if (type === 'link') {
+        if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
         if (headers.length < 2) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a link list.`;
         if (first === 'None' || second === 'None') return 'Choose the Source and Target columns.';
         if (first === second) return 'Source and Target need to be different columns.';
@@ -891,7 +895,17 @@ export function mount(root, app) {
     let newLinks = 0;
     let newNodes = 0;
     await MT.loadLibrary('tree'); // patristic, which parsing a Newick tree needs, comes with it (#324)
-    const parsed = formatByName('newick').parse(file.contents, { origin, metric });
+    let parsed;
+    try {
+      parsed = formatByName('newick').parse(file.contents, { origin, metric });
+    } catch (error) {
+      fail(file, 'a Newick tree', error);
+      return false;
+    }
+    parsed.warnings.forEach(text => {
+      message(` - ${shownName(file)}: ${text}`);
+      MT.toast.warning(`${shownName(file)}: ${text}`);
+    });
     app.temp.tree = parsed.tree;
     // Each node is added before its links, as the pairs are met
     parsed.nodes.forEach((node, i) => {

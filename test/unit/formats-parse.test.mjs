@@ -9,6 +9,7 @@ import * as links from '../../src/formats/links.js';
 import * as nodes from '../../src/formats/nodes.js';
 import * as newick from '../../src/formats/newick.js';
 import * as matrix from '../../src/formats/matrix.js';
+import { textProblem } from '../../src/formats/shared.js';
 import { detectFormat } from '../../src/formats/index.js';
 import { cleanID, claimId } from '../../src/formats/shared.js';
 
@@ -185,6 +186,25 @@ test('Newick labels can be quoted, comments are skipped, and a broken tree is re
   assert.deepStrictEqual(labels("('O''Brien, B':1,A[a comment]:2);"), ["O'Brien, B", 'A']);
   assert.throws(() => labels('((A:1,B:2);'), SyntaxError);
   assert.throws(() => labels("('A:1,B:2);"), SyntaxError);
+});
+
+test('a Newick tree with no branch lengths is refused, and odd lengths are warned of (#408)', () => {
+  assert.throws(() => newick.parse('(A,B,(C,D));', { origin, metric: 'tn93' }), /no branch lengths/);
+  assert.throws(() => newick.parse("('A:1',B);", { origin, metric: 'tn93' }), /no branch lengths/, 'a colon in a label is not a length');
+  const some = newick.parse('(A:1,B,(C:2,D:3));', { origin, metric: 'tn93' });
+  assert.strictEqual(some.warnings.length, 1);
+  assert.match(some.warnings[0], /Only 3 of this tree's 5 branches/);
+  const negative = newick.parse('(A:-1,B:2);', { origin, metric: 'tn93' });
+  assert.match(negative.warnings.join(' '), /negative/);
+  assert.deepStrictEqual(newick.parse('((A:1,B:2):3,C:4);', { origin, metric: 'tn93' }).warnings, []);
+});
+
+test('an empty or binary text is told from a readable one (#430)', () => {
+  assert.strictEqual(textProblem(''), 'The file is empty.');
+  assert.strictEqual(textProblem('  \n \n'), 'The file is empty.');
+  assert.strictEqual(textProblem('\ufffdPNG\r\n\u001a\n\u0000\u0000'), 'This isn\u2019t a text file.');
+  assert.strictEqual(textProblem('a,b\n1,2\n'), '');
+  assert.strictEqual(textProblem(new ArrayBuffer(4)), '', 'a spreadsheet is left to its reader');
 });
 
 // Nothing in patristic recurses since 0.7, which overflowed on a tree this deep (#360)

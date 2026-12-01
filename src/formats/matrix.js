@@ -15,7 +15,8 @@ export const matchName = () => false;
 // A spreadsheet's first sheet as the CSV text the worker reads. Throws when it has no sheets.
 export const toText = contents => sheetText(contents, { dates: true });
 
-// A matrix's header names (all of) its rows, in order, below an empty corner; or,
+// A matrix's header names (all of) its rows, in order, below a corner that is empty or holds
+// a label (#409); or,
 // without a header row, it is a square table of numbers below a column of names.
 // `table` gives the sample of the text's rows (see tableSample).
 export function detect(text, fileName, table) {
@@ -27,7 +28,9 @@ export function detect(text, fileName, table) {
   const values = rows.slice(1).reduce((all, r) => all.concat(r.slice(1)), []).filter(c => !blankCell(c));
   const mostlyNumbers = values.length > 0 && values.filter(isNumber).length >= 0.9 * values.length;
   const k = Math.min(rows.length - 1, header.length - 1);
-  if (blankCell(rows[0][0]) && header.length - 1 === lines - 1 && k >= 2 && mostlyNumbers
+  // The corner's label is not asked to be empty: the names matching the rows is what tells
+  // a matrix, and a labelled one was read as a node list (#409).
+  if (header.length - 1 === lines - 1 && k >= 2 && mostlyNumbers
     && rows.slice(1, k + 1).every((r, i) => cleanCell(r[0]) !== '' && cleanCell(r[0]) === cleanCell(header[i + 1]))) {
     return true;
   }

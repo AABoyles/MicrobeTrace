@@ -50,8 +50,16 @@ test('a square matrix has its header repeat its rows below an empty corner', () 
   assert.strictEqual(kind(',a,b,c\nb,0,1,2\na,1,0,3\nc,2,3,0\n'), undefined);
 });
 
+test('a matrix may label its corner, and a node list is not taken for one (#409)', () => {
+  assert.strictEqual(kind('dist,a,b,c\na,0,1,2\nb,1,0,3\nc,2,3,0\n'), 'matrix');
+  assert.strictEqual(kind('ID,a,b,c\na,0\nb,1,0\nc,2,3,0\n'), 'matrix');
+  assert.strictEqual(kind(',a,b,c\na,0,1,2\nb,1,0,3\nc,2,3,0\n'), 'matrix');
+  assert.notStrictEqual(kind('id,age,sex\na,1,2\nb,3,4\nc,5,6\n'), 'matrix');
+});
+
 test('a matrix may lack its header row when it is a square table of numbers below names', () => {
-  assert.strictEqual(kind('x,a,b,c\na,0,1,2\nb,1,0,3\nc,2,3,0\n'), undefined); // text in the header: a link list
+  assert.strictEqual(kind('x,a,b,c\na,0,1,2\nb,1,0,3\nc,2,3,0\n'), 'matrix'); // a labelled corner (#409)
+  assert.strictEqual(kind('x,a,b,c\na,0,1,2\nb,1,0,3\nc,2,3,0\nd,1,1,1\n'), undefined); // its names do not match its rows
   assert.strictEqual(kind('a,0,1,2\nb,1,0,3\nc,2,3,0\n'), 'matrix');
   assert.strictEqual(kind('a,b,c\n0,1,2\n1,0,3\n'), undefined);
 });

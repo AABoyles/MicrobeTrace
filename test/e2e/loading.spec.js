@@ -141,8 +141,22 @@ test('a file is read from its contents: FASTA, Newick, nodes, links', async () =
   await expect(active('patients.csv')).toHaveText('Link');
 });
 
-test('a file that cannot be split into columns says how it was read', async () => {
+test('binary, empty and one-column files each say what is wrong (#430)', async () => {
+  await open(page);
+  const problem = name => row(name).locator('.file-problem');
+  await page.setInputFiles('#data-files', {
+    name: 'picture.csv', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0xff, 0xfe, 0, 1, 2, 3])
+  });
+  await expect(problem('picture.csv')).toHaveText('This isn\u2019t a text file.');
+  await page.setInputFiles('#data-files', file('empty.csv', ''));
+  await expect(problem('empty.csv')).toHaveText('The file is empty.');
+  await page.setInputFiles('#data-files', file('one.csv', 'id\na\nb\nc\n'));
+  await row('one.csv').locator('label', { hasText: 'Link' }).click();
+  await expect(problem('one.csv')).toHaveText('This file has one column; a link list needs at least two.');
+});
+
+test('prose, which has no columns to split, is called a one-column file', async () => {
   await open(page);
   await page.setInputFiles('#data-files', file('notes.txt', 'just some words\nand some more\n'));
-  await expect(row('notes.txt').locator('.file-problem')).toContainText('No columns were found in this file (read as comma-separated)');
+  await expect(row('notes.txt').locator('.file-problem')).toContainText('This file has one column; a link list needs at least two');
 });
