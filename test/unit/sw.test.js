@@ -126,3 +126,12 @@ test("the worker ignores the query string for files, so variants don't pile up i
   assert.match(template, /plain\.search = ""/);
   assert.doesNotMatch(template, /cache\.put\(request,/, "a response is stored under the request's own URL, query and all");
 });
+
+// A first visit had downloaded the shell twice: once for the page, then again for the worker,
+// which bypassed the HTTP cache (#421). The install revalidates instead, and the page registers
+// the worker only once it has loaded, so the install doesn't compete with the page's own files.
+test("the install revalidates the shell rather than downloading it again, after the page has loaded (#421)", () => {
+  assert.match(template, /cache\.addAll\([^\n]*new Request\(url, \{ cache: "no-cache" \}\)/);
+  const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
+  assert.match(index, /addEventListener\("load", register, \{ once: true \}\)/);
+});

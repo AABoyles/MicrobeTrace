@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const { startupModules, withModulePreloads } = require("../../scripts/build-site.js");
+const { startupModules, withModulePreloads, withViewPreload, withVersion } = require("../../scripts/build-site.js");
 const { importsOf, shellList, root } = require("../../scripts/build-sw.js");
 
 const committed = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -58,4 +58,27 @@ test("the committed index.html has no preloads, so development is unchanged", ()
 test("the transform refuses a page without exactly one </head>", () => {
   assert.throws(() => withModulePreloads("<html><body></body></html>", modules), /exactly one <\/head>/);
   assert.throws(() => withModulePreloads("<head></head><head></head>", modules), /exactly one <\/head>/);
+  assert.throws(() => withViewPreload("<html><body></body></html>"), /exactly one <\/head>/);
+});
+
+// The Files view's HTML is preloaded in <head> (#421), with crossorigin so that views.js's fetch() uses it
+test("the published page preloads the Files view's HTML for fetch()", () => {
+  const page = withViewPreload(committed);
+  const tag = '<link rel="preload" as="fetch" crossorigin href="components/files.html">';
+  assert.ok(page.indexOf(tag) > 0 && page.indexOf(tag) < page.indexOf("</head>"));
+  assert.ok(!committed.includes(tag));
+});
+
+// The version is written into the page (#421), so startup doesn't fetch package.json for it
+test("the version and commit are written into Help > About's version span, escaped", () => {
+  assert.ok(committed.includes('<span id="version"></span>'), "the committed page leaves the version empty");
+  const page = withVersion(committed, "1.2.3", "abc1234");
+  assert.ok(page.includes('<span id="version" data-version="1.2.3" data-commit="abc1234">1.2.3 (abc1234)</span>'));
+  assert.ok(withVersion(committed, "1.2.3", null).includes('<span id="version" data-version="1.2.3">1.2.3</span>'));
+  assert.ok(withVersion(committed, '1"<b>', null).includes('data-version="1&#34;&#60;b&#62;">1&#34;&#60;b&#62;</span>'));
+  assert.throws(() => withVersion("<p></p>", "1.2.3"), /exactly one/);
+});
+
+test("the app shell leaves out package.json, which the page no longer fetches (#421)", () => {
+  assert.ok(!shellList().includes("package.json"));
 });
