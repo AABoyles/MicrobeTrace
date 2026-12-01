@@ -160,6 +160,19 @@ const keepBrushedDates = () => {
   /* eslint-enable no-restricted-syntax */
 };
 
+// The settings a session file gives, as own, plain keys only. A file is hostile
+// input: a "__proto__" key must not reach the merge, where it would set the
+// prototype of the widgets (#403).
+const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+MT.safeWidgets = widgets => {
+  const out = {};
+  if (!widgets || typeof widgets !== 'object') return out;
+  for (const key of Object.keys(widgets)) {
+    if (!unsafeKeys.has(key)) out[key] = widgets[key];
+  }
+  return out;
+};
+
 MT.applyStyle = style => {
   env.session.style = style;
   // Sessions from before there were two ways to prune (#236) had an on/off
@@ -170,10 +183,7 @@ MT.applyStyle = style => {
     if (style.widgets["link-prune"] === undefined) style.widgets["link-prune"] = (old === true || old === "true") ? "mst" : "none";
     delete style.widgets["link-show-nn"];
   }
-  env.session.style.widgets = Object.assign({},
-    MT.defaultWidgets,
-    style.widgets
-  );
+  env.session.style.widgets = Object.assign({}, MT.defaultWidgets, MT.safeWidgets(style.widgets));
   MT.createLinkColorMap();
   MT.createNodeColorMap();
   MT.createPolygonColorMap();
@@ -578,7 +588,7 @@ MT.reportDateColumns = (items, fields) => {
     if (unreadable) notes.push(`${unreadable.toLocaleString()} value${unreadable === 1 ? ' could' : 's could'} not be read as ${unreadable === 1 ? 'a date' : 'dates'} and ${unreadable === 1 ? 'is' : 'are'} undated`);
     if (notes.length) lines.push(`<strong>${MT.escape(field)}</strong>: ${notes.join('; ')}.`);
   });
-  if (lines.length) MT.toast.warning(lines.join('<br>'), 15);
+  if (lines.length) MT.toast.warning(lines.join('<br>'), 15, undefined, { html: true });
 };
 
 // Lets the user add GeoJSON files to a map: each file chosen with `input` is
@@ -588,7 +598,7 @@ MT.reportDateColumns = (items, fields) => {
 MT.geoJSONUpload = (input, list, add, color = '#000000') => {
   input.addEventListener('change', () => {
     Array.from(input.files).forEach(file => {
-      if (!/\.(geo)?json$/i.test(file.name)) return MT.toast.error('"' + MT.escape(file.name) + '" is not a GeoJSON file. Choose a file ending in .geojson or .json.');
+      if (!/\.(geo)?json$/i.test(file.name)) return MT.toast.error('"' + file.name + '" is not a GeoJSON file. Choose a file ending in .geojson or .json.');
       file.text().then(text => {
         const layer = add(JSON.parse(text), color);
         const name = document.createElement('div'), remove = document.createElement('a'), colorCell = document.createElement('div'), picker = document.createElement('input');
@@ -611,7 +621,7 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
           layer.remove();
         });
         list.append(name, colorCell);
-      }).catch(() => MT.toast.error('"' + MT.escape(file.name) + '" could not be read as GeoJSON.'));
+      }).catch(() => MT.toast.error('"' + file.name + '" could not be read as GeoJSON.'));
     });
     input.value = '';
   });

@@ -350,7 +350,8 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     }
   }
 
-  // options.action names the button a toast with a callback shows (default
+  // options.html says the message is markup the caller has escaped; otherwise it is
+  // shown as text (#398). options.action names the button a toast with a callback shows (default
   // "Open"). A toast with a callback is an offer the user may want to take
   // after reading, so it stays until dismissed (WCAG 2.2.1); other toasts
   // time out, but not while the pointer or focus is in them (Bootstrap holds
@@ -376,13 +377,17 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     el.setAttribute('role', 'alert');
     el.setAttribute('aria-atomic', 'true');
     el.setAttribute('data-bs-delay', duration);
-    // (message is markup, as it always was: callers escape what they include)
+    // The message is text unless the caller passes options.html: toasts show field
+    // names, file names and error messages, which are loaded data (#398).
     el.innerHTML = '<div class="toast-inner">' +
-      '<div class="toast-body" data-bs-dismiss="toast">' + message + '</div>' +
+      '<div class="toast-body" data-bs-dismiss="toast"></div>' +
       '<div class="toast-actions">' +
       (callback ? '<button type="button" class="btn btn-sm ' + (light ? 'btn-light' : 'btn-dark') + ' toast-action" data-bs-dismiss="toast"></button>' : '') +
       '<button type="button" class="btn-close' + (light ? ' btn-close-white' : '') + ' toast-close" data-bs-dismiss="toast" aria-label="Dismiss notification"></button>' +
       '</div></div>';
+    const body = el.querySelector('.toast-body');
+    if (options && options.html) body.innerHTML = message;
+    else body.textContent = message;
     if (callback) el.querySelector('.toast-action').textContent = (options && options.action) || 'Open';
     container.appendChild(el);
 
@@ -424,7 +429,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
           show('' + message, type, duration * 1000, callback, options);
         } else {
           // Already in ms, no callback
-          show('' + message, type, duration);
+          show('' + message, type, duration, undefined, options);
         }
       } else {
         show('' + message, type, 0, duration, callback);
