@@ -50,7 +50,8 @@ test('About states the privacy facts and deletes everything stored in the browse
   await page.waitForSelector('#data-files', { state: 'attached' });
 
   expect(await page.evaluate(async () => (await import('/src/db.js')).db.keys())).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('probe'))).toBeNull();
+  // Only MicrobeTrace's own storage goes: another site's key on this origin stays (#397)
+  expect(await page.evaluate(() => localStorage.getItem('probe'))).toBe('1');
   // The license is asked for again
   await expect(page.locator('div#licenseAgreement')).toBeVisible();
   expect(errors).toEqual([]);

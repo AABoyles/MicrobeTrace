@@ -7,6 +7,8 @@
 import './mt.js';
 import { db } from './db.js';
 import { MTBind } from './binder.js';
+import { deleteOwnedStorage } from './owned-storage.js';
+import { onControllerChange } from './update-reload.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -63,14 +65,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       if (self.temp && self.temp.autostash) clearInterval(self.temp.autostash.interval);
       await db.deleteAll();
-      try { localStorage.clear(); } catch { /* unavailable */ }
-      try { sessionStorage.clear(); } catch { /* unavailable */ }
-      if (self.caches) await caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key))));
-      if (navigator.serviceWorker) await navigator.serviceWorker.getRegistrations().then(all => Promise.all(all.map(r => r.unregister())));
-      if (navigator.storage && navigator.storage.getDirectory) {
-        const root = await navigator.storage.getDirectory();
-        for await (const name of root.keys()) await root.removeEntry(name, { recursive: true });
-      }
+      // Only what MicrobeTrace owns: the origin is shared with other sites (#397)
+      await deleteOwnedStorage(self);
       MT.reload();
     } catch (error) {
       button.disabled = false;
@@ -86,14 +82,26 @@ document.addEventListener("DOMContentLoaded", () => {
     // (The first install claims the page too; that needs no reload.)
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;
+    // Only the tab that accepted the update reloads; the others may hold unsaved work (#438)
+    let requestedHere = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading || !hadController) return;
-      reloading = true;
-      location.reload();
+      const action = onControllerChange({ hadController, reloading, requestedHere });
+      if (action === "reload") {
+        reloading = true;
+        location.reload();
+      } else if (action === "notify") {
+        MT.toast.info("MicrobeTrace was updated in another tab; reload when you're ready.", 0, clicked => {
+          if (clicked) location.reload();
+        }, { action: "Reload" });
+        reloading = true;
+      }
     });
     const offerUpdate = worker => {
       MT.toast.info("A new version is available. Click here to reload (unsaved work will be lost).", 0, clicked => {
-        if (clicked) worker.postMessage({ type: "SKIP_WAITING" });
+        if (clicked) {
+          requestedHere = true;
+          worker.postMessage({ type: "SKIP_WAITING" });
+        }
       }, { action: "Reload" });
     };
     navigator.serviceWorker.register("sw.js").then(registration => {
