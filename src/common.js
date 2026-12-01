@@ -190,6 +190,8 @@ MT.defaultWidgets = {
   "node-color-table-counts": true,
   "node-color-table-frequencies": false,
   "node-color-variable": "None",
+  // Rules on node values that hide the nodes failing them (#456; see src/node-filters.js)
+  "node-filters": { match: "all", rules: [] },
   "node-highlight": false,
   "node-label-size": 16,
   "node-label-variable": "None",

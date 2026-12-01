@@ -80,6 +80,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
 | `threshold-sweep.spec.js` | The threshold sweep in Settings > Filtering (#452): its table and chart agreeing with the network, the current threshold marked, click-to-set from the table and chart, a new range, pruning respected, and the CSV export |
+| `node-filters.spec.js` | Settings > Filtering > Filter Nodes (#456): rules on node values hiding nodes in the Network, the Table and its CSV export, as chips with counts; Pass All and Pass Any; range and date rules; composing with the timeline and the minimum cluster size; Show All Hidden clearing them; the WebMCP tools; values shown as text |
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
 | `data-change.spec.js` | The table and aggregation redrawing when data is written through MT.session outside a load (new nodes, a new field), as a WebMCP edit does |

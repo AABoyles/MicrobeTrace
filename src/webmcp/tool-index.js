@@ -59,6 +59,8 @@ export default [
   { name: 'set_link_filter', title: 'Set link filter', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'set_cluster_minimum_size', title: 'Set minimum cluster size', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'reveal_all', title: 'Reveal everything', group: 'style', readOnly: false, consequential: false, asksUser: false },
+  { name: 'set_node_filters', title: 'Set node filters', group: 'style', readOnly: false, consequential: false, asksUser: false },
+  { name: 'clear_node_filters', title: 'Clear node filters', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'set_timeline', title: 'Set global timeline', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'clear_timeline', title: 'Clear global timeline', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'get_timeline', title: 'Get global timeline', group: 'style', readOnly: true, consequential: false, asksUser: false },

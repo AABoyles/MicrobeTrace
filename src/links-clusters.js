@@ -17,6 +17,7 @@
 // stays small.
 import { db } from './db.js';
 import { MTDates } from './dates.js';
+import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
 // The tree workers' flat arrays, shared with them (#369, #334)
 import * as MTFlatTree from '../workers/flat-tree.js';
@@ -745,6 +746,33 @@ MT.nodeTimes = field => {
   return times;
 };
 
+// The node filters (Settings > Filtering > Filter Nodes, #456) over the
+// nodes: null when there are none. Kept in temp for the chips' counts, the
+// Table and the visible links, with the IDs of the nodes they hide.
+MT.applyNodeFilters = () => {
+  const nodes = env.session.data.nodes;
+  const result = evaluateFilters(nodes, MT.settings.get("node-filters"));
+  if (result) {
+    result.hidden = new Set();
+    nodes.forEach((d, i) => {
+      if (result.pass[i]) return;
+      result.hidden.add('' + d._id);
+      if (d.id != null) result.hidden.add('' + d.id);
+    });
+  }
+  env.temp.nodeFilter = result;
+  return result;
+};
+
+// Whether the node filters keep a node (by its ID, which outlasts its place in the list)
+MT.keptByNodeFilters = node => {
+  const f = env.temp.nodeFilter;
+  return !f || !f.hidden.has('' + node._id);
+};
+
+// Clusters are worked out before the node filters, as before the timeline: a
+// filter hides nodes, it doesn't split clusters, and the minimum cluster size
+// counts every node of a cluster (#456)
 MT.setNodeVisibility = silent => { 
   let start = Date.now();
   let dateField = MT.settings.get("timeline-date-field");
@@ -754,6 +782,7 @@ MT.setNodeVisibility = silent => {
   let timeEnd = dateField !== "None" && MT.parseDate(env.session.state.timeEnd);
   const times = timeEnd ? MT.nodeTimes(dateField) : null;
   const until = timeEnd ? +timeEnd : 0;
+  const filter = MT.applyNodeFilters();
   for (let i = 0; i < n; i++) {
     let node = nodes[i];
     node.visible = true;
@@ -763,6 +792,7 @@ MT.setNodeVisibility = silent => {
     }
     // Nodes after the timeline's date are hidden; undated ones stay
     if (timeEnd) node.visible = node.visible && !(times[i] > until);
+    if (filter && !filter.pass[i]) node.visible = false;
   }
   if (!silent) MT.events.emit("node-visibility");
   MT.time('Node Visibility Setting', start);
@@ -873,8 +903,11 @@ MT.getVisibleLinks = copy => {
     }
     cache = env.temp.visibleLinks = { graph: g, version: g.version, nodeCluster: g.nodeCluster, fields, visibleVersion: g.visibleVersion, edges: g.visible.slice(0, g.visibleCount), links };
   }
-  if (copy) return cache.links.map(link => Object.assign({}, link, { origin: link.origin.slice() }));
-  return cache.links.slice();
+  // A link to a node the filters hide is hidden with it (#456)
+  const hidden = env.temp.nodeFilter ? env.temp.nodeFilter.hidden : null;
+  const links = hidden && hidden.size ? cache.links.filter(link => !hidden.has('' + link.source) && !hidden.has('' + link.target)) : cache.links.slice();
+  if (copy) return links.map(link => Object.assign({}, link, { origin: link.origin.slice() }));
+  return links;
 };
 
 // The visible clusters, lone nodes among them. (The Crosstab, Aggregation and
