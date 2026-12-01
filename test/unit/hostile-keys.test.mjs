@@ -70,3 +70,13 @@ test('the colour map counts a value named "constructor" or "__proto__" like any 
   MT.createNodeColorMap();
   assert.deepStrictEqual(env.session.style.nodeColorsTableKeys.group.sort(), ['__proto__', 'constructor', 'toString', 'x']);
 });
+
+test('an old session holding the removed 3DNet-* settings still loads, and keeps them harmlessly (#436)', () => {
+  const { MT, env } = makeApp();
+  const style = JSON.parse('{"widgets":{"3DNet-link-width":2.5,"3DNet-node-radius":9,"3DNet-node-tooltip-variable":"_id","node-color":"#00ff00"},"nodeColors":[],"linkColors":[],"polygonColors":[],"nodeColorsTable":{},"nodeColorsTableKeys":{},"linkColorsTable":{},"linkColorsTableKeys":{}}');
+  MT.applyStyle(style);
+  const widgets = env.session.style.widgets;
+  assert.strictEqual(widgets['node-color'], '#00ff00');
+  assert.strictEqual(widgets['3DNet-link-width'], 2.5, 'unknown settings are carried along, not an error');
+  assert.strictEqual(Object.hasOwn(MT.defaultWidgets, '3DNet-link-width'), false);
+});

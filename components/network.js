@@ -338,8 +338,7 @@ function render(view) {
     return;
   }
   const start = Date.now();
-  // While the global timeline plays, positions are kept in its nodes. (The
-  // Epi Curve's date field is set then too, but also on its own.)
+  // While the global timeline plays, positions are kept in its nodes.
   const timeline = view.get('node-timeline-variable') !== 'None';
   const newNodes = app.MT.getVisibleNodes(true);
   if (newNodes.length === 0 && !timeline) return;
