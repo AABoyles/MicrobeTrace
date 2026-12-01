@@ -87,6 +87,15 @@ MT.defaultWidgets = {
   "ambiguity-threshold": 0.015,
   "background-color": "auto", // the theme's page color (#427); a hex color is the user's own
   "background-color-contrast": "#000000",
+  // The cluster growth view (#455). The field "None" means the timeline's, else the first date column.
+  "cluster-growth-field": "None",
+  "cluster-growth-reference": "latest",
+  "cluster-growth-reference-date": "",
+  "cluster-growth-short": 12,
+  "cluster-growth-long": 36,
+  "cluster-growth-flag-window": "short",
+  "cluster-growth-min-recent": 3,
+  "cluster-growth-min-growth": 0,
   "bubble-x": "None",
   "bubble-y": "None",
   "bubble-charge": 1.5,

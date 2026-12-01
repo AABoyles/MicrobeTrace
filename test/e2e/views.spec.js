@@ -37,6 +37,7 @@ const content = {
   bubbles: { selector: 'svg circle', exact: ({ nodes }) => nodes }, // one for each node
   gantt: { selector: 'svg', min: 1 },
   waterfall: { selector: '.waterfall-clusters .list-group-item', exact: ({ components }) => components },
+  cluster_growth: { selector: '.tabulator-row', min: 1 },
   sequences: { selector: '.sequences-panel canvas', min: 2 },
   conflicts: { selector: '.view-message:not([hidden])', exact: () => 1 } // the fixture's files don't disagree
 };

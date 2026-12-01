@@ -318,6 +318,7 @@ All of these are read-only.
 | `get_link` | Yes | The link between two nodes, in either order: distances, origin files, visibility. |
 | `list_clusters` | Yes | Lists clusters with size, links, distance sums and visibility. |
 | `get_cluster` | Yes | One cluster in detail: statistics, paged members, internal links, and optional breakdowns by field. |
+| `get_cluster_growth` | Yes | Each cluster's size, first and last dates, members in two recent windows and growth per year, flagged by the user's own criteria (the Cluster Growth view's figures). |
 | `crosstab` | Yes | Counts nodes by the combinations of two fields, as the Crosstab view does. |
 | `aggregate` | Yes | Groups nodes by one or more fields and computes statistics per group (a pivot table or GROUP BY). |
 | `get_distance_matrix` | Yes | Pairwise link values for a metric, as labels and a square matrix. |
