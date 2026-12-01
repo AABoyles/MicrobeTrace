@@ -551,7 +551,7 @@
             <div class="col">
               <label for="stash-name" class="form-label">Stash name</label>
               <input type="text" id="stash-name" class="form-control form-control-sm" placeholder="Stash name" aria-describedby="stash-help">
-              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu.</div>
+              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu. If this copy of MicrobeTrace is served from a shared address (such as github.io), any other page on that address could read your stashes. Use a copy on a host of your own, or save a file instead, for sensitive data.</div>
             </div>
           </div>
         </div>
@@ -700,7 +700,7 @@
           <h4 id="privacy-heading" class="h5">Privacy</h4>
           <ul id="privacy-statement" aria-labelledby="privacy-heading">
             <li><strong>Your data stays in this browser.</strong> Files you load are processed on this computer and are never uploaded.</li>
-            <li><strong>Stored on this computer:</strong> stashed sessions (and autostashes, if you turn Session Recovery on) are kept unencrypted in this browser's IndexedDB, with your accepted license. They include sequences and case attributes, last after the tab closes, and can be read by anyone using this browser profile. The app's offline copy is kept in the browser cache, and the WebMCP switch is remembered for the tab only.</li>
+            <li><strong>Stored on this computer:</strong> stashed sessions (and autostashes, if you turn Session Recovery on) are kept unencrypted in this browser's IndexedDB, with your accepted license. They include sequences and case attributes, last after the tab closes, and can be read by anyone using this browser profile. The app's offline copy is kept in the browser cache, and the WebMCP switch is remembered for the tab only. On a shared address such as github.io, other pages on that address can read this storage too (see Stash in Browser).</li>
             <li><strong>Third parties:</strong> none. Nothing is sent anywhere, and there is no analytics or tracking.</li>
             <li><strong>AI agents:</strong> if you switch on WebMCP, agents in this browser can read and change the whole session, including its data. It is off by default and lasts for this tab only.</li>
           </ul>
@@ -728,7 +728,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          This permanently deletes all stashed and autostashed sessions, your accepted license and the offline copy of MicrobeTrace kept by this browser, then reloads the page. Unsaved work in this tab will be lost. This cannot be undone.
+          This permanently deletes all stashed and autostashed sessions, your accepted license and the offline copy of MicrobeTrace kept by this browser, then reloads the page. It leaves alone anything other sites kept on the same address. Unsaved work in this tab will be lost. This cannot be undone.
           <p id="delete-everything-error" class="text-danger mb-0 mt-2" role="alert" hidden></p>
         </div>
         <div class="modal-footer">
