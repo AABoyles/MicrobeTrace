@@ -102,7 +102,7 @@ const renderView = contentItem => {
 // conflicts are the session's, and the network's layout is too (its nodes'
 // positions are saved with it). Any other can be open several times (#365),
 // each an instance: 1, 2, 3 and so on.
-MT.singleViews = ["files", "conflicts", "network"];
+MT.singleViews = ["files", "conflicts", "network", "cluster_changes"];
 const instancesOf = view => env.layout.contentItems.filter(item => item.componentType === view).map(item => item.instance);
 const firstFree = used => {
   let instance = 1;
@@ -531,6 +531,7 @@ MT.viewNeeds = {
   phylogenetic_tree: () => hasLinks() || hasSequences() || env.session.files.some(f => f.format === "newick") ? "" :
     "A tree needs sequences, a distance matrix, or a Newick tree file. " + FILES_HINT,
   heatmap: () => hasLinks() || hasSequences() ? "" : "The heatmap draws the distances between nodes, which needs sequences (a FASTA file) or a distance matrix. " + FILES_HINT,
+  cluster_changes: () => hasLinks() ? "" : "This view compares this session's clusters with an earlier run's, and there are no links to make clusters. Links come from a link list, a distance matrix, or sequences close enough to link. " + FILES_HINT,
   waterfall: () => hasLinks() ? "" : "This view lists each cluster's links, and there are none. Links come from a link list, a distance matrix, or sequences close enough to link. " + FILES_HINT,
   cluster_growth: () => MT.dateFields(env.session.data.nodes, env.session.data.nodeFields).length ? "" :
     "This view counts each cluster's members by date, and no column holds dates. Add a node list with a date column. " + FILES_HINT,

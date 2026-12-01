@@ -24,6 +24,7 @@ export default [
   { name: 'stash_session', title: 'Stash the session', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'recall_stash', title: 'Recall a stashed session', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'delete_stash', title: 'Delete a stash', group: 'session', readOnly: false, consequential: true, asksUser: true },
+  { name: 'compare_clusters', title: 'Compare clusters with a stash', group: 'session', readOnly: false, consequential: false, asksUser: false },
   { name: 'get_autostash', title: 'Get autostash', group: 'session', readOnly: true, consequential: false, asksUser: false },
   { name: 'set_autostash', title: 'Set autostash', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'audit_sequences', title: 'Audit sequences', group: 'session', readOnly: true, consequential: false, asksUser: false },

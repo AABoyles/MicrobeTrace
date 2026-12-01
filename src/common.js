@@ -102,6 +102,8 @@ MT.defaultWidgets = {
   "bubble-charge": 1.5,
   "bubble-size": null, // fits the view
   "cluster-minimum-size": 1,
+  // The Cluster Changes view finds the earlier run's clusters at its own saved threshold, or the current one (#454)
+  "cluster-changes-threshold": "saved",
   "default-distance-metric": "tn93",
   "distance-metrics-also": [],
   "default-view": "network",

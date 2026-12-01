@@ -567,18 +567,8 @@ MT.finishUp = async (oldSession) => {
     });
   });
   
-  // The global menus of node and link variables
-  const fill = (id, fields, none = false) => {
-    const select = document.getElementById(id);
-    MT.fillSelect(select, fields, { none });
-    select.value = MT.settings.get(id);
-  };
-  fill("search-field", env.session.data.nodeFields);
+  MT.fillFieldMenus();
   MT.enableSearch(true);
-  fill("link-sort-variable", env.session.data.linkFields);
-  fill("node-color-variable", env.session.data.nodeFields, true);
-  fill("node-timeline-variable", env.session.data.nodeFields, true);
-  fill("link-color-variable", env.session.data.linkFields, true);
   try {
     MT.updateThresholdHistogram();
   } catch (error) {
@@ -654,6 +644,22 @@ MT.finishUp = async (oldSession) => {
     MT.progressDone();
     MT.hideModal("loading-information-modal");
   }, 1200);
+};
+
+// The global menus of node and link variables, filled from the session's fields.
+// A field computed after loading (the Cluster Changes view's, #454) fills them again.
+MT.fillFieldMenus = () => {
+  const fill = (id, fields, none = false) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    MT.fillSelect(select, fields, { none });
+    select.value = MT.settings.get(id);
+  };
+  fill("search-field", env.session.data.nodeFields);
+  fill("link-sort-variable", env.session.data.linkFields);
+  fill("node-color-variable", env.session.data.nodeFields, true);
+  fill("node-timeline-variable", env.session.data.nodeFields, true);
+  fill("link-color-variable", env.session.data.linkFields, true);
 };
 
 // A component of one node is a singleton, not a cluster: the statistics count
