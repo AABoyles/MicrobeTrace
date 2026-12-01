@@ -268,7 +268,7 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 100 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 104 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
@@ -302,7 +302,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |
 | `exclude_sequences` | No (consequential) | Manages the node IDs left out when files are launched (add, remove or set). |
 
-### Querying data (`src/webmcp/query/`, 23 tools)
+### Querying data (`src/webmcp/query/`, 24 tools)
 
 All of these are read-only.
 
