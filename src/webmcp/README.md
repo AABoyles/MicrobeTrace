@@ -296,6 +296,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `stash_session` | No | Stashes the current session in this browser under a name. |
 | `recall_stash` | No (consequential) | Loads a stashed session by key or name, replacing current data. |
 | `delete_stash` | No (consequential) | Permanently deletes a stashed session. |
+| `compare_clusters` | No | Compares the current clusters with a stash's (at its saved threshold or the current one), without replacing the session; sets the node field `cluster_change`. |
 | `get_autostash` | Yes | Says whether autostash is on. When on, the session is stashed each minute after it loads. |
 | `set_autostash` | No | Turns autostash on or off. |
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |

@@ -593,6 +593,25 @@ export class MTGraph {
     return out;
   }
 
+  // The components the links within threshold would make (computeVisible's
+  // rule, then components()), without changing what is visible: the visible
+  // list the network draws is put back. Comparing a session's clusters with
+  // another's at a threshold of its own needs this (#454).
+  componentsAt(field, threshold, nnOnly = false) {
+    const visible = this.visible, count = this.visibleCount, version = this.visibleVersion;
+    // (computeVisible writes into this.visible, which must not be the network's)
+    this.visible = new Uint32Array(0);
+    this.visibleCount = 0;
+    try {
+      this.computeVisible(field, threshold, nnOnly, () => true);
+      return this.components();
+    } finally {
+      this.visible = visible;
+      this.visibleCount = count;
+      this.visibleVersion = version;
+    }
+  }
+
   // Link objects -----------------------------------------------------------
 
   // A plain link object for edge e, the shape MicrobeTrace has always used.

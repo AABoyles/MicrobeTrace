@@ -166,6 +166,48 @@ body {
   font-weight: normal;
   color: var(--mt-muted);
 }
+/* The Cluster Changes view (#454): what to compare with, then the changes */
+.cluster-changes-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.75rem;
+  gap: 0.5rem;
+}
+.cluster-changes-controls,
+.cluster-changes-actions,
+.cluster-changes-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.cluster-changes-controls .form-select {
+  width: auto;
+  max-width: 20rem;
+}
+.cluster-changes-at legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.cluster-changes-at label,
+.cluster-changes-result p,
+.cluster-changes-note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.cluster-changes-label {
+  font-weight: 600;
+}
+.cluster-changes-note {
+  color: var(--mt-muted);
+}
+.cluster-changes-grid {
+  flex: 1;
+  min-height: 0;
+}
 /* The Conflicts view: a field's choice above the nodes files disagree on */
 .conflicts-view {
   display: flex;
