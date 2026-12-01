@@ -286,12 +286,12 @@ export function timelineState() {
   return state;
 }
 
-// Node fields with at least two values that read as dates (not plain numbers)
+// Node fields with at least two values that read as dates (not plain numbers,
+// though a day written yyyymmdd is a date, as MT.isDate says, #407)
 export const dateFields = () => nodeFields().filter(f => {
   let n = 0;
   for (const d of nodes()) {
-    const v = d[f];
-    if (typeof v === 'string' && isNaN(+v) && self.MT.parseDate(v) && ++n >= 2) return true;
+    if (self.MT.isDate(d[f]) && ++n >= 2) return true;
   }
   return false;
 });

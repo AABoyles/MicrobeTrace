@@ -541,10 +541,13 @@ MT.numericFields = (items, fields) => choosable(fields).filter(field => {
   return values.length > 0 && values.every(v => typeof v === 'number' && isFinite(v)) && new Set(values).size >= 3;
 });
 
-// Whether a value is a date: a Date, or text that reads as one (in the given
-// order, see MTDates.dateOrderOf). Numbers aren't, nor text that's just a
-// number (as spreadsheets give), though MT.parseDate reads them as times.
-MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) :
+// Whether a value is a date: a Date, text that reads as one (in the given
+// order, see MTDates.dateOrderOf), or a day written yyyymmdd as a number or as
+// text (20200314, #407). Other numbers aren't, nor text that's just a number
+// (as spreadsheets give), though MT.parseDate reads them: a column of years is
+// also a column of numbers, so it's drawn as numbers, and the timeline and the
+// Gantt chart still read it as years.
+MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) : MTDates.isDayNumber(value) ||
   typeof value === 'string' && isNaN(value) && !!MT.parseDate(value, order);
 
 // A column's values read as dates: how many are present, how many read, and

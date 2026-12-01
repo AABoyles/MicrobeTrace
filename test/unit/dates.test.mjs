@@ -106,3 +106,47 @@ test('countUndated counts with the column order', () => {
   assert.strictEqual(countUndated(nodes, 'd', 'mdy'), 2);
   assert.strictEqual(countUndated([{ d: '13/04/2020' }], 'd', 'dmy'), 0);
 });
+
+// A CSV's numbers arrive as numbers, so a year or a yyyymmdd day must not be read
+// as milliseconds into 1970 (#407)
+test('parseDate reads whole numbers 1000 to 2999 as years and eight-digit days as yyyymmdd', () => {
+  assert.strictEqual(time(2020), day(2020, 1, 1));
+  assert.strictEqual(time(1000), day(1000, 1, 1));
+  assert.strictEqual(time(2999), day(2999, 1, 1));
+  assert.strictEqual(time(20200314), day(2020, 3, 14));
+  assert.strictEqual(time(20240229), day(2024, 2, 29));
+  // As the text of the same digits is read
+  assert.strictEqual(time(2020), time('2020'));
+  assert.strictEqual(time(20200314), time('20200314'));
+});
+
+test('parseDate reads other numbers as milliseconds, as it always has (#407)', () => {
+  const now = new Date(2021, 5, 7, 12, 30).getTime();
+  assert.strictEqual(time(now), now); // the timeline's times, and saved sessions'
+  assert.strictEqual(time(0), 0);
+  assert.strictEqual(time(999), 999);
+  assert.strictEqual(time(3000), 3000);
+  assert.strictEqual(time(2020.5), 2020); // not a whole year (Date drops the half millisecond)
+  assert.strictEqual(time(20201345), 20201345); // no 45th of month 13, so not a day
+  assert.strictEqual(time(20230229), 20230229); // 2023 is no leap year
+  assert.strictEqual(time(43900), 43900); // spreadsheet day numbers are not read (see dateOfNumber)
+  assert.strictEqual(parseDate(NaN), null);
+  assert.strictEqual(parseDate(Infinity), null);
+});
+
+test('isDateNumber and isDayNumber say which numbers parseDate reads as dates (#407)', () => {
+  const { isDateNumber, isDayNumber } = MTDates;
+  for (const v of [2020, 20200314]) assert.strictEqual(isDateNumber(v), true);
+  for (const v of [5, 43900, 20201345, 2020.5, '2020', NaN, null]) assert.strictEqual(isDateNumber(v), false);
+  for (const v of [20200314, '20200314', ' 19991231 ']) assert.strictEqual(isDayNumber(v), true);
+  for (const v of [2020, '2020', 20201345, '2020-03-14', 12345678, 'abcdefgh', null]) assert.strictEqual(isDayNumber(v), false);
+});
+
+test('years and yyyymmdd days read as numbers fall on the timeline where they should (#407)', () => {
+  const end = new Date(2020, 5, 1);
+  assert.strictEqual(shownAt(2019, end), true);
+  assert.strictEqual(shownAt(2021, end), false);
+  assert.strictEqual(shownAt(20200314, end), true);
+  assert.strictEqual(shownAt(20200714, end), false);
+  assert.strictEqual(countUndated([{ d: 2020 }, { d: 20200314 }, { d: null }], 'd'), 1);
+});
