@@ -18,6 +18,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - ZIP codes and other codes keep their leading zeros, ZIP and county codes that lost them still find their places, and the Map says how many nodes it couldn't place (#410).
 - A FASTA header's first word is the sequence's ID and the rest its `description` field, which FASTA exports write back (#412).
 
+### Documentation
+
+- The help wiki is rewritten for this version (#448): pages for every view and file format, the link threshold, alignment and the ten distance metrics, with the pages for removed features deleted. The Help menu's Troubleshoot Caching link, and the README's links for citing, deploying and developing, now reach pages that exist. The README's DOI badge cites the published paper rather than the preprint.
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

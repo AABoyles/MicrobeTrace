@@ -14,4 +14,4 @@ vulnerability you're reporting. If your report is confirmed, we'll write and rel
 
 ## See Also
 
-* [Security](https://github.com/aaboyles/MicrobeTrace/wiki/Security) from the [MicrobeTrace Wiki](https://github.com/aaboyles/MicrobeTrace/wiki)
+* [Privacy](README.md#privacy): what MicrobeTrace keeps in your browser and how to delete it

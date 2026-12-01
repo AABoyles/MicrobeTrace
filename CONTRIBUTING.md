@@ -15,9 +15,9 @@ or have something addressed, you can [open an issue in this repository](http://g
 Team members will respond to the issue as soon as possible.
 
 ## Submit a pull request
-If you would like to [contribute](https://github.com/aaboyles/MicrobeTrace/wiki/Contributing),
-please submit a pull request to `master`. Before you open it, run these checks
-(see [AGENTS.md](AGENTS.md) for the commands):
+If you would like to contribute code, please read [AGENTS.md](AGENTS.md) for how
+the code is laid out and written, then submit a pull request to `master`. Before
+you open it, run these checks:
 * `npm test`: the unit tests.
 * `npm run lint`: ESLint, with no errors and no warnings.
 * `npm run typecheck`: tsc over the files marked `// @ts-check`.
