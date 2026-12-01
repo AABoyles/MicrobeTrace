@@ -761,6 +761,9 @@ test('set_node_border, set_selected_color and set_background_color set colours a
   assert.strictEqual(widget('background-color'), '#000000');
   assert.strictEqual(r.color, '#000000');
   await fails('set_background_color', { color: 'nope' }, /Not a color/);
+  // "auto" goes back to following the theme (#427)
+  ok(await call('set_background_color', { color: 'auto' }));
+  assert.strictEqual(widget('background-color'), 'auto');
 }));
 
 test('set_link_width sets fixed or scaled widths, warns about fields that are not numeric, and checks min and max', withEnabled(async () => {
