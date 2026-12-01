@@ -7,6 +7,9 @@
 import './mt.js';
 import { db } from './db.js';
 import { MTBind } from './binder.js';
+import { deleteOwnedStorage } from './owned-storage.js';
+import { onControllerChange } from './update-reload.js';
+import { debounce } from './debounce.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -63,14 +66,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       if (self.temp && self.temp.autostash) clearInterval(self.temp.autostash.interval);
       await db.deleteAll();
-      try { localStorage.clear(); } catch { /* unavailable */ }
-      try { sessionStorage.clear(); } catch { /* unavailable */ }
-      if (self.caches) await caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key))));
-      if (navigator.serviceWorker) await navigator.serviceWorker.getRegistrations().then(all => Promise.all(all.map(r => r.unregister())));
-      if (navigator.storage && navigator.storage.getDirectory) {
-        const root = await navigator.storage.getDirectory();
-        for await (const name of root.keys()) await root.removeEntry(name, { recursive: true });
-      }
+      // Only what MicrobeTrace owns: the origin is shared with other sites (#397)
+      await deleteOwnedStorage(self);
       MT.reload();
     } catch (error) {
       button.disabled = false;
@@ -86,14 +83,26 @@ document.addEventListener("DOMContentLoaded", () => {
     // (The first install claims the page too; that needs no reload.)
     let reloading = false;
     const hadController = !!navigator.serviceWorker.controller;
+    // Only the tab that accepted the update reloads; the others may hold unsaved work (#438)
+    let requestedHere = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading || !hadController) return;
-      reloading = true;
-      location.reload();
+      const action = onControllerChange({ hadController, reloading, requestedHere });
+      if (action === "reload") {
+        reloading = true;
+        location.reload();
+      } else if (action === "notify") {
+        MT.toast.info("MicrobeTrace was updated in another tab; reload when you're ready.", 0, clicked => {
+          if (clicked) location.reload();
+        }, { action: "Reload" });
+        reloading = true;
+      }
     });
     const offerUpdate = worker => {
       MT.toast.info("A new version is available. Click here to reload (unsaved work will be lost).", 0, clicked => {
-        if (clicked) worker.postMessage({ type: "SKIP_WAITING" });
+        if (clicked) {
+          requestedHere = true;
+          worker.postMessage({ type: "SKIP_WAITING" });
+        }
       }, { action: "Reload" });
     };
     navigator.serviceWorker.register("sw.js").then(registration => {
@@ -140,10 +149,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const stashSession = name => {
     MT.syncLayout();
-    return db.setItem("stash-" + Date.now() + "-" + name, JSON.stringify(session))
+    // (In the promise, so a session too large to stash is reported as a failed write, #414)
+    return Promise.resolve().then(() => db.setItem("stash-" + Date.now() + "-" + name, MT.sessionJSON()))
       .then(() => MT.toast.success("Stashed in this browser"), error => {
         console.error(error);
-        MT.toast.error("Couldn't stash the session: " + MT.escape(db.describeError(error)), 15);
+        MT.toast.error("Couldn't stash the session: " + db.describeError(error), 15);
         throw error;
       });
   };
@@ -228,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
       modal("session-recall-modal").hide();
     }).catch(error => {
       console.error(error);
-      MT.toast.error(`"${MT.escape(stashName(stash))}" couldn't be recalled.`);
+      MT.toast.error(`"${stashName(stash)}" couldn't be recalled.`);
     });
   }
 
@@ -256,7 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .then(json => db.removeItem(stash.key).then(() => json))
       .then(json => {
         updateStashes();
-        MT.toast.warning(`Deleted "${MT.escape(stashName(stash))}". Click here to undo.`, 10, clicked => {
+        MT.toast.warning(`Deleted "${stashName(stash)}". Click here to undo.`, 10, clicked => {
           if (clicked) db.setItem(stash.key, json).then(updateStashes);
         }, { action: "Undo" });
       });
@@ -286,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
         Promise.all(keys.map(key => db.removeItem(key)))
           .then(() => MT.toast.success("Discarded the recovery copy"), error => {
             console.error(error);
-            MT.toast.error("Couldn't discard the recovery copy: " + escape(db.describeError(error)), 15);
+            MT.toast.error("Couldn't discard the recovery copy: " + db.describeError(error), 15);
           });
       } else if (answer === "restore") {
         // Keep the copy as an ordinary stash (so it is not offered again, and
@@ -302,7 +312,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }).catch(error => {
           console.error(error);
-          MT.toast.error("The recovery copy couldn't be restored: " + escape(db.describeError(error)) + " It was kept (File > Recall from Browser).", 15);
+          MT.toast.error("The recovery copy couldn't be restored: " + db.describeError(error) + " It was kept (File > Recall from Browser).", 15);
         });
       }
     }, { once: true });
@@ -320,7 +330,7 @@ document.addEventListener("DOMContentLoaded", () => {
   MT.sessionText = format => {
     if (format === "hivtrace") return MT.exportHIVTRACE();
     MT.syncLayout();
-    return JSON.stringify(session);
+    return MT.sessionJSON();
   };
 
   // Saves data (by default the session in format) as name.format, or name.zip
@@ -343,9 +353,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   on("save-data", "click", () => {
     const compress = byId("save-file-compress").checked;
-    MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + MT.escape(file)), error => {
+    MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
-      MT.toast.error(compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
+      // (A session too large to save says so, and why, #414)
+      MT.toast.error(error && error.tooLarge ? MT.escape(error.message) : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
     });
   });
 
@@ -370,11 +381,11 @@ document.addEventListener("DOMContentLoaded", () => {
           zip.forEach((relativePath, zipEntry) => {
             if (!zipEntry.dir && /\.(microbetrace|hivtrace|json)$/i.test(zipEntry.name)) entries.push(zipEntry);
           });
-          if (!entries.length) return MT.toast.error('"' + MT.escape(file.name) + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
+          if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
           entries.forEach(zipEntry => zipEntry.async("string").then(c => MT.processJSON(c, zipEntry.name.split(".").pop().toLowerCase())));
         }, error => {
           console.error(error);
-          MT.toast.error('"' + MT.escape(file.name) + '" is not a readable .zip file.');
+          MT.toast.error('"' + file.name + '" is not a readable .zip file.');
         });
       } else {
         file.text().then(text => MT.processJSON(text, extension));
@@ -470,7 +481,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Pruning that fails (a worker that throws) leaves the links as they were, and says so (#222)
   const pruningFailed = error => {
     console.error(error);
-    MT.toast.error("Couldn't prune the links: " + MT.escape((error && error.message) || "" + error) + ". They are shown unpruned.", 10);
+    MT.toast.error("Couldn't prune the links: " + ((error && error.message) || "" + error) + ". They are shown unpruned.", 10);
     updateNetwork();
   };
   settings.subscribe("link-prune", prune => {
@@ -531,11 +542,15 @@ document.addEventListener("DOMContentLoaded", () => {
       MT.toast.warning(`This threshold is above ${stored}, the one the links were computed with, so no new links appear. Reload the data with a higher threshold, or Keep Links: All Pairs.`, 10);
     } else if (!over) warnedStored = null;
   };
+  // A run of threshold changes (the arrow keys or the spinner, a step at a
+  // time) redraws the network at its first change and its last, not at every
+  // step: each took seconds at 10,000 nodes (#416)
+  const thresholdChanged = debounce(updateNetwork, 300);
   settings.subscribe("link-threshold", threshold => {
     settings.set("link-thresholds", Object.assign({}, get("link-thresholds"), { [get("link-sort-variable")]: threshold }));
     MT.markThreshold(threshold);
     showStoredRange(true);
-    updateNetwork();
+    thresholdChanged();
   });
   settings.subscribe(["link-sort-variable", "link-stored-thresholds"], () => showStoredRange(false));
   // The threshold's unit follows what links are filtered on (#272)

@@ -1,20 +1,8 @@
 import Papa from '../vendor/papaparse.mjs';
 import { debugTime, serve } from './serve.js';
+import { parseDistance } from '../src/distance-value.js';
 
-// A distance as a number; null for an empty cell; NaN for text that is not a
-// distance. "0,015" is read as 0.015 (a decimal comma, quoted so it is one cell);
-// other comma forms ("1,234") could be a thousands separator and are not guessed.
-// (Also in src/graph.js as MTGraph.parseDistance.)
-function parseDistance(v) {
- if (v == null) return null;
- if (typeof v === "number") return isFinite(v) ? v : NaN;
- const s = ("" + v).trim();
- if (s === "") return null;
- if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return Number(s);
- const comma = /^([+-]?)0?,(\d+)$/.exec(s);
- if (comma) return Number(comma[1] + "0." + comma[2]);
- return NaN;
-}
+// (The distance reader is shared with the link lists, in src/distance-value.js (#422).)
 
 // An ID: trimmed, and stripped of stray quotes
 const clean = v => v == null ? "" : ("" + v).replace(/^[\s"']+|[\s"']+$/g, "");
@@ -34,9 +22,13 @@ const firstRepeat = ids => {
 const blank = row => !row || row.every(c => c == null || ("" + c).trim() === "");
 
 // Reads a distance matrix's CSV text into links and node IDs: { data: { links, nodes,
-// unparseable, example } }, or { error } with the reason the file is not a usable
+// unparseable, example, asymmetric, asymmetricExample } }, or { error } with the reason the file is not a usable
 // matrix. Papa Parse reads a string synchronously, in chunks of chunkSize characters if
 // it is given (a test makes it small, as a large file's is, to check the chunks join up).
+//
+// A pair can be given in both directions, and the two can differ. Each pair becomes one
+// link, with the smaller of the two distances (the closer relationship is the one that
+// should not be hidden), and asymmetric counts the pairs whose directions differed (#411).
 export function parseCsvMatrix(text, chunkSize) {
  let reply = null;
  const resolve = r => { reply = r; };
@@ -47,6 +39,10 @@ export function parseCsvMatrix(text, chunkSize) {
  let rowIDs = [];           // the ID of each row, in order
  let unparseable = 0, example = null;
  let failed = false;
+ let decimalComma = false;  // the delimiter is not a comma, so "1,5" is 1.5 (#422)
+ const index = new Map();   // an ID's number, so a pair has a numeric key
+ const placed = new Map();  // a pair's key -> its link's place in links
+ let asymmetric = 0, asymmetricExample = null;
 
  const fail = message => {
   if (failed) return;
@@ -61,14 +57,28 @@ export function parseCsvMatrix(text, chunkSize) {
   for (let j = 1; j < row.length; j++) {
    const target = nodeIDs[j - 1];
    if (target === undefined || target === "" || source === target) continue;
-   const v = parseDistance(row[j]);
+   const v = parseDistance(row[j], { decimalComma });
    if (v === null) continue;  // an empty cell is no distance, and must not overwrite one
    if (v !== v) {
     unparseable++;
     if (example === null) example = "" + row[j];
     continue;
    }
-   links.push({ source: source, target: target, distance: v });
+   // IDs are numbered as they are met; a key of two numbers below 2^26 is exact
+   if (!index.has(source)) index.set(source, index.size);
+   if (!index.has(target)) index.set(target, index.size);
+   const a = index.get(source), b = index.get(target);
+   const key = a < b ? a * 67108864 + b : b * 67108864 + a;
+   const at = placed.get(key);
+   if (at === undefined) {
+    placed.set(key, links.length);
+    links.push({ source: source, target: target, distance: v });
+   } else if (links[at].distance !== v) {
+    // (Two NaN-free values: a distance that is Infinity equals itself)
+    asymmetric++;
+    if (asymmetricExample === null) asymmetricExample = { source: source, target: target, first: links[at].distance, second: v };
+    if (v < links[at].distance) links[at].distance = v;
+   }
   }
  };
 
@@ -77,6 +87,7 @@ export function parseCsvMatrix(text, chunkSize) {
   chunkSize,
   chunk: function(result) {
    if (failed) return;
+   if (result.meta && result.meta.delimiter !== undefined) decimalComma = result.meta.delimiter !== ",";
    for (const row of result.data) {
     if (blank(row)) continue;
     if (square === null) {
@@ -122,7 +133,7 @@ export function parseCsvMatrix(text, chunkSize) {
    }
    const nodes = nodeIDs.filter(id => id !== "");
    if (!nodes.length) return fail("it names no nodes");
-   resolve({ data: { links: links, nodes: nodes, unparseable: unparseable, example: example } });
+   resolve({ data: { links: links, nodes: nodes, unparseable: unparseable, example: example, asymmetric: asymmetric, asymmetricExample: asymmetricExample } });
   },
   error: err => fail((err && err.message) || "it could not be parsed")
  });

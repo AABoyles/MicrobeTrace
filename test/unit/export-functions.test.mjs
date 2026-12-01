@@ -282,6 +282,16 @@ test('toCSV escapes formulae unless the options turn that off, and honours colum
   assert.strictEqual(MT.toCSV([{ a: 1, b: 2, c: 3 }], { columns: ['c', 'a'] }), 'c,a\r\n3,1');
 });
 
+// Papa's own `true` pattern is not anchored with multiline, so a formula after a line break
+// inside a cell would have gone through (#399)
+test('toCSV escapes a formula in a cell that holds a line break', () => {
+  const { MT } = loadApp();
+  assert.strictEqual(MT.toCSV([{ a: '=1+1\nnext' }]), 'a\r\n"\'=1+1\nnext"');
+  assert.strictEqual(MT.toCSV([{ a: '\t=1' }]), 'a\r\n"\'\t=1"');
+  assert.strictEqual(MT.toCSV([{ a: '-5' }]).includes("'-5"), true);
+  assert.strictEqual(MT.toCSV([{ a: 'x\n=1+1' }]), 'a\r\n"x\n=1+1"', 'only the start of the cell counts');
+});
+
 test('toCSV of no rows is an empty table', () => {
   const { MT } = loadApp();
   assert.strictEqual(MT.toCSV([]), '');
@@ -541,10 +551,10 @@ function hivNetwork() {
   const { MT, session } = app;
   const g = session.data.graph;
   session.data.nodes = [
-    { _id: 'a', index: 0, date: '2020-01-01', cluster: 0, degree: 1 },
-    { _id: 'b', index: 1, date: '2020-02-01', cluster: 0, degree: 2 },
-    { _id: 'c', index: 2, date: '2020-03-01', cluster: 0, degree: 1 },
-    { _id: 'd', index: 3, date: '2020-04-01', cluster: 1, degree: 0 }
+    { _id: 'a', index: 0, date: '2020-01-01', cluster: 0, degree: 1, visible: true },
+    { _id: 'b', index: 1, date: '2020-02-01', cluster: 0, degree: 2, visible: true },
+    { _id: 'c', index: 2, date: '2020-03-01', cluster: 0, degree: 1, visible: true },
+    { _id: 'd', index: 3, date: '2020-04-01', cluster: 1, degree: 0, visible: true }
   ];
   session.data.linkFields = ['tn93'];
   session.data.clusters = [
@@ -576,11 +586,11 @@ test('exportHIVTRACE summarises the network and its settings', () => {
   const { MT } = hivNetwork();
   const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
   assert.deepStrictEqual(out['Network Summary'], {
-    Clusters: 2, Edges: 2, Nodes: 4, 'Sequences used to make links': 3
+    Clusters: 1, Edges: 2, Nodes: 4, 'Sequences used to make links': 3
   });
   assert.deepStrictEqual(out['HIV Stages'], { 'A-1': 0, 'A-2': 0, 'A-3': 0, Chronic: 4, 'E-1': 0, 'E-2': 0, 'E-3': 0 });
   assert.strictEqual(out.Settings.threshold, 0.05);
-  assert.deepStrictEqual(out['Directed Edges'], { Count: 0, 'Reasons for unresolved directions': { 'Missing dates': 2 } });
+  assert.deepStrictEqual(out['Directed Edges'], { Count: 0, 'Reasons for unresolved directions': {} }, 'no date field, so no reason is claimed (#413)');
 });
 
 test('exportHIVTRACE describes each node field by the type of its first value', () => {
@@ -594,7 +604,24 @@ test('exportHIVTRACE describes each node field by the type of its first value', 
 test('exportHIVTRACE gives the cluster sizes', () => {
   const { MT } = hivNetwork();
   const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
-  assert.deepStrictEqual(out['Cluster sizes'], [3, 1]);
+  assert.deepStrictEqual(out['Cluster sizes'], [3], 'a singleton is no cluster (#413)');
+});
+
+test('exportHIVTRACE counts only clusters of two or more visible nodes (#413)', () => {
+  const { MT, session } = hivNetwork();
+  session.data.nodes[2].visible = false; // c hidden: b-c is no link, and a-b-c is two nodes
+  session.data.nodes[1].visible = false; // b hidden too: a is alone
+  const out = JSON.parse(MT.exportHIVTRACE()).trace_results;
+  assert.strictEqual(out['Network Summary'].Clusters, 0);
+  assert.deepStrictEqual(out['Cluster sizes'], []);
+});
+
+test('exportHIVTRACE derives "Missing dates" from the nodes\' dates (#413)', () => {
+  const { MT, session } = hivNetwork();
+  session.style.widgets['timeline-date-field'] = 'date';
+  assert.deepStrictEqual(JSON.parse(MT.exportHIVTRACE()).trace_results['Directed Edges']['Reasons for unresolved directions'], {});
+  delete session.data.nodes[0].date; // a has no date: a-b is missing one
+  assert.deepStrictEqual(JSON.parse(MT.exportHIVTRACE()).trace_results['Directed Edges']['Reasons for unresolved directions'], { 'Missing dates': 1 });
 });
 
 test('unparseSVG serialises the SVG with its styles, and leaves the SVG as it was (#389)', t => {

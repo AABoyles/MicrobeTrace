@@ -21,6 +21,11 @@ module.exports = defineConfig({
   workers,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
+  // A test that fails and then passes on its retry is a flake, and the retry hides it.
+  // The nightly run sets E2E_FAIL_ON_FLAKY so one fails the run (#443); pull requests
+  // keep the retry, and the list reporter still marks the test as flaky.
+  failOnFlakyTests: process.env.E2E_FAIL_ON_FLAKY === '1',
+  globalSetup: require.resolve('./test/e2e/global-setup.js'),
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${port}`,

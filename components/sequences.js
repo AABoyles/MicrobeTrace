@@ -2,6 +2,7 @@
 // globals; MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { header as fastaHeader } from '../src/formats/fasta.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -114,16 +115,18 @@ export function mount(root, ctx) {
     return out;
   }
 
-  const saveText = (prefix, extension) => filename => MT.saveAs(
-    new Blob([sequences().map(d => prefix + d._id + '\r\n' + d.seq).join('\r\n')]),
+  // A FASTA header is the ID and the description the file came with (#412); a MEGA
+  // name is the ID alone, since MEGA names have no spaces
+  const saveText = (prefix, extension, name) => filename => MT.saveAs(
+    new Blob([sequences().map(d => prefix + name(d) + '\r\n' + d.seq).join('\r\n')]),
     filename + '.' + extension
   );
 
   MT.paneToggle($('.settings-toggle'), pane);
   MT.tableExport(root, {
     png: filename => canvas && image().toBlob(blob => MT.saveImage(blob, filename + '.png')),
-    fasta: saveText('>', 'fasta'),
-    mega: saveText('#', 'mega')
+    fasta: saveText('>', 'fasta', fastaHeader),
+    mega: saveText('#', 'mega', d => d._id)
   });
 
   const stop = [

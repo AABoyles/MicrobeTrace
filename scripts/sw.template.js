@@ -119,8 +119,15 @@ self.addEventListener("fetch", event => {
 
   event.respondWith(
     caches.open(CACHE).then(cache =>
-      cache.match(request).then(hit => hit || fetch(request).then(response => {
-        if (response.ok && response.type === "basic") cache.put(request, response.clone());
+      // The query string is ignored (#420): a file's bytes don't depend on it, and keying on it
+      // left a copy in the cache for every variant (a ?v= or a cache-buster) a page ever asked for.
+      // A file is stored under its plain URL, so the variants share one entry.
+      cache.match(request, { ignoreSearch: true }).then(hit => hit || fetch(request).then(response => {
+        if (response.ok && response.type === "basic") {
+          const plain = new URL(request.url);
+          plain.search = "";
+          cache.put(plain.href, response.clone());
+        }
         return response;
       })))
   );

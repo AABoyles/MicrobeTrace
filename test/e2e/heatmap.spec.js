@@ -125,6 +125,24 @@ test('reopening the view restores its settings', async () => {
   await expect(pane().locator('input[data-setting="heatmap-color-high"]')).toHaveValue('#00ff00');
 });
 
+// Its summary for screen readers counted the visible links by building an
+// object for every pair of nodes (session.data.links), which crashed the tab
+// at 10,000 sequences (#460); large-heatmap.spec.js opens it at that size
+test('opening it builds no object for every link', async () => {
+  await closeView(page, 'heatmap');
+  await page.evaluate(() => {
+    window.allLinksBuilt = 0;
+    const getAllLinks = MT.getAllLinks;
+    MT.getAllLinks = (...args) => { window.allLinksBuilt++; return getAllLinks(...args); };
+  });
+  await launchView(page, 'heatmap');
+  await expect.poll(async () => (await plot()).size[0]).toBeGreaterThan(0);
+  // The summary still counts the visible links' nodes, and is written again as they change
+  await page.evaluate(() => MT.events.emit('link-visibility'));
+  expect(await page.evaluate(() => window.allLinksBuilt)).toBe(0);
+  await expect(view().locator('.view-summary')).toHaveText(/^Heatmap of the distances between [\d,]+ nodes\./);
+});
+
 test('the plot follows the panel size', async () => {
   const before = (await plot()).width;
   await page.setViewportSize({ width: 1000, height: 900 });

@@ -8,6 +8,8 @@ import { MTBind } from '../src/binder.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
+import { textProblem } from '../src/formats/shared.js';
+import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -162,7 +164,7 @@ export function mount(root, app) {
       try {
         await MT.loadLibrary('xlsx');
       } catch {
-        MT.toast.error('"' + MT.escape(rawfile.name) + '" could not be read, because the spreadsheet library could not be loaded. Check your connection and try again.');
+        MT.toast.error('"' + rawfile.name + '" could not be read, because the spreadsheet library could not be loaded. Check your connection and try again.');
         return;
       }
     }
@@ -333,7 +335,10 @@ export function mount(root, app) {
     // What keeps this file from being read as what it's marked, if anything
     problems.set(row, () => {
       const type = kindOf(), [first, second] = selects.map(select => select.value);
+      const unreadable = textProblem(file.contents); // (#430)
+      if (unreadable) return unreadable;
       if (type === 'link') {
+        if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
         if (headers.length < 2) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a link list.`;
         if (first === 'None' || second === 'None') return 'Choose the Source and Target columns.';
         if (first === second) return 'Source and Target need to be different columns.';
@@ -383,7 +388,7 @@ export function mount(root, app) {
   function previewFailed(error) {
     console.error(error);
     preview.innerHTML = '';
-    MT.toast.error(`The sequences could not be previewed: ${MT.escape((error && error.message) || '' + error)}.`);
+    MT.toast.error(`The sequences could not be previewed: ${(error && error.message) || '' + error}.`);
   }
 
   // The reference the preview aligns to. A consensus is kept for the same
@@ -448,10 +453,10 @@ export function mount(root, app) {
     const file = e.target.files[0];
     if (!file) return;
     file.text().then(text => MT.parseFASTA(text)).then(nodes => {
-      if (!nodes.length) return MT.toast.error(`${MT.escape(file.name)} holds no sequences, so it can't be the reference.`);
+      if (!nodes.length) return MT.toast.error(`${file.name} holds no sequences, so it can't be the reference.`);
       referenceSelect.innerHTML = nodes.map((d, i) => `<option value="${MT.escape(d.seq)}"${i === 0 ? ' selected' : ''}>${MT.escape(d.id)}</option>`).join('');
       referenceSelect.dispatchEvent(new Event('change'));
-    }).catch(error => MT.toast.error(`Could not read ${MT.escape(file.name)} as FASTA: ${MT.escape((error && error.message) || '' + error)}.`));
+    }).catch(error => MT.toast.error(`Could not read ${file.name} as FASTA: ${(error && error.message) || '' + error}.`));
     $('.reference-file-name').textContent = file.name;
   });
 
@@ -654,7 +659,7 @@ export function mount(root, app) {
     if (error && error.cancelled) return; // the user cancelled; the cancel said so
     const reason = (error && error.message) || error;
     console.error(error);
-    const text = `The load failed while ${step}: ${MT.escape('' + reason)}.`;
+    const text = `The load failed while ${step}: ${'' + reason}.`;
     message(text);
     MT.toast.error(text, 20);
     clearTimeout(app.temp.messageTimeout);
@@ -703,7 +708,7 @@ export function mount(root, app) {
     }
     const parts = [];
     if (missing) parts.push(`${missing.toLocaleString()} link${missing === 1 ? ' has' : 's have'} an empty distance`);
-    if (bad) parts.push(`${bad.toLocaleString()} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${MT.escape(example)}")`);
+    if (bad) parts.push(`${bad.toLocaleString()} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
     if (!parts.length) return;
     message(` - ${name}: ${parts.join('; ')}. Such links are kept without a distance and are not shown by the link threshold.`);
     MT.toast.warning(`${name}: ${parts.join('; ')}. Such links are not shown by the link threshold; fix the values and load the file again.`);
@@ -714,7 +719,7 @@ export function mount(root, app) {
     if (error && error.cancelled) return; // the user cancelled; the cancel said so
     const reason = (error && error.message) || error;
     console.error(error);
-    const text = `Could not read ${shownName(file)} as ${kind}: ${MT.escape('' + reason)}.`;
+    const text = `Could not read ${shownName(file)} as ${kind}: ${'' + reason}.`;
     message(text);
     MT.toast.error(text);
     clearTimeout(app.temp.messageTimeout);
@@ -772,6 +777,7 @@ export function mount(root, app) {
         fail(file, 'FASTA', parsed.problem);
         return false;
       }
+      MT.addNodeField(...parsed.fields);
       newNodes += MT.session.addNodes(parsed.nodes, source);
       tallyIds(ctx, parsed);
       MT.time('FASTA Merge', start);
@@ -877,7 +883,13 @@ export function mount(root, app) {
     message(` - Parsed ${o.nn} New, ${o.tn} Total Nodes from Distance Matrix.`);
     message(` - Parsed ${o.nl} New, ${o.tl} Total Links from Distance Matrix.`);
     if (o.unparseable) {
-      const text = `${shownName(file)}: ${o.unparseable.toLocaleString()} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${MT.escape(o.example)}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
+      const text = `${shownName(file)}: ${o.unparseable.toLocaleString()} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${o.example}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
+      message(' - ' + text);
+      MT.toast.warning(text);
+    }
+    if (o.asymmetric) {
+      const x = o.asymmetricExample;
+      const text = `${shownName(file)}: ${o.asymmetric.toLocaleString()} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${x.source}" and "${x.target}": ${x.first} and ${x.second}). The smaller distance was used.`;
       message(' - ' + text);
       MT.toast.warning(text);
     }
@@ -891,7 +903,17 @@ export function mount(root, app) {
     let newLinks = 0;
     let newNodes = 0;
     await MT.loadLibrary('tree'); // patristic, which parsing a Newick tree needs, comes with it (#324)
-    const parsed = formatByName('newick').parse(file.contents, { origin, metric });
+    let parsed;
+    try {
+      parsed = formatByName('newick').parse(file.contents, { origin, metric });
+    } catch (error) {
+      fail(file, 'a Newick tree', error);
+      return false;
+    }
+    parsed.warnings.forEach(text => {
+      message(` - ${shownName(file)}: ${text}`);
+      MT.toast.warning(`${shownName(file)}: ${text}`);
+    });
     app.temp.tree = parsed.tree;
     // Each node is added before its links, as the pairs are met
     parsed.nodes.forEach((node, i) => {
@@ -986,7 +1008,10 @@ export function mount(root, app) {
     // Where files disagree about nodes, say so (the top file's values are used)
     const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
     if (differ) message(` - ${differ.toLocaleString()} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
-    if (!app.session.meta.anySequences) return MT.runHamsters();
+    if (!app.session.meta.anySequences) {
+      await checkLinkCount();
+      return MT.runHamsters();
+    }
     MT.addNodeField('seq');
     const nodes = app.session.data.nodes;
     const subset = nodes.filter(d => d.seq);
@@ -1027,6 +1052,12 @@ export function mount(root, app) {
     if(app.session.style.widgets['ambiguity-resolution-strategy']){
       await MT.computeAmbiguityCounts();
     }
+    const blank = MT.uninformativeSequences(subset, app.session.style.widgets['ambiguity-resolution-strategy']);
+    if (blank.length) {
+      const text = `${blank.length.toLocaleString()} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
+      message(' - ' + text);
+      MT.toast.warning(text, 15);
+    }
     message('Computing Links based on Genomic Proximity...');
     step = 'computing the links';
     MT.progress('Computing distances');
@@ -1038,9 +1069,85 @@ export function mount(root, app) {
     message(` - Computed ${k.toLocaleString()} distances between sequences; ${within.toLocaleString()} links are within the link threshold (${threshold}).`);
     const also = MT.computedMetrics().slice(1);
     if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
+    await checkLinkCount();
     step = 'drawing the network';
     MT.progress('Drawing the network');
     return MT.runHamsters();
+  }
+
+  // Too many links to draw quickly: drawing a million froze the page for
+  // 18 seconds with no way out (#423). The distances are known by now, so the
+  // links within the threshold are counted before anything is drawn, and above
+  // the limit (link-draw-limit) the loading dialog asks whether to lower the
+  // threshold (to one it suggests, which draws no more than the limit) or to
+  // draw them all. Its Cancel stops the load as at any other step.
+  async function checkLinkCount() {
+    const limit = get('link-draw-limit');
+    // Pruned links (nearest neighbours, a spanning tree) are few whatever the threshold
+    if (!(limit > 0) || get('link-prune') !== 'none') return;
+    const g = app.session.data.graph, field = get('link-sort-variable');
+    const threshold = parseFloat(get('link-threshold'));
+    // As the network will count them (finishUp recomputes this list)
+    const shown = g.computeVisible(field, threshold, false, () => true).length;
+    if (shown <= limit) return;
+    // The distances within the threshold, sorted, to suggest a threshold and to
+    // count the links at another. Dense storage holds Float32 distances and
+    // compares them with the threshold rounded to Float32, so these do too.
+    const rounding = g.denseValues(field) ? Math.fround : x => x;
+    const t = rounding(threshold);
+    let values = new Float64Array(shown), k = 0;
+    g.forEachValue(field, v => {
+      if (typeof v !== 'number') v = parseFloat(v); // XLSX link files give strings
+      if (v <= t && k < values.length) values[k++] = v;
+    });
+    values = values.subarray(0, k).sort();
+    // Links from files with no distance column show at any threshold
+    const always = shown - k;
+    const suggested = suggestThreshold(values, limit, always);
+    const linksAt = x => always + countAtMost(values, rounding(x));
+    message(` - ${shown.toLocaleString()} links are within the link threshold, more than the ${limit.toLocaleString()} that draw quickly.`);
+
+    const byId = id => document.getElementById(id);
+    const box = byId('too-many-links'), input = byId('too-many-links-threshold'), count = byId('too-many-links-count');
+    const lower = byId('too-many-links-lower'), all = byId('too-many-links-all'), cancel = byId('loading-cancel');
+    byId('too-many-links-text').textContent = `${linkCountText(shown)} links are within the link threshold (${threshold}). ` +
+      'Drawing that many can freeze the page for a while. Lower the threshold, or draw them all anyway?';
+    input.value = String(suggested ?? threshold);
+    const showCount = () => {
+      const x = parseFloat(input.value);
+      lower.disabled = !(x >= 0);
+      count.textContent = !(x >= 0) ? 'Enter a threshold of 0 or more.' :
+        x > threshold ? `More than ${linkCountText(shown)} links at this threshold.` :
+          `${linkCountText(linksAt(x))} links at this threshold.`;
+    };
+    showCount();
+    const progress = byId('loading-progress');
+    progress.hidden = true;
+    [box, lower, all].forEach(el => { el.hidden = false; });
+    lower.focus();
+
+    // (Cancel's own handler, set up above, has dropped the load by the time this hears it)
+    const listening = new AbortController(), signal = listening.signal;
+    const choice = await new Promise(resolve => {
+      lower.addEventListener('click', () => resolve('lower'), { signal });
+      all.addEventListener('click', () => resolve('all'), { signal });
+      cancel.addEventListener('click', () => resolve('cancel'), { signal });
+      input.addEventListener('input', showCount, { signal });
+      input.addEventListener('keydown', event => { if (event.key === 'Enter' && !lower.disabled) resolve('lower'); }, { signal });
+    });
+    listening.abort();
+    [box, lower, all].forEach(el => { el.hidden = true; });
+    if (choice === 'cancel' || MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
+    if (choice === 'all') {
+      message(` - Drawing all ${shown.toLocaleString()} links, as asked.`);
+      return;
+    }
+    const chosen = parseFloat(input.value);
+    settings.set('link-threshold', chosen);
+    message(` - Lowered the link threshold to ${chosen}, which shows ${linksAt(chosen).toLocaleString()} links.`);
+    // The new threshold is applied a frame later (MT.updateNetwork); that is let
+    // happen before the network is put together, rather than during it
+    await new Promise(resolve => setTimeout(resolve, 150));
   }
 
   // Other metrics to compute too: any but the distance metric

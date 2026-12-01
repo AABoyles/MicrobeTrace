@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1d20" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="MicrobeTrace">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
   <title>MicrobeTrace</title>
   <link rel="manifest" href="manifest.json">
   <link rel="canonical" href="https://aaboyles.github.io/MicrobeTrace/">
@@ -98,7 +98,7 @@
         <div class="dropdown-menu">
           <button type="button" id="HelpTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#help-modal">Help</button>
           <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="WikiTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Online Help (wiki)</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting---Caching" id="TroubleshootTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" id="TroubleshootTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
           <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Report Bug</a>
           <button type="button" id="ShortcutsTab" class="dropdown-item" data-help="help-shortcuts">Keyboard and Mouse Tips</button>
           <div class="dropdown-divider ifOnline"></div>
@@ -194,6 +194,12 @@
               <div id="loading-progress-bar" class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
             </div>
           </div>
+          <div id="too-many-links" class="mb-3" role="group" aria-labelledby="too-many-links-text" hidden>
+            <p id="too-many-links-text" role="alert"></p>
+            <label for="too-many-links-threshold" class="form-label">Link threshold</label>
+            <input type="number" id="too-many-links-threshold" class="form-control form-control-sm" min="0" step="any" aria-describedby="too-many-links-count">
+            <div id="too-many-links-count" class="form-text" aria-live="polite"></div>
+          </div>
           <a class="btn btn-link px-0" data-bs-toggle="collapse" href="#loading-information-collapse" role="button"
             aria-expanded="true" aria-controls="loading-information-collapse">Details</a>
           <div id="loading-information-collapse" class="show">
@@ -201,7 +207,9 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button type="button" id="too-many-links-all" class="btn btn-secondary me-auto" hidden>Draw All Links</button>
           <button type="button" id="loading-cancel" class="btn btn-secondary" title="Stop loading and go back to the files">Cancel</button>
+          <button type="button" id="too-many-links-lower" class="btn btn-primary" hidden>Draw at This Threshold</button>
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
@@ -551,7 +559,7 @@
             <div class="col">
               <label for="stash-name" class="form-label">Stash name</label>
               <input type="text" id="stash-name" class="form-control form-control-sm" placeholder="Stash name" aria-describedby="stash-help">
-              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu.</div>
+              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu. If this copy of MicrobeTrace is served from a shared address (such as github.io), any other page on that address could read your stashes. Use a copy on a host of your own, or save a file instead, for sensitive data.</div>
             </div>
           </div>
         </div>
@@ -617,12 +625,13 @@
           <p>The View menu opens each one. A view that needs data the session doesn't have says what it needs when it opens.</p>
           <ul>
             <li><strong>Network</strong>: nodes and links; color, size and filter them by any column.</li>
-            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong>, <strong>Crosstab</strong>, <strong>Bubbles</strong>, <strong>Histogram</strong>, <strong>Scatterplot</strong> and <strong>Flow Diagram</strong>: summaries of columns.</li>
-            <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong> and <strong>Heatmap</strong>: need sequences or a distance matrix (the tree can also come from a Newick file).</li>
+            <li><strong>Graph</strong>: nodes, links or clusters as a histogram, a bar or column chart, a line plot, a scatterplot, or wind roses (one for each value of a column, under Stratify By). Dates can be counted by day, week, month or year.</li>
+            <li><strong>Bubbles</strong>: nodes as bubbles, sized and placed by the columns you choose. <strong>Sankey Diagram</strong>: flows between the values of the columns you choose. <strong>Heatmap</strong>: distances between nodes, which needs sequences or a distance matrix. <strong>Gantt</strong>: each node's dates as bars, which needs a column of dates.</li>
+            <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Conflicts</strong>: where files disagree.</li>
             <li><strong>Map</strong>: needs latitude and longitude, or country, state, county or zipcode columns. It can be flat, the United States, or a globe, and can shade countries, states or counties by their counts of nodes.</li>
-            <li><strong>Timeline</strong> and <strong>Gantt</strong>: need a column of dates.</li>
-            <li><strong>Waterfall</strong>: each cluster's links. <strong>Conflicts</strong>: where files disagree.</li>
+            <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file.</li>
           </ul>
+          <p>The timeline (Settings, Timeline) plays the nodes along a date or number column, with a Play button.</p>
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
@@ -697,10 +706,15 @@
             CDC does not operate or endorse it. Report problems at
             <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="ifOnline">GitHub Issues</a>.
           </p>
+          <p>
+            To cite MicrobeTrace, cite its paper in PLOS Computational Biology (2021) by DOI:
+            <a href="https://doi.org/10.1371/journal.pcbi.1009300" target="_blank" rel="noreferrer noopener" class="ifOnline">10.1371/journal.pcbi.1009300</a>.
+            This copy and CDC's MicrobeTrace share an origin, so cite the DOI for either.
+          </p>
           <h4 id="privacy-heading" class="h5">Privacy</h4>
           <ul id="privacy-statement" aria-labelledby="privacy-heading">
             <li><strong>Your data stays in this browser.</strong> Files you load are processed on this computer and are never uploaded.</li>
-            <li><strong>Stored on this computer:</strong> stashed sessions (and autostashes, if you turn Session Recovery on) are kept unencrypted in this browser's IndexedDB, with your accepted license. They include sequences and case attributes, last after the tab closes, and can be read by anyone using this browser profile. The app's offline copy is kept in the browser cache, and the WebMCP switch is remembered for the tab only.</li>
+            <li><strong>Stored on this computer:</strong> stashed sessions (and autostashes, if you turn Session Recovery on) are kept unencrypted in this browser's IndexedDB, with your accepted license. They include sequences and case attributes, last after the tab closes, and can be read by anyone using this browser profile. The app's offline copy is kept in the browser cache, and the WebMCP switch is remembered for the tab only. On a shared address such as github.io, other pages on that address can read this storage too (see Stash in Browser).</li>
             <li><strong>Third parties:</strong> none. Nothing is sent anywhere, and there is no analytics or tracking.</li>
             <li><strong>AI agents:</strong> if you switch on WebMCP, agents in this browser can read and change the whole session, including its data. It is off by default and lasts for this tab only.</li>
           </ul>
@@ -728,7 +742,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          This permanently deletes all stashed and autostashed sessions, your accepted license and the offline copy of MicrobeTrace kept by this browser, then reloads the page. Unsaved work in this tab will be lost. This cannot be undone.
+          This permanently deletes all stashed and autostashed sessions, your accepted license and the offline copy of MicrobeTrace kept by this browser, then reloads the page. It leaves alone anything other sites kept on the same address. Unsaved work in this tab will be lost. This cannot be undone.
           <p id="delete-everything-error" class="text-danger mb-0 mt-2" role="alert" hidden></p>
         </div>
         <div class="modal-footer">

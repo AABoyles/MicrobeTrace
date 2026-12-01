@@ -12,12 +12,13 @@ export const matchName = extension => extension.indexOf('fas') > -1;
 // FASTA starts with ">"
 export const detect = text => text.trimStart().startsWith('>');
 
-// The nodes of a FASTA file. `sequences` are its records, [{ id, seq }], read by the
-// FASTA worker (workers/parse-fasta.js), which this module does not duplicate; the
-// rest is plain logic. Returns { nodes, ids, total, blanks, duplicates, problem }:
-// `problem` says why the file holds nothing, and `ids` is the IDs the file gave.
+// The nodes of a FASTA file. `sequences` are its records, [{ id, seq, description }],
+// read by the FASTA worker (workers/parse-fasta.js), which this module does not
+// duplicate; the rest is plain logic. Returns { nodes, fields, ids, total, blanks,
+// duplicates, problem }: `problem` says why the file holds nothing, `ids` is the IDs
+// the file gave, and `fields` the node fields it adds (a header's description, #412).
 export function parse(contents, { sequences, origin }) {
-  const result = { nodes: [], ids: new Set(), total: sequences.length, blanks: 0, duplicates: 0 };
+  const result = { nodes: [], fields: [], ids: new Set(), total: sequences.length, blanks: 0, duplicates: 0 };
   if (!sequences.length) {
     result.problem = 'it holds no sequences (a sequence starts with a ">" line)';
     return result;
@@ -26,7 +27,18 @@ export function parse(contents, { sequences, origin }) {
     if (!record) continue;
     const id = claimId(record.id, result.ids, result);
     if (id === null) continue;
-    result.nodes.push({ _id: id, seq: record.seq, origin });
+    const node = { _id: id, seq: record.seq, origin };
+    if (record.description) node.description = record.description;
+    result.nodes.push(node);
   }
+  if (result.nodes.some(node => 'description' in node)) result.fields.push('description');
   return result;
+}
+
+// A node's FASTA header, without the ">": its ID, then its description, if it has
+// one, so that a file read in and written out keeps its headers (#412). The
+// description goes on one line, whatever it holds.
+export function header(node) {
+  const description = node.description == null ? '' : String(node.description).replace(/\s+/g, ' ').trim();
+  return description ? node._id + ' ' + description : String(node._id);
 }

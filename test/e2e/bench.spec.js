@@ -11,7 +11,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, launchView } = require('./helpers');
+const { watchErrors, open, launchView, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -105,17 +105,21 @@ test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async ()
 
 test('a threshold change redraws the network once, within its time budget', { tag: '@slow' }, async () => {
   // The load's own redraws (the layout starts spreading as it's shown) must
-  // finish before the count starts. No event marks that, so this waits a
-  // fixed time, well above the layout's first frames.
-  await page.waitForTimeout(1500);
+  // finish before the count starts. No event marks that, so this waits until
+  // no redraw has come for 30 frames (#443).
+  await expect.poll(async () => {
+    const seen = results.renders;
+    await frames(page, 30);
+    return results.renders === seen;
+  }, { timeout: 30000 }).toBe(true);
   results.renders = 0;
   const start = Date.now();
   await page.evaluate(() => MT.settings.set('link-threshold', 0.02));
   await expect.poll(() => results.renders).toBe(1);
   results.thresholdMs = lastRender - start;
   // No second redraw may follow it: this waits a fixed time for one to show up
-  // (a redraw is an event with no end to wait on)
-  await page.waitForTimeout(1000);
+  // (a redraw is an event with no end to wait on; a minute of frames stands in)
+  await frames(page, 60);
   results.rendersPerChange = results.renders;
   expect(results.rendersPerChange).toBe(1);
   expect(await page.evaluate(() => temp.network.links.length)).toBe(await page.evaluate(() => MT.getVisibleLinks().length));

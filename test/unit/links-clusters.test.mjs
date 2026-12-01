@@ -594,3 +594,31 @@ test('computeDirectionality does nothing without a tree', async () => {
   const { MT } = loadApp();
   await MT.computeDirectionality();
 });
+
+test('uninformativeSequences finds sequences with almost no A, C, G or T, only when resolving (#422)', () => {
+  const { MT } = loadApp();
+  const nodes = [{ _id: 'ok', seq: 'ACGTACGTAC' }, { _id: 'n', seq: 'NNNNNNNNNN' }, { _id: 'gaps', seq: '--------------------A' }, { _id: 'none' }];
+  assert.deepStrictEqual(MT.uninformativeSequences(nodes, 'RESOLVE'), ['n', 'gaps']);
+  assert.deepStrictEqual(MT.uninformativeSequences(nodes, 'hivtrace-g'), ['n', 'gaps']);
+  assert.deepStrictEqual(MT.uninformativeSequences(nodes, 'AVERAGE'), []);
+});
+
+test('updateStatistics counts a node whose only link is to a hidden node as a singleton (#422)', t => {
+  const { MT, session } = loadApp({ 'timeline-date-field': 'when', 'link-threshold': 0.05 });
+  const els = {};
+  const realDocument = globalThis.document;
+  t.after(() => { globalThis.document = realDocument; });
+  globalThis.document = { getElementById: id => els[id] || (els[id] = { textContent: '' }) };
+  session.data.nodes = [
+    { _id: 'a', index: 0, visible: true, cluster: 0, degree: 1 },
+    { _id: 'b', index: 1, visible: false, cluster: 0, degree: 1 }
+  ];
+  session.data.clusters = [{ id: 0, nodes: 2, visible: true }];
+  const g = session.data.graph;
+  ['a', 'b'].forEach(id => g.node(id));
+  g.addLink({ source: 'a', target: 'b', tn93: 0.01, origin: ['Genetic Distance'] });
+  session.data.linkFields = ['tn93'];
+  MT.setLinkVisibility(true);
+  MT.updateStatistics();
+  assert.strictEqual(els.numberOfSingletonNodes.textContent, '1');
+});

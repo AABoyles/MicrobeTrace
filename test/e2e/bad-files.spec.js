@@ -2,7 +2,7 @@
 // copy-paste can leave them): each loads, or is said not to, with a message
 // that names the problem, and Launch finishes rather than hanging (#172)
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open } = require('./helpers');
+const { watchErrors, open, frames } = require('./helpers');
 
 let page, errors;
 test.beforeEach(async ({ browser }) => {
@@ -102,7 +102,7 @@ test('a file whose parser throws fails the load after the other files have finis
   await expect(toast('The load failed')).toBeVisible({ timeout: 60000 });
   const atFailure = await page.evaluate(() => self.nodesAtFailure);
   // Waits to see no other file adds nodes after the failure: the parsers answer in milliseconds
-  await page.waitForTimeout(300);
+  await frames(page, 20);
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(atFailure);
   // loadFailed logs the error it reports
   errors.splice(0, errors.length, ...errors.filter(e => !e.includes('a broken tree')));

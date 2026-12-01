@@ -17,7 +17,7 @@
 import { MTDates } from './dates.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
-import { rewind, layoutViews, upgradeMapSettings } from './geo.js';
+import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
 import { upgradeGraphs } from './charts.js';
 
 export function installLoading(MT, env) {
@@ -160,6 +160,19 @@ const keepBrushedDates = () => {
   /* eslint-enable no-restricted-syntax */
 };
 
+// The settings a session file gives, as own, plain keys only. A file is hostile
+// input: a "__proto__" key must not reach the merge, where it would set the
+// prototype of the widgets (#403).
+const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
+MT.safeWidgets = widgets => {
+  const out = {};
+  if (!widgets || typeof widgets !== 'object') return out;
+  for (const key of Object.keys(widgets)) {
+    if (!unsafeKeys.has(key)) out[key] = widgets[key];
+  }
+  return out;
+};
+
 MT.applyStyle = style => {
   env.session.style = style;
   // Sessions from before there were two ways to prune (#236) had an on/off
@@ -170,10 +183,7 @@ MT.applyStyle = style => {
     if (style.widgets["link-prune"] === undefined) style.widgets["link-prune"] = (old === true || old === "true") ? "mst" : "none";
     delete style.widgets["link-show-nn"];
   }
-  env.session.style.widgets = Object.assign({},
-    MT.defaultWidgets,
-    style.widgets
-  );
+  env.session.style.widgets = Object.assign({}, MT.defaultWidgets, MT.safeWidgets(style.widgets));
   MT.createLinkColorMap();
   MT.createNodeColorMap();
   MT.createPolygonColorMap();
@@ -274,7 +284,7 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
       // (A matrix can hold millions of links, so they are made as they are added)
       nl += MT.session.addLinks((function*() { for (const link of links) yield MTGraph.distanceLink(Object.assign(link, { origin: origin }), field); })());
       MT.time('CSV Matrix Merge', start);
-      resolve({ nn, nl, tn, tl, ids: nodes, unparseable: data.unparseable || 0, example: data.example });
+      resolve({ nn, nl, tn, tl, ids: nodes, unparseable: data.unparseable || 0, example: data.example, asymmetric: data.asymmetric || 0, asymmetricExample: data.asymmetricExample || null });
     }).catch(reject);
   })
 };
@@ -541,10 +551,13 @@ MT.numericFields = (items, fields) => choosable(fields).filter(field => {
   return values.length > 0 && values.every(v => typeof v === 'number' && isFinite(v)) && new Set(values).size >= 3;
 });
 
-// Whether a value is a date: a Date, or text that reads as one (in the given
-// order, see MTDates.dateOrderOf). Numbers aren't, nor text that's just a
-// number (as spreadsheets give), though MT.parseDate reads them as times.
-MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) :
+// Whether a value is a date: a Date, text that reads as one (in the given
+// order, see MTDates.dateOrderOf), or a day written yyyymmdd as a number or as
+// text (20200314, #407). Other numbers aren't, nor text that's just a number
+// (as spreadsheets give), though MT.parseDate reads them: a column of years is
+// also a column of numbers, so it's drawn as numbers, and the timeline and the
+// Gantt chart still read it as years.
+MT.isDate = (value, order) => value instanceof Date ? !isNaN(value) : MTDates.isDayNumber(value) ||
   typeof value === 'string' && isNaN(value) && !!MT.parseDate(value, order);
 
 // A column's values read as dates: how many are present, how many read, and
@@ -578,7 +591,7 @@ MT.reportDateColumns = (items, fields) => {
     if (unreadable) notes.push(`${unreadable.toLocaleString()} value${unreadable === 1 ? ' could' : 's could'} not be read as ${unreadable === 1 ? 'a date' : 'dates'} and ${unreadable === 1 ? 'is' : 'are'} undated`);
     if (notes.length) lines.push(`<strong>${MT.escape(field)}</strong>: ${notes.join('; ')}.`);
   });
-  if (lines.length) MT.toast.warning(lines.join('<br>'), 15);
+  if (lines.length) MT.toast.warning(lines.join('<br>'), 15, undefined, { html: true });
 };
 
 // Lets the user add GeoJSON files to a map: each file chosen with `input` is
@@ -588,7 +601,7 @@ MT.reportDateColumns = (items, fields) => {
 MT.geoJSONUpload = (input, list, add, color = '#000000') => {
   input.addEventListener('change', () => {
     Array.from(input.files).forEach(file => {
-      if (!/\.(geo)?json$/i.test(file.name)) return MT.toast.error('"' + MT.escape(file.name) + '" is not a GeoJSON file. Choose a file ending in .geojson or .json.');
+      if (!/\.(geo)?json$/i.test(file.name)) return MT.toast.error('"' + file.name + '" is not a GeoJSON file. Choose a file ending in .geojson or .json.');
       file.text().then(text => {
         const layer = add(JSON.parse(text), color);
         const name = document.createElement('div'), remove = document.createElement('a'), colorCell = document.createElement('div'), picker = document.createElement('input');
@@ -611,7 +624,7 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
           layer.remove();
         });
         list.append(name, colorCell);
-      }).catch(() => MT.toast.error('"' + MT.escape(file.name) + '" could not be read as GeoJSON.'));
+      }).catch(() => MT.toast.error('"' + file.name + '" could not be read as GeoJSON.'));
     });
     input.value = '';
   });
@@ -679,7 +692,7 @@ MT.placeFinders = async field => {
       const counties = index(data.counties.features, f => [f.properties.fips]);
       find.county = d => {
         const v = d[field('county')];
-        const county = lookup(counties, v);
+        const county = lookup(counties, v) || lookup(counties, fiveDigitCode(v));
         if (county || typeof v !== 'string' || !v) return county;
         // Otherwise by name, within the node's state
         const s = state(d), name = v.toLowerCase();
@@ -690,7 +703,11 @@ MT.placeFinders = async field => {
   }
   if (data.zipcodes) {
     const i = index(data.zipcodes, z => [z.zipcode]);
-    find.zipcode = d => lookup(i, d[field('zipcode')]);
+    // 2139 is 02139, whose leading zero was lost on the way (#410)
+    find.zipcode = d => {
+      const v = d[field('zipcode')];
+      return lookup(i, v) || lookup(i, fiveDigitCode(v));
+    };
   }
   return find;
 };

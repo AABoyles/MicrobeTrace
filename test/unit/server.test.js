@@ -98,3 +98,70 @@ test("does not redirect to HTTPS unless FORCE_HTTPS is set, and sends no X-XSS-P
   assert.strictEqual(response.headers.get("x-xss-protection"), null);
   await response.arrayBuffer();
 });
+
+// A mock request/response pair for the redirect middleware (#400)
+function runRedirect(canonical, req) {
+  const mock = { redirected: null, passed: false };
+  const res = { redirect: (status, url) => { mock.redirected = [status, url]; } };
+  const full = { secure: false, hostname: "example.org", headers: { host: "example.org" }, originalUrl: "/a?b=1", ...req };
+  require("../../server.js").httpsRedirect(canonical)(full, res, () => { mock.passed = true; });
+  return mock;
+}
+
+test("HTTPS redirect: sends plain HTTP to https, passes secure requests and localhost (#400)", () => {
+  assert.deepStrictEqual(runRedirect("", {}).redirected, [301, "https://example.org/a?b=1"]);
+  assert.ok(runRedirect("", { secure: true }).passed);
+  for (const hostname of ["localhost", "127.0.0.1", "::1", "[::1]", "LOCALHOST"]) {
+    assert.ok(runRedirect("", { hostname, headers: { host: hostname + ":5000" } }).passed, hostname);
+  }
+  // A configured canonical host wins over a forged Host header
+  assert.deepStrictEqual(runRedirect("maps.example.org", { headers: { host: "evil.test" } }).redirected,
+    [301, "https://maps.example.org/a?b=1"]);
+});
+
+test("HTTPS redirect: with trust proxy, X-Forwarded-Proto: https counts as secure and does not loop (#400)", async () => {
+  const express = require("express");
+  const { httpsRedirect, parseTrustProxy } = require("../../server.js");
+  const probe = express();
+  probe.set("trust proxy", parseTrustProxy("1"));
+  probe.use(httpsRedirect(""));
+  probe.use((_req, res) => res.send("ok"));
+  const local = http.createServer(probe);
+  await new Promise(resolve => local.listen(0, "127.0.0.1", resolve));
+  const url = "http://127.0.0.1:" + local.address().port + "/x";
+  // fetch won't set Host, so use http.get; 127.0.0.1 is exempt, so the Host is a made-up name
+  const send = headers => new Promise((resolve, reject) => {
+    http.get(url, { headers: { host: "example.org", ...headers } }, res => { res.resume(); resolve(res); }).on("error", reject);
+  });
+  try {
+    const plain = await send({});
+    assert.strictEqual(plain.statusCode, 301);
+    assert.strictEqual(plain.headers.location, "https://example.org/x");
+    assert.strictEqual((await send({ "x-forwarded-proto": "https" })).statusCode, 200);
+  } finally {
+    local.close();
+  }
+});
+
+test("parseTrustProxy reads counts, booleans and address lists (#400)", () => {
+  const { parseTrustProxy } = require("../../server.js");
+  assert.strictEqual(parseTrustProxy("1"), 1);
+  assert.strictEqual(parseTrustProxy("true"), true);
+  assert.strictEqual(parseTrustProxy("off"), false);
+  assert.strictEqual(parseTrustProxy("loopback"), "loopback");
+});
+
+test("an error that carries a status keeps it, with a fixed body (#442)", async () => {
+  const response = await get("/package.json", { headers: { range: "bytes=99999999-" } });
+  assert.strictEqual(response.status, 416);
+  const body = await response.text();
+  assert.match(body, /Something went wrong/);
+  assert.doesNotMatch(body, /Range Not Satisfiable|\.js:\d+/);
+});
+
+test("the CSP header and the page's meta tag are the same policy (#406)", async () => {
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(__dirname, "../../index.html"), "utf8"));
+  assert.ok(meta, "index.html has a CSP meta tag");
+  const header = (await get("/health")).headers.get("content-security-policy");
+  assert.strictEqual(meta[1].trim(), header.trim());
+});

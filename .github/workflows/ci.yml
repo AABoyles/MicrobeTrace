@@ -57,3 +57,39 @@ jobs:
     uses: ./.github/workflows/e2e.yml
     with:
       tier: fast
+
+  # The Docker image is what a self-hosted install runs (#198), and nothing else builds it, so a
+  # broken Dockerfile or a server that won't start in it would only show up for someone deploying
+  # (#441). Build it, run it, wait for /health, and check that a bundle comes back compressed
+  # (the site's .br/.gz copies, #350, are only in the image's _site). Needs no unit or E2E results,
+  # so it runs beside them.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image
+        run: docker build --tag microbetrace-ci .
+      - name: Run it
+        run: docker run --detach --name microbetrace-ci --publish 5000:5000 microbetrace-ci
+      - name: Wait for /health
+        run: |
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:5000/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "/health did not answer within 30 seconds"
+          exit 1
+      - name: Serve the page and a compressed bundle
+        run: |
+          curl --silent --fail http://localhost:5000/ | grep --quiet "<title>"
+          # The manifest has the hashed name of the primary bundle, which the page loads
+          bundle=$(curl --silent --fail http://localhost:5000/dist/bundles.json | node -e "const m=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(m.primary.js)")
+          echo "bundle: $bundle"
+          encoding=$(curl --silent --fail --output /dev/null --dump-header - --header 'Accept-Encoding: br, gzip' "http://localhost:5000/dist/$bundle" | grep -i '^content-encoding:' | tr -d '\r')
+          echo "$encoding"
+          echo "$encoding" | grep --ignore-case --quiet -E 'content-encoding: (br|gzip)'
+      - name: Container log
+        if: failure()
+        run: docker logs microbetrace-ci

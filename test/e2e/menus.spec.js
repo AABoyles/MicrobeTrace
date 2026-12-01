@@ -70,9 +70,19 @@ test('the empty Files view is a drop zone, and opens the file picker', async () 
 test('troubleshooting caching is in the Help menu', async () => {
   const items = await openMenu('Help');
   const link = items.locator('a', { hasText: 'Troubleshoot Caching' });
-  await expect(link).toHaveAttribute('href', 'https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting---Caching');
+  await expect(link).toHaveAttribute('href', 'https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting');
   await expect(link).toHaveAttribute('target', '_blank');
   await closeMenu();
+});
+
+// The Help's list of views (#446) and the View menu name the same views, so a
+// view renamed or removed in one place shows up here
+test('the views Help names are the views in the View menu', async () => {
+  const helped = await page.locator('#help-views').locator('xpath=following-sibling::ul[1]//strong').allTextContents();
+  const viewMenu = await page.locator('.view-menu .viewbutton').allTextContents();
+  expect(helped.length).toBeGreaterThan(10);
+  for (const name of helped) expect(viewMenu.map(s => s.trim())).toContain(name.trim());
+  for (const name of viewMenu) expect(helped.map(s => s.trim())).toContain(name.trim());
 });
 
 test('the distance metric fits its menu, with its full name as a tooltip', async () => {

@@ -8,7 +8,7 @@ import * as d3Geo from 'd3-geo';
 // src/geo.js reads d3.geoArea from the global, as the lazy geo bundle provides it (#354)
 const d3 = { ...d3Geo };
 globalThis.d3 = d3;
-const { rewind, layoutViews, upgradeMapSettings } = await import('../../src/geo.js');
+const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } = await import('../../src/geo.js');
 
 const square = ring => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } });
 // A degree square, wound as d3 wants (clockwise on screen) and the other way
@@ -103,4 +103,17 @@ test('a session saved since changes nothing', () => {
   const before = JSON.stringify(widgets);
   assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), false);
   assert.strictEqual(JSON.stringify(widgets), before);
+});
+
+// ZIP codes and county FIPS codes that lost their leading zeros (#410)
+test('fiveDigitCode gives a five-digit code its leading zeros back', () => {
+  assert.strictEqual(fiveDigitCode(2139), '02139');
+  assert.strictEqual(fiveDigitCode('2139'), '02139');
+  assert.strictEqual(fiveDigitCode(501), '00501');
+  assert.strictEqual(fiveDigitCode(6037), '06037');
+  assert.strictEqual(fiveDigitCode('02139'), '02139');
+  assert.strictEqual(fiveDigitCode(90210), '90210');
+  assert.strictEqual(fiveDigitCode('2139.0'), '02139');
+  assert.strictEqual(fiveDigitCode('02139-4307'), '02139');
+  for (const v of [null, undefined, '', 'Boston', 12, 123456, -2139, 2139.5]) assert.strictEqual(fiveDigitCode(v), null);
 });

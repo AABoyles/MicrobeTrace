@@ -195,8 +195,10 @@ export function makeSession(MT, root) {
     const nodes = saved.nodes, links = saved.links;
     // (Older sessions saved each node's encoded sequence, which is rebuilt when needed)
     for (let i = 0; i < nodes.length; i++) { delete nodes[i]._seqInt; S.addNode(nodes[i]); }
-    for (let j = 0; j < links.length; j++) S.addLink(links[j]);
     const d = data();
+    // The computed distances (sessions from #414 on), before the links: see MTGraph.restoreDistances
+    if (saved.distances) d.graph.restoreDistances(saved.distances);
+    for (let j = 0; j < links.length; j++) S.addLink(links[j]);
     // Where the nodes' values came from (sessions from before this have none)
     if (saved.nodeSources) d.nodeSources = saved.nodeSources;
     ['nodeFields', 'linkFields', 'clusterFields', 'nodeExclusions'].forEach(v => {

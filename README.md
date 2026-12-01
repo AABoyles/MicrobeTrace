@@ -1,6 +1,6 @@
 [![MicrobeTrace](https://raw.githubusercontent.com/aaboyles/MicrobeTrace/master/img/android-chrome-192x192.png "MicrobeTrace")](https://aaboyles.github.io/MicrobeTrace/)
 
-# MicrobeTrace [![MicrobeTrace DOI](https://img.shields.io/badge/DOI-10.1101%2F2020.07.22.216275-blue)](https://doi.org/10.1101/2020.07.22.216275)
+# MicrobeTrace [![MicrobeTrace DOI](https://img.shields.io/badge/DOI-10.1371%2Fjournal.pcbi.1009300-blue)](https://doi.org/10.1371/journal.pcbi.1009300)
 
 *The Visualization Multitool for Molecular Epidemiology and Bioinformatics*
 
@@ -13,7 +13,14 @@ MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC), w
 * [View the Help Wiki](https://github.com/aaboyles/MicrobeTrace/wiki)
 * [Watch and follow along with the webinar](https://www.youtube.com/watch?v=5E-_Kb7yvHU)
 * [Watch how to use MicrobeTrace for COVID-19](https://www.youtube.com/watch?v=he0Yq5yvToc)
-* [Cite MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/Cite-MicrobeTrace)
+
+## Cite MicrobeTrace
+
+Cite the paper in PLOS Computational Biology (2021) by its DOI: [10.1371/journal.pcbi.1009300](https://doi.org/10.1371/journal.pcbi.1009300). An earlier preprint is on bioRxiv: [10.1101/2020.07.22.216275](https://doi.org/10.1101/2020.07.22.216275).
+
+## Relationship to CDC's MicrobeTrace
+
+CDC's MicrobeTrace ([CDCgov/MicrobeTrace](https://github.com/CDCgov/MicrobeTrace)) shares an origin with this copy. It continues separately as an Angular app and has features this copy lacks. This copy works offline, sends no analytics, and has AI agent tools (WebMCP), which are opt-in and off by default. Both copies share the paper above, so cite its DOI for either, and name the copy you used.
 
 ## To Run Your Own Server:
 
@@ -28,7 +35,11 @@ The server serves only the files the app needs (the same list the GitHub Pages
 deploy publishes, `scripts/build-site.js`); anything else is a 404. `/health`
 answers `{"status":"ok"}`. By default it speaks plain HTTP. Behind a proxy or
 load balancer that terminates TLS and sets `X-Forwarded-Proto`, set
-`FORCE_HTTPS=1` to redirect HTTP requests to HTTPS. `SITE_DIR=_site` serves a
+`FORCE_HTTPS=1` to redirect HTTP requests to HTTPS (localhost is exempt).
+`TRUST_PROXY` says how many proxies to believe for `X-Forwarded-Proto` (default
+`1`; Express's "trust proxy" values such as `loopback` work too), and
+`CANONICAL_HOST=maps.example.org` is the host the redirect goes to (otherwise the
+request's `Host`). `SITE_DIR=_site` serves a
 directory built by `npm run site` instead (the Docker image does this).
 
 ## Development
@@ -70,8 +81,8 @@ MicrobeTrace offers its features as tools for AI agents through [WebMCP](https:/
 ## To Help Us Build:
 
 * [Report Bugs or Request Features](https://github.com/aaboyles/MicrobeTrace/issues)
-* [Deploy Your Own Instance of MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Deployment)
-* [Help us Develop MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+* [Deploy Your Own Instance of MicrobeTrace](#to-run-your-own-server)
+* [Help us Develop MicrobeTrace](CONTRIBUTING.md)
 * To log timings and other developer messages to the browser console, open MicrobeTrace with `?debug` in the address, or run `localStorage.setItem('MT.debug', '1')` and reload. Both are off by default.
 
 ## License
@@ -90,8 +101,8 @@ limitations.
 ## Privacy
 
 * **Your data stays in your browser.** Files you load are processed on your computer by the page's own scripts and workers. They are not uploaded anywhere.
-* **What is stored locally.** Stashed sessions, and autostashes if you turn Session Recovery on, are complete sessions (sequences and case attributes included). They are kept unencrypted in this browser's IndexedDB (database `MicrobeTrace`, which also holds your accepted license), persist after the tab closes, and can be read by anyone with access to the browser profile. If that matters, such as on a shared workstation, don't stash, or delete them. The service worker keeps an offline copy of the app in the browser's Cache Storage. The WebMCP on/off choice is kept in `sessionStorage` for the tab only. Nothing is kept in `localStorage` or the origin-private file system.
-* **Delete it all.** In the app, open Help > About and choose "Delete everything stored in this browser". It clears the IndexedDB stashes, the caches, the service worker and the other storage listed above, after asking you to confirm.
+* **What is stored locally.** Stashed sessions, and autostashes if you turn Session Recovery on, are complete sessions (sequences and case attributes included). They are kept unencrypted in this browser's IndexedDB (database `MicrobeTrace`, which also holds your accepted license), persist after the tab closes, and can be read by anyone with access to the browser profile. If that matters, such as on a shared workstation, don't stash, or delete them. The service worker keeps an offline copy of the app in the browser's Cache Storage. The WebMCP on/off choice is kept in `sessionStorage` for the tab only. Nothing is kept in the origin-private file system, and `localStorage` holds only the optional `MT.debug` switch. **On a shared origin this storage is shared too:** browser storage is per origin, so when MicrobeTrace is served from a host that serves other sites or projects from the same origin (for example `username.github.io`), any page there can read the IndexedDB stashes. For sensitive data, use a copy hosted on an origin of your own, or don't stash.
+* **Delete it all.** In the app, open Help > About and choose "Delete everything stored in this browser". It clears MicrobeTrace's own IndexedDB stashes, caches, service worker and storage keys listed above, after asking you to confirm, and leaves other sites' storage on the same origin alone.
 * **Third parties.** None. The map draws its countries, states and counties from files that come with MicrobeTrace, so nothing is sent to any third party, and there is no analytics or tracking (the Content-Security-Policy in `index.html` allows no other hosts). If you deploy your own copy, your web host will see ordinary access logs for the page itself.
 * **AI agents.** If you switch on [WebMCP](src/webmcp/README.md) (off by default, and for the current tab only), AI agents running in your browser can read and change the whole session, including its data. Leave it off when you don't want that.
 
@@ -103,7 +114,7 @@ to this project, you agree that your contribution is submitted under the
 [Apache License, Version 2.0](LICENSE), as described in section 5 of that
 license (inbound = outbound).
 
-Before you get started, please read the [Developer's Guide to MicrobeTrace.](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+Before you get started, please read [CONTRIBUTING.md](CONTRIBUTING.md), the [Development](#development) section above, and [AGENTS.md](AGENTS.md), which describes how the code is laid out and written.
 
 ## Origin and Disclaimer
 MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC).

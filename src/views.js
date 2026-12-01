@@ -350,7 +350,11 @@ MT.describeView = (element, name, summary, { role = 'region' } = {}) => {
   element.insertAdjacentElement('afterend', note);
   element.setAttribute('aria-describedby', note.id);
   const nodes = () => env.session.data.nodes.filter(d => d.visible !== false).length;
-  const links = () => env.session.data.links.filter(d => d.visible !== false).length;
+  // The graph keeps its count of visible links. Reading session.data.links
+  // instead built an object for every pair of nodes, visible or not: 50 million
+  // of them at 10,000 sequences, which crashed the tab as the Heatmap (or any
+  // view with a summary) opened (#460).
+  const links = () => env.session.data.graph.visibleCount;
   const refresh = () => {
     let text = '';
     try { text = summary ? summary({ nodes: nodes(), links: links() }) : ''; } catch { /* the name stands alone */ }

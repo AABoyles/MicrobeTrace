@@ -117,7 +117,7 @@ test('computeTree sets the tree and terminates its worker', async () => {
   assert.strictEqual(ctx.MT.treeWarningFor(ctx.temp.tree), null);
 });
 
-test('computeTree warns, with the labels escaped, when distances were stood in (#368)', async () => {
+test('computeTree warns, with the labels as plain text, which the toast shows as text (#398), when distances were stood in (#368)', async () => {
   const ctx = bare(), toasts = [];
   treeWorker(ctx, { infinite: 3, missing: 1, example: ['<b>A</b>', 'C'], standIn: 0.104 });
   globalThis.patristic = patristic;
@@ -127,7 +127,7 @@ test('computeTree warns, with the labels escaped, when distances were stood in (
   assert.strictEqual(warning, '3 pairs of sequences have an infinite distance and 1 pair has no distance ' +
     '(for example, <b>A</b> and C). The tree puts those pairs 0.104 apart, further than any measured pair, ' +
     'so read the branches near them with care.');
-  assert.deepStrictEqual(toasts, [warning.replace('<b>A</b>', '&#60;b&#62;A&#60;/b&#62;')]);
+  assert.deepStrictEqual(toasts, [warning]);
   // A tree that replaces it (a Newick file) has no warning
   assert.strictEqual(ctx.MT.treeWarningFor(patristic.parseNewick('(a,b);')), null);
 });

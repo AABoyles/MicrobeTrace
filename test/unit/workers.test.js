@@ -1,5 +1,5 @@
 // The files in workers/ are ES modules (#334): none loads anything with importScripts,
-// each (bar the two helper modules) exports handle(message, post), and importing one
+// each (bar the helper modules) exports handle(message, post), and importing one
 // starts nothing, so a test can call its functions. Run with: npm test
 const test = require('node:test');
 const assert = require('node:assert');
@@ -10,7 +10,7 @@ const { replies } = require('../golden/harness.js');
 
 const dir = path.join(__dirname, '../../workers');
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
-const helpers = ['flat-tree.js', 'serve.js'];
+const helpers = ['flat-tree.js', 'serve.js', 'cells.js'];
 
 test('no worker is a classic script', () => {
   for (const file of files) {

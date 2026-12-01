@@ -9,6 +9,7 @@ import * as links from '../../src/formats/links.js';
 import * as nodes from '../../src/formats/nodes.js';
 import * as newick from '../../src/formats/newick.js';
 import * as matrix from '../../src/formats/matrix.js';
+import { textProblem } from '../../src/formats/shared.js';
 import { detectFormat } from '../../src/formats/index.js';
 import { cleanID, claimId } from '../../src/formats/shared.js';
 
@@ -44,6 +45,30 @@ test('FASTA gives a node for each sequence, and says when there are none', () =>
   assert.deepStrictEqual(none.nodes, []);
 });
 
+test('FASTA keeps a header\'s description as a node field, and writes it back in the header (#412)', () => {
+  const result = fasta.parse('', { sequences: parseFasta('>MN908947.3 SARS-CoV-2 Wuhan-Hu-1\nAC\n>b\nGT\n'), origin });
+  assert.deepStrictEqual(result.nodes, [
+    { _id: 'MN908947.3', seq: 'AC', origin, description: 'SARS-CoV-2 Wuhan-Hu-1' },
+    { _id: 'b', seq: 'GT', origin }
+  ]);
+  assert.deepStrictEqual(result.fields, ['description']);
+  assert.deepStrictEqual(fasta.parse('', { sequences: parseFasta('>a\nAC\n'), origin }).fields, []);
+  assert.strictEqual(fasta.header(result.nodes[0]), 'MN908947.3 SARS-CoV-2 Wuhan-Hu-1');
+  assert.strictEqual(fasta.header(result.nodes[1]), 'b');
+  assert.strictEqual(fasta.header({ _id: 'x', description: 'two\nlines ' }), 'x two lines');
+  assert.strictEqual(fasta.header({ _id: 'x', description: null }), 'x');
+  // Written and read again, the file is the same
+  const written = result.nodes.map(n => '>' + fasta.header(n) + '\n' + n.seq).join('\n');
+  assert.deepStrictEqual(fasta.parse('', { sequences: parseFasta(written), origin }).nodes, result.nodes);
+});
+
+test('a node list keeps ZIP codes\' leading zeros, and reads years and yyyymmdd days as numbers (#407, #410)', () => {
+  const r = nodes.parse('id,zip,year,day,n\na,02139,2020,20200314,0.5\n', { field1: 'id', field2: 'None', origin });
+  assert.deepStrictEqual(r.nodes[0], { _id: 'a', seq: '', origin, zip: '02139', year: 2020, day: 20200314, n: 0.5 });
+  const l = links.parse('s,t,zip\na,b,02139\n', { field1: 's', field2: 't', field3: 'None', metric: 'd', origin });
+  assert.strictEqual(l.links[0].zip, '02139');
+});
+
 test('FASTA counts repeated and blank IDs, keeping the repeats for the caller to merge', () => {
   const result = fasta.parse('', { sequences: parseFasta('>a\nAC\n>a\nGT\n>\nTT\n> b \nCC\n'), origin });
   assert.deepStrictEqual(result.nodes.map(n => n._id), ['a', 'a', 'b']);
@@ -73,9 +98,9 @@ test('empty and unreadable distances are counted and left off, not read as 0 or 
   const text = 's,t,d\na,b,\nb,c,far\nc,d,"0,5"\nd,e,1e-3\ne,f,Infinity\n';
   const r = links.parse(text, { field1: 's', field2: 't', field3: 'd', metric: 'd', origin });
   assert.strictEqual(r.missing, 1);
-  assert.strictEqual(r.bad, 2);
+  assert.strictEqual(r.bad, 1);
   assert.strictEqual(r.badExample, 'far');
-  assert.deepStrictEqual(r.links.map(l => l.d), [undefined, undefined, 0.5, 0.001, undefined]);
+  assert.deepStrictEqual(r.links.map(l => l.d), [undefined, undefined, 0.5, 0.001, Infinity], 'Infinity is a saturated distance (#422)');
   // A distance column that is not the metric's is copied under the metric
   const other = links.parse('s,t,len\na,b,3\nb,c,\n', { field1: 's', field2: 't', field3: 'len', metric: 'tn93', origin });
   assert.deepStrictEqual(other.links.map(l => l.tn93), [3, undefined]);
@@ -185,6 +210,25 @@ test('Newick labels can be quoted, comments are skipped, and a broken tree is re
   assert.deepStrictEqual(labels("('O''Brien, B':1,A[a comment]:2);"), ["O'Brien, B", 'A']);
   assert.throws(() => labels('((A:1,B:2);'), SyntaxError);
   assert.throws(() => labels("('A:1,B:2);"), SyntaxError);
+});
+
+test('a Newick tree with no branch lengths is refused, and odd lengths are warned of (#408)', () => {
+  assert.throws(() => newick.parse('(A,B,(C,D));', { origin, metric: 'tn93' }), /no branch lengths/);
+  assert.throws(() => newick.parse("('A:1',B);", { origin, metric: 'tn93' }), /no branch lengths/, 'a colon in a label is not a length');
+  const some = newick.parse('(A:1,B,(C:2,D:3));', { origin, metric: 'tn93' });
+  assert.strictEqual(some.warnings.length, 1);
+  assert.match(some.warnings[0], /Only 3 of this tree's 5 branches/);
+  const negative = newick.parse('(A:-1,B:2);', { origin, metric: 'tn93' });
+  assert.match(negative.warnings.join(' '), /negative/);
+  assert.deepStrictEqual(newick.parse('((A:1,B:2):3,C:4);', { origin, metric: 'tn93' }).warnings, []);
+});
+
+test('an empty or binary text is told from a readable one (#430)', () => {
+  assert.strictEqual(textProblem(''), 'The file is empty.');
+  assert.strictEqual(textProblem('  \n \n'), 'The file is empty.');
+  assert.strictEqual(textProblem('\ufffdPNG\r\n\u001a\n\u0000\u0000'), 'This isn\u2019t a text file.');
+  assert.strictEqual(textProblem('a,b\n1,2\n'), '');
+  assert.strictEqual(textProblem(new ArrayBuffer(4)), '', 'a spreadsheet is left to its reader');
 });
 
 // Nothing in patristic recurses since 0.7, which overflowed on a tree this deep (#360)

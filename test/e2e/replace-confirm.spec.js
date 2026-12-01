@@ -3,7 +3,7 @@
 // the session, Replace replaces it, Stash Current First keeps a copy too.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, waitForModal } = require('./helpers');
+const { watchErrors, open, waitForModal, frames } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -66,7 +66,7 @@ for (const [name, choose] of Object.entries(flows)) {
     await dialog().getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog()).toBeHidden();
     // Cancel must leave the session alone: wait a moment to see it isn't replaced
-    await page.waitForTimeout(500);
+    await frames(page, 30);
     expect(await startTime()).toBe(1);
     expect(await page.evaluate(() => session.data.nodes.length)).toBe(nodes);
   });
@@ -80,7 +80,7 @@ for (const [name, choose] of Object.entries(flows)) {
     await page.keyboard.press('Escape');
     await expect(dialog()).toBeHidden();
     // As Cancel above: the session must not be replaced after the dialog closes
-    await page.waitForTimeout(500);
+    await frames(page, 30);
     expect(await startTime()).toBe(1);
     await choose();
     await waitForModal(page, '#replace-modal');

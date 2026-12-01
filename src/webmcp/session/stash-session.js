@@ -13,7 +13,8 @@ export default {
     requireData();
     const key = 'stash-' + Date.now() + '-' + (args.name || '');
     if (self.MT.syncLayout) self.MT.syncLayout();
-    await db.setItem(key, JSON.stringify(self.session));
+    // (MT.sessionJSON says so when the session is too large to stash, #414)
+    await db.setItem(key, self.MT.sessionJSON());
     return stashOf(key);
   }
 };

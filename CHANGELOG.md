@@ -3,9 +3,38 @@
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
 ## Unreleased
+### Safety on shared origins
+
+- Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).
+
+
+- Distance matrices with two different values for a pair keep the smaller and say so; decimal commas and Inf are read; a warning for near-empty sequences in resolve mode; singleton counts ignore links to hidden nodes; HIV-TRACE export counts only real clusters (#411, #413, #422)
+
+### Saving
+
+- **Sessions of thousands of sequences save, stash and autostash.** Computed distances are saved as one compact triangle per metric rather than a link object per pair (2,000 sequences: 20 MB instead of 411 MB, in 0.03 s instead of 2 s; 5,000 sequences, which failed, now save as 89 MB). Such files need this version to open; older files still open. A session too large to save says so, and autostash no longer reads the layout back from the GPU every minute. (#414)
+
+- Years (2020) and yyyymmdd dates (20200314) in CSV files are read as dates, not as moments in 1970 (#407).
+- ZIP codes and other codes keep their leading zeros, ZIP and county codes that lost them still find their places, and the Map says how many nodes it couldn't place (#410).
+- A FASTA header's first word is the sequence's ID and the rest its `description` field, which FASTA exports write back (#412).
+
+### Documentation
+
+- The help wiki is rewritten for this version (#448): pages for every view and file format, the link threshold, alignment and the ten distance metrics, with the pages for removed features deleted. The Help menu's Troubleshoot Caching link, and the README's links for citing, deploying and developing, now reach pages that exist. The README's DOI badge cites the published paper rather than the preprint.
+
+### Performance
+
+- A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
+- Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
+
+### Reliability and performance
+
+- The network's layout stops once it has settled (or after 30 seconds), and its positions are read back from the GPU only when they have moved; it read them every 0.7 s for as long as the layout ran, which never ended at a few thousand nodes and slowed the page and every other view (#415).
+- A run of threshold changes (the arrow keys or the spinner) redraws the network at its first and last change, not at every step (#416).
 
 ### Build, deployment and project
 
+- `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.
 
 ## 0.8.0 (2026-11-30)

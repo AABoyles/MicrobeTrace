@@ -18,13 +18,36 @@ const balanced = text => {
 
 export const detect = text => text.trimStart().startsWith('(') && /;\s*$/.test(text) && balanced(text);
 
+// How many branches the text has and how many of them give a length, read from the text
+// because patristic gives a branch with no length the length 0, as ":0" does (#408). Quoted
+// labels and [comments] are blanked first, so a colon inside one is not a length.
+export function branchLengths(text) {
+  const bare = text.replace(/\[[^\]]*\]/g, '').replace(/'(?:[^']|'')*'/g, "''");
+  const branches = (bare.match(/,/g) || []).length + (bare.match(/\(/g) || []).length;
+  const withLength = (bare.match(/:/g) || []).length;
+  const negative = (bare.match(/:\s*-/g) || []).length;
+  return { branches, withLength, negative };
+}
+
 // The tree, its nodes ({ _id, origin }) and a link ({ source, target, origin, [metric]:
 // distance }) between every pair of them. The links are made on demand, because a
 // tree of n leaves has n(n - 1) / 2 of them (#337): linksOf(i) yields those between
 // nodes[i] and the nodes before it, and linkCount is how many there are in all. A
 // caller that adds each node before linksOf(its index) gets the pairs in the order
-// they are met. Needs patristic, a global of the bundle.
+// they are met. `warnings` are things to tell the user. Throws when the tree has no branch
+// lengths, since every distance would be 0 (#408). Needs patristic, a global of the bundle.
 export function parse(contents, { origin, metric }) {
+  const { branches, withLength, negative } = branchLengths(contents);
+  if (withLength === 0) {
+    throw new Error('This tree has no branch lengths, so it gives no distances. Open it in the Phylogenetic Tree view instead');
+  }
+  const warnings = [];
+  if (withLength < branches) {
+    warnings.push(`Only ${withLength.toLocaleString()} of this tree's ${branches.toLocaleString()} branches have a length. The others count as 0, so the distances through them are too short.`);
+  }
+  if (negative) {
+    warnings.push(`This tree has ${negative.toLocaleString()} negative branch length${negative === 1 ? '' : 's'}, so some distances may be too short or negative.`);
+  }
   const tree = patristic.parseNewick(contents);
   const { matrix, ids } = tree.toMatrix();
   const nodes = ids.map(_id => ({ _id, origin }));
@@ -34,5 +57,5 @@ export function parse(contents, { origin, metric }) {
     }
   }
   const linkCount = ids.length * (ids.length - 1) / 2;
-  return { tree, nodes, linksOf, linkCount, labels: ids };
+  return { tree, nodes, linksOf, linkCount, labels: ids, warnings };
 }
