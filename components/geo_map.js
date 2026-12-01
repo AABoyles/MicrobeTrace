@@ -630,12 +630,7 @@ export function mount(root, ctx) {
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-node-show', 'map-link-show',
       'map-node-transparency', 'map-link-transparency', 'map-node-jitter', 'map-shade-transparency'], redraw),
     events.on('node-visibility', replace),
-    ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule)),
-    // The docked tables change the room the fit leaves at the right, and they come after
-    // the first fit: frame again, unless the person has already panned or zoomed (#443)
-    MT.onDockChange(root, () => {
-      if (framed && !globe() && transform.k === 1 && !transform.x && !transform.y) fit();
-    })
+    ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))
   ];
   loadMaps();
   replace();
