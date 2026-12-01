@@ -40,7 +40,7 @@ function makeApp(nodes = []) {
   };
   MT.getVisibleLinks = () => [];
   MT.toast = { warning() {} };
-  MT.settings = { reload() {} };
+  MT.settings.reload = () => {}; // the real store, which the colour maps read, without the page's controls
   return { MT, env };
 }
 

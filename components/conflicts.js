@@ -11,7 +11,7 @@ export function mount(root, ctx) {
   const view = $('.conflicts-view'), message = $('.view-message');
   const fieldMenu = $('.conflicts-field'), ruleMenu = $('.conflicts-rule'), note = $('.conflicts-note'), clear = $('.conflicts-clear');
   const sources = () => ctx.session.data.sources;
-  const text = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const text = MT.escape;
   // Sequences are compared when files are read, so they're changed there
   const fixed = field => field === 'seq';
   let conflicts = new Map(), field = null, having = [];

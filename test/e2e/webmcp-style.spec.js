@@ -83,8 +83,18 @@ test('nodes can be selected, searched and expanded', async () => {
   expect(await page.locator('#numberOfSelectedNodes').textContent()).toBe(String(r.selectedCount));
   await call('search_nodes', { query: 'S1', mirrorSearchBox: true });
   expect(await page.inputValue('#search')).toBe('S1');
+  // The box runs the page's search (#437), which follows the regex button (#402): literal turns it off
+  await expect(page.locator('#regexbutton')).toHaveAttribute('aria-pressed', 'true');
+  r = await call('search_nodes', { query: 'S.', literal: true, mirrorSearchBox: true });
+  await expect(page.locator('#regexbutton')).toHaveAttribute('aria-pressed', 'false');
+  expect(r.selectedCount).toBe(0);
+  await expect(page.locator('#search')).toHaveClass(/is-invalid/);
+  r = await call('search_nodes', { query: '^S1$', mirrorSearchBox: true });
+  await expect(page.locator('#regexbutton')).toHaveAttribute('aria-pressed', 'true');
+  expect(r.selectedCount).toBe(1);
   await call('clear_selection');
   expect(await page.inputValue('#search')).toBe('');
+  await expect(page.locator('#search')).not.toHaveClass(/is-invalid/);
 });
 
 test('nodes are colored and their value colors edited', async () => {

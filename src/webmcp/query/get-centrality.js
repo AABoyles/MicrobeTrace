@@ -50,7 +50,6 @@ export default {
       });
     }
     const norm = connected.length > 2 ? 1 / ((connected.length - 1) * (connected.length - 2)) : 0; // undirected: halve the pair counts, then normalize
-    const nodeById_ = id => d.nodeIndex && d.nodeIndex.get('' + id);
     let rows = d.nodes.filter(nd => g.index.has('' + nd._id)).map(nd => {
       const x = g.index.get('' + nd._id), r = { id: nd._id, cluster: nd.cluster };
       if (measures.includes('degree')) r.degree = nbr[x].length;
@@ -58,7 +57,7 @@ export default {
       if (measures.includes('closeness')) r.closeness = round(close[x], 6);
       return r;
     });
-    if (ids && ids.length) { ids.forEach(id => { if (!nodeById_(id)) fail('No node has the ID ' + JSON.stringify(id)); }); const want = new Set(ids.map(String)); rows = rows.filter(r => want.has('' + r.id)); }
+    if (ids && ids.length) { ids.forEach(id => { if (!self.MT.nodeById(id)) fail('No node has the ID ' + JSON.stringify(id)); }); const want = new Set(ids.map(String)); rows = rows.filter(r => want.has('' + r.id)); }
     else { if (!measures.includes(sortBy)) fail('sortBy ' + sortBy + ' is not among measures'); rows = sort(rows, [{ field: sortBy, descending: true }]).slice(0, top); }
     return { scope, connectedNodes: connected.length, items: rows };
   }

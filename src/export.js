@@ -431,12 +431,16 @@ MT.exportHIVTRACE = () => {
   // Edges whose direction is known, and why the rest are not: derived from the data. A
   // link between nodes without a date in the timeline's date field cannot be directed by
   // date. No date field means no reason is known, so none is given (#413).
-  const dateField = env.session.style.widgets["timeline-date-field"];
+  const dateField = MT.settings.get("timeline-date-field");
   const hasDate = id => {
-    const node = env.session.data.nodes.find(d => d._id == id); // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+    const node = MT.nodeById(id);
     const v = node && node[dateField];
     return v != null && v !== "";
   };
+  // Each node's place in the node list, which HIV-TRACE's edges name their ends by (-1 for none)
+  const positions = new Map();
+  env.session.data.nodes.forEach((d, i) => { if (!positions.has(String(d._id))) positions.set(String(d._id), i); });
+  const position = id => positions.has(String(id)) ? positions.get(String(id)) : -1;
   const directed = links.filter(l => l.directed).length;
   const reasons = {};
   if (dateField && dateField !== "None") {
@@ -473,12 +477,12 @@ MT.exportHIVTRACE = () => {
         Edges: links.map(l => ({
           attributes: ["BULK"],
           directed: false,
-          length: l[env.session.style.widgets["link-sort-variable"]],
+          length: l[MT.settings.get("link-sort-variable")],
           removed: false,
           sequences: [l.source, l.target],
-          source: env.session.data.nodes.findIndex(d => d._id == l.source), // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+          source: position(l.source),
           support: 0,
-          target: env.session.data.nodes.findIndex(d => d._id == l.target) // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+          target: position(l.target)
         })),
         "HIV Stages": {
           "A-1": 0,
@@ -512,7 +516,7 @@ MT.exportHIVTRACE = () => {
           "contaminant-ids": [],
           contaminants: "remove",
           "edge-filtering": "remove",
-          threshold: env.session.style.widgets["link-threshold"]
+          threshold: MT.settings.get("link-threshold")
         }
       }
     },

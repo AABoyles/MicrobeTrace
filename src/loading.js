@@ -48,7 +48,7 @@ MT.processSVG = svg => {
         color: link.getAttribute("stroke"),
         origin: ["Scraped MicrobeTrace SVG"]
       };
-      base[env.session.style.widgets['default-distance-metric']] = 0;
+      base[MT.settings.get('default-distance-metric')] = 0;
       MT.addLink(base);
     });
     MT.session.addLinkField("color");
@@ -67,7 +67,7 @@ MT.processSVG = svg => {
         target: target + "",
         origin: ["Scraped SVG"]
       };
-      base[env.session.style.widgets['default-distance-metric']] = 0;
+      base[MT.settings.get('default-distance-metric')] = 0;
       MT.addLink(base);
     });
   }
@@ -205,7 +205,7 @@ MT.applyHIVTrace = hivtrace => {
     MT.addNodeField(key);
   });
   let n = hivtrace["trace_results"]["Edges"].length;
-  let metric = env.session.style.widgets['default-distance-metric'];
+  let metric = MT.settings.get('default-distance-metric');
   for (let i = 0; i < n; i++) {
     let link = hivtrace["trace_results"]["Edges"][i];
     let newLink = {
@@ -240,11 +240,11 @@ MT.applyGHOST = ghost => {
     let newLink = Object.assign({}, link, { 
       source: "" + link.source, 
       target: "" + link.target, 
-      [env.session.style.widgets['default-distance-metric']]: parseFloat(link.dist), 
+      [MT.settings.get('default-distance-metric')]: parseFloat(link.dist), 
       origin: ["GHOST Import"], visible: true });     
     MT.addLink(newLink);   
   }
-  MT.session.addLinkField(env.session.style.widgets['default-distance-metric'], "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
+  MT.session.addLinkField(MT.settings.get('default-distance-metric'), "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
   MT.runHamsters();
 }; 
 
@@ -277,7 +277,7 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
       const links = data.links;
       const tl = links.length;
       // Distances go under the distance metric, which the threshold filters on (#213)
-      const field = env.session.style.widgets["default-distance-metric"];
+      const field = MT.settings.get("default-distance-metric");
       MT.session.addLinkField(field);
       // (A matrix can hold millions of links, so they are made as they are added)
       nl += MT.session.addLinks((function*() { for (const link of links) yield MTGraph.distanceLink(Object.assign(link, { origin: origin }), field); })());

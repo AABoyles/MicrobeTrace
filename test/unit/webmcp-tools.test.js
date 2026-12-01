@@ -40,6 +40,7 @@ function makeMT() {
     saveAs: record('saveAs'),
     events: { on: () => () => {}, emit: record('emit') },
     settings: { get: () => undefined, set: record('settings.set') },
+    nodeById: id => self.session.data.nodeIndex.get(String(id)),
     setTimelinePlaying: null,
     exporterOf: () => null,
     reset: record('reset'),
@@ -56,7 +57,7 @@ function makeSession(n = 3) {
     _id: i, id: 'n' + i, state: i % 2 ? 'Georgia' : 'Texas', age: 20 + i, visible: true, selected: false, cluster: 1
   }));
   return {
-    data: { nodes, nodeFields: ['id', 'state', 'age'], linkFields: [], clusters: [], nodeExclusions: [], nodeIndex: new Map(nodes.map(n => [n.id, n])), graph: null },
+    data: { nodes, nodeFields: ['id', 'state', 'age'], linkFields: [], clusters: [], nodeExclusions: [], nodeIndex: new Map(nodes.map(n => [String(n._id), n])), graph: null },
     style: { widgets: { 'node-timeline-variable': 'None' } },
     files: [], state: {}, meta: {}, network: { allPinned: false }
   };
