@@ -3,6 +3,8 @@
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
 ## Unreleased
+
+- Closing a view frees its memory (about 0.1 to 0.4 MB a view before) and stops its observers and timers; a view brought to the front draws once, not twice; WebKit no longer reports a ResizeObserver loop error (#418, #419, #431).
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).
