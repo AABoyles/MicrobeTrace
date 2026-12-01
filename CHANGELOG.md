@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- File > Save can write an analysis report: one page, ready to print to PDF, with the data files' sizes and SHA-256 hashes, the parameters, versions, counts, pictures of the views on screen and a log of how the network was made, which is now saved with the session (Fixes #453)
 - The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
 - Views and WebMCP share one node lookup, click selection, HTML escape and search function, and read settings through the store; a too-large save's message is no longer shown escaped (Fixes #437)
 

@@ -18,6 +18,7 @@ import generateSequences from './generate-sequences.js';
 import openSession from './open-session.js';
 import getSessionJson from './get-session-json.js';
 import saveSession from './save-session.js';
+import getAnalysisReport from './get-analysis-report.js';
 import newSession from './new-session.js';
 import getSessionInfo from './get-session-info.js';
 import listStashes from './list-stashes.js';
@@ -44,6 +45,7 @@ export default [
   openSession,
   getSessionJson,
   saveSession,
+  getAnalysisReport,
   newSession,
   getSessionInfo,
   listStashes,
