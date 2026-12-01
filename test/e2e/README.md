@@ -37,6 +37,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 
 | File | Covers |
 |---|---|
+| `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |

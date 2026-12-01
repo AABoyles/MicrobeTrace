@@ -11,6 +11,7 @@ import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
+import { installShare } from './share.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -360,6 +361,8 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.exportBlob(data, 'application/json', file + "." + format);
     return file + "." + format;
   };
+
+  installShare(MT, { byId, on, modal, getSession: () => self.session });
 
   on("save-data", "click", () => {
     const compress = byId("save-file-compress").checked;
