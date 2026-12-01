@@ -173,12 +173,14 @@ test.beforeEach(() => {
 // ---------------------------------------------------------------------------------------------
 // Calling tools as an agent does
 
+// Results with text from the data come in { untrusted: true, data } (#405)
+const unwrap = v => (v && v.untrusted === true && "data" in v ? v.data : v);
 const call = (name, args = {}) => W.callAsAgent(name, args);
 const errorOf = r => (r.isError ? r.content[0].text : null);
 // The tool's result as an object; fails the test with the error if it failed
 function ok(r) {
   assert.ok(!r.isError, errorOf(r));
-  return JSON.parse(r.content[0].text);
+  return unwrap(JSON.parse(r.content[0].text));
 }
 // The error text of a failed call
 async function fails(name, args, pattern) {

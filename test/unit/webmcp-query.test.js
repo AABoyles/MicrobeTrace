@@ -102,11 +102,13 @@ function withEnabled(fn) {
   };
 }
 
+// Results with text from the data come in { untrusted: true, data } (#405)
+const unwrap = v => (v && v.untrusted === true && "data" in v ? v.data : v);
 // The tool's result, parsed from the JSON text it returns; fails the test on an error
 async function ok(name, args = {}) {
   const r = await W.callAsAgent(name, args);
   assert.ok(!r.isError, name + ' failed: ' + (r.content[0] && r.content[0].text));
-  return JSON.parse(r.content[0].text);
+  return unwrap(JSON.parse(r.content[0].text));
 }
 
 // The error text of a call that must fail

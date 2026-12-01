@@ -209,6 +209,7 @@ MT.defaultWidgets = {
   //#298
   "search-case-sensitive": false,
   "search-whole-word" : false,
+  "search-regex": false,
   "selected-color": "#ff8300",
   "selected-color-contrast": "#000000",
   "timeline-date-field": "None", // the global timeline's, while it's on

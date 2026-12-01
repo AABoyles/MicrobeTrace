@@ -5,6 +5,7 @@
 // files, so VIEW_LIBRARIES.files in views.js stays a function (#339).
 
 import { MTBind } from '../src/binder.js';
+import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
@@ -170,8 +171,13 @@ export function mount(root, app) {
     }
     if (extension === 'zip') {
       const zip = await new JSZip().loadAsync(rawfile);
+      const entries = [];
+      zip.forEach((relativePath, zipEntry) => { if (!zipEntry.dir) entries.push(zipEntry); });
+      // Refuse a zip that would inflate to far too much, before reading any of it (#404)
+      const tooBig = zipProblem(rawfile.name, entries);
+      if (tooBig) { MT.toast.error(tooBig); return; }
       // Each entry is read on its own, not one after another
-      zip.forEach(async (relativePath, zipEntry) => {
+      entries.forEach(async zipEntry => {
         MT.processJSON(await zipEntry.async('string'), zipEntry.name.split('.').pop());
       });
       return;

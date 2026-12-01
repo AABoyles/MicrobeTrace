@@ -31,6 +31,7 @@ export default {
       S().set('search-case-sensitive', caseSensitive);
       S().set('search-whole-word', wholeWord);
       S().set('search-field', field);
+      S().set('search-regex', !args.literal);
       search.value = args.query;
       search.dispatchEvent(new Event('input'));
       return Object.assign({ field, query: args.query, via: 'search box' }, selectionSummary());

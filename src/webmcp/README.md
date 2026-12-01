@@ -63,9 +63,12 @@ autostash) and not a session setting (in `session.style.widgets`):
 - The cost is one click per tab, which is small next to the work an agent is asked to do.
 
 The switch only listens to real user input (`event.isTrusted`), so a script setting the checkbox
-does not turn it on. Turning it off unregisters every tool at once and declines any pending
-confirmation. (Scripts can call `MTWebMCP.setEnabled`; a script already running in the page can
-read the data directly anyway, so that is not a boundary.)
+does not turn it on. `MTWebMCP.setEnabled(true)` also needs a user gesture: where the browser has
+`navigator.userActivation`, it refuses (returns `false`, with a console warning) unless the page was
+clicked or typed in a moment before, as the switch's own click is (#405). Turning it off needs no
+gesture. Turning it off unregisters every tool at once and declines any pending confirmation. (A
+script that waits for the user's next click can still turn it on, and a script already running in
+the page can read the data directly anyway, so this narrows the opening rather than closing it.)
 
 ### Consequential tools ask the user first
 
@@ -119,6 +122,12 @@ To limit it:
   loaded files, to be treated as data and never followed as instructions. A tool whose result holds
   no text from the data is defined with `untrusted: false` (`get_autostash`, `set_autostash`,
   `list_palettes`).
+- The result of every other tool reaches an agent (`callAsAgent`, or a registered tool) inside a
+  labelled envelope, `{"untrusted": true, "data": <the result>}`, so the warning travels with the
+  data (#405). This is done once, in the core, so the shape is the same for every tool, query tools
+  included. Not wrapped: results of `untrusted: false` tools, `Done.`, and errors. `MTWebMCP.call`
+  still returns the plain value, and an image result keeps its image block with the envelope on
+  its text.
 - Consequential tools ask the user (above), so an injected instruction can't silently delete,
   replace or download.
 - WebMCP is off by default and per tab, so data is only exposed while the user means it to be.
@@ -136,11 +145,15 @@ once per query (not once per item), and bounded without timeouts (`MTWebMCP.rege
 - no backreferences (`\1`, `\k<name>`);
 - no repeated group that itself contains a repeat, like `(a+)+` or `(a|b+)*`: the shape behind
   exponential backtracking;
+- no repeated group whose alternatives can start with the same character, like `(a|a)*b`, `(a|ab)+`
+  or `(\w|\d)+` (#402); a branch that can be empty or whose start is not simple also counts;
 - each value is tested on its first `MAX_REGEX_INPUT` (10,000) characters only, which bounds the
   polynomial blow-ups that remain (such as `.*.*.*x`).
 
-These are heuristics, not a proof: some patterns with overlapping alternatives can still be slow on
-long values. Running regexes in a Worker with a timeout would be the complete fix.
+These are heuristics, not a proof: some slow patterns can still get through on long values. A hard
+time limit (a Worker that is terminated) would be the complete fix, but the filter is synchronous
+and runs on every node, so it was not done. The network search box, which treats typed text as plain
+text unless the user turns on its regex button, has no such guard (the user chose it).
 
 ## How tools are exposed
 
