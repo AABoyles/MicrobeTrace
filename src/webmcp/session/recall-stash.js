@@ -3,6 +3,7 @@ import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { timeoutSchema, quote, replacing, loading, summary, checkSession, findStash, stashRef } from './helpers.js';
 import { db } from '../../db.js';
+import { stashes } from '../../stashes.js';
 
 export default {
   name: 'recall_stash',
@@ -17,7 +18,8 @@ export default {
     const stash = await findStash(args);
     const json = await db.getItem(stash.key);
     let data;
-    try { data = JSON.parse(json); } catch (error) { fail('That stash could not be read: ' + error.message); }
+    // (With its sequences put back from where they are kept apart, #469)
+    try { data = await stashes.parse(json); } catch (error) { fail('That stash could not be read: ' + error.message); }
     checkSession(data);
     await loading(() => self.MT.applySession(data), args.timeoutMs || 300000);
     return Object.assign({ recalled: stash }, summary());

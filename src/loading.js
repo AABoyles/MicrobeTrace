@@ -109,6 +109,14 @@ MT.applySession = oldSession => {
     console.error(check.error);
     return false;
   }
+  // A stash's sequences are put back before it is applied (src/stashes.js, #469), so a
+  // session still without them is a stash's text copied into a file
+  if (oldSession.stored !== undefined) {
+    const error = "This session's sequences are kept in another browser's storage, so it can't be opened here. Save the session to a file from the browser that stashed it.";
+    MT.toast.error(error);
+    console.error(error);
+    return false;
+  }
 
   MT.events.emit("stop-force-simulation"); // stop previous network ticks so previous polygon won't show up
 

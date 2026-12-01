@@ -16,6 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { db } from './db.js';
+import { stashes } from './stashes.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
@@ -614,19 +615,29 @@ MT.finishUp = async (oldSession) => {
         // session itself when its layout settles and after a drag, so the copy
         // has the layout as it last stood still. (Saving and stashing by hand
         // still read it back.)
-        const text = MT.sessionJSON();
-        // Nothing has changed since the last copy: it stays, and isn't written again
-        if (state.key && text === state.text) {
-          state.time = Date.now();
-          return;
-        }
-        await db.setItem(newKey, text);
-        state.text = text;
-        const oldKey = state.key;
-        state.key = newKey;
+        // The sequences are kept apart and written once (#469), so the text built and
+        // compared each minute is the rest of the session. The lock keeps a cleanup from
+        // removing new sequences before the copy that refers to them is written.
+        let wrote = false, stored = null;
+        await stashes.withLock(async () => {
+          const result = await stashes.stashText(env.session, MT.sessionJSON);
+          stored = result.stored;
+          // Nothing has changed since the last copy: it stays, and isn't written again
+          if (state.key && result.text === state.text) return;
+          await db.setItem(newKey, result.text);
+          state.text = result.text;
+          const oldKey = state.key;
+          state.key = newKey;
+          state.warned = false;
+          wrote = true;
+          if (oldKey) await db.removeItem(oldKey).catch(error => console.warn("Couldn't remove the previous autostash:", error));
+        });
         state.time = Date.now();
-        state.warned = false;
-        if (oldKey) await db.removeItem(oldKey).catch(error => console.warn("Couldn't remove the previous autostash:", error));
+        // The previous copy's sequences, when they were others, may no longer be needed
+        if (wrote && stored !== state.stored) {
+          state.stored = stored;
+          stashes.cleanup().catch(error => console.warn("Couldn't remove sequences no stash uses:", error));
+        }
       } catch (error) {
         console.error("Autostash failed:", error);
         if (!state.warned) {
