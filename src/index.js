@@ -12,6 +12,7 @@ import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { installShare } from './share.js';
+import { PALETTE_MAX_CHARS } from './palette.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -406,6 +407,16 @@ document.addEventListener("DOMContentLoaded", () => {
         file.text().then(text => MT.processJSON(text, extension));
       }
     });
+  });
+
+  // Palettes (#451): saved and loaded from Settings, Styling
+  on("palette-save", "click", () => MT.savePalette());
+  on("palette-load", "change", async e => {
+    const input = e.target, file = input.files[0];
+    input.value = ""; // so that choosing the same file again fires the change
+    if (!file) return;
+    if (file.size > PALETTE_MAX_CHARS) return MT.toast.error("This file is larger than 1 MB, so it is not a palette.");
+    MT.loadPalette(await file.text());
   });
 
   on("AddDataTab", "click", e => {

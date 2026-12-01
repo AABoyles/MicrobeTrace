@@ -40,6 +40,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |
+| `palette-file.spec.js` | Settings, Styling: Save Palette writes the colors and shapes of each value as a file with no data, Load Palette applies it to the demo by value name, a hostile palette file is refused with nothing changed, and the Help section (#451) |
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |
 | `ui.spec.js` | The license dialog, menus, the settings dialog, toggle buttons |
 | `global.spec.js` | The page around the views: filtering, the color tables and colors, statistics, search, reading dates, the global timeline, saving and reopening sessions, stashes, New Session |
