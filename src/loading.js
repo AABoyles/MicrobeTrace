@@ -128,6 +128,9 @@ MT.applySession = oldSession => {
   upgradeGraphs(env.session.style.widgets, env.session.layout);
   env.session.meta.startTime = Date.now();
   MT.session.restoreData(oldSession.data);
+  // The saved session's analysis log, and that it was opened (#453)
+  MT.restoreAnalysisLog(oldSession.analysisLog);
+  MT.logAnalysis('open', 'Opened a saved session (' + env.session.data.nodes.length.toLocaleString('en-US') + ' nodes).');
   if(oldSession.network) env.session.network = oldSession.network;
   keepBrushedDates();
   // Sessions from before distances were kept under their metric's name (#249)

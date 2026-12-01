@@ -18,6 +18,7 @@ export default [
   { name: 'open_session', title: 'Open a session file', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'get_session_json', title: 'Get the session as JSON', group: 'session', readOnly: true, consequential: false, asksUser: false },
   { name: 'save_session', title: 'Save the session', group: 'session', readOnly: false, consequential: true, asksUser: true },
+  { name: 'get_analysis_report', title: 'Get the analysis report', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'new_session', title: 'Start a new session', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'get_session_info', title: 'Get session info', group: 'session', readOnly: true, consequential: false, asksUser: false },
   { name: 'list_stashes', title: 'List stashed sessions', group: 'session', readOnly: true, consequential: false, asksUser: false },

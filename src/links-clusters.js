@@ -591,6 +591,8 @@ MT.finishUp = async (oldSession) => {
     MT.setNodeVisibility(true);
     ["cluster", "link", "node"].forEach(thing => MT.events.emit(thing + "-visibility"));
     MT.showStatistics();
+    // A launch is logged once its network is built (an opened session logged itself, #453)
+    if (!oldSession) MT.logLaunch();
     MT.events.emit("session-loaded");
     MT.updateAllViewNeeds();
   });
@@ -920,8 +922,9 @@ MT.getVisibleLinks = copy => {
 // Graph views name this by their dataset, so a search for its name may not find it.)
 MT.getVisibleClusters = () => env.session.data.clusters.filter(cluster => cluster.visible);
 
-MT.updateStatistics = () => {
-  if (!MT.settings.get("network-statistics-show")) return;
+// What the statistics panel counts, of what is visible: nodes, the selected ones, links,
+// singletons and clusters. The analysis report counts the same way (#453).
+MT.networkCounts = () => {
   let vnodes = MT.getVisibleNodes();
   const g = env.session.data.graph;
   // A node is a singleton when it has no link to another visible node. d.degree counts
@@ -947,11 +950,17 @@ MT.updateStatistics = () => {
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(sizes.get(cluster.id))).length;
   }
   let singletons = vnodes.filter(d => !linked.has('' + d._id) && !(d.id != null && linked.has('' + d.id))).length;
+  return { nodes: vnodes.length, selected: vnodes.filter(d => d.selected).length, links: linkCount, singletons, clusters: clusterCount };
+};
+
+MT.updateStatistics = () => {
+  if (!MT.settings.get("network-statistics-show")) return;
+  const counts = MT.networkCounts();
   const show = (id, n) => { document.getElementById(id).textContent = n.toLocaleString(); };
-  show("numberOfSelectedNodes", vnodes.filter(d => d.selected).length);
-  show("numberOfNodes", vnodes.length);
-  show("numberOfVisibleLinks", linkCount);
-  show("numberOfSingletonNodes", singletons);
-  show("numberOfDisjointComponents", clusterCount); // #187
+  show("numberOfSelectedNodes", counts.selected);
+  show("numberOfNodes", counts.nodes);
+  show("numberOfVisibleLinks", counts.links);
+  show("numberOfSingletonNodes", counts.singletons);
+  show("numberOfDisjointComponents", counts.clusters); // #187
 };
 }

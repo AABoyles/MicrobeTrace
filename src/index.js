@@ -367,8 +367,19 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   installShare(MT, { byId, on, modal, getSession: () => self.session });
+  // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
+  const showCompress = () => { byId("save-compress-row").hidden = byId("save-file-format").value === "report"; };
+  on("save-file-format", "change", showCompress);
+  byId("session-save-modal").addEventListener("show.bs.modal", showCompress);
 
   on("save-data", "click", () => {
+    if (byId("save-file-format").value === "report") {
+      MT.saveReport({ name: byId("save-file-name").value }).then(file => MT.toast.success("Saved the report as " + file), error => {
+        console.error(error);
+        MT.toast.error("The report couldn't be made: " + (error && error.message ? error.message : error));
+      });
+      return;
+    }
     const compress = byId("save-file-compress").checked;
     MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
@@ -1529,6 +1540,18 @@ document.addEventListener("DOMContentLoaded", () => {
   events.on("link-visibility", () => {
     if (get("link-color-variable") !== "None") showColorTable("link");
     if (["cluster", "degree"].includes(get("node-color-variable"))) showColorTable("node");
+  });
+
+  // The analysis log (#453): changes to the settings that decide the network, and sequences
+  // excluded or brought back once there is a network
+  MT.watchAnalysisSettings();
+  let excluded = session.data.nodeExclusions.length;
+  events.on("session-data-change", what => {
+    const now = session.data.nodeExclusions.length;
+    if (what.includes("reset")) { excluded = now; return; }
+    if (!what.includes("exclusions") || now === excluded) return;
+    if (session.data.nodes.length) MT.logAnalysis("exclude", (now > excluded ? "Excluded " : "Brought back ") + Math.abs(now - excluded).toLocaleString("en-US") + (Math.abs(now - excluded) === 1 ? " sequence" : " sequences") + " (" + now.toLocaleString("en-US") + " excluded in all).");
+    excluded = now;
   });
 
   // Starting up -----------------------------------------------------------------

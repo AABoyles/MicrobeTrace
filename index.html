@@ -657,17 +657,19 @@
             </div>
             <div class="col-6">
               <label for="save-file-format" class="form-label small mb-1">Format</label>
-              <select id="save-file-format" class="form-select form-select-sm" title="What would you like to save: the whole session, or its network for HIV-TRACE?">
+              <select id="save-file-format" class="form-select form-select-sm" title="What would you like to save: the whole session, its network for HIV-TRACE, or a report of the analysis?">
                 <option value="microbetrace" selected>MicrobeTrace session</option>
                 <option value="hivtrace">HIV-TRACE</option>
+                <option value="report">Analysis report</option>
               </select>
             </div>
           </div>
           <ul id="save-format-help" class="small text-muted ps-3 mb-2">
             <li><strong>MicrobeTrace session</strong>: everything, to carry on later. Reopen it with File &gt; Open.</li>
             <li><strong>HIV-TRACE</strong>: the network in the format HIV-TRACE writes, to use with other tools.</li>
+            <li><strong>Analysis report</strong>: a web page to read, share or print to PDF. It lists the data files with their sizes and SHA-256 hashes, the settings, the counts, pictures of the views on screen and the log of how the network was made.</li>
           </ul>
-          <div class="form-group row" title="Should MicrobeTrace compress this save file?">
+          <div id="save-compress-row" class="form-group row" title="Should MicrobeTrace compress this save file?">
             <div class="col">
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="save-file-compress" checked aria-describedby="save-compress-help">
@@ -831,6 +833,7 @@
             <li><strong>File, Save</strong> writes the whole session to a <code>.microbetrace</code> file you can open later (File, Open). Nothing is sent anywhere.</li>
             <li><strong>Share Without Identifiers</strong> makes a copy of the session, or of the node and link lists, with random pseudonyms for the IDs (and a separate key file), chosen dates cut to a month or year, and chosen columns left out. It is not anonymisation: small populations, rare values, sequences and dates can still identify people.</li>
             <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace offers to restore the last session at startup.</li>
+            <li><strong>File, Save</strong> with the format <strong>Analysis report</strong> writes a web page that records how the network was made: the data files (with their sizes and SHA-256 hashes, to check they are the files you meant), the settings, the counts, pictures of the views on screen and the analysis log. The log lists each launch, each session opened and each change to the metric, threshold, pruning, cluster size or timeline, and is saved with the session. Open the report in a browser and print it to make a PDF. It holds no script and works offline.</li>
             <li>Each view's download button exports what it shows: an image (PNG, JPEG, SVG), or for the tree a Newick file. The Table view exports its rows.</li>
           </ul>
 

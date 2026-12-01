@@ -33,6 +33,7 @@ import { installColors } from './colors.js';
 import { installExport } from './export.js';
 import { installViews } from './views.js';
 import { installUI } from './ui.js';
+import { installAnalysisLog } from './analysis-log.js';
 
 export function createMT(env = self) {
 const MT = {};
@@ -249,6 +250,8 @@ MT.sessionSkeleton = () => ({
   formatVersion: MTSessionFormat.CURRENT_VERSION,
   data: MT.dataSkeleton(),
   files: [],
+  // How the network was produced (#453): see src/analysis-log.js
+  analysisLog: [],
   layout: {
     content: [
       {
@@ -871,6 +874,7 @@ installColors(MT, env);
 installExport(MT, env);
 installViews(MT, env);
 installUI(MT, env);
+installAnalysisLog(MT, env);
 
 return MT;
 }

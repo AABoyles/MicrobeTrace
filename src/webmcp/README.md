@@ -99,6 +99,7 @@ write outside the page (downloads, browser storage), or do something unspecified
 | `load_demo` | when data or pending files would be replaced |
 | `generate_sequences` | with `launch: true` when a network is already loaded |
 | `save_session` | with `download: true` |
+| `get_analysis_report` | with `download: true` |
 | `export_view` | when downloading (the default) |
 
 Reading tools do **not** ask, including the bulk ones (`get_session_json`, `save_session` without
@@ -290,6 +291,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `open_session` | No (consequential) | Opens a saved `.microbetrace`, HIV-TRACE or GHOST session, replacing current data. |
 | `get_session_json` | Yes | Returns the session as the Save dialog would write it (`microbetrace` or `hivtrace`), without downloading. |
 | `save_session` | No (consequential) | Saves the session like the Save dialog. Can download the file and/or return its JSON text. |
+| `get_analysis_report` | No (consequential) | How the network was produced (files with sizes and SHA-256, parameters, versions, counts, the analysis log), as the Save dialog's Analysis report. Can download the report page and/or return its HTML. |
 | `new_session` | No (consequential) | Discards the current session and starts empty. Takes `confirm: true`, and the user must still allow it. |
 | `get_session_info` | Yes | Describes the loaded session: counts, fields, distance metric and threshold, load time, files, open views, loading log. |
 | `list_stashes` | Yes | Lists sessions stashed in this browser, newest first. |

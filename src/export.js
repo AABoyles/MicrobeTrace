@@ -184,7 +184,16 @@ MT.svgExport = (root, getSVG, settings, formats = {}, done) => {
     }
     return name;
   };
-  exporters.set(root, { types: optionsOf(field('export-filetype')), run });
+  // The SVG file's text, as the dialog would save it, for the analysis report's figures (#453)
+  const svgText = () => {
+    const svg = getSVG();
+    try {
+      return MT.unparseSVG(svg);
+    } finally {
+      if (done) done(svg);
+    }
+  };
+  exporters.set(root, { types: optionsOf(field('export-filetype')), run, svg: svgText });
   $('.export-button').addEventListener('click', () => {
     run({ filetype: field('export-filetype').value, filename: field('export-filename').value }).catch(exportFailed);
   });
