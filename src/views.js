@@ -41,7 +41,12 @@ MT.createLayout = () => {
   // golden-layout builds a component before its element is in the page, where
   // a view's inline scripts couldn't find their own elements. Components are
   // therefore empty here, and renderView fills each one in once it's attached.
-  env.layout.registerComponentFunction(() => function () {});
+  // They are bound with the bind and unbind events, not registerComponentFunction:
+  // golden-layout 2.6 keeps each registered component's container in a map it
+  // never deletes from, so every view ever closed stayed in memory, with its
+  // elements, its tables and everything its code held (#419).
+  env.layout.bindComponentEvent = () => ({ component: undefined, virtual: false });
+  env.layout.unbindComponentEvent = () => {};
   // MicrobeTrace's open views, which golden-layout 1 called contentItems
   Object.defineProperty(env.layout, "contentItems", { get: () => viewItems(env.layout.rootItem) });
   env.layout.loadLayout(emptyLayout);
@@ -212,17 +217,26 @@ const paneRoom = PANE_WIDTH + 10, besideAtLeast = 600;
 // The width a view has to draw in: all of it, less what an open pane beside
 // it takes
 MT.viewWidth = root => root.clientWidth - (root.classList.contains('pane-beside-open') ? paneRoom : 0);
-const openPanes = new Set();
+// Each open pane's close, by its pane
+const openPanes = new Map();
+// A view closed with its pane open leaves its close here, and with it the whole
+// view, until Escape is next pressed; closing a view lets go of it (#419)
+const forgetClosedPanes = () => openPanes.forEach((pane, close) => { if (!pane.isConnected) openPanes.delete(close); });
 const typing = target => target.isContentEditable || target.tagName === 'TEXTAREA' ||
   (target.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'color'].includes(target.type));
 // In the capture phase, before a menu that Escape closes has closed
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show')) return;
-  openPanes.forEach(close => close());
+  Array.from(openPanes.keys()).forEach(close => close());
 }, true);
 MT.paneToggle = (button, pane, open = false, { push, beside, resize } = {}) => {
   const root = pane.parentElement;
   let aside = false;
+  // The observers below do nothing while the view is out of the page: as a
+  // closed view's element left it, it shrank to nothing, and the resize that
+  // followed restarted the closed view's drawing (the bubbles' layout, say),
+  // which kept it in memory (#418, #419). (They aren't disconnected: Golden
+  // Layout may move a view's element while it's dragged.)
   const placeBeside = () => {
     const now = Boolean(open && root.clientWidth >= paneRoom + besideAtLeast);
     if (now === aside) return;
@@ -231,14 +245,16 @@ MT.paneToggle = (button, pane, open = false, { push, beside, resize } = {}) => {
     root.classList.toggle('pane-beside-open', aside);
     if (resize) resize();
   };
-  if (beside) new ResizeObserver(placeBeside).observe(root);
+  if (beside) {
+    new ResizeObserver(() => { if (root.isConnected) placeBeside(); }).observe(root);
+  }
   const set = value => {
     open = value;
     button.classList.toggle('active', open);
     MT.slidePane(pane, open);
     if (push) [].concat(push).forEach(element => element.classList.toggle('pane-pushed', open));
     if (beside) placeBeside();
-    if (open) openPanes.add(close);
+    if (open) openPanes.set(close, pane);
     else openPanes.delete(close);
   };
   const close = () => {
@@ -254,9 +270,11 @@ MT.paneToggle = (button, pane, open = false, { push, beside, resize } = {}) => {
   pane.prepend(closeButton);
   // The pane's tabs start below the view's toolbar, however tall it grows
   const controls = button.closest('.view-controls');
-  if (controls) new ResizeObserver(() => {
-    pane.style.setProperty('--controls-height', controls.offsetHeight + 'px');
-  }).observe(controls);
+  if (controls) {
+    new ResizeObserver(() => {
+      if (controls.isConnected) pane.style.setProperty('--controls-height', controls.offsetHeight + 'px');
+    }).observe(controls);
+  }
   button.addEventListener('click', () => set(!open));
   if (open) set(true);
 };
@@ -417,8 +435,10 @@ const mountView = contentItem => {
     }
   }
   const resize = () => handle.resize && handle.resize();
+  // Golden Layout resizes a container as it shows it, so 'resize' covers
+  // 'show' too: listening for both drew a view twice each time it came to the
+  // front (#418)
   container.on('resize', resize);
-  container.on('show', resize);
   // A view behind another can stop what only shows (an animation, say)
   if (handle.show) container.on('show', handle.show);
   if (handle.hide) container.on('hide', handle.hide);
@@ -428,7 +448,10 @@ const mountView = contentItem => {
     if (i >= 0) recentViews.splice(i, 1);
     if (handle.destroy) handle.destroy();
     // Once the layout has settled, the view now in front takes the panels
-    setTimeout(MT.placePanels);
+    setTimeout(() => {
+      forgetClosedPanes();
+      MT.placePanels();
+    });
   });
   bringForward(contentItem);
 };

@@ -132,10 +132,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const get = key => settings.get(key);
 
   // The page starts below the menu bar, however many rows it wraps onto
+  // (on the next frame, and only when it changes: moving the page from inside the
+  // observer resized the views' own observed elements as it ran, which WebKit
+  // reported as an uncaught "ResizeObserver loop" error, #431)
   const navbar = document.querySelector("nav.navbar");
-  new ResizeObserver(() => {
-    document.body.style.setProperty("--navbar-height", navbar.offsetHeight + "px");
-  }).observe(navbar);
+  let navbarHeight = "";
+  new ResizeObserver(() => requestAnimationFrame(() => {
+    const height = navbar.offsetHeight + "px";
+    if (height === navbarHeight) return;
+    navbarHeight = height;
+    document.body.style.setProperty("--navbar-height", height);
+  })).observe(navbar);
 
   // Dialogs can be dragged by their headers
   document.addEventListener("mousedown", e => {

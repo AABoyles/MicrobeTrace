@@ -45,7 +45,9 @@ _A directory for build scripts_
   its default export, `init({ module_or_path })`, first: with the `.wasm`'s URL in a browser (what
   `compute-links.js`'s `load()` does) or its bytes in Node, which can't fetch a `file:` URL (the tests
   do). `cosmos.min.js` is [cosmos.gl](https://github.com/cosmosgl/graph) (`@cosmos.gl/graph`), built
-  unpatched by esbuild; `components/network.js` adds a script element for it the first time a network
+  by esbuild with one patch, from [`patch-cosmos.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/patch-cosmos.js),
+  that starts watching its canvas's size outside a ResizeObserver callback (WebKit reported the
+  observation made inside one as an error, #431); `components/network.js` adds a script element for it the first time a network
   view opens.
 
 - [`ensure-built.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/ensure-built.js) -

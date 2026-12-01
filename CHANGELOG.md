@@ -12,6 +12,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 
 - The network, graph, sankey, tree and waterfall draw on the theme's background; Settings, Styling has a Light, Dark or System theme choice kept in this browser; an old session's saved white stays white (#427). Legend headers clear of their options button and the network toolbar, Save's Format menu in full, and Gantt labels at 12 px with scrolling rows (#428, #429).
+
+- Closing a view frees its memory (about 0.1 to 0.4 MB a view before) and stops its observers and timers; a view brought to the front draws once, not twice; WebKit no longer reports a ResizeObserver loop error (#418, #419, #431).
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).
