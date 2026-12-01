@@ -955,7 +955,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // The colors ----------------------------------------------------------------
 
   settings.subscribe("node-color", () => events.emit("node-color-change"));
-  settings.subscribe("node-color-border", () => events.emit("node-border-change"));
   settings.subscribe("link-color", () => events.emit("link-color-change"));
   settings.subscribe("selected-color", color => {
     settings.set("selected-color-contrast", MT.contrastColor(color));

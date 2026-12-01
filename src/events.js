@@ -11,7 +11,6 @@ const EVENTS = {
   'link-color-change': 'link colors changed',
   'background-color-change': 'the background color changed',
   'selected-color-change': 'the color of selected nodes changed',
-  'node-border-change': 'node border color or width changed',
   'node-selected': 'the selected nodes changed (detail: the view that changed them, if one did)',
   'node-visibility': 'which nodes are visible changed',
   'node-values-change': 'nodes took other files\' values for a field (detail: the field)',

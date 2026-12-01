@@ -141,8 +141,8 @@ MT.applySession = oldSession => {
   return true;
 };
 
-// The epi curve's brush hid the nodes after a date, which the global timeline now
-// does (#366): a session saved with nodes hidden so has the timeline at that date,
+// Sessions from before 0.8.0 hid the nodes after a date with the epi curve's brush; the global
+// timeline does that now (#366): a session saved with nodes hidden so has the timeline at that date,
 // where it can be moved or turned off.
 const keepBrushedDates = () => {
   const widgets = env.session.style.widgets, field = widgets["timeline-date-field"];
@@ -245,18 +245,16 @@ MT.applyGHOST = ghost => {
     MT.addLink(newLink);   
   }
   MT.session.addLinkField(env.session.style.widgets['default-distance-metric'], "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
-//	MT.finishUp(); 
   MT.runHamsters();
 }; 
-
-let decoder = new TextDecoder("utf-8");
-MT.decode = x => decoder.decode(x);
 
 MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "The FASTA parser" }).then(data => {
   MT.time('FASTA Transit', data.start);
   return data.nodes;
 });
 
+// Nothing calls this yet: whether to wire MEGA import in is still open (#303), so the parser and
+// workers/parse-mega.js stay until it is decided (#436).
 MT.parseMEGA = text => MT.runWorker("workers/parse-mega.js", text, { name: "The MEGA parser" }).then(data => {
   MT.time('MEGA Transit', data.start);
   return data.nodes;

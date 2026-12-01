@@ -338,8 +338,7 @@ function render(view) {
     return;
   }
   const start = Date.now();
-  // While the global timeline plays, positions are kept in its nodes. (The
-  // Epi Curve's date field is set then too, but also on its own.)
+  // While the global timeline plays, positions are kept in its nodes.
   const timeline = view.get('node-timeline-variable') !== 'None';
   const newNodes = app.MT.getVisibleNodes(true);
   if (newNodes.length === 0 && !timeline) return;
@@ -1829,7 +1828,6 @@ function subscribeSettings(view, floaters) {
     settings.subscribe(['node-symbol', 'node-radius', 'node-radius-max', 'node-radius-min', 'node-radius-variable'], () => redrawNodes(view)),
     settings.subscribe(['node-symbol-variable', 'node-symbol-table-counts', 'node-symbol-table-frequencies'], () => showSymbolTable(view)),
     settings.subscribe('node-symbol-table-show', show => { symbolWrapper.hidden = !show || view.get('node-symbol-variable') === 'None'; }),
-    settings.subscribe('node-border-width', () => events.emit('node-border-change')),
     settings.subscribe(['node-charge', 'network-gravity', 'network-friction', 'network-link-strength', 'link-length'], () => reheat(view)),
     settings.subscribe('link-directed', () => updateArrows(view)),
     settings.subscribe('link-dash-variable', () => updateLinkColor(view)),
