@@ -322,6 +322,41 @@ export class MTGraph {
     }
   }
 
+  // The computed distances as a saved session keeps them (#414): the IDs in
+  // row order, the origins, each metric's triangle as base64 Float32 values,
+  // and the flags of computed pairs ([k, flags, k, flags, ...]); or null, with
+  // none. A session saved a link object per pair before, about 160 bytes each,
+  // which for a few thousand sequences was longer than a browser's longest
+  // string. The links over computed pairs that are explicit (from files, or
+  // flipped) are saved with the links, and get their values from those.
+  saveDistances() {
+    const d = this.dense;
+    if (!d) return null;
+    // (No prototype: a metric could be called __proto__)
+    /** @type {Record<string, string>} */
+    const fields = Object.create(null);
+    d.tris.forEach((tri, field) => { fields[field] = MTGraph.encodeFloat32(tri); });
+    /** @type {number[]} */
+    const flags = [];
+    this.implicitFlags.forEach((f, k) => { if (!this.isShadowed(k)) flags.push(k, f); });
+    return { ids: Array.from(d.rows, r => this.ids[r]), origin: this.combos[d.combo].slice(), fields, flags };
+  }
+
+  // Puts back what saveDistances saved (checked first by MTSessionFormat.validate).
+  // Restore them before the saved links, so that a link from a file over a
+  // computed pair keeps its own values (adding it copies the computed ones, then
+  // its own replace them), and the links get the edge IDs they had.
+  restoreDistances(saved) {
+    const fields = Object.keys(saved.fields);
+    fields.forEach(field => this.setDistances(saved.ids, MTGraph.decodeFloat32(saved.fields[field]), field, saved.origin[0]));
+    const d = /** @type {any} */ (this.dense);
+    d.combo = this.internOrigins(saved.origin);
+    const flags = saved.flags || [];
+    for (let x = 0; x + 1 < flags.length; x += 2) {
+      if (flags[x + 1]) this.implicitFlags.set(flags[x], flags[x + 1]);
+    }
+  }
+
   // The computed distances stored for field, a condensed triangle, or null
   denseValues(field) {
     return this.dense ? this.dense.tris.get(field) || null : null;
@@ -590,6 +625,58 @@ MTGraph.DIRECTED = DIRECTED;
 MTGraph.UNMEASURED = UNMEASURED;
 MTGraph.pairIndex = pairIndex;
 MTGraph.pairRows = pairRows;
+
+// Float32 values as base64 text and back, for saved sessions (#414). The bytes
+// are little-endian whatever the machine. A triangle is encoded once: autostash
+// saves the session every minute, and the triangles don't change in place (new
+// distances are a new triangle).
+const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+const encoded = new WeakMap();
+const toLittleEndian = (/** @type {Float32Array} */ values) => {
+  if (littleEndian) return new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+  const out = new Uint8Array(values.length * 4), view = new DataView(out.buffer);
+  values.forEach((v, i) => view.setFloat32(4 * i, v, true));
+  return out;
+};
+MTGraph.encodeFloat32 = (/** @type {Float32Array} */ values) => {
+  if (!(values instanceof Float32Array)) values = Float32Array.from(values);
+  let text = encoded.get(values);
+  if (text !== undefined) return text;
+  const bytes = /** @type {any} */ (toLittleEndian(values));
+  if (typeof bytes.toBase64 === 'function') {
+    text = bytes.toBase64();
+  } else {
+    // (Older browsers: btoa over chunks a multiple of 3 bytes long, so no padding between them)
+    const parts = [];
+    for (let i = 0; i < bytes.length; i += 0xc000) parts.push(btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 0xc000))));
+    text = parts.join('');
+  }
+  encoded.set(values, text);
+  return text;
+};
+MTGraph.decodeFloat32 = (/** @type {string} */ text) => {
+  const U8 = /** @type {any} */ (Uint8Array);
+  let bytes;
+  if (typeof U8.fromBase64 === 'function') {
+    bytes = U8.fromBase64(text);
+  } else {
+    const binary = atob(text);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  }
+  if (bytes.length % 4) throw new Error('Saved distances are not whole 4-byte values');
+  let out;
+  if (littleEndian) {
+    if (bytes.byteOffset % 4) bytes = bytes.slice();
+    out = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  } else {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    out = Float32Array.from({ length: bytes.length / 4 }, (_, i) => view.getFloat32(4 * i, true));
+  }
+  // The text it came from is what it encodes to
+  encoded.set(out, text);
+  return out;
+};
 
 // A distance as a number; null for an empty value (no distance); NaN for text
 // that is not a distance. "0,015" is read as 0.015 (a decimal comma); other

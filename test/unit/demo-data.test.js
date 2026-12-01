@@ -26,7 +26,9 @@ const fastaIds = lines(read('Demo_outbreak_Sequences.fas')).filter(line => line[
 const session = JSON.parse(read('Demo_outbreak_session.microbetrace'));
 
 test('the demo session is a session this version opens', () => {
-  assert.deepStrictEqual(F.validate(session), { ok: true, version: F.CURRENT_VERSION });
+  // It is a version 1 file, saved before computed distances were kept compactly (#414), so it
+  // also shows that such files still open
+  assert.deepStrictEqual(F.validate(session), { ok: true, version: 1 });
 });
 
 test('the demo session was read from the current node list and FASTA', () => {

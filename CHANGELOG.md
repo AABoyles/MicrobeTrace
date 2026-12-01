@@ -4,6 +4,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+### Saving
+
+- **Sessions of thousands of sequences save, stash and autostash.** Computed distances are saved as one compact triangle per metric rather than a link object per pair (2,000 sequences: 20 MB instead of 411 MB, in 0.03 s instead of 2 s; 5,000 sequences, which failed, now save as 89 MB). Such files need this version to open; older files still open. A session too large to save says so, and autostash no longer reads the layout back from the GPU every minute. (#414)
+
 ### Build, deployment and project
 
 - The GitHub Pages deploy builds the site in one job and deploys it in another, as GitHub's starter workflow does. In one job the deploy sometimes ran before the uploaded site could be found, and re-running it failed on a second copy; 4 of the last 13 deploys failed this way, the 0.8.0 release's among them.

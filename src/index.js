@@ -140,7 +140,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const stashSession = name => {
     MT.syncLayout();
-    return db.setItem("stash-" + Date.now() + "-" + name, JSON.stringify(session))
+    // (In the promise, so a session too large to stash is reported as a failed write, #414)
+    return Promise.resolve().then(() => db.setItem("stash-" + Date.now() + "-" + name, MT.sessionJSON()))
       .then(() => MT.toast.success("Stashed in this browser"), error => {
         console.error(error);
         MT.toast.error("Couldn't stash the session: " + MT.escape(db.describeError(error)), 15);
@@ -320,7 +321,7 @@ document.addEventListener("DOMContentLoaded", () => {
   MT.sessionText = format => {
     if (format === "hivtrace") return MT.exportHIVTRACE();
     MT.syncLayout();
-    return JSON.stringify(session);
+    return MT.sessionJSON();
   };
 
   // Saves data (by default the session in format) as name.format, or name.zip
@@ -345,7 +346,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const compress = byId("save-file-compress").checked;
     MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + MT.escape(file)), error => {
       console.error(error);
-      MT.toast.error(compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
+      // (A session too large to save says so, and why, #414)
+      MT.toast.error(error && error.tooLarge ? MT.escape(error.message) : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
     });
   });
 

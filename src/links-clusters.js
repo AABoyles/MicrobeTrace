@@ -578,8 +578,12 @@ MT.finishUp = async (oldSession) => {
       state.busy = true;
       try {
         const newKey = "stash-" + Date.now() + "-autostash";
-        MT.syncLayout();
-        const text = JSON.stringify(env.session);
+        // No MT.syncLayout here: reading the layout back from the GPU each
+        // minute stalled the page (#414). The network copies it into the
+        // session itself when its layout settles and after a drag, so the copy
+        // has the layout as it last stood still. (Saving and stashing by hand
+        // still read it back.)
+        const text = MT.sessionJSON();
         // Nothing has changed since the last copy: it stays, and isn't written again
         if (state.key && text === state.text) {
           state.time = Date.now();
