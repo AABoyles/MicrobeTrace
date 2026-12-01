@@ -141,6 +141,9 @@ MT.applySession = oldSession => {
   MT.restoreAnalysisLog(oldSession.analysisLog);
   MT.logAnalysis('open', 'Opened a saved session (' + env.session.data.nodes.length.toLocaleString('en-US') + ' nodes).');
   if(oldSession.network) env.session.network = oldSession.network;
+  // Where every distance is kept on disk, if it still is (src/distance-store.js, #468): used only
+  // once the nodes' sequences are found to hash to its name
+  if (oldSession.distanceCache !== undefined) env.session.distanceCache = oldSession.distanceCache;
   keepBrushedDates();
   // Sessions from before distances were kept under their metric's name (#249)
   // kept the distance metric's as distance: they filter on that

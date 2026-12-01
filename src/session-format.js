@@ -20,6 +20,10 @@
 // with no seq on its nodes (src/stashes.js); stashes needed no new version either, as they
 // never leave the browser. Both forms pass validate; MT.applySession opens only a session
 // whose sequences have been put back.
+//
+// A session can refer to every distance kept on disk (#468) as distanceCache (see
+// src/distance-store.js); that needed no new version either, as without the files (another
+// browser, or an older version) it opens as it would have before.
 
 import { isContentName } from './opfs-store.js';
 
@@ -60,6 +64,14 @@ function distancesError(d) {
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+const CACHE_KEYS = ['name', 'ids', 'mode', 'fraction', 'metrics'];
+const MODES = new Set(['skip', 'resolve', 'average', 'gapmm', 'hivtrace-g']);
+const METRIC = /^[a-z0-9_]{1,24}$/;
+const isDistanceCache = c => isObject(c) && Object.keys(c).length === CACHE_KEYS.length && CACHE_KEYS.every(k => Object.hasOwn(c, k)) &&
+  isContentName(c.name) && MODES.has(c.mode) && (c.fraction === null || typeof c.fraction === 'number') &&
+  Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.every(id => typeof id === 'string') &&
+  Array.isArray(c.metrics) && c.metrics.length > 0 && c.metrics.every(m => typeof m === 'string' && METRIC.test(m));
+
 // Returns { ok: true, version } or { ok: false, error: 'message for the user' }
 function validate(session) {
   if (!isObject(session)) return { ok: false, error: 'This file is not a MicrobeTrace session.' };
@@ -94,6 +106,11 @@ function validate(session) {
   if (session.stored !== undefined && !(isObject(session.stored) && Object.keys(session.stored).length === 1 &&
       isContentName(session.stored.sequences))) {
     return { ok: false, error: 'This stash\'s reference to its sequences is malformed.' };
+  }
+  // Where every distance is kept on disk (#468, src/distance-store.js). Also loaded data: its
+  // name is used as a file name only in the strict sha256-<64 hex> form, and its metrics in theirs.
+  if (session.distanceCache !== undefined && !isDistanceCache(session.distanceCache)) {
+    return { ok: false, error: 'This session\'s reference to its stored distances is malformed.' };
   }
   if (session.files !== undefined && !Array.isArray(session.files)) {
     return { ok: false, error: 'This file is not a valid MicrobeTrace session: "files" is malformed.' };

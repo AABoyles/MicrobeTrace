@@ -82,9 +82,18 @@ db.deleteAll = function () {
   });
 };
 
-// A sentence on why a write failed, for the user
-db.describeError = function (error) {
-  if (error && (error.name === 'QuotaExceededError' || error.name === 'QuotaExceeded')) {
+// A sentence on why a write failed, for the user. `what` is 'distances' for every pairwise
+// distance, kept so a higher link threshold shows more links (src/distance-store.js, #468),
+// and a stash or a setting otherwise.
+db.describeError = function (error, what) {
+  var quota = error && (error.name === 'QuotaExceededError' || error.name === 'QuotaExceeded');
+  if (what === 'distances') {
+    var then = ', so a higher link threshold shows no more links until the data is loaded again.';
+    if (error && error.tooLarge) return 'There are too many pairs of sequences to keep every distance in this browser' + then;
+    if (quota) return 'This browser has no room left to keep every distance' + then + ' Delete old stashes (File > Recall from Browser) to make room.';
+    return 'This browser could not keep every distance (' + ((error && error.message) || 'it refused') + ')' + then;
+  }
+  if (quota) {
     return 'This browser has no room left to keep it. Delete old stashes (File > Recall from Browser) or save a file instead.';
   }
   return (error && error.message) || 'The browser refused to store it.';

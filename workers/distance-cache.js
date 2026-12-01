@@ -1,0 +1,49 @@
+import { serve } from './serve.js';
+import { openStore } from '../src/opfs-store.js';
+import { SUBDIRECTORY, cacheKey, scanChunk, pairsIn } from '../src/distance-store.js';
+
+// The distances kept on disk (#468; see src/distance-store.js). One job per message:
+// - { op: 'key', seqs, mode, fraction }: the name the files of those distances have, as
+//   { name }. Hashing every sequence is done here, off the page's thread.
+// - { op: 'scan', file, n, rowStart, rowEnd, low, high }: the pairs of the file (rows
+//   [rowStart, rowEnd) of an n-row triangle) with a distance in [fround(low), high], as
+//   { source, target, distance } (rows i < j), or { missing: true } when the file is gone
+//   or short (the browser cleared it, or a write was cut short).
+
+// Distances read at a time (16 MB), so a file of hundreds of MB is never in memory whole
+const CHUNK = 1 << 22;
+
+// file is a File (or any Blob): read in chunks with slice, which takes no lock, so it
+// can be read while nothing writes it
+export async function scanFile(file, { n, rowStart, rowEnd, low, high }) {
+  const pairs = pairsIn(n, rowStart, rowEnd);
+  if (file.size !== 4 * pairs) return null;
+  const out = { source: [], target: [], distance: [] };
+  const cursor = { i: rowStart, j: rowStart + 1 };
+  for (let at = 0; at < pairs; at += CHUNK) {
+    const end = Math.min(pairs, at + CHUNK);
+    const values = new Float32Array(await file.slice(4 * at, 4 * end).arrayBuffer());
+    if (values.length !== end - at) return null;
+    scanChunk(values, cursor, n, low, high, out);
+  }
+  return { source: Uint32Array.from(out.source), target: Uint32Array.from(out.target), distance: Float32Array.from(out.distance) };
+}
+
+export async function handle(data, post) {
+  if (data.op === 'key') {
+    post({ name: await cacheKey(data) });
+    return;
+  }
+  let file = null;
+  try {
+    const store = await openStore(SUBDIRECTORY);
+    file = await (await store.directory.getFileHandle(data.file)).getFile();
+  } catch (error) {
+    if (!error || (error.name !== 'NotFoundError' && error.name !== 'TypeMismatchError')) throw error;
+  }
+  const found = file && await scanFile(file, data);
+  if (!found) return post({ missing: true });
+  post(found, [found.source.buffer, found.target.buffer, found.distance.buffer]);
+}
+
+serve(handle);
