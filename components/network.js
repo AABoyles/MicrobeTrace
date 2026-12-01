@@ -1808,6 +1808,21 @@ export function mount(root, ctx) {
   // With links from several files, the links are colored by their file
   if (app.session.files.length > 1 && view.get('link-color-variable') === 'None') settings.set('link-color-variable', 'origin');
 
+  // Say why there is no link when every distance is above the threshold (#424)
+  const noLinks = root.querySelector('.network-no-links');
+  const treeButton = noLinks.querySelector('.network-no-links-tree');
+  const showNoLinks = () => {
+    const text = app.MT.noLinkNote();
+    noLinks.hidden = !text;
+    noLinks.querySelector('.network-no-links-text').textContent = text;
+    treeButton.hidden = !(app.session.files.length === 1 && app.session.files[0].format === 'newick');
+  };
+  const openTree = () => app.MT.launchView('phylogenetic_tree');
+  treeButton.addEventListener('click', openTree);
+  const stopNoLinks = ['link-visibility', 'node-visibility', 'session-loaded'].map(type => events.on(type, showNoLinks));
+  const stopThreshold = settings.subscribe(['link-threshold', 'link-sort-variable'], showNoLinks);
+  showNoLinks();
+
   const handle = {
     graph: null,
     get points() { return view.points; },
@@ -1832,6 +1847,9 @@ export function mount(root, ctx) {
     hide: () => hideView(view),
     destroy() {
       view.destroyed = true;
+      stopNoLinks.forEach(off => off());
+      stopThreshold();
+      treeButton.removeEventListener('click', openTree);
       stop.forEach(fn => fn());
       unbindBrush();
       window.removeEventListener('resize', view.onWindowResize);
