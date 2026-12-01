@@ -204,6 +204,41 @@ test('the global timeline shows the network up to its date', async () => {
   await expect.poll(visible).toBe(310);
 });
 
+// What the timeline draws and how its Play button and handle behave, pinned
+// down before the function that draws it was split into helpers (#434)
+test('the global timeline labels its ticks and handle, plays, pauses and scrubs', async () => {
+  await set('node-timeline-variable', 'date');
+  await page.waitForFunction(() => MT.setTimelinePlaying && MT.scrubTimeline);
+  const ticks = () => page.locator('#global-timeline .ticks text').allTextContents();
+  const label = page.locator('#global-timeline .label');
+  const play = page.locator('#timeline-play-button');
+  const handleX = () => page.locator('#global-timeline .handle').getAttribute('cx').then(Number);
+  expect(await ticks()).toEqual(['Jan 2020', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan 2021']);
+  // The handle starts at the end of the track, on the last date
+  await expect(label).toHaveText('Dec 30');
+  const end = Number(await page.locator('#global-timeline .track').getAttribute('x2'));
+  expect(await handleX()).toBeCloseTo(end);
+  await expect(play).toHaveText('Play');
+  await play.click();
+  await expect(play).toHaveText('Pause');
+  // Played from the end, it starts over from the beginning
+  await expect.poll(handleX).toBeLessThan(end / 2);
+  await play.click();
+  await expect(play).toHaveText('Play');
+  await page.evaluate(() => MT.setTimelinePlaying(1));
+  await expect(play).toHaveText('Pause');
+  await page.evaluate(() => MT.setTimelinePlaying(0));
+  await expect(play).toHaveText('Play');
+  await page.evaluate(() => MT.scrubTimeline('2020-03-14'));
+  await expect(label).toHaveText('Mar 14');
+  expect(await handleX()).toBeLessThan(end / 4);
+  await expect.poll(visible).toBe(84);
+  await set('node-timeline-variable', 'None');
+  await expect(page.locator('#global-timeline-wrapper')).toBeHidden();
+  await expect(page.locator('#global-timeline-field')).toHaveText('');
+  await expect.poll(visible).toBe(310);
+});
+
 test('Ctrl+S opens the save dialog, which saves the session', async () => {
   await page.keyboard.press('Control+s');
   await waitForModal(page, '#session-save-modal');
