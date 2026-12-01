@@ -517,10 +517,16 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   MT.updateNetwork = updateNetwork;
 
-  const showEpsilon = () => {
-    byId("filtering-epsilon-copy").value = Math.pow(10, parseFloat(byId("filtering-epsilon").value)).toLocaleString();
+  // The box shows the stored setting, not the slider: the slider clamps to its range, and a value outside
+  // it (a session from elsewhere) would otherwise be reported as the clamped one (#463). String() keeps
+  // small values exact (toLocaleString rounds 1e-8 to 0).
+  const showEpsilon = exponent => {
+    const e = typeof exponent === "number" ? exponent : parseFloat(get("filtering-epsilon"));
+    byId("filtering-epsilon-copy").value = String(Math.pow(10, e));
   };
-  byId("filtering-epsilon").addEventListener("input", showEpsilon);
+  // While dragging, the setting isn't stored yet (it is on release), so show the slider's value
+  byId("filtering-epsilon").addEventListener("input", e => showEpsilon(parseFloat(e.target.value)));
+  showEpsilon();
 
   // Pruning that fails (a worker that throws) leaves the links as they were, and says so (#222)
   const pruningFailed = error => {
