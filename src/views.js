@@ -532,6 +532,8 @@ MT.viewNeeds = {
     "A tree needs sequences, a distance matrix, or a Newick tree file. " + FILES_HINT,
   heatmap: () => hasLinks() || hasSequences() ? "" : "The heatmap draws the distances between nodes, which needs sequences (a FASTA file) or a distance matrix. " + FILES_HINT,
   waterfall: () => hasLinks() ? "" : "This view lists each cluster's links, and there are none. Links come from a link list, a distance matrix, or sequences close enough to link. " + FILES_HINT,
+  cluster_growth: () => MT.dateFields(env.session.data.nodes, env.session.data.nodeFields).length ? "" :
+    "This view counts each cluster's members by date, and no column holds dates. Add a node list with a date column. " + FILES_HINT,
   geo_map: settings => MT.settingsHaveLocation("map-field-", settings) ? "" : MAP_NEEDS("map"),
   gantt: settings => MT.dateFields(env.session.data.nodes, env.session.data.nodeFields).length || (settings.get("gantt-dates") || []).length ? "" :
     "This view draws each node's dates as bars, and no column holds dates. Add a node list with a date column. " + FILES_HINT

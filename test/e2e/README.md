@@ -87,6 +87,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `demo-hints.spec.js` | The demo's map picks its `zip` column in each copy of the view, location columns are found by name and by their values, and links with no distance get a dismissible note beside the link threshold instead of a toast |
 | `geo_map.spec.js` | The map (drawn with d3): placing nodes from coordinates and places, links, outlines, transparency, jitter, selection, tooltips, redraws, zooming and panning by mouse and keyboard, the United States and globe projections (turning, autorotation), shading regions by their counts (the choropleth) under a legend, user GeoJSON, export, sessions from when the globe and the choropleth were views, and no requests to other servers |
 | `waterfall.spec.js` | The waterfall: clusters, their nodes, a node's links, redraws and background |
+| `cluster-growth.spec.js` | The Cluster Growth view: a row per cluster, the user's own flagging criteria (labelled as such), undated nodes reported, row clicks selecting the cluster, CSV export, and the WebMCP tool |
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |
 | `gantt.spec.js` | The Gantt chart: adding, changing and removing dates, colors, redraws, restoring and export |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |

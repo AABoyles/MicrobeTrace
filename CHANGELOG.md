@@ -8,6 +8,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
 - File > Share Without Identifiers makes a session, node list or link list with random pseudonyms for IDs, chosen dates cut to a month or year and chosen columns left out, with a separate key file; it says it is not anonymisation (Fixes #458)
 - Views and WebMCP share one node lookup, click selection, HTML escape and search function, and read settings through the store; a too-large save's message is no longer shown escaped (Fixes #437)
+- A Cluster Growth view lists each cluster's size, first and last dates, members in the last 12 and 36 months (windows and reference date are settings) and growth per year, flagged by criteria you set (not an official classification), with a WebMCP get_cluster_growth tool (Fixes #455)
 
 ### Map and link notes
 
