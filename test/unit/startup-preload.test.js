@@ -37,9 +37,9 @@ test("no lazy module is preloaded: other views, WebMCP tools, lazy bundles, font
   assert.ok(!tags.some(tag => tag.startsWith("components/") && tag !== "components/files.js"), "a view other than the Files view is preloaded");
   assert.ok(!tags.some(tag => tag.startsWith("dist/") || tag.startsWith("vendor/") || tag.startsWith("fonts/") || tag.startsWith("img/")),
     "a bundle, vendor file, font or image is preloaded");
-  // Workers are started with new Worker(), so only the one that the main thread also imports is in the graph
-  assert.deepStrictEqual(tags.filter(tag => tag.startsWith("workers/")), ["workers/flat-tree.js"],
-    "only workers/flat-tree.js, which links-clusters.js imports on the main thread, is preloaded");
+  // Workers are started with new Worker(), so only the helpers that the main thread also imports are in the graph
+  assert.deepStrictEqual(tags.filter(tag => tag.startsWith("workers/")).sort(), ["workers/cells.js", "workers/flat-tree.js"],
+    "only workers/flat-tree.js (links-clusters.js imports it) and workers/cells.js (the formats import it, #410) are preloaded");
 });
 
 test("the preloads are same-origin and come in <head>, before the first module script", () => {

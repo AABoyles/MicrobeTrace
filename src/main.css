@@ -1418,6 +1418,22 @@ body.timeline-open #main-panel {
   justify-content: space-between;
 }
 
+/* How many nodes the map couldn't place (#410), over the map at the top */
+.map-unplaced {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
 /* Crosstab */
 .crosstab-grid {
   height: calc(100% - 50px) !important;

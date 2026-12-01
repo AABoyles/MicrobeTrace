@@ -24,6 +24,18 @@ export function rewind(collection) {
 // The kinds of region the map can shade, and the location field each is counted by
 export const SHADE_FIELDS = { countries: 'country', states: 'state', counties: 'county' };
 
+// A five-digit code (a ZIP code or a county's FIPS code) as the map's files write it,
+// or null if the value is no such code (#410). A spreadsheet's number cells, and CSV
+// files saved before cells kept their leading zeros (workers/cells.js), turn 02139
+// into 2139, so a whole number of 3 or 4 digits gets its zeros back. A ZIP+4
+// (02139-4307) is its first five digits.
+export function fiveDigitCode(value) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  const match = /^(\d{3,5})(?:\.0*)?$/.exec(text) || /^(\d{5})-\d{4}$/.exec(text);
+  return match ? match[1].padStart(5, '0') : null;
+}
+
 // The views a layout saved by MT.cacheLayout holds, in order
 export function layoutViews(layout) {
   if (!layout || typeof layout !== 'object') return [];

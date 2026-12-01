@@ -1,5 +1,6 @@
 // @ts-check
 import { claimId, cleanCell, sheetRows } from './shared.js';
+import { typeRow } from '../../workers/cells.js';
 
 // A node list: a row for each node, with an ID column, perhaps a sequence column,
 // and any other fields (#337).
@@ -51,10 +52,10 @@ export function parse(contents, { field1, field2, delimiter, origin, sheet }) {
     Papa.parse(contents, {
       delimiter: delimiter || ',',
       header: true,
-      // Numbers are read as numbers, except IDs and sequences: 007 and 1E3 are names (#219)
-      dynamicTyping: field => field != field1 && field != field2, // eslint-disable-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
+      // Numbers are read as numbers, except IDs and sequences (007 and 1E3 are names,
+      // #219) and codes with a leading zero, such as ZIP codes (see workers/cells.js, #410)
       skipEmptyLines: true,
-      step: output => addRow(output.data)
+      step: output => addRow(typeRow(output.data, [field1, field2]))
     });
   }
   return result;

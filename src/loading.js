@@ -17,7 +17,7 @@
 import { MTDates } from './dates.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
-import { rewind, layoutViews, upgradeMapSettings } from './geo.js';
+import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
 import { upgradeGraphs } from './charts.js';
 
 export function installLoading(MT, env) {
@@ -682,7 +682,7 @@ MT.placeFinders = async field => {
       const counties = index(data.counties.features, f => [f.properties.fips]);
       find.county = d => {
         const v = d[field('county')];
-        const county = lookup(counties, v);
+        const county = lookup(counties, v) || lookup(counties, fiveDigitCode(v));
         if (county || typeof v !== 'string' || !v) return county;
         // Otherwise by name, within the node's state
         const s = state(d), name = v.toLowerCase();
@@ -693,7 +693,11 @@ MT.placeFinders = async field => {
   }
   if (data.zipcodes) {
     const i = index(data.zipcodes, z => [z.zipcode]);
-    find.zipcode = d => lookup(i, d[field('zipcode')]);
+    // 2139 is 02139, whose leading zero was lost on the way (#410)
+    find.zipcode = d => {
+      const v = d[field('zipcode')];
+      return lookup(i, v) || lookup(i, fiveDigitCode(v));
+    };
   }
   return find;
 };

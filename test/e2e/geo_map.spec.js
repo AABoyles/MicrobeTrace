@@ -358,6 +358,36 @@ for (const [filetype, filename] of [['geojson', 'map-test.geojson'], ['png', 'ma
   });
 }
 
+test('says how many nodes could not be placed, and places ZIP codes that lost their leading zeros (#410)', async () => {
+  const note = view().locator('.map-unplaced');
+  const visible = () => page.evaluate(() => MT.getVisibleNodes().length);
+  const unplaced = async () => (await visible()) - (await placed());
+  // Placed by latitude and longitude: the note says only what is missing
+  if (await unplaced()) await expect(note).toHaveText(new RegExp(`^${await unplaced()} of ${await visible()} nodes couldn't be placed on the map`));
+  else await expect(note).toBeHidden();
+  // By ZIP code alone, with one node's written as a number that lost its zero
+  const id = await page.evaluate(() => {
+    const [first] = MT.getVisibleNodes();
+    session.data.nodes.forEach(d => { d.zip = d === first ? 2139 : 'nowhere'; });
+    return first._id;
+  });
+  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'zipcode'];
+  const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+  for (const kind of kinds) await set('map-field-' + kind, 'None');
+  await set('map-field-zipcode', 'zip');
+  const n = await visible();
+  await expect(note).toHaveText(`${n - 1} of ${n} nodes couldn't be placed on the map: their locations are missing or not ones the map knows.`);
+  await expect(note).toHaveAttribute('role', 'status');
+  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([42.365146, -71.101842]);
+  // None placed
+  await page.evaluate(() => session.data.nodes.forEach(d => { d.zip = 'nowhere'; }));
+  await set('map-field-zipcode', 'None');
+  await set('map-field-zipcode', 'zip');
+  await expect(note).toHaveText(`None of the ${n} nodes could be placed on the map. Check the location fields under Data.`);
+  for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
+  await expect.poll(async () => (await nodes()).length).toBe(await placed());
+});
+
 test('a session that had a globe and a choropleth opens the map as a shaded globe', async () => {
   await set('map-projection', 'mercator');
   await set('map-shade', 'none');
