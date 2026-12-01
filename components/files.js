@@ -10,6 +10,7 @@ import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
 import { textProblem } from '../src/formats/shared.js';
+import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 export function mount(root, app) {
   const { MT, settings } = app;
@@ -213,7 +214,11 @@ export function mount(root, app) {
     if (!file.delimiter) file.delimiter = guess.delimiter;
     const kind = file.format || guess.kind || guessByName(file.name, extension);
     const detected = !file.format && guess.kind ? `Read as ${formatByName(guess.kind).label} from its contents` : '';
-    if (extension === 'xlsx' || extension === 'xls') {
+    if ((extension === 'xlsx' || extension === 'xls') && !isBytes(file.contents)) {
+      // A session saved before spreadsheets' bytes were kept has {} here: the
+      // row says so (see fileProblem) rather than the page throwing
+      addRow(file, kind, [], detected);
+    } else if (extension === 'xlsx' || extension === 'xls') {
       const workbook = XLSX.read(file.contents, { type: 'array' });
       const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { raw: false, dateNF: 'yyyy-mm-dd' });
       const headers = [];
@@ -323,6 +328,9 @@ export function mount(root, app) {
   // What keeps a file from being read as type, with first and second as its
   // first two fields, if anything
   function fileProblem(file, headers, type, first, second) {
+    if (/\.xlsx?$/i.test(file.name) && !isBytes(file.contents)) {
+      return 'This spreadsheet’s contents weren’t saved with the session. Remove it and add the file again.';
+    }
     const unreadable = textProblem(file.contents); // (#430)
     if (unreadable) return unreadable;
     if (type === 'link') {
