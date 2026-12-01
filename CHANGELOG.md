@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Settings > Filtering has a Threshold Sweep: a chart and table of links, clusters, the largest cluster and singletons over a range of thresholds, with the current one marked, click to use one, CSV export, and a `get_threshold_sweep` WebMCP tool (Fixes #452)
 - The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
 - Views and WebMCP share one node lookup, click selection, HTML escape and search function, and read settings through the store; a too-large save's message is no longer shown escaped (Fixes #437)
 

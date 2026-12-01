@@ -268,7 +268,7 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 99 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 100 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
@@ -301,7 +301,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |
 | `exclude_sequences` | No (consequential) | Manages the node IDs left out when files are launched (add, remove or set). |
 
-### Querying data (`src/webmcp/query/`, 22 tools)
+### Querying data (`src/webmcp/query/`, 23 tools)
 
 All of these are read-only.
 
@@ -328,6 +328,7 @@ All of these are read-only.
 | `get_provenance` | Yes | For a node, each file's value for each field, and which one is used. |
 | `shortest_path` | Yes | The shortest path between two nodes through links. |
 | `get_degree_distribution` | Yes | A histogram of links per node, summary statistics, and the hub nodes. |
+| `get_threshold_sweep` | Yes | Links, clusters, the largest cluster and singletons at each threshold of a range (the Threshold Sweep in Settings > Filtering), by the current filter variable and pruning. |
 | `get_centrality` | Yes | Degree, betweenness and closeness centrality for nodes. |
 
 ### Settings, filtering, selection and styling (`src/webmcp/style/`, 39 tools)

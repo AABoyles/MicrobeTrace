@@ -140,6 +140,11 @@ MT.defaultWidgets = {
   "link-width-variable": "None",
   "link-width-max": 27,
   "link-width-min": 3,
+  // The threshold sweep's range in Settings > Filtering (#452): null for the default,
+  // 0 to twice the metric's default threshold (see src/threshold-sweep.js)
+  "threshold-sweep-from": null,
+  "threshold-sweep-to": null,
+  "threshold-sweep-step": null,
   "map-counties-show": false,
   "map-countries-show": true,
   "map-field-lat": "None",
