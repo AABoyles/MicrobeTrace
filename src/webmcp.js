@@ -513,8 +513,8 @@ function requireData() {
 
 // The node with this ID, or a failure naming it
 function nodeById(id) {
-  const data = requireData();
-  const node = data.nodeIndex && data.nodeIndex.get('' + id) || data.nodes.find(d => d._id == id); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+  requireData();
+  const node = self.MT.nodeById(id);
   if (!node) fail('No node has the ID ' + JSON.stringify(id));
   return node;
 }

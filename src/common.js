@@ -373,13 +373,13 @@ MT.tempSkeleton = () => ({
   mapData: {},
   messageTimeout: null,
   style: {
-    linkAlphaMap: () => 1 - env.session.style.widgets["link-opacity"],
-    linkColorMap: () => env.session.style.widgets["link-color"],
+    linkAlphaMap: () => 1 - MT.settings.get("link-opacity"),
+    linkColorMap: () => MT.settings.get("link-color"),
     nodeAlphaMap: () => 1,
-    nodeColorMap: () => env.session.style.widgets["node-color"],
-    nodeSymbolMap: () => env.session.style.widgets["node-symbol"],
+    nodeColorMap: () => MT.settings.get("node-color"),
+    nodeSymbolMap: () => MT.settings.get("node-symbol"),
     polygonAlphaMap: () => 0.5,
-    polygonColorMap: () => env.session.style.widgets["polygon-color"]
+    polygonColorMap: () => MT.settings.get("polygon-color")
   },
   trees: {}
 });
@@ -424,6 +424,26 @@ MT.session = makeSession(MT, env);
 MT.addNodeField = MT.session.addNodeField;
 MT.addNode = MT.session.addNode;
 MT.addLink = MT.session.addLink;
+
+// The node with an ID, or undefined. IDs from files, links, views and agents may be numbers or
+// text, so they're matched as text (#437). MT.session keeps session.data.nodeIndex in step with
+// the nodes it adds; code (mostly tests) that sets session.data.nodes itself leaves the index
+// behind, and then the nodes are searched instead.
+MT.nodeById = id => {
+  if (id == null) return undefined;
+  const d = env.session.data, key = String(id), index = d.nodeIndex;
+  if (index && index.size === d.nodes.length) return index.get(key);
+  return d.nodes.find(n => String(n._id) === key);
+};
+
+// What a click on a node does to the selection, in every view that has one: the node alone is
+// selected, or with add (Ctrl or Cmd held) it is added or removed. A click on the one node already
+// selected deselects it. The caller emits node-selected, naming itself (#437).
+MT.clickSelect = (node, add) => {
+  const was = node.selected;
+  if (!add) env.session.data.nodes.forEach(d => { d.selected = false; });
+  node.selected = !was;
+};
 
 // Each file's value for a node's field, top file first, marking the one used
 MT.provenance = (id, field) => env.session.data.sources.provenance('' + id, field);

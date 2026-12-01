@@ -27,13 +27,12 @@ export default {
     const mode = args.mode || 'replace';
     if (args.mirrorSearchBox) {
       if (mode !== 'replace') fail('mirrorSearchBox works in replace mode only');
-      const search = document.getElementById('search');
+      if (!self.MT.search) fail('The search box is not ready');
       S().set('search-case-sensitive', caseSensitive);
       S().set('search-whole-word', wholeWord);
       S().set('search-field', field);
-      S().set('search-regex', !args.literal);
-      search.value = args.query;
-      search.dispatchEvent(new Event('input'));
+      // The page's search, as the user runs it from the box (#242, #437)
+      self.MT.search(args.query, { regex: !args.literal });
       return Object.assign({ field, query: args.query, via: 'search box' }, selectionSummary());
     }
     let text = args.query;

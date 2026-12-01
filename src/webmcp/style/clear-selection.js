@@ -7,8 +7,8 @@ export default {
   description: 'Deselects every node (and empties the search box). Returns the selection summary.',
   inputSchema: obj({}),
   execute: async () => {
-    const search = document.getElementById('search');
-    if (search && search.value) search.value = '';
+    // The page's own call, not a write to the box by its ID (#242, #437)
+    if (self.MT.clearSearch) self.MT.clearSearch();
     applySelection(new Set(), 'replace');
     return selectionSummary();
   }

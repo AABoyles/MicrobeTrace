@@ -19,8 +19,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const all = selector => Array.from(document.querySelectorAll(selector));
   const on = (id, type, fn) => byId(id).addEventListener(type, fn);
   const modal = (id, options) => bootstrap.Modal.getOrCreateInstance(byId(id), options);
-  const escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "\\": "&#x5C;" })[c]);
-  MT.escape = escape;
 
   // The link in the notice shown when the stylesheets don't load
   byId("reload-link").addEventListener("click", e => { e.preventDefault(); location.reload(); });
@@ -368,7 +366,7 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
       // (A session too large to save says so, and why, #414)
-      MT.toast.error(error && error.tooLarge ? MT.escape(error.message) : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
+      MT.toast.error(error && error.tooLarge ? error.message : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
     });
   });
 
@@ -1009,7 +1007,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // shows the network as of each date. Showing it again for the same variable
   // (previous == variable, as when a session is loaded) keeps its place.
-  MT.showTimeline = (variable = session.style.widgets["node-timeline-variable"], previous = variable) => {
+  MT.showTimeline = (variable = get("node-timeline-variable"), previous = variable) => {
       d3.select('#global-timeline svg').remove();
       clearInterval(session.timeline);
       MT.scrubTimeline = null;
@@ -1263,7 +1261,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     on(id, "click", () => {
       settings.set(key, !get(key));
-      search.dispatchEvent(new Event("input"));
+      runSearch();
       hideResults();
     });
     settings.subscribe(key, show, { reload: true });
@@ -1326,7 +1324,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   });
-  search.addEventListener("input", () => {
+  // Searches for the text in the box: selects the matches, and lists them as suggestions
+  function runSearch() {
     const nodes = session.data.nodes;
     const value = search.value;
     hideResults();
@@ -1371,9 +1370,24 @@ document.addEventListener("DOMContentLoaded", () => {
       searchNote = count ? `${count.toLocaleString()} suggestion${count === 1 ? "" : "s"}` : "No matches";
     }
     events.emit("node-selected");
-  });
+  }
+  search.addEventListener("input", runSearch);
+  settings.subscribe("search-field", runSearch);
 
-  settings.subscribe("search-field", () => search.dispatchEvent(new Event("input")));
+  // The search box for code (WebMCP's search_nodes and clear_selection), which searches as the
+  // user does rather than writing the box itself (#242, #437). regex, if given, turns the regex
+  // button on or off first; otherwise it stays as the user left it (#402).
+  MT.search = (text, { regex } = {}) => {
+    if (regex !== undefined) settings.set("search-regex", !!regex);
+    search.value = String(text);
+    runSearch();
+  };
+  // Empties the box, leaving the selection as it is
+  MT.clearSearch = () => {
+    search.value = "";
+    search.classList.remove("is-invalid");
+    hideResults();
+  };
 
   // Keyboard shortcuts: Ctrl+F to search, Ctrl+S to save (⌘ on a Mac). The
   // menus show them in their .shortcut spans.

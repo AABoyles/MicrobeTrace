@@ -45,9 +45,6 @@ function load() {
   globalThis.d3 = { schemePaired: ['#a6cee3', '#1f78b4'], schemeCategory10: ['#1f77b4', '#ff7f0e', '#2ca02c'] };
   const ctx = {};
   ctx.MT = createMT(ctx);
-  // MT.escape is defined in src/index.js, as the page loads: take it from there
-  const escape = fs.readFileSync(path.join(root, 'src/index.js'), 'utf8').match(/const escape = (value => .*);\n/)[1];
-  ctx.MT.escape = new Function('return (' + escape + ')')();
   return { MT: ctx.MT, ctx };
 }
 

@@ -45,7 +45,7 @@ export function selectNodes(args) {
   let nodes = data.nodes;
   if (args.ids && args.ids.length) {
     const wanted = new Set(args.ids.map(String));
-    const missing = args.ids.filter(id => !(data.nodeIndex && data.nodeIndex.has('' + id)) && !nodes.some(n => n._id == id)); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+    const missing = args.ids.filter(id => !MT_().nodeById(id));
     if (missing.length) fail('No node has the ID ' + missing.slice(0, 5).map(m => JSON.stringify(m)).join(', ') + (missing.length > 5 ? ' (and ' + (missing.length - 5) + ' more)' : ''));
     nodes = nodes.filter(n => wanted.has('' + n._id));
   }
@@ -307,14 +307,15 @@ export function neighborsOf(ids, depth, scope) {
 }
 
 export function neighborRows(rows, { includeNode, nodeFields, linkFields, limit }) {
-  const data = requireData(), vis = visibleSet();
+  requireData();
+  const vis = visibleSet();
   return rows.map(r => {
     const total = r.neighbors.length;
     const list = r.neighbors.slice(0, limit).map(n => {
       const o = { id: n.id, depth: n.depth };
       if (n.depth > 1) o.via = n.via;
       o.link = linkFieldsOf(n.edge, linkFields, vis);
-      if (includeNode) o.node = nodeOut(data.nodeIndex.get(n.id) || data.nodes.find(x => x._id == n.id), { fields: nodeFields }); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+      if (includeNode) o.node = nodeOut(MT_().nodeById(n.id), { fields: nodeFields });
       return o;
     });
     return { id: r.id, total, returned: list.length, neighbors: list };

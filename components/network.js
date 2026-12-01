@@ -520,11 +520,9 @@ function fit(view, duration = 750, p = view.positions.get()) {
 function clickHandler(view, index, position, event) {
   const n = view.points[index];
   if (!n) return;
-  const node = app.session.data.nodes.find(d => d._id == n._id); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+  const node = app.MT.nodeById(n._id);
   if (!node) return;
-  const was = node.selected;
-  if (!(event && event.ctrlKey)) app.session.data.nodes.forEach(d => d.selected = false);
-  node.selected = !was;
+  app.MT.clickSelect(node, !!(event && event.ctrlKey));
   // The keyboard carries on from the node clicked
   view.focused = index;
   view.focusId = n._id;
@@ -581,7 +579,7 @@ function bindContextMenu(view) {
     const fromKeys = view.menu.contains(document.activeElement);
     hideContextMenu(view);
     if (!view.menuNode) return;
-    const node = app.session.data.nodes.find(d => d._id == view.menuNode._id) || view.menuNode; // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+    const node = app.MT.nodeById(view.menuNode._id) || view.menuNode;
     const modal = view.$('.network-attribute-modal');
     if (fromKeys) modal.addEventListener('hidden.bs.modal', () => view.container.focus(), { once: true });
     // Its ID first (_id), then the attributes that aren't MicrobeTrace's own

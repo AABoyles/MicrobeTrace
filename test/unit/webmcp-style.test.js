@@ -102,7 +102,9 @@ MT.showColorTable = record('showColorTable');
 MT.revealAll = record('revealAll');
 MT.scrubTimeline = record('scrubTimeline');
 MT.setTimelinePlaying = null; // not drawn until a test says so
-MT.escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '/': '&#x2F;', '\\': '&#x5C;' })[c]);
+// The search box (#437): the page's search runs it, so here it only records its text
+MT.search = (text, options) => { calls.push(['search', text, options]); elements.get('search').value = text; };
+MT.clearSearch = () => { calls.push(['clearSearch']); elements.get('search').value = ''; };
 MT.sessionText = format => (format === 'hivtrace' ? '{"trace_results":{}}' : JSON.stringify(ctx.session));
 MT.saveSession = async opts => { calls.push(['saveSession', opts]); return (opts.name || 'microbetrace') + '.' + (opts.format || 'microbetrace'); };
 MT.loadLibrary = async () => {};
@@ -478,6 +480,7 @@ test('clear_selection deselects every node and empties the search box', withEnab
   const r = ok(await call('clear_selection', {}));
   assert.deepStrictEqual(selectedIds(), []);
   assert.strictEqual(elements.get('search').value, '');
+  assert.deepStrictEqual(calls, [['clearSearch']], 'through the page\'s search, not by writing the box (#437)');
   assert.strictEqual(r.selectedCount, 0);
 }));
 
@@ -514,8 +517,11 @@ test('search_nodes matches numbers exactly, and can mirror the search box', with
   const r = ok(await call('search_nodes', { query: 'Texas', field: 'state', mirrorSearchBox: true }));
   assert.strictEqual(r.via, 'search box');
   assert.strictEqual(elements.get('search').value, 'Texas');
-  assert.deepStrictEqual(elements.get('search').dispatched, ['input']);
+  assert.deepStrictEqual(calls, [['search', 'Texas', { regex: true }]], 'through the page\'s search (#437)');
   assert.strictEqual(widget('search-field'), 'state');
+  calls.length = 0;
+  ok(await call('search_nodes', { query: 'a.b', literal: true, mirrorSearchBox: true }));
+  assert.deepStrictEqual(calls, [['search', 'a.b', { regex: false }]], 'literal turns the regex button off');
   await fails('search_nodes', { query: 'x', mirrorSearchBox: true, mode: 'add' }, /mirrorSearchBox works in replace mode only/);
 }));
 

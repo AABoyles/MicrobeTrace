@@ -40,7 +40,7 @@ export function mount(root, ctx) {
   // (and the tooltip text for showtooltip)
   const branchOf = args => args[0];
   const eventOf = args => args[1];
-  const nodeOf = id => ctx.session.data.nodes.find(d => d._id == id); // eslint-disable-line eqeqeq -- node IDs may be numbers or text, depending on the file they came from
+  const nodeOf = id => MT.nodeById(id);
 
   function draw() {
     if (!data || !root.clientWidth || !root.clientHeight) return;
@@ -184,9 +184,7 @@ export function mount(root, ctx) {
     const e = eventOf(args), node = nodeOf(branchOf(args).data.id);
     e.preventDefault();
     if (!node) return;
-    const was = node.selected;
-    if (!e.ctrlKey) ctx.session.data.nodes.forEach(d => d.selected = false);
-    node.selected = !was;
+    MT.clickSelect(node, e.ctrlKey);
     events.emit('node-selected', 'phylogenetic_tree');
   }
 

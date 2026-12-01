@@ -1023,7 +1023,7 @@ export function mount(root, app) {
     MT.addNodeField('seq');
     const nodes = app.session.data.nodes;
     const subset = nodes.filter(d => d.seq);
-    const align = app.session.style.widgets['align-sw'];
+    const align = get('align-sw');
     if (align) await chooseReference(subset);
     // Nodes without a sequence get only gaps, as long as the aligned
     // sequences (the reference) or, unaligned, the longest sequence
@@ -1057,10 +1057,10 @@ export function mount(root, app) {
     MT.session.setConsensus(await MT.computeConsensus(subset));
     await MT.computeConsensusDistances();
     subset.sort((a, b) => a['_diff'] - b['_diff']);
-    if(app.session.style.widgets['ambiguity-resolution-strategy']){
+    if(get('ambiguity-resolution-strategy')){
       await MT.computeAmbiguityCounts();
     }
-    const blank = MT.uninformativeSequences(subset, app.session.style.widgets['ambiguity-resolution-strategy']);
+    const blank = MT.uninformativeSequences(subset, get('ambiguity-resolution-strategy'));
     if (blank.length) {
       const text = `${blank.length.toLocaleString()} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
       message(' - ' + text);
@@ -1071,7 +1071,7 @@ export function mount(root, app) {
     MT.progress('Computing distances');
     const k = await MT.computeLinks(subset);
     // Every pair has a distance; the network shows those within the threshold
-    const threshold = parseFloat(app.session.style.widgets['link-threshold']);
+    const threshold = parseFloat(get('link-threshold'));
     let within = 0;
     app.session.data.graph.forEachValue(get('default-distance-metric'), v => { if (v <= threshold) within++; });
     message(` - Computed ${k.toLocaleString()} distances between sequences; ${within.toLocaleString()} links are within the link threshold (${threshold}).`);

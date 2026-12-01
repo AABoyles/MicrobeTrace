@@ -233,7 +233,7 @@ MT.noLinkNote = () => {
 // above it would show fewer links than the data has (sparse storage), else null.
 MT.storedThresholdBelow = (field, threshold) => {
   // Own properties only, so a field named like an object property has no stored threshold (#386)
-  const storedAll = env.session.style.widgets['link-stored-thresholds'] || {};
+  const storedAll = MT.settings.get('link-stored-thresholds') || {};
   const stored = Object.hasOwn(storedAll, field) ? storedAll[field] : undefined;
   return stored != null && parseFloat(threshold) > stored ? stored : null;
 };
@@ -326,7 +326,7 @@ MT.computeLinks = async subset => {
 // condensed upper triangle (NaN where there's no link) over labels.
 MT.getCondensedDM = (metric, labels) => {
   const g = env.session.data.graph;
-  metric = metric || env.session.style.widgets['link-sort-variable'];
+  metric = metric || MT.settings.get('link-sort-variable');
   labels = labels || MT.getDMLabels();
   const n = labels.length;
   const pos = new Int32Array(g.nodeCount).fill(-1);
@@ -376,7 +376,7 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress } = {}) => {
     const tooLarge = MT.dmTooLargeMessage(maxNodes);
     if (tooLarge) throw new Error(tooLarge);
     const g = env.session.data.graph, nodes = env.session.data.nodes;
-    const n = nodes.length, metric = env.session.style.widgets['link-sort-variable'];
+    const n = nodes.length, metric = MT.settings.get('link-sort-variable');
     const c = dmCache;
     if (c && c.graph === g && c.version === g.version && c.metric === metric && c.nodes === nodes && c.n === n) return c.dm;
     const start = Date.now(), version = g.version;
@@ -403,7 +403,7 @@ MT.computeTree = ({ scope, onProgress } = {}) => {
     return MT.runWorker("workers/compute-tree.js", {
       labels: MT.getDMLabels(),
       matrix,
-      round: env.session.style.widgets["tree-round"]
+      round: MT.settings.get("tree-round")
     }, { transfer: [matrix.buffer], name: "The tree computation", scope });
   }).then(async response => {
     // patristic comes with the tree bundle, which the tree view loads too (#324)
@@ -487,13 +487,13 @@ MT.computeDirectionality = () => {
 MT.computeNNFlags = (script, name, metric) => {
   return new Promise((resolve, reject) => {
     const g = env.session.data.graph;
-    metric = metric || env.session.style.widgets['link-sort-variable'];
+    metric = metric || MT.settings.get('link-sort-variable');
     const labels = g.ids.slice();
     const { tri } = MT.getCondensedDM(metric, labels);
     MT.runWorker(script, {
       n: labels.length,
       matrix: tri,
-      epsilon: env.session.style.widgets["filtering-epsilon"]
+      epsilon: MT.settings.get("filtering-epsilon")
     }, { transfer: [tri.buffer], name }).then(response => {
       let pairs = new Uint32Array(response.pairs);
       MT.time(name + ' Transit', response.start);
@@ -521,7 +521,7 @@ MT.computeNN = metric => MT.computeNNFlags("workers/compute-nn.js", "NN", metric
 
 // Flags the links the link-prune setting keeps (nothing to do for "none")
 MT.computePruning = () => {
-  const prune = env.session.style.widgets["link-prune"];
+  const prune = MT.settings.get("link-prune");
   if (prune === "nn") return MT.computeNN();
   if (prune === "mst") return MT.computeMST();
   return Promise.resolve();
@@ -535,7 +535,7 @@ MT.computePruning = () => {
 // builds it when opened (and reuses the one built here).
 MT.runHamsters = async () => {
   // MT.computeMST();
-  if (!env.session.style.widgets['infer-directionality-false']) {
+  if (!MT.settings.get('infer-directionality-false')) {
     try {
       if (!env.temp.tree) await MT.computeTree();
       await MT.computeDirectionality();
@@ -570,7 +570,7 @@ MT.finishUp = async (oldSession) => {
   const fill = (id, fields, none = false) => {
     const select = document.getElementById(id);
     MT.fillSelect(select, fields, { none });
-    select.value = env.session.style.widgets[id];
+    select.value = MT.settings.get(id);
   };
   fill("search-field", env.session.data.nodeFields);
   MT.enableSearch(true);
@@ -592,7 +592,7 @@ MT.finishUp = async (oldSession) => {
   if (oldSession) {
     MT.loadLayout(env.session.layout);
   } else {
-    MT.launchView(env.session.style.widgets['default-view']);
+    MT.launchView(MT.settings.get('default-view'));
   }
   MT.tagClusters().then(() => {
     MT.setClusterVisibility(true);
@@ -666,7 +666,7 @@ MT.tagClusters = () => {
     const clusters = [];
     const nodes = env.session.data.nodes;
     const g = env.session.data.graph;
-    const lsv = env.session.style.widgets["link-sort-variable"];
+    const lsv = MT.settings.get("link-sort-variable");
     const nodeIndex = nodes.map(d => g.node(d._id));
     const component = g.components();
 
@@ -747,7 +747,7 @@ MT.nodeTimes = field => {
 
 MT.setNodeVisibility = silent => { 
   let start = Date.now();
-  let dateField = env.session.style.widgets["timeline-date-field"];
+  let dateField = MT.settings.get("timeline-date-field");
   let nodes = env.session.data.nodes,
     clusters = env.session.data.clusters;
   let n = nodes.length;
@@ -770,9 +770,9 @@ MT.setNodeVisibility = silent => {
 
 MT.setLinkVisibility = silent => { 
   let start = Date.now();
-  let metric = env.session.style.widgets["link-sort-variable"],
-    threshold = parseFloat(env.session.style.widgets["link-threshold"]),
-    showNN = env.session.style.widgets["link-prune"] !== "none";
+  let metric = MT.settings.get("link-sort-variable"),
+    threshold = parseFloat(MT.settings.get("link-threshold")),
+    showNN = MT.settings.get("link-prune") !== "none";
   const g = env.session.data.graph;
   const clusters = env.session.data.clusters;
   const nodeCluster = g.nodeCluster;
@@ -787,7 +787,7 @@ MT.setLinkVisibility = silent => {
 
 MT.setClusterVisibility = silent => { 
   let start = Date.now();
-  let min = env.session.style.widgets["cluster-minimum-size"];
+  let min = MT.settings.get("cluster-minimum-size");
   let clusters = env.session.data.clusters;
   let n = clusters.length;
   for (let i = 0; i < n; i++) {
@@ -882,7 +882,7 @@ MT.getVisibleLinks = copy => {
 MT.getVisibleClusters = () => env.session.data.clusters.filter(cluster => cluster.visible);
 
 MT.updateStatistics = () => {
-  if (!env.session.style.widgets["network-statistics-show"]) return;
+  if (!MT.settings.get("network-statistics-show")) return;
   let vnodes = MT.getVisibleNodes();
   const g = env.session.data.graph;
   // A node is a singleton when it has no link to another visible node. d.degree counts
@@ -899,7 +899,7 @@ MT.updateStatistics = () => {
     if (visibleIds.has(s) && visibleIds.has(t)) { linkCount++; linked.add(s); linked.add(t); }
   }
   let clusterCount = 0;
-  if (env.session.style.widgets["timeline-date-field"] === 'None') {
+  if (MT.settings.get("timeline-date-field") === 'None') {
     linkCount = g.visibleCount;
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(cluster.nodes)).length;
   } else {
