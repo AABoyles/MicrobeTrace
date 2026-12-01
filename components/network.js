@@ -1006,20 +1006,13 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// Polygon colors by group, listed in a table where each can be changed
-function showPolygonTable(view) {
-  if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
-    view.polygonTable.innerHTML = '';
-    view.polygonWrapper.hidden = true;
-    return;
-  }
+// The polygon table's header row: its title (which can be edited, and is kept
+// for the grouping variable), Count with its sort button, Frequency and Color
+function polygonTableHeader(view, header, counts, frequencies) {
   const sortLink = app.MT.sortButton;
   const flip = key => view.settings.set(key, view.get(key) === 'ASC' ? 'DESC' : 'ASC');
   const foci = view.get('polygons-foci');
   const title = app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-  const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
-  view.polygonTable.innerHTML = '<tr></tr>';
-  const header = view.polygonTable.querySelector('tr');
   const nameHeader = document.createElement('th');
   nameHeader.className = 'p-1';
   nameHeader.contentEditable = true;
@@ -1050,58 +1043,87 @@ function showPolygonTable(view) {
     app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
     app.session.style.overwrite.polygonColorHeaderTitle = nameHeader.firstChild.textContent;
   });
+}
 
-  if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
-  const aggregates = app.MT.createPolygonColorMap();
+// The groups, sorted by their counts in aggregates and then by name, as the
+// table's settings say
+function sortedPolygonValues(view, aggregates) {
   const values = Object.keys(aggregates);
   if (view.get('polygon-color-table-counts-sort') === 'ASC') values.sort((a, b) => aggregates[a] - aggregates[b]);
   else if (view.get('polygon-color-table-counts-sort') === 'DESC') values.sort((a, b) => aggregates[b] - aggregates[a]);
   if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => a - b);
   else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => b - a);
+  return values;
+}
+
+// Opens the shared transparency slider by the click e, for the ith group;
+// remap applies the new transparency
+function editPolygonTransparency(view, i, e, remap) {
+  const wrapper = document.getElementById('color-transparency-wrapper');
+  const slider = document.getElementById('color-transparency');
+  Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
+  slider.value = app.session.style.polygonAlphas[i];
+  slider.addEventListener('change', () => {
+    app.session.style.polygonAlphas.splice(i, 1, parseFloat(slider.value));
+    remap();
+    wrapper.style.display = 'none';
+    drawOverlays(view);
+  }, { once: true });
+}
+
+// The polygon table's row for the ith of values: its name, count, frequency,
+// color and transparency, each of which (but the numbers) can be changed
+function polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }) {
+  const value = values[i];
+  app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
+  app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
+  const row = document.createElement('tr');
+  row.innerHTML = `<td data-value="${app.MT.escape(value)}">${app.MT.escape(app.session.style.polygonValueNames[value] || app.MT.valueLabel(value))}</td>` +
+    (counts ? `<td>${aggregates[value]}</td>` : '') +
+    (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : '') +
+    `<td><input type="color">${app.MT.transparencyButton}</td>`;
+  // (Set as a property: the color comes from the session, and could be markup)
+  row.querySelector('input').value = app.temp.style.polygonColorMap(value);
+  app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
+  row.querySelector('input').addEventListener('change', e => {
+    app.session.style.polygonColors.splice(i, 1, e.target.value);
+    remap();
+    drawOverlays(view);
+  });
+  // Transparency, with the shared slider
+  row.querySelector('a').addEventListener('click', e => editPolygonTransparency(view, i, e, remap));
+  // Double-click a value (or press F2 or Enter on it) to rename it
+  const name = row.querySelector('td');
+  app.MT.renamable(name);
+  name.addEventListener('focusout', () => {
+    name.contentEditable = false;
+    app.session.style.polygonValueNames[value] = name.textContent;
+    app.MT.nameRow(row, name.textContent);
+  });
+  return row;
+}
+
+// Polygon colors by group, listed in a table where each can be changed
+function showPolygonTable(view) {
+  if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
+    view.polygonTable.innerHTML = '';
+    view.polygonWrapper.hidden = true;
+    return;
+  }
+  const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
+  view.polygonTable.innerHTML = '<tr></tr>';
+  polygonTableHeader(view, view.polygonTable.querySelector('tr'), counts, frequencies);
+
+  if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
+  const aggregates = app.MT.createPolygonColorMap();
+  const values = sortedPolygonValues(view, aggregates);
   const total = values.reduce((sum, v) => sum + aggregates[v], 0);
   const remap = () => {
     app.temp.style.polygonColorMap = d3.scaleOrdinal(app.session.style.polygonColors).domain(values);
     app.temp.style.polygonAlphaMap = d3.scaleOrdinal(app.session.style.polygonAlphas).domain(values);
   };
-
   values.forEach((value, i) => {
-    app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
-    app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
-    const row = document.createElement('tr');
-    row.innerHTML = `<td data-value="${app.MT.escape(value)}">${app.MT.escape(app.session.style.polygonValueNames[value] || app.MT.valueLabel(value))}</td>` +
-      (counts ? `<td>${aggregates[value]}</td>` : '') +
-      (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : '') +
-      `<td><input type="color">${app.MT.transparencyButton}</td>`;
-    // (Set as a property: the color comes from the session, and could be markup)
-    row.querySelector('input').value = app.temp.style.polygonColorMap(value);
-    app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
-    row.querySelector('input').addEventListener('change', e => {
-      app.session.style.polygonColors.splice(i, 1, e.target.value);
-      remap();
-      drawOverlays(view);
-    });
-    // Transparency, with the shared slider
-    row.querySelector('a').addEventListener('click', e => {
-      const wrapper = document.getElementById('color-transparency-wrapper');
-      const slider = document.getElementById('color-transparency');
-      Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
-      slider.value = app.session.style.polygonAlphas[i];
-      slider.addEventListener('change', () => {
-        app.session.style.polygonAlphas.splice(i, 1, parseFloat(slider.value));
-        remap();
-        wrapper.style.display = 'none';
-        drawOverlays(view);
-      }, { once: true });
-    });
-    // Double-click a value (or press F2 or Enter on it) to rename it
-    const name = row.querySelector('td');
-    app.MT.renamable(name);
-    name.addEventListener('focusout', () => {
-      name.contentEditable = false;
-      app.session.style.polygonValueNames[value] = name.textContent;
-      app.MT.nameRow(row, name.textContent);
-    });
-    view.polygonTable.append(row);
+    view.polygonTable.append(polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }));
   });
   remap();
   app.MT.sortable(view.polygonTable, { items: 'tr' });

@@ -308,6 +308,40 @@ test('the overlays draw gridlines, polygons, and node and link labels', async ()
   await set('network-gridlines-show', false);
 });
 
+// The polygon color table's sorting, colors and transparency, pinned down
+// before the function that draws it was split into helpers (#434)
+test('the polygon color table sorts by count, and sets colors and transparency', async () => {
+  await set('polygons-show', true);
+  await set('polygons-color-show', true);
+  const table = view().locator('.polygon-color-table');
+  await expect(table).toBeVisible();
+  await expect(table.locator('th')).toHaveText([/^Polygon /, /Count/, 'Color']);
+  const counts = () => table.locator('tr').evaluateAll(trs => trs.slice(1).map(tr => +tr.cells[1].textContent));
+  const values = () => table.locator('td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
+  const get = key => page.evaluate(key => session.style.widgets[key], key);
+  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  expect([await get('polygon-color-table-name-sort'), await get('polygon-color-table-counts-sort')]).toEqual(['', 'ASC']);
+  const up = await counts();
+  expect(up.length).toBeGreaterThan(1);
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  const down = await counts();
+  expect(down).toEqual([...down].sort((a, b) => b - a));
+  // A new color, then a transparency, for the first group
+  const first = (await values())[0];
+  await table.locator('input[type=color]').first().evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
+  expect(await page.evaluate(v => [temp.style.polygonColorMap(v), session.style.polygonColors[0]], first)).toEqual(['#123456', '#123456']);
+  await table.locator('a[title="Transparency"]').first().click();
+  await page.locator('#color-transparency').evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('change')); });
+  await expect(page.locator('#color-transparency-wrapper')).toBeHidden();
+  expect(await page.evaluate(v => [temp.style.polygonAlphaMap(v), session.style.polygonAlphas[0]], first)).toEqual([0.25, 0.25]);
+  await set('polygon-color-table-name-sort', 'ASC');
+  await set('polygon-color-table-counts-sort', 'DESC');
+  await set('polygons-color-show', false);
+  await set('polygons-show', false);
+  await expect(table).toBeHidden();
+});
+
 for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'network-test.png']]) {
   test(`exports ${filetype}`, async () => {
     const modal = await openExport(page, view(), 'Export Network');
