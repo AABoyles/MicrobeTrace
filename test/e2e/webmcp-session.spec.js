@@ -193,7 +193,7 @@ test('aligns to a consensus built from the sequences by default (#317)', async (
   expect(r).toMatchObject({ loaded: true, nodes: 25, anySequences: true });
   const { reference, lengths } = await page.evaluate(() => ({
     reference: session.data.reference,
-    lengths: Array.from(new Set(session.data.nodes.map(d => d._seq.length)))
+    lengths: Array.from(new Set(session.data.nodes.map(d => d.seq.length)))
   }));
   expect(reference).toMatch(/^[ACGT]+$/);
   // Every sequence is put on the consensus's coordinates
