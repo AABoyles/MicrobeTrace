@@ -16,12 +16,18 @@ Team members will respond to the issue as soon as possible.
 
 ## Submit a pull request
 If you would like to [contribute](https://github.com/aaboyles/MicrobeTrace/wiki/Contributing),
-please submit a pull request. In order for us to merge a pull request, it must:
-* Be at least seven days old. Pull requests may be held longer if necessary
-  to give people the opportunity to assess it.
-* Receive a +1 from a majority of team members associated with the request.
-  If there is significant dissent between the team, a meeting will be held to
-  discuss a plan of action for the pull request.
+please submit a pull request to `master`. Before you open it, run these checks
+(see [AGENTS.md](AGENTS.md) for the commands):
+* `npm test`: the unit tests.
+* `npm run lint`: ESLint, with no errors and no warnings.
+* `npm run typecheck`: tsc over the files marked `// @ts-check`.
+* The end-to-end specs for what you changed, with `npm run test:e2e -- test/e2e/NAME.spec.js`.
+  Behaviour changes need tests: unit tests for logic that runs in Node, and an
+  E2E spec for the UI. A new spec gets a row in [test/e2e/README.md](test/e2e/README.md).
+
+Give each commit a subject in the imperative that says what changed for users,
+ending with the issue it fixes or refers to, such as `(Fixes #252)`. The body
+says why.
 
 ## Questions
 MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC) but this copy is

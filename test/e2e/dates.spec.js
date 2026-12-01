@@ -1,5 +1,5 @@
-// Dates and sequences that can be read: the epi curve's bars counting calendar
-// periods, with counts up the side and on hover; the Gantt chart's rows tall
+// Dates and sequences that can be read: the Graph view's histogram of dates,
+// its bars counting calendar periods, with counts up the side and on hover; the Gantt chart's rows tall
 // enough for their labels, in order of date, scrolling under an axis that
 // stays in view, with single dates as dots; and the sequences' ids beside
 // them, letters only where they fit, and four colors with a key.
@@ -24,12 +24,12 @@ async function opened(view) {
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
 }
 
-// The epi curve: a histogram of the nodes' dates
+// The Graph view as a histogram of the nodes' dates (it was the epi curve before 0.8.0, #366)
 const curve = () => page.locator('.lm_content:has(.graph-plot)').first();
 const bars = () => curve().locator('svg rect.bar');
 const barBoxes = () => bars().evaluateAll(els => els.map(el => ({ x: +el.getAttribute('x'), width: +el.getAttribute('width'), count: +el.dataset.count, title: el.textContent })));
 
-test('the epi curve’s bars count calendar periods, each a week here', async () => {
+test('the Graph’s date histogram counts calendar periods, each a week here', async () => {
   await opened('graph');
   await set('graph-data', 'nodes');
   await set('graph-bin', 'auto');

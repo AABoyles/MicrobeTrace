@@ -13,7 +13,14 @@ MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC), w
 * [View the Help Wiki](https://github.com/aaboyles/MicrobeTrace/wiki)
 * [Watch and follow along with the webinar](https://www.youtube.com/watch?v=5E-_Kb7yvHU)
 * [Watch how to use MicrobeTrace for COVID-19](https://www.youtube.com/watch?v=he0Yq5yvToc)
-* [Cite MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/Cite-MicrobeTrace)
+
+## Cite MicrobeTrace
+
+Cite the preprint by its DOI: [10.1101/2020.07.22.216275](https://doi.org/10.1101/2020.07.22.216275) (bioRxiv).
+
+## Relationship to CDC's MicrobeTrace
+
+CDC's MicrobeTrace ([CDCgov/MicrobeTrace](https://github.com/CDCgov/MicrobeTrace)) shares an origin with this copy. It continues separately as an Angular app and has features this copy lacks. This copy works offline, sends no analytics, and has AI agent tools (WebMCP), which are opt-in and off by default. Both copies share the paper above, so cite its DOI for either, and name the copy you used.
 
 ## To Run Your Own Server:
 
@@ -74,8 +81,8 @@ MicrobeTrace offers its features as tools for AI agents through [WebMCP](https:/
 ## To Help Us Build:
 
 * [Report Bugs or Request Features](https://github.com/aaboyles/MicrobeTrace/issues)
-* [Deploy Your Own Instance of MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Deployment)
-* [Help us Develop MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+* [Deploy Your Own Instance of MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/Deployment)
+* [Help us Develop MicrobeTrace](https://github.com/aaboyles/MicrobeTrace/wiki/Development)
 * To log timings and other developer messages to the browser console, open MicrobeTrace with `?debug` in the address, or run `localStorage.setItem('MT.debug', '1')` and reload. Both are off by default.
 
 ## License
@@ -107,7 +114,7 @@ to this project, you agree that your contribution is submitted under the
 [Apache License, Version 2.0](LICENSE), as described in section 5 of that
 license (inbound = outbound).
 
-Before you get started, please read the [Developer's Guide to MicrobeTrace.](https://github.com/aaboyles/MicrobeTrace/wiki/z-Development)
+Before you get started, please read the [Developer's Guide to MicrobeTrace.](https://github.com/aaboyles/MicrobeTrace/wiki/Development)
 
 ## Origin and Disclaimer
 MicrobeTrace began at the US Centers for Disease Control and Prevention (CDC).
