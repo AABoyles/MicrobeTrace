@@ -423,6 +423,26 @@ MT.exportHIVTRACE = () => {
     geneticLinks.map(l => l.source).concat(
     geneticLinks.map(l => l.target))
   ).size;
+  // Clusters are groups of at least two visible nodes: a singleton is no cluster, and a
+  // cluster the timeline or a filter has emptied is not there (#413)
+  const sizes = new Map();
+  MT.getVisibleNodes().forEach(d => sizes.set(d.cluster, (sizes.get(d.cluster) || 0) + 1));
+  const clusterSizes = Array.from(sizes.values()).filter(n => MT.isCluster(n));
+  // Edges whose direction is known, and why the rest are not: derived from the data. A
+  // link between nodes without a date in the timeline's date field cannot be directed by
+  // date. No date field means no reason is known, so none is given (#413).
+  const dateField = env.session.style.widgets["timeline-date-field"];
+  const hasDate = id => {
+    const node = env.session.data.nodes.find(d => d._id == id); // eslint-disable-line eqeqeq -- node and link IDs may be numbers or text, depending on the file they came from
+    const v = node && node[dateField];
+    return v != null && v !== "";
+  };
+  const directed = links.filter(l => l.directed).length;
+  const reasons = {};
+  if (dateField && dateField !== "None") {
+    const missing = links.filter(l => !l.directed && !(hasDate(l.source) && hasDate(l.target))).length;
+    if (missing) reasons["Missing dates"] = missing;
+  }
   let pas = {};
   env.session.data.nodes.forEach(d => {
     Object.keys(d).forEach(key => {
@@ -437,7 +457,7 @@ MT.exportHIVTRACE = () => {
     {
       trace_results: {
         // Clusters count their members as `nodes` (MT.tagClusters, #382)
-        "Cluster sizes": env.session.data.clusters.map(c => c.nodes),
+        "Cluster sizes": clusterSizes,
         Degrees: {
           Distribution: [],
           Model: "Waring",
@@ -446,10 +466,8 @@ MT.exportHIVTRACE = () => {
           "rho CI": [-1, 1]
         },
         "Directed Edges": {
-          Count: 0,
-          "Reasons for unresolved directions": {
-            "Missing dates": links.length
-          }
+          Count: directed,
+          "Reasons for unresolved directions": reasons
         },
         "Edge Stages": {},
         Edges: links.map(l => ({
@@ -476,7 +494,7 @@ MT.exportHIVTRACE = () => {
           "Subjects with": 0
         },
         "Network Summary": {
-          Clusters: env.session.data.clusters.length,
+          Clusters: clusterSizes.length,
           Edges: links.length,
           Nodes: env.session.data.nodes.length,
           "Sequences used to make links": sequences

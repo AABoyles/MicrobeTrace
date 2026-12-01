@@ -274,7 +274,7 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
       // (A matrix can hold millions of links, so they are made as they are added)
       nl += MT.session.addLinks((function*() { for (const link of links) yield MTGraph.distanceLink(Object.assign(link, { origin: origin }), field); })());
       MT.time('CSV Matrix Merge', start);
-      resolve({ nn, nl, tn, tl, ids: nodes, unparseable: data.unparseable || 0, example: data.example });
+      resolve({ nn, nl, tn, tl, ids: nodes, unparseable: data.unparseable || 0, example: data.example, asymmetric: data.asymmetric || 0, asymmetricExample: data.asymmetricExample || null });
     }).catch(reject);
   })
 };

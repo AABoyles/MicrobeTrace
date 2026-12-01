@@ -4,6 +4,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Distance matrices with two different values for a pair keep the smaller and say so; decimal commas and Inf are read; a warning for near-empty sequences in resolve mode; singleton counts ignore links to hidden nodes; HIV-TRACE export counts only real clusters (#411, #413, #422)
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

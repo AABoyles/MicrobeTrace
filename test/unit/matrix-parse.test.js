@@ -136,3 +136,28 @@ test('a file cut inside its last row keeps the cells it has, with no error', () 
   assert.deepStrictEqual(p.nodes, ['A', 'B', 'C']);
   assert.deepStrictEqual(asObject(p), FULL);
 });
+
+test('an asymmetric matrix keeps the smaller distance and counts the pairs that differ (#411)', () => {
+  const p = parse(',A,B,C\nA,0,0.1,5\nB,0.3,0,2\nC,5,2,0\n');
+  assert.deepStrictEqual(asObject(p), { 'A|B': 0.1, 'A|C': 5, 'B|C': 2 });
+  assert.strictEqual(p.links.length, 3, 'one link a pair');
+  assert.strictEqual(p.asymmetric, 1);
+  assert.deepStrictEqual(p.asymmetricExample, { source: 'B', target: 'A', first: 0.1, second: 0.3 });
+  const q = parse(',A,B\nA,0,0.3\nB,0.1,0\n');
+  assert.deepStrictEqual(asObject(q), { 'A|B': 0.1 }, 'whichever comes last is not the rule');
+  assert.strictEqual(parse(',A,B,C\nA,0,1,5\nB,1,0,2\nC,5,2,0\n').asymmetric, 0);
+});
+
+test('distances read Inf, Infinity and a decimal comma when the delimiter is not a comma (#422)', () => {
+  assert.strictEqual(MTGraph.parseDistance('Inf'), Infinity);
+  assert.strictEqual(MTGraph.parseDistance(' -infinity '), -Infinity);
+  assert.strictEqual(MTGraph.parseDistance(Infinity), Infinity);
+  assert.ok(Number.isNaN(MTGraph.parseDistance('1,5')), 'in a comma file it may be a thousands separator');
+  assert.strictEqual(MTGraph.parseDistance('1,5', { decimalComma: true }), 1.5);
+  assert.ok(Number.isNaN(MTGraph.parseDistance('1,5,2', { decimalComma: true })));
+  const p = parse(';A;B\nA;0;Inf\nB;Inf;0\n');
+  assert.strictEqual(p.unparseable, 0);
+  assert.strictEqual(p.links[0].distance, Infinity);
+  assert.strictEqual(parse(';A;B\nA;0;1,5\nB;1,5;0\n').links[0].distance, 1.5);
+  assert.strictEqual(parse(',A,B\nA,0,"1,5"\nB,"1,5",0\n').unparseable, 2, 'a comma file does not guess');
+});
