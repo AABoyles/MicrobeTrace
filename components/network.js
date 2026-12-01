@@ -65,7 +65,7 @@ function createViewState(root, settings, events) {
     drawn: { labels: 0, polygons: 0, focus: 0 },
     shapeOf: () => 0,
     refreshQueued: null,
-    calmTimer: null,
+    calmTimer: null, fitTimer: null,
     renderQueued: false,
     // Behind another view the network stops laying out, and what changes
     // meanwhile is drawn when it's shown again
@@ -1866,7 +1866,7 @@ function startGraph(view, handle) {
     render(view);
     if (view.get('node-timeline-variable') !== 'None') view.onWindowResize();
     // (A running layout keeps itself in view)
-    setTimeout(() => { if (view.graph && !view.graph.isSimulationRunning) fitSoon(view); }, 1200);
+    view.fitTimer = setTimeout(() => { if (view.graph && !view.graph.isSimulationRunning) fitSoon(view); }, 1200);
   }).catch(e => {
     console.error(e);
     app.MT.toast.error('The 2D network needs WebGL, which this browser could not start.');
@@ -1951,6 +1951,9 @@ export function mount(root, ctx) {
       unbindBrush();
       window.removeEventListener('resize', view.onWindowResize);
       clearTimeout(view.resizeTimer);
+      // (Both check for the graph, but a closed view leaves no timer behind (#418))
+      clearTimeout(view.calmTimer);
+      clearTimeout(view.fitTimer);
       unbindKeyboard();
       tooltipMenu.destroy();
       hideTooltip(view);

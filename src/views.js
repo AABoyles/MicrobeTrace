@@ -417,8 +417,10 @@ const mountView = contentItem => {
     }
   }
   const resize = () => handle.resize && handle.resize();
+  // Golden Layout resizes a container as it shows it, so 'resize' covers
+  // 'show' too: listening for both drew a view twice each time it came to the
+  // front (#418)
   container.on('resize', resize);
-  container.on('show', resize);
   // A view behind another can stop what only shows (an animation, say)
   if (handle.show) container.on('show', handle.show);
   if (handle.hide) container.on('hide', handle.hide);
