@@ -360,16 +360,17 @@ MT.defaultNode = () => ({
   origin: []
 });
 
+// Items count as equal when they print the same (1 and "1" are one), as they
+// always have. A Set keeps "__proto__" or "constructor" from being special (#403).
 let uniq = a => {
-  let seen = {};
-  let out = [];
-  let len = a.length;
-  let j = 0;
-  for(let i = 0; i < len; i++) {
-    let item = a[i];
-    if(seen[item] !== 1) {
-      seen[item] = 1;
-      out[j++] = item;
+  const seen = new Set();
+  const out = [];
+  const len = a.length;
+  for (let i = 0; i < len; i++) {
+    const item = a[i], key = String(item);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(item);
     }
   }
   return out;

@@ -282,6 +282,16 @@ test('toCSV escapes formulae unless the options turn that off, and honours colum
   assert.strictEqual(MT.toCSV([{ a: 1, b: 2, c: 3 }], { columns: ['c', 'a'] }), 'c,a\r\n3,1');
 });
 
+// Papa's own `true` pattern is not anchored with multiline, so a formula after a line break
+// inside a cell would have gone through (#399)
+test('toCSV escapes a formula in a cell that holds a line break', () => {
+  const { MT } = loadApp();
+  assert.strictEqual(MT.toCSV([{ a: '=1+1\nnext' }]), 'a\r\n"\'=1+1\nnext"');
+  assert.strictEqual(MT.toCSV([{ a: '\t=1' }]), 'a\r\n"\'\t=1"');
+  assert.strictEqual(MT.toCSV([{ a: '-5' }]).includes("'-5"), true);
+  assert.strictEqual(MT.toCSV([{ a: 'x\n=1+1' }]), 'a\r\n"x\n=1+1"', 'only the start of the cell counts');
+});
+
 test('toCSV of no rows is an empty table', () => {
   const { MT } = loadApp();
   assert.strictEqual(MT.toCSV([]), '');

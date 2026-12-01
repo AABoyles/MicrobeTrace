@@ -12,7 +12,7 @@ const security = name => path.join(__dirname, '../security', name);
 const files = [
   'fastaIDInjection.fasta', 'fastaSequenceInjection.fasta',
   'linksFieldnameInjection.csv', 'linksValueInjection.csv',
-  'nodesFieldnameInjection.csv', 'nodesValueInjection.csv',
+  'nodesFieldnameInjection.csv', 'nodesPaletteInjection.csv', 'nodesValueInjection.csv',
   'sessionInjection.microbetrace', 'hivtraceInjection.json'
 ];
 
@@ -67,9 +67,10 @@ for (const name of files) {
     // (The payloads' text may well be shown: as text)
     const found = await page.evaluate(() => ({
       elements: document.querySelectorAll('script[src*="pwn"], img[src="x"], [onerror]').length,
+      toastMarkup: document.querySelectorAll('.toast-body *').length,
       pwned: window.pwned
     }));
-    expect(found).toEqual({ elements: 0, pwned: [] });
+    expect(found).toEqual({ elements: 0, toastMarkup: 0, pwned: [] });
     expect(dialogs).toEqual([]);
     expect(requests).toEqual([]);
     // (A crosstab opened on data with no categories, as FASTA alone is, trips Tabulator's redraw: not this test's concern)
@@ -87,5 +88,38 @@ test('IDs and values are stored as loaded, not as HTML entities', async ({ brows
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length === 1, null, { timeout: 60000 });
   expect(await page.evaluate(() => [session.data.nodes[0]._id, session.data.nodes[0].note])).toEqual(['A/B<1>', 'x & y <b>']);
+  await page.close();
+});
+
+// Toasts show field names, file names and error messages, so they are text (#398)
+test('a toast shows a field name coloured by as text', async ({ browser }) => {
+  const page = await browser.newPage();
+  await open(page);
+  await page.setInputFiles('#data-files', security('nodesPaletteInjection.csv'));
+  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const field = session.data.nodeFields.find(f => f.startsWith('shade'));
+    MT.settings.set('node-color-variable', field);
+  });
+  const body = page.locator('.toast-body', { hasText: 'lighter and darker shades' });
+  await expect(body).toBeVisible();
+  expect(await body.textContent()).toContain('<img src=x onerror=');
+  expect(await body.locator('*').count()).toBe(0);
+  await page.close();
+});
+
+test('a toast shows a file name with markup as text', async ({ browser }) => {
+  const page = await browser.newPage();
+  const requests = [];
+  page.on('request', request => { if (/\/x$/.test(request.url())) requests.push(request.url()); });
+  await open(page);
+  await page.setInputFiles('#OpenTab', { name: '<img src=x onerror=alert(1)>.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
+  const body = page.locator('.toast-body', { hasText: 'is not a readable .zip file' });
+  await expect(body).toBeVisible({ timeout: 30000 });
+  expect(await body.textContent()).toContain('<img src=x onerror=alert(1)>.zip');
+  expect(await body.locator('*').count()).toBe(0);
+  expect(requests).toEqual([]);
   await page.close();
 });

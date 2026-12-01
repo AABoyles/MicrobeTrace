@@ -143,7 +143,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return db.setItem("stash-" + Date.now() + "-" + name, JSON.stringify(session))
       .then(() => MT.toast.success("Stashed in this browser"), error => {
         console.error(error);
-        MT.toast.error("Couldn't stash the session: " + MT.escape(db.describeError(error)), 15);
+        MT.toast.error("Couldn't stash the session: " + db.describeError(error), 15);
         throw error;
       });
   };
@@ -228,7 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
       modal("session-recall-modal").hide();
     }).catch(error => {
       console.error(error);
-      MT.toast.error(`"${MT.escape(stashName(stash))}" couldn't be recalled.`);
+      MT.toast.error(`"${stashName(stash)}" couldn't be recalled.`);
     });
   }
 
@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .then(json => db.removeItem(stash.key).then(() => json))
       .then(json => {
         updateStashes();
-        MT.toast.warning(`Deleted "${MT.escape(stashName(stash))}". Click here to undo.`, 10, clicked => {
+        MT.toast.warning(`Deleted "${stashName(stash)}". Click here to undo.`, 10, clicked => {
           if (clicked) db.setItem(stash.key, json).then(updateStashes);
         }, { action: "Undo" });
       });
@@ -286,7 +286,7 @@ document.addEventListener("DOMContentLoaded", () => {
         Promise.all(keys.map(key => db.removeItem(key)))
           .then(() => MT.toast.success("Discarded the recovery copy"), error => {
             console.error(error);
-            MT.toast.error("Couldn't discard the recovery copy: " + escape(db.describeError(error)), 15);
+            MT.toast.error("Couldn't discard the recovery copy: " + db.describeError(error), 15);
           });
       } else if (answer === "restore") {
         // Keep the copy as an ordinary stash (so it is not offered again, and
@@ -302,7 +302,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }).catch(error => {
           console.error(error);
-          MT.toast.error("The recovery copy couldn't be restored: " + escape(db.describeError(error)) + " It was kept (File > Recall from Browser).", 15);
+          MT.toast.error("The recovery copy couldn't be restored: " + db.describeError(error) + " It was kept (File > Recall from Browser).", 15);
         });
       }
     }, { once: true });
@@ -343,7 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   on("save-data", "click", () => {
     const compress = byId("save-file-compress").checked;
-    MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + MT.escape(file)), error => {
+    MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
       MT.toast.error(compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
     });
@@ -370,11 +370,11 @@ document.addEventListener("DOMContentLoaded", () => {
           zip.forEach((relativePath, zipEntry) => {
             if (!zipEntry.dir && /\.(microbetrace|hivtrace|json)$/i.test(zipEntry.name)) entries.push(zipEntry);
           });
-          if (!entries.length) return MT.toast.error('"' + MT.escape(file.name) + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
+          if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
           entries.forEach(zipEntry => zipEntry.async("string").then(c => MT.processJSON(c, zipEntry.name.split(".").pop().toLowerCase())));
         }, error => {
           console.error(error);
-          MT.toast.error('"' + MT.escape(file.name) + '" is not a readable .zip file.');
+          MT.toast.error('"' + file.name + '" is not a readable .zip file.');
         });
       } else {
         file.text().then(text => MT.processJSON(text, extension));
@@ -470,7 +470,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Pruning that fails (a worker that throws) leaves the links as they were, and says so (#222)
   const pruningFailed = error => {
     console.error(error);
-    MT.toast.error("Couldn't prune the links: " + MT.escape((error && error.message) || "" + error) + ". They are shown unpruned.", 10);
+    MT.toast.error("Couldn't prune the links: " + ((error && error.message) || "" + error) + ". They are shown unpruned.", 10);
     updateNetwork();
   };
   settings.subscribe("link-prune", prune => {

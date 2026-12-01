@@ -71,7 +71,7 @@ MT.createNodeColorMap = () => {
     nodeColors = env.session.style.nodeColorsTable[variable] = [...env.session.style.nodeColors];
   }
   
-  let aggregates = {};
+  let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let nodes = env.session.data.nodes;
   let n = nodes.length;
   for (let i = 0; i < n; i++) {
@@ -102,7 +102,7 @@ MT.createNodeColorMap = () => {
     
     // During timeline mode, user Pause and switch to a different Node varaible but nodeColorsTableKeys[variable] is not available
     if(!env.session.style.nodeColorsTableKeys[variable]) {
-      let aggregatesTL = {};
+      let aggregatesTL = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
       let nodesTL = env.session.network.timelineNodes;
       let n = nodesTL.length;
       let nodeColorsTL = [...env.session.style.nodeColors];
@@ -145,7 +145,7 @@ MT.createNodeColorMap = () => {
   env.temp.style.nodeColorMap = MT.colorScale(nodeColors, values);
   env.temp.style.nodeAlphaMap = MT.colorScale(env.session.style.nodeAlphas, values);
 
-  return aggregates;
+  return Object.fromEntries(Object.entries(aggregates)); // a plain object again; own "__proto__" keys survive (#403)
 };
 
 MT.createLinkColorMap = () => {
@@ -177,7 +177,7 @@ MT.createLinkColorMap = () => {
   const find = (index, id) => id == null ? undefined : index.get(String(id));
   const nodeIndex = byId(env.session.data.nodes);
 
-  let aggregates = {};
+  let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let links = MT.getVisibleLinks();
   let i = 0,
     n = links.length,
@@ -236,7 +236,7 @@ MT.createLinkColorMap = () => {
 
     // During timeline mode, user Pause and switch to a different link varaible but linkColorsTableKeys[variable] is not available
     if(!env.session.style.linkColorsTableKeys[variable]) {
-      let aggregatesTL = {};
+      let aggregatesTL = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
       // The timeline's nodes are found by ID as the links are, which is what
       // byId (above) is for; this branch is the only one that uses it
       const timelineIndex = byId(env.session.network.timelineNodes);
@@ -306,7 +306,7 @@ MT.createLinkColorMap = () => {
   env.temp.style.linkColorMap = MT.colorScale(linkColors, values);
   env.temp.style.linkAlphaMap = MT.colorScale(env.session.style.linkAlphas, values);
 
-  return aggregates;
+  return Object.fromEntries(Object.entries(aggregates)); // a plain object again; own "__proto__" keys survive (#403)
 };
 
 MT.createPolygonColorMap = () => {
@@ -315,7 +315,7 @@ MT.createPolygonColorMap = () => {
     return [];
   }
 
-  let aggregates = {};
+  let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
   let values = Object.keys(aggregates);
@@ -352,7 +352,7 @@ MT.createPolygonColorMap = () => {
       .scaleOrdinal(env.session.style.polygonAlphas)
       .domain(values);
     
-  return aggregates;
+  return Object.fromEntries(Object.entries(aggregates)); // a plain object again; own "__proto__" keys survive (#403)
 };
 
 //Adapted from https://24ways.org/2010/calculating-color-contrast/

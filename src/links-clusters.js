@@ -400,7 +400,7 @@ MT.computeTree = ({ scope, onProgress } = {}) => {
     const warning = MT.treeWarning(response.replaced);
     if (warning) {
       treeWarnings.set(env.temp.tree, warning);
-      MT.toast.warning(escapeText(warning), 15);
+      MT.toast.warning(warning, 15);
     }
     MT.time('Tree Transit', response.start);
   });
@@ -425,7 +425,6 @@ MT.treeWarning = replaced => {
 const treeWarnings = new WeakMap();
 MT.treeWarningFor = tree => (tree && treeWarnings.get(tree)) || null;
 
-const escapeText = text => String(text).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 
 MT.computeDirectionality = () => {
   return new Promise((resolve, reject) => {
@@ -622,7 +621,7 @@ MT.finishUp = async (oldSession) => {
         console.error("Autostash failed:", error);
         if (!state.warned) {
           state.warned = true;
-          MT.toast.error("Autostash couldn't save your session, so the last copy was kept. " + MT.escape(db.describeError(error)), 15);
+          MT.toast.error("Autostash couldn't save your session, so the last copy was kept. " + db.describeError(error), 15);
         }
       } finally {
         state.busy = false;

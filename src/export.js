@@ -210,7 +210,7 @@ MT.exportBlob = (text, type, filename) => MT.saveAs(new Blob([text], { type: typ
 // first-seen order (Papa would use the first row's alone), unless opts.columns
 // says otherwise. Rows that are arrays, or {fields, data}, pass through.
 MT.toCSV = (rows, opts = {}) => {
-  const config = { escapeFormulae: true, ...opts };
+  const config = { escapeFormulae: /^[=+\-@\t\r]/, ...opts };
   if (Array.isArray(rows) && !config.columns && rows.some(r => r && typeof r === 'object' && !Array.isArray(r))) {
     const seen = new Set();
     rows.forEach(r => { if (r && typeof r === 'object') Object.keys(r).forEach(k => seen.add(k)); });

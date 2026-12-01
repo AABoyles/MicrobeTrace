@@ -162,7 +162,7 @@ export function mount(root, app) {
       try {
         await MT.loadLibrary('xlsx');
       } catch {
-        MT.toast.error('"' + MT.escape(rawfile.name) + '" could not be read, because the spreadsheet library could not be loaded. Check your connection and try again.');
+        MT.toast.error('"' + rawfile.name + '" could not be read, because the spreadsheet library could not be loaded. Check your connection and try again.');
         return;
       }
     }
@@ -383,7 +383,7 @@ export function mount(root, app) {
   function previewFailed(error) {
     console.error(error);
     preview.innerHTML = '';
-    MT.toast.error(`The sequences could not be previewed: ${MT.escape((error && error.message) || '' + error)}.`);
+    MT.toast.error(`The sequences could not be previewed: ${(error && error.message) || '' + error}.`);
   }
 
   // The reference the preview aligns to. A consensus is kept for the same
@@ -448,10 +448,10 @@ export function mount(root, app) {
     const file = e.target.files[0];
     if (!file) return;
     file.text().then(text => MT.parseFASTA(text)).then(nodes => {
-      if (!nodes.length) return MT.toast.error(`${MT.escape(file.name)} holds no sequences, so it can't be the reference.`);
+      if (!nodes.length) return MT.toast.error(`${file.name} holds no sequences, so it can't be the reference.`);
       referenceSelect.innerHTML = nodes.map((d, i) => `<option value="${MT.escape(d.seq)}"${i === 0 ? ' selected' : ''}>${MT.escape(d.id)}</option>`).join('');
       referenceSelect.dispatchEvent(new Event('change'));
-    }).catch(error => MT.toast.error(`Could not read ${MT.escape(file.name)} as FASTA: ${MT.escape((error && error.message) || '' + error)}.`));
+    }).catch(error => MT.toast.error(`Could not read ${file.name} as FASTA: ${(error && error.message) || '' + error}.`));
     $('.reference-file-name').textContent = file.name;
   });
 
@@ -654,7 +654,7 @@ export function mount(root, app) {
     if (error && error.cancelled) return; // the user cancelled; the cancel said so
     const reason = (error && error.message) || error;
     console.error(error);
-    const text = `The load failed while ${step}: ${MT.escape('' + reason)}.`;
+    const text = `The load failed while ${step}: ${'' + reason}.`;
     message(text);
     MT.toast.error(text, 20);
     clearTimeout(app.temp.messageTimeout);
@@ -703,7 +703,7 @@ export function mount(root, app) {
     }
     const parts = [];
     if (missing) parts.push(`${missing.toLocaleString()} link${missing === 1 ? ' has' : 's have'} an empty distance`);
-    if (bad) parts.push(`${bad.toLocaleString()} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${MT.escape(example)}")`);
+    if (bad) parts.push(`${bad.toLocaleString()} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
     if (!parts.length) return;
     message(` - ${name}: ${parts.join('; ')}. Such links are kept without a distance and are not shown by the link threshold.`);
     MT.toast.warning(`${name}: ${parts.join('; ')}. Such links are not shown by the link threshold; fix the values and load the file again.`);
@@ -714,7 +714,7 @@ export function mount(root, app) {
     if (error && error.cancelled) return; // the user cancelled; the cancel said so
     const reason = (error && error.message) || error;
     console.error(error);
-    const text = `Could not read ${shownName(file)} as ${kind}: ${MT.escape('' + reason)}.`;
+    const text = `Could not read ${shownName(file)} as ${kind}: ${'' + reason}.`;
     message(text);
     MT.toast.error(text);
     clearTimeout(app.temp.messageTimeout);
@@ -877,7 +877,7 @@ export function mount(root, app) {
     message(` - Parsed ${o.nn} New, ${o.tn} Total Nodes from Distance Matrix.`);
     message(` - Parsed ${o.nl} New, ${o.tl} Total Links from Distance Matrix.`);
     if (o.unparseable) {
-      const text = `${shownName(file)}: ${o.unparseable.toLocaleString()} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${MT.escape(o.example)}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
+      const text = `${shownName(file)}: ${o.unparseable.toLocaleString()} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${o.example}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
       message(' - ' + text);
       MT.toast.warning(text);
     }
