@@ -269,12 +269,12 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 104 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 105 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
 
-### Session and data loading (`src/webmcp/session/`, 24 tools)
+### Session and data loading (`src/webmcp/session/`, 25 tools)
 
 | Tool | Read-only? | What it does |
 |---|---|---|
