@@ -27,6 +27,11 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - A load with more than 200,000 links within the threshold asks before drawing them: lower the threshold to one it suggests, or draw them all. A million links used to freeze the page for 15 to 35 seconds with no warning. (#423)
 - Opening the Heatmap (or any view with a screen-reader summary) no longer builds an object for every pair of nodes; at 10,000 sequences that crashed the tab. (#460)
 
+### Reliability and performance
+
+- The network's layout stops once it has settled (or after 30 seconds), and its positions are read back from the GPU only when they have moved; it read them every 0.7 s for as long as the layout ran, which never ended at a few thousand nodes and slowed the page and every other view (#415).
+- A run of threshold changes (the arrow keys or the spinner) redraws the network at its first and last change, not at every step (#416).
+
 ### Build, deployment and project
 
 - `FORCE_HTTPS` no longer redirects forever behind a proxy that sends only `X-Forwarded-Proto`; new `TRUST_PROXY` and `CANONICAL_HOST` settings, and the `express-http-to-https` dependency is gone. The server answers errors with their own status (a bad `Range` is a 416) and shuts down on SIGTERM. The CSP in `index.html` now matches the server header. (#400, #442, #406)

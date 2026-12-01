@@ -17,7 +17,8 @@ export default {
   execute: async ({ ids, limit = 2000, precision = 1 }) => {
     await need('network');
     const h = networkHandle();
-    const p = h.graph.getPointPositions();
+    // (Read back from the GPU only if the layout has moved since it last was, #415)
+    const p = h.positions();
     const k = Math.pow(10, precision);
     const want = ids && new Set(ids.map(String));
     const nodes = [];

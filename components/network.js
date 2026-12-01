@@ -3,6 +3,7 @@
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
 
 import { MTBind } from '../src/binder.js';
+import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -57,7 +58,6 @@ function createViewState(root, settings, events) {
     pointIndex: new Map(),
     links: [],
     mouse: { clientX: 0, clientY: 0 },
-    lastFit: 0,
     diameters: new Float32Array(0), maxDiameter: 0,
     autoFit: true,
     destroyed: false,
@@ -70,6 +70,11 @@ function createViewState(root, settings, events) {
     // Behind another view the network stops laying out, and what changes
     // meanwhile is drawn when it's shown again
     hidden: false, wasRunning: false, stale: false,
+    // The positions read back from the GPU, kept until they change (#415);
+    // when the running layout started, how many steps it has taken in all,
+    // and what it last saw of itself to keep itself in view
+    positions: null,
+    layoutStart: 0, steps: 0, lastFit: 0, watch: null, warming: false, lastSeen: null, seen: null,
     menuNode: null,
     groups: [],
     exportExtras: [],
@@ -144,20 +149,13 @@ function createGraph(view) {
     focusedPointRingColor: '#808080',
     pointGreyoutOpacity: 0.1,
     linkGreyoutOpacity: 0.1,
-    onSimulationTick: () => {
+    onSimulationTick: alpha => {
       // (The layout is read back from the GPU when it settles, or when
       // something needs it: see MT.syncLayout)
-      // Kept in view as the layout spreads, until the user zooms or pans
-      if (view.autoFit && Date.now() - view.lastFit > 700) fit(view, app.MT.reducedMotion() ? 0 : 300);
+      onStep(view, alpha);
       drawOverlays(view);
     },
-    onSimulationEnd: () => {
-      syncPositions(view);
-      // The layout keeps spreading after the first fit
-      if (view.autoFit) fit(view);
-      view.autoFit = false;
-      drawOverlays(view);
-    },
+    onSimulationEnd: () => settle(view),
     onZoomStart: (e, userDriven) => {
       if (userDriven) view.autoFit = false;
     },
@@ -167,11 +165,17 @@ function createGraph(view) {
     onPointClick: (index, position, event) => clickHandler(view, index, position, event),
     onBackgroundClick: () => hideContextMenu(view),
     onPointContextMenu: (index, position, event) => showContextMenu(view, index, position, event),
-    onDragEnd: () => {
-      syncPositions(view);
-      drawOverlays(view);
-    }
+    // (A drag's new places are read back when something asks for them)
+    onDragEnd: () => drawOverlays(view)
   }, physics(view)));
+  // (The same WebGL2 context cosmos.gl draws with: asking again returns it.
+  // cosmos.gl makes its canvas once its device has started, after this.)
+  const gl = () => {
+    const canvas = view.cosmosDiv.querySelector('canvas');
+    return canvas ? canvas.getContext('webgl2') : null;
+  };
+  view.gpuIdle = () => whenGpuIdle(gl());
+  view.positions = createPositionCache(() => view.graph, view.gpuIdle);
 }
 
 // Applies the pending data changes once, after the current batch of updates.
@@ -194,20 +198,88 @@ function reheat(view, alpha) {
 // moment to spread out and then held still, rather than left drifting.
 function startLayout(view, alpha) {
   view.graph.start(alpha);
+  view.layoutStart = Date.now();
   clearTimeout(view.calmTimer);
   if (app.MT.reducedMotion()) view.calmTimer = setTimeout(() => {
     if (!view.graph) return;
     view.graph.pause();
-    syncPositions(view);
     drawOverlays(view);
   }, 1500);
 }
 
+// Each step of the running layout. It's stopped once it has settled: its
+// alpha (the strength of its forces) has decayed, or it has run for long
+// enough. cosmos.gl's own end (alpha below 0.001) took minutes at a few
+// thousand nodes, and the page was slow all that time (#415).
+function onStep(view, alpha) {
+  view.steps++;
+  if (settled(alpha, Date.now() - view.layoutStart)) {
+    view.graph.pause();
+    settle(view);
+    return;
+  }
+  if (view.autoFit) keepInView(view);
+}
+
+// As the layout spreads it's kept in view, until the user zooms or pans. A
+// read that waits for the GPU (getPointPositions) took 260 ms at 2,000 nodes
+// and 790 ms at 5,000 with software WebGL, and was made every 0.7 s for this
+// (#415). So the places come from a tracker of every point, asked without
+// waiting: it hands back the copy it asked for a few frames before. A tracker
+// asked less often than every eight steps reads synchronously, so it's asked
+// on every eighth step exactly. Its first read (it has nothing to hand back
+// yet) waits for the GPU, so it's made once the GPU says it has caught up.
+function keepInView(view) {
+  const n = view.points.length;
+  if (!n || view.steps % 8 || view.warming) return;
+  if (!view.watch) view.watch = view.graph.simulation.trackPoints([]);
+  if (view.watch.indices.length !== n) {
+    view.watch.setIndices(Array.from({ length: n }, (d, i) => i));
+    view.warming = true;
+    const graph = view.graph, watch = view.watch;
+    view.gpuIdle().then(() => {
+      view.warming = false;
+      if (view.graph === graph && watch.indices.length === n) watch.positions();
+    });
+    return;
+  }
+  const seen = view.watch.positions({ nonBlocking: true });
+  if (seen === view.lastSeen || Date.now() - view.lastFit < 700) return;
+  view.lastSeen = seen;
+  const p = new Float32Array(2 * n).fill(NaN);
+  seen.forEach(([x, y], i) => {
+    if (i >= n) return;
+    p[2 * i] = x;
+    p[2 * i + 1] = y;
+  });
+  view.seen = p;
+  fit(view, app.MT.reducedMotion() ? 0 : 300, p);
+}
+
+// The layout has stopped (settled, or ended by cosmos.gl): it's fitted to the
+// view once more
+function settle(view) {
+  if (!view.graph) return;
+  // The layout keeps spreading after the first fit. (Fitted to where it was
+  // last seen, as reading it now would wait for the GPU.)
+  if (view.autoFit && view.seen && view.seen.length === 2 * view.points.length) fit(view, 750, view.seen);
+  view.autoFit = false;
+  drawOverlays(view);
+}
+
 // Copies the current layout into session.network.nodes, which the timeline,
-// other views and saved sessions read.
+// other views and saved sessions read (through MT.syncLayout). This waits for
+// the GPU, unless the layout hasn't moved since it was last read, so it's
+// done only when something asks: not when the layout stops, a drag ends or the
+// view is hidden. Then the GPU has usually finished, and the read is quick;
+// with software WebGL, one made just as the layout stopped took 20 s at 5,000
+// nodes (#415).
 function syncPositions(view) {
   if (!view.graph || !view.points.length) return;
-  const p = view.graph.getPointPositions();
+  copyPositions(view, view.positions.get());
+}
+
+function copyPositions(view, p) {
   if (p.length < 2 * view.points.length) return;
   view.points.forEach((d, i) => {
     const x = p[2 * i], y = p[2 * i + 1];
@@ -239,7 +311,10 @@ function hideView(view) {
   view.hidden = true;
   if (!view.graph) return;
   view.wasRunning = view.graph.isSimulationRunning;
-  if (view.wasRunning) view.graph.pause();
+  if (view.wasRunning) {
+    view.graph.pause();
+    view.hiddenAfter = Date.now() - view.layoutStart;
+  }
 }
 function showView(view) {
   if (!view.hidden) return;
@@ -249,6 +324,8 @@ function showView(view) {
     view.stale = false;
     render(view);
   } else if (view.wasRunning) {
+    // (The time it spent hidden doesn't count towards the layout's time)
+    view.layoutStart = Date.now() - (view.hiddenAfter || 0);
     view.graph.unpause();
   }
   drawOverlays(view);
@@ -414,10 +491,17 @@ function initialPositions(view) {
 
 // Fits the network to the view, leaving the docked tables at the right
 // their room: a point as far right as they reach widens what's fitted
-function fit(view, duration = 750) {
+// (fitSoon doesn't wait for the GPU to read the places, #415)
+function fitSoon(view, duration) {
+  const graph = view.graph;
+  if (!graph || !view.points.length) return;
+  view.positions.read().then(p => { if (view.graph === graph && p.length) fit(view, duration, p); });
+}
+
+function fit(view, duration = 750, p = view.positions.get()) {
   if (!view.graph || !view.points.length) return;
   view.lastFit = Date.now();
-  const positions = Array.from(view.graph.getPointPositions());
+  const positions = Array.from(p);
   const room = app.MT.dockRoom(view.root), width = view.root.clientWidth;
   if (room && width > 2 * room) {
     let min = Infinity, max = -Infinity;
@@ -1185,6 +1269,11 @@ function updateTracking(view) {
   view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : view.focused !== undefined ? [view.focused] : []);
 }
 
+// While the layout runs, the overlays (labels, polygons, the focus ring) are
+// drawn where the GPU last said the points were, a frame or two behind, rather
+// than waiting for it on every frame (#415)
+const readOptions = view => view.graph && view.graph.isSimulationRunning ? { nonBlocking: true } : undefined;
+
 function spacePosition(view, i, tracked) {
   const p = tracked.get(i);
   if (p) return p;
@@ -1199,8 +1288,8 @@ function labelPositions(view) {
   const labelVar = view.get('node-label-variable');
   if (!labelVar || labelVar === 'None' || !view.graph || !view.points.length) return [];
   const k = zoomScale(view), size = view.get('node-label-size');
-  const tracked = view.graph.getTrackedPointPositionsMap();
-  const sample = view.points.length <= 2000 ? null : view.graph.getSampledPointPositionsMap();
+  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
+  const sample = view.points.length <= 2000 ? null : view.graph.getSampledPointPositionsMap(readOptions(view));
   const indices = sample ? Array.from(sample.keys()) : view.points.map((d, i) => i);
   let anchor = 'start', dx = 8, dy = (size - 4 * k) / 2;
   switch (view.get('node-label-orientation')) {
@@ -1243,7 +1332,7 @@ function paintOverlays(view) {
   if (!view.graph) return;
   const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
   const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
-  const tracked = view.graph.getTrackedPointPositionsMap();
+  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
   view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
 
   if (view.get('network-gridlines-show')) {
@@ -1369,7 +1458,7 @@ function detectHover(view) {
   const hits = view.graph.findPointsInRect([[x - r, y - r], [x + r, y + r]]);
   let best, bestDistance = Infinity;
   if (hits.length) {
-    const p = view.graph.getPointPositions();
+    const p = view.positions.get();
     hits.forEach(i => {
       const [sx, sy] = view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
       const distance = Math.hypot(sx - x, sy - y);
@@ -1450,7 +1539,7 @@ function describe(view, i, where) {
 }
 
 function screenOf(view, i) {
-  const p = view.graph.getPointPositions();
+  const p = view.positions.get();
   return view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
 }
 
@@ -1474,7 +1563,7 @@ function focusPoint(view, i, where, before) {
 // The nearest point on screen in a direction, preferring those within 45°
 // of it; with none focused, the one nearest the middle
 function nearest(view, dx, dy) {
-  const p = view.graph.getPointPositions();
+  const p = view.positions.get();
   const screen = i => view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
   let best, bestScore = Infinity, wide, wideScore = Infinity;
   if (view.focused === undefined) {
@@ -1721,7 +1810,7 @@ function bindControls(view) {
     view.resizeTimer = setTimeout(() => {
       if (view.get('node-timeline-variable') === 'None') return;
       app.MT.showTimeline();
-      setTimeout(() => fit(view), 0);
+      setTimeout(() => fitSoon(view), 0);
     }, 150);
   };
   window.addEventListener('resize', view.onWindowResize);
@@ -1757,7 +1846,10 @@ function subscribeSettings(view, floaters) {
     events.on('link-color-change', () => updateLinkColor(view)),
     events.on('node-selected', () => updateSelection(view)),
     ...['node-visibility', 'link-visibility', 'cluster-visibility'].map(type => events.on(type, () => renderSoon(view))),
-    events.on('stop-force-simulation', () => { if (view.graph) view.graph.pause(); }),
+    events.on('stop-force-simulation', () => {
+      if (!view.graph) return;
+      view.graph.pause();
+    }),
     ...floaters
   ];
 }
@@ -1773,7 +1865,8 @@ function startGraph(view, handle) {
     app.temp.network = handle;
     render(view);
     if (view.get('node-timeline-variable') !== 'None') view.onWindowResize();
-    setTimeout(() => fit(view), 1200);
+    // (A running layout keeps itself in view)
+    setTimeout(() => { if (view.graph && !view.graph.isSimulationRunning) fitSoon(view); }, 1200);
   }).catch(e => {
     console.error(e);
     app.MT.toast.error('The 2D network needs WebGL, which this browser could not start.');
@@ -1835,6 +1928,10 @@ export function mount(root, ctx) {
     fit: duration => fit(view, duration),
     pinAll: () => pinAll(view),
     syncPositions: () => syncPositions(view),
+    // The positions now (read back from the GPU only when they've changed)
+    positions: () => view.positions.get(),
+    // How many times they've been read back synchronously (for tests)
+    get readbacks() { return view.positions ? view.positions.reads : 0; },
     contextMenu: (i, e) => showContextMenu(view, i, null, e)
   };
   startGraph(view, handle);
