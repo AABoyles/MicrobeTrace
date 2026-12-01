@@ -350,7 +350,7 @@
               <div class="form-group row filtering-epsilon-row" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
                 <div class="col-4"><label for="filtering-epsilon">Tie Tolerance</label></div>
                 <div class="col-8">
-                  <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-3" max="2" step=".01" value="-3">
+                  <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
                   <input type="number" id="filtering-epsilon-copy" aria-label="Tie Tolerance, as a fraction" class="form-control form-control-sm" disabled aria-describedby="filtering-epsilon-help">
                   <div id="filtering-epsilon-help" class="form-text small">Distances within this fraction of each other count as tied when pruning. The slider sets a power of ten; the box shows the value used.</div>
                 </div>
