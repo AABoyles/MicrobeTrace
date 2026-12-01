@@ -338,9 +338,8 @@ input[type="color"].form-control {
   top: 0;
   float: right;
   z-index: 1;
-  /* (Over the table's corner, taking no room of its own) */
+  /* (Beside the table, so it never covers the end of a header, #428) */
   width: 1.5rem;
-  margin-left: -1.5rem;
   padding: 0;
   line-height: 1.2;
 }
@@ -1290,6 +1289,11 @@ body.timeline-open #main-panel {
 }
 
 
+/* The axes' labels are never smaller than 12px: rows scroll rather than shrink (#429) */
+.gantt .y-axis,
+.gantt .x-axis {
+  font-size: 12px;
+}
 /* The Gantt chart scrolls when its rows don't fit */
 .gantt {
   height: 100%;
@@ -1297,10 +1301,10 @@ body.timeline-open #main-panel {
 }
 
 /* Waterfall View */
-/* (The view draws on its own background, white unless it's set, so its text
-   is dark whatever the theme) */
+/* (The view draws on its own background, the theme's unless one is set, and its
+   text takes the contrast color the view sets, #427) */
 .waterfall {
-  color: #212529;
+  color: var(--bs-body-color);
   padding: 30px;
   height: 100%;
 }
@@ -1308,13 +1312,13 @@ body.timeline-open #main-panel {
 .waterfall-note {
   margin: 0.75rem 0.25rem;
   font-size: 0.875rem;
-  color: #5c636a;
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 .waterfall h2 {
   padding: 0.75rem 1.25rem;
   border: 1px solid lightgray;
   border-radius: 0.25rem;
-  background: white;
+  background: transparent;
   margin-bottom: 0;
 }
 .hideIfNotActive {
@@ -1743,6 +1747,11 @@ body.timeline-open #main-panel {
   #search {
     width: 100%;
     max-width: 13rem;
+  }
+  /* The legends are as wide as the view here, so they start below the view's
+     toolbar (one row of buttons, 10px down) instead of under it (#428) */
+  .panel-dock {
+    top: 56px;
   }
 }
 

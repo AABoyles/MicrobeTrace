@@ -838,9 +838,9 @@ test('reset_style needs the user to allow it, and then restores the defaults', w
   // The user allows a page reset: only the page's settings go back
   answer = 'allow';
   const r = ok(await call('reset_style', { scope: 'page' }));
-  assert.strictEqual(widget('background-color'), '#ffffff');
+  assert.strictEqual(widget('background-color'), 'auto');
   assert.strictEqual(widget('node-color-variable'), 'state', 'node styling is kept');
-  assert.deepStrictEqual(r.changes['background-color'], { old: '#000000', new: '#ffffff' });
+  assert.deepStrictEqual(r.changes['background-color'], { old: '#000000', new: 'auto' });
 
   // Node styling, value colours included, go back to the defaults
   ok(await call('reset_style', { scope: 'nodes' }));

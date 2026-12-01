@@ -12,7 +12,7 @@ test('only caches with the microbetrace- prefix are ours', () => {
 test('deleteOwnedStorage removes our keys, caches and registration, and nothing else', async () => {
   const store = () => { const m = new Map(); return { m, removeItem: k => m.delete(k) }; };
   const local = store(), session = store();
-  for (const k of ['MT.debug', 'foreign']) local.m.set(k, '1');
+  for (const k of ['MT.debug', 'microbetrace-theme', 'foreign']) local.m.set(k, '1');
   for (const k of ['microbetrace-webmcp', 'foreign']) session.m.set(k, '1');
   const caches = new Set(['microbetrace-1', 'foreign-cache']);
   let unregistered = 0;

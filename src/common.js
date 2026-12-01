@@ -90,7 +90,7 @@ MT.defaultWidgets = {
   "align-none": true,
   "ambiguity-resolution-strategy": "AVERAGE",
   "ambiguity-threshold": 0.015,
-  "background-color": "#ffffff",
+  "background-color": "auto", // the theme's page color (#427); a hex color is the user's own
   "background-color-contrast": "#000000",
   "bubble-x": "None",
   "bubble-y": "None",
@@ -744,7 +744,25 @@ MT.reset = () => {
 
 // The settings store and event bus that views use (see src/settings.js and
 // src/events.js)
-MT.settings = new MTSettings(() => env.session.style.widgets);
+// The drawing background is "auto" until the user picks a color: it follows the
+// theme (light or dark), and its contrast color follows it (#427). A session saved
+// before that stored "#ffffff" as the default, and loads as that explicit white.
+MT.themeBackground = () => {
+  try {
+    const value = getComputedStyle(document.documentElement).getPropertyValue('--bs-body-bg').trim();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = value; // stays white if the value isn't a color
+    return /^#[0-9a-f]{6}$/i.test(ctx.fillStyle) ? ctx.fillStyle : '#ffffff';
+  } catch { return '#ffffff'; }
+};
+MT.settings = new MTSettings(() => env.session.style.widgets, (key, value) => {
+  if (key === 'background-color') return value === 'auto' ? MT.themeBackground() : value;
+  if (key === 'background-color-contrast' && env.session.style.widgets['background-color'] === 'auto') {
+    return MT.contrastColor(MT.themeBackground());
+  }
+  return value;
+});
 MT.events = new MTEvents();
 
 // Today, as YYYY-MM-DD in local time

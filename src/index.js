@@ -955,9 +955,39 @@ document.addEventListener("DOMContentLoaded", () => {
     events.emit("selected-color-change");
   });
   settings.subscribe("background-color", color => {
-    settings.set("background-color-contrast", MT.contrastColor(color));
+    // (The contrast of "auto" is worked out when read, from the theme)
+    if (settings.raw("background-color") !== "auto") settings.set("background-color-contrast", MT.contrastColor(color));
     events.emit("background-color-change");
   });
+  // "Auto" follows the theme, so redraw when the theme changes (#427)
+  new MutationObserver(() => {
+    if (settings.raw("background-color") === "auto") settings.notify("background-color");
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+  setupBackgroundAndTheme();
+
+  // The background's "Match the theme" box, and the interface theme (#427). The
+  // theme is a display preference of this browser, not part of a session, so it
+  // is kept in localStorage (and cleared by Delete everything, owned-storage.js);
+  // src/theme.js, which runs in the head, applies it and hears of changes by event.
+  function setupBackgroundAndTheme() {
+    const auto = byId("background-color-auto"), theme = byId("theme-choice");
+    const showAuto = () => { auto.checked = settings.raw("background-color") === "auto"; };
+    showAuto();
+    settings.subscribe("background-color", showAuto, { reload: true });
+    auto.addEventListener("change", () => {
+      // Unchecked keeps the color it showed, to edit from
+      settings.set("background-color", auto.checked ? "auto" : MT.themeBackground());
+    });
+    try { theme.value = localStorage.getItem("microbetrace-theme") || "system"; } catch { /* storage unavailable */ }
+    if (!theme.value) theme.value = "system";
+    theme.addEventListener("change", () => {
+      try {
+        if (theme.value === "system") localStorage.removeItem("microbetrace-theme");
+        else localStorage.setItem("microbetrace-theme", theme.value);
+      } catch { /* storage unavailable: it applies for this visit only */ }
+      window.dispatchEvent(new CustomEvent("microbetrace-theme", { detail: theme.value }));
+    });
+  }
 
   // The global timeline -------------------------------------------------------
 
