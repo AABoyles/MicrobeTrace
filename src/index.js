@@ -782,18 +782,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The color tables ----------------------------------------------------------
 
-  // A table of the colors of each value of the node (or link) color variable,
-  // in which each color, transparency and name can be changed
-  function showColorTable(kind) {
-    const variable = get(kind + "-color-variable");
-    const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
+  // The color table's header row: its title (which can be edited, and is kept
+  // for the variable, #295), Count with its sort button, Frequency and Color
+  function colorTableHeader(kind, variable, header, counts, frequencies) {
     const widget = name => kind + "-color-table-" + name;
-    if (variable === "None") {
-      table.innerHTML = "";
-      wrapper.style.display = "none";
-      events.emit(kind + "-color-change");
-      return;
-    }
     const Kind = kind === "node" ? "Node" : "Link";
     const sortLink = (key, other) => {
       const a = MT.sortButton();
@@ -806,9 +798,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const overwrite = session.style.overwrite || {};
     const title = overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : Kind + " " + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-    const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
-    table.innerHTML = "<tr></tr>";
-    const header = table.querySelector("tr");
     const nameHeader = document.createElement("th");
     nameHeader.className = "p-1";
     nameHeader.contentEditable = true;
@@ -828,12 +817,11 @@ document.addEventListener("DOMContentLoaded", () => {
       session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
       session.style.overwrite[kind + "ColorHeaderTitle"] = nameHeader.firstChild.textContent;
     });
+  }
 
-    const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
-    const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
-    const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
-    const values = Object.keys(aggregates);
-    const nameSort = get(widget("name-sort")), countSort = get(widget("counts-sort"));
+  // Sorts values in place by name (as numbers, if they are), then by their
+  // counts in aggregates, each "ASC", "DESC" or unsorted
+  function sortColorValues(values, aggregates, nameSort, countSort) {
     if (isNaN(values[0])) { // String sorting
       if (nameSort === "ASC") values.sort();
       else if (nameSort === "DESC") values.sort((a, b) => a > b ? -1 : b > a ? 1 : 0);
@@ -843,55 +831,90 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (countSort === "ASC") values.sort((a, b) => aggregates[a] - aggregates[b]);
     else if (countSort === "DESC") values.sort((a, b) => aggregates[b] - aggregates[a]);
+  }
 
+  // A value's new color, kept in the session's table for the variable (or the
+  // timeline's copy of it, while the timeline is on)
+  function setValueColor(kind, variable, value, color) {
     // The maps and their saved values: nodeColorMap, nodeColorsTable and so on
-    const colorMap = kind + "ColorMap", alphaMap = kind + "AlphaMap", alphas = kind + "Alphas";
-    const savedColors = kind + "ColorsTable", savedKeys = kind + "ColorsTableKeys";
+    const colorMap = kind + "ColorMap", savedColors = kind + "ColorsTable", savedKeys = kind + "ColorsTableKeys";
     // During the timeline the colors are kept separately (as linkColorsKeys, for links)
     const timelineColors = kind + "Color", timelineKeys = kind === "node" ? "nodeColorKeys" : "linkColorsKeys";
+    const key = session.style[savedKeys][variable].findIndex(k => k === value);
+    session.style[savedColors][variable].splice(key, 1, color);
+    if (get("node-timeline-variable") === "None") {
+      temp.style[colorMap] = MT.colorScale(session.style[savedColors][variable], session.style[savedKeys][variable]);
+    } else {
+      const timelineKey = temp.style[timelineKeys].findIndex(k => k === value);
+      temp.style[timelineColors].splice(timelineKey, 1, color);
+      temp.style[colorMap] = MT.colorScale(temp.style[timelineColors], temp.style[timelineKeys]);
+    }
+    events.emit(kind + "-color-change");
+  }
 
+  // Opens the shared transparency slider by the click e, for the ith of values
+  function editValueTransparency(kind, values, i, e) {
+    const alphaMap = kind + "AlphaMap", alphas = kind + "Alphas";
+    const slider = byId("color-transparency"), sliderWrapper = byId("color-transparency-wrapper");
+    Object.assign(sliderWrapper.style, { top: (e.clientY + 129) + "px", left: e.clientX + "px", display: "block" });
+    slider.value = session.style[alphas][i];
+    slider.addEventListener("change", () => {
+      session.style[alphas].splice(i, 1, parseFloat(slider.value));
+      temp.style[alphaMap] = MT.colorScale(session.style[alphas], values);
+      sliderWrapper.style.display = "none";
+      events.emit(kind + "-color-change");
+    }, { once: true });
+  }
+
+  // The color table's row for the ith of values: its name, count, frequency,
+  // color and transparency, each of which (but the numbers) can be changed
+  function colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }) {
+    const value = values[i];
+    const row = document.createElement("tr");
+    row.innerHTML = `<td data-value="${MT.escape(value)}">${MT.escape(names[value] || MT.valueLabel(value))}</td>` +
+      (counts ? `<td>${aggregates[value]}</td>` : "") +
+      (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : "") +
+      `<td><input type="color">${MT.transparencyButton}</td>`;
+    // (Set as a property: the color comes from the session, and could be markup)
+    row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
+    MT.nameRow(row, names[value] || MT.valueLabel(value));
+    row.querySelector("input").addEventListener("change", e => setValueColor(kind, variable, value, e.target.value));
+    // Transparency, with the shared slider
+    row.querySelector("a").addEventListener("click", e => editValueTransparency(kind, values, i, e));
+    // Double-click a value (or press F2 or Enter on it) to rename it
+    const name = row.querySelector("td");
+    MT.renamable(name);
+    name.addEventListener("focusout", () => {
+      name.contentEditable = false;
+      names[value] = name.textContent;
+      MT.nameRow(row, name.textContent);
+    });
+    return row;
+  }
+
+  // A table of the colors of each value of the node (or link) color variable,
+  // in which each color, transparency and name can be changed
+  function showColorTable(kind) {
+    const variable = get(kind + "-color-variable");
+    const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
+    const widget = name => kind + "-color-table-" + name;
+    if (variable === "None") {
+      table.innerHTML = "";
+      wrapper.style.display = "none";
+      events.emit(kind + "-color-change");
+      return;
+    }
+    const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
+    table.innerHTML = "<tr></tr>";
+    colorTableHeader(kind, variable, table.querySelector("tr"), counts, frequencies);
+
+    const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
+    const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
+    const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
+    const values = Object.keys(aggregates);
+    sortColorValues(values, aggregates, get(widget("name-sort")), get(widget("counts-sort")));
     values.forEach((value, i) => {
-      const row = document.createElement("tr");
-      row.innerHTML = `<td data-value="${MT.escape(value)}">${MT.escape(names[value] || MT.valueLabel(value))}</td>` +
-        (counts ? `<td>${aggregates[value]}</td>` : "") +
-        (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : "") +
-        `<td><input type="color">${MT.transparencyButton}</td>`;
-      // (Set as a property: the color comes from the session, and could be markup)
-      row.querySelector("input").value = temp.style[colorMap](value);
-      MT.nameRow(row, names[value] || MT.valueLabel(value));
-      row.querySelector("input").addEventListener("change", e => {
-        const key = session.style[savedKeys][variable].findIndex(k => k === value);
-        session.style[savedColors][variable].splice(key, 1, e.target.value);
-        if (get("node-timeline-variable") === "None") {
-          temp.style[colorMap] = MT.colorScale(session.style[savedColors][variable], session.style[savedKeys][variable]);
-        } else {
-          const timelineKey = temp.style[timelineKeys].findIndex(k => k === value);
-          temp.style[timelineColors].splice(timelineKey, 1, e.target.value);
-          temp.style[colorMap] = MT.colorScale(temp.style[timelineColors], temp.style[timelineKeys]);
-        }
-        events.emit(kind + "-color-change");
-      });
-      // Transparency, with the shared slider
-      row.querySelector("a").addEventListener("click", e => {
-        const slider = byId("color-transparency"), sliderWrapper = byId("color-transparency-wrapper");
-        Object.assign(sliderWrapper.style, { top: (e.clientY + 129) + "px", left: e.clientX + "px", display: "block" });
-        slider.value = session.style[alphas][i];
-        slider.addEventListener("change", () => {
-          session.style[alphas].splice(i, 1, parseFloat(slider.value));
-          temp.style[alphaMap] = MT.colorScale(session.style[alphas], values);
-          sliderWrapper.style.display = "none";
-          events.emit(kind + "-color-change");
-        }, { once: true });
-      });
-      // Double-click a value (or press F2 or Enter on it) to rename it
-      const name = row.querySelector("td");
-      MT.renamable(name);
-      name.addEventListener("focusout", () => {
-        name.contentEditable = false;
-        names[value] = name.textContent;
-        MT.nameRow(row, name.textContent);
-      });
-      table.append(row);
+      table.append(colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }));
     });
 
     MT.sortable(table, { items: "tr" });
