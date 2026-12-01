@@ -556,6 +556,21 @@ document.addEventListener("DOMContentLoaded", () => {
     thresholdChanged();
   });
   settings.subscribe(["link-sort-variable", "link-stored-thresholds"], () => showStoredRange(false));
+  // Links from a file with no distance column show at any threshold. A note
+  // beside the threshold says so until it is dismissed; a toast covered the
+  // summary and vanished (#426). Loading a file like that again brings it back
+  // (see reportDistances in components/files.js).
+  const showUnmeasured = () => {
+    const note = byId("unmeasured-links-note");
+    if (!note) return;
+    const n = session.data.graph.unmeasuredCount;
+    note.hidden = !n || !!get("unmeasured-note-dismissed");
+    if (!note.hidden) byId("unmeasured-links-text").textContent = `${n.toLocaleString()} link${n === 1 ? ' has' : 's have'} no distance, because no distance column was chosen for ${n === 1 ? 'its' : 'their'} file, so ${n === 1 ? 'it shows' : 'they show'} at any link threshold.`;
+  };
+  byId("unmeasured-links-dismiss")?.addEventListener("click", () => settings.set("unmeasured-note-dismissed", true));
+  const showUnmeasuredSoon = debounce(showUnmeasured, 100);
+  settings.subscribe("unmeasured-note-dismissed", showUnmeasured);
+  events.on("session-data-change", showUnmeasuredSoon);
   // The threshold's unit follows what links are filtered on (#272)
   const showThresholdUnit = () => {
     const help = MT.metricHelp[MT.fieldMetric(get("link-sort-variable"))];

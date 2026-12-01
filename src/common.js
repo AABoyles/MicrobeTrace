@@ -137,6 +137,7 @@ MT.defaultWidgets = {
   // The threshold each field's links were kept within, where only those were
   // kept (sparse storage); raising the threshold past it reveals no new links
   "link-stored-thresholds": {},
+  "unmeasured-note-dismissed": false,
   "link-threshold": 0.015,
   "link-thresholds": {},
   "link-tooltip-variable": "None",

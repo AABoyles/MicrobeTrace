@@ -6,6 +6,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - The search box takes text literally unless the new regex button is on, WebMCP's regex guard also refuses repeated groups with overlapping alternatives, zip files that would unzip to far too much are refused, and WebMCP can only be turned on by a user gesture, with results labelled as untrusted data (Fixes #402, #404, #405)
 
+### Map and link notes
+
+- The Map finds location columns by name and by their values (zip, lat/long, county, state, country, with variants) and uses them when none is chosen, so the demo shows a map (#425). Links with no distance get a dismissible note beside the link threshold instead of a toast (#426).
+
 ### Safety on shared origins
 
 - Delete everything removes only what MicrobeTrace keeps, not other sites' storage on the same origin (#397). Accepting an update reloads only that tab; others get a notice (#438). The app refuses to run in another site's frame (#401). The README and Stash dialog now name the shared-origin risk to stashes (Refs #396).

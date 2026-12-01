@@ -45,7 +45,9 @@ test('links with no distance column have no distance, are reported, and are show
   await expect(rows()).toHaveCount(1);
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length === 3, null, { timeout: 60000 });
-  await expect(page.locator('.toast', { hasText: 'no distance' }).first()).toBeVisible();
+  // (a note beside the link threshold says so, not a toast, #426)
+  await expect.poll(() => page.evaluate(() => document.getElementById('unmeasured-links-note').hidden)).toBe(false);
+  await expect(page.locator('.toast', { hasText: 'no distance' })).toHaveCount(0);
   const values = await page.evaluate(() => {
     const g = session.data.graph, out = [];
     for (let e = 0; e < g.m; e++) out.push(g.getValue(e, session.style.widgets['default-distance-metric']));
