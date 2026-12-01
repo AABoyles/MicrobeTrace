@@ -202,25 +202,45 @@ export function makeSession(MT, root) {
   // Puts a saved session's data into the (fresh) session: its nodes and links, where each
   // file's values came from, and its field lists and exclusions added to the defaults. This
   // is the data half of MT.applySession, which has already upgraded the style.
+  // Returns how many nodes' sequences were replaced by their aligned sequence (#462): when
+  // that is more than none, the saved computed distances were left out, and the caller
+  // computes them again (MT.recomputeDistances).
   S.restoreData = saved => {
     const nodes = saved.nodes, links = saved.links;
     // (Older sessions saved each node's encoded sequence, which is rebuilt when needed)
     // and sessions from before #462 kept the aligned sequence as _seq beside the loaded one,
     // while the distances were computed from the loaded one. The aligned one is the sequence
-    // now, as a fresh load makes it; the saved distances stay as they were computed.
+    // now, as a fresh load makes it.
+    let realigned = 0;
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       delete node._seqInt;
       if (typeof node._seq === 'string') {
-        if (node._seq) node.seq = node._seq;
+        if (node._seq && node._seq !== node.seq) {
+          node.seq = node._seq;
+          realigned++;
+        }
         delete node._seq;
       }
       S.addNode(node);
     }
     const d = data();
+    // The distances computed from the unaligned sequences would contradict the sequences
+    // shown, so they are left out to be computed again: the saved dense distances, the
+    // links that came only from them, and their origin on links that came from files too.
+    // A link file's own values stay on its links (#462).
+    const computed = saved.distances && saved.distances.origin ? saved.distances.origin : ['Genetic Distance'];
     // The computed distances (sessions from #414 on), before the links: see MTGraph.restoreDistances
-    if (saved.distances) d.graph.restoreDistances(saved.distances);
-    for (let j = 0; j < links.length; j++) S.addLink(links[j]);
+    if (saved.distances && !realigned) d.graph.restoreDistances(saved.distances);
+    for (let j = 0; j < links.length; j++) {
+      let link = links[j];
+      if (realigned && link && link.origin != null) {
+        const origins = (Array.isArray(link.origin) ? link.origin : [link.origin]).filter(o => !computed.includes(o));
+        if (!origins.length) continue;
+        link = Object.assign({}, link, { origin: origins });
+      }
+      S.addLink(link);
+    }
     // Where the nodes' values came from (sessions from before this have none)
     if (saved.nodeSources) d.nodeSources = saved.nodeSources;
     ['nodeFields', 'linkFields', 'clusterFields', 'nodeExclusions'].forEach(v => {
@@ -231,6 +251,7 @@ export function makeSession(MT, root) {
     d.nodeFields = d.nodeFields.filter(field => !(/^id$/i.test(field) &&
       d.nodes.every(n => n[field] == null || '' + n[field] == n._id))); // eslint-disable-line eqeqeq -- IDs in a saved session may be numbers, and match their text
     changed('reset');
+    return realigned;
   };
 
   return S;

@@ -71,3 +71,44 @@ test('turning on alignment computes the distances from the aligned sequences (#4
   expect(errors).toEqual([]);
   await page.close();
 });
+
+// A session saved before #462 kept the aligned sequences as _seq and the distances computed
+// from the sequences as loaded. Opened, it shows the aligned sequences, so its distances are
+// computed again from them; a link file's link keeps its own values.
+test('an older session with aligned sequences has its distances computed again (#462)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  const aligned = { a: reference, b: reference.slice(0, 10) + '---' + reference.slice(13), c: reference, d: loaded.d };
+  const result = await page.evaluate(async ({ loaded, aligned }) => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const stale = [['a', 'b', 25], ['a', 'c', 22], ['a', 'd', 1], ['b', 'c', 24], ['b', 'd', 26], ['c', 'd', 23]];
+    const saved = {
+      data: {
+        nodes: ids.map(id => ({ _id: id, seq: loaded[id], _seq: aligned[id], origin: ['indels.fasta'] })),
+        links: stale.map(([source, target, snps]) => ({ source, target, snps, origin: ['Genetic Distance'] }))
+          .concat([{ source: 'a', target: 'b', contact: 'household', origin: ['contacts.csv'] }]),
+        nodeFields: ['_id', 'seq', 'origin'],
+        linkFields: ['source', 'target', 'snps', 'contact', 'origin']
+      },
+      style: { widgets: { 'default-distance-metric': 'snps', 'link-sort-variable': 'snps', 'link-threshold': 30 } }
+    };
+    const loadedEvent = new Promise(resolve => { const stop = MT.events.on('session-loaded', () => { stop(); resolve(); }); });
+    if (!MT.applySession(saved)) return null;
+    await loadedEvent;
+    const g = session.data.graph;
+    const e = g.edgeBetween(g.node('a'), g.node('b'));
+    return {
+      seqs: Object.fromEntries(ids.map(id => [id, session.data.nodes.find(d => d._id === id).seq])),
+      fromA: Array.from(MT.getCondensedDM('snps', ids).tri).slice(0, 3),
+      contact: e === undefined || e < 0 ? null : g.getValue(e, 'contact'),
+      logged: session.analysisLog.some(entry => /computed again/.test(entry.text))
+    };
+  }, { loaded, aligned });
+  expect(result).not.toBeNull();
+  expect(result.seqs).toEqual(aligned);
+  // Not the saved 25 and 22, computed from the unaligned sequences
+  expect(result.fromA).toEqual([0, 0, 1]);
+  expect(result.contact).toBe('household');
+  expect(result.logged).toBe(true);
+  expect(errors).toEqual([]);
+});

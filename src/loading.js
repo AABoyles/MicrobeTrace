@@ -128,7 +128,7 @@ MT.applySession = oldSession => {
   // As do those from when the histogram, scatterplot and epi curve were
   upgradeGraphs(env.session.style.widgets, env.session.layout);
   env.session.meta.startTime = Date.now();
-  MT.session.restoreData(oldSession.data);
+  const realigned = MT.session.restoreData(oldSession.data);
   // The saved session's analysis log, and that it was opened (#453)
   MT.restoreAnalysisLog(oldSession.analysisLog);
   MT.logAnalysis('open', 'Opened a saved session (' + env.session.data.nodes.length.toLocaleString('en-US') + ' nodes).');
@@ -142,8 +142,34 @@ MT.applySession = oldSession => {
     widgets['link-sort-variable'] = 'distance';
   }
   MT.applyStyle(env.session.style);
-  MT.finishUp(true);
+  // (Its stale distances are computed again before the views are drawn from them, #462)
+  if (realigned) MT.recomputeDistances(realigned).finally(() => MT.finishUp(true));
+  else MT.finishUp(true);
   return true;
+};
+
+// A session saved before #462 aligned its sequences but computed its distances from the
+// sequences as loaded. It opens with the aligned sequences (MT.session.restoreData), so
+// its distances are computed again from those, with the session's own settings, rather
+// than kept: the result is then what loading the files again would give.
+MT.recomputeDistances = async realigned => {
+  const nodes = env.session.data.nodes;
+  // As a fresh load does: the nodes that had a sequence, not the gap-only filler
+  const subset = nodes.filter(d => typeof d.seq === 'string' && /[^-]/.test(d.seq));
+  const text = `This session was saved before aligned sequences were used for distances, so its distances are being computed again from the ${realigned.toLocaleString('en-US')} aligned sequence${realigned === 1 ? '' : 's'}.`;
+  MT.toast.info(text, 10);
+  MT.logAnalysis('recompute', text);
+  try {
+    MT.progress('Computing distances');
+    MT.session.setConsensus(await MT.computeConsensus(subset));
+    await MT.computeConsensusDistances();
+    subset.sort((a, b) => a._diff - b._diff);
+    if (MT.settings.get('ambiguity-resolution-strategy')) await MT.computeAmbiguityCounts();
+    await MT.computeLinks(subset);
+  } catch (error) {
+    console.error(error);
+    MT.toast.error("Couldn't compute this session's distances again. Load its files again to compute them.");
+  }
 };
 
 // Sessions from before 0.8.0 hid the nodes after a date with the epi curve's brush; the global

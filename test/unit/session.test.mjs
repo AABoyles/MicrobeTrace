@@ -174,3 +174,31 @@ test('restoreData makes an older session\'s aligned sequence (_seq) the sequence
   assert.strictEqual(c.seq, '---');
   assert.ok(root.session.data.nodes.every(d => !('_seq' in d)));
 });
+
+test('restoreData leaves out distances computed from unaligned sequences, and keeps a link file\'s values (#462)', () => {
+  const { root, S } = setup();
+  const realigned = S.restoreData({
+    nodes: [{ _id: 'A', seq: 'ACGTTGCA', _seq: 'ACGT---TGCA' }, { _id: 'B', seq: 'ACGTAAATGCA', _seq: 'ACGTAAATGCA' }, { _id: 'C', seq: 'ACGTAAATGCA' }],
+    links: [
+      { source: 'A', target: 'B', snps: 6, origin: ['Genetic Distance'] },
+      { source: 'A', target: 'C', snps: 6, contact: 'household', origin: ['contacts.csv', 'Genetic Distance'] },
+      { source: 'B', target: 'C', snps: 0, origin: 'Genetic Distance' }
+    ]
+  });
+  assert.strictEqual(realigned, 1);
+  const g = root.session.data.graph;
+  assert.strictEqual(g.edgeCount, 1);
+  const e = g.edgeBetween(g.node('A'), g.node('C'));
+  assert.strictEqual(g.getValue(e, 'contact'), 'household');
+  assert.deepStrictEqual(g.origins(e), ['contacts.csv']);
+});
+
+test('restoreData keeps the saved distances when no sequence changed', () => {
+  const { root, S } = setup();
+  const realigned = S.restoreData({
+    nodes: [{ _id: 'A', seq: 'ACGT', _seq: 'ACGT' }, { _id: 'B', seq: 'ACGA' }],
+    links: [{ source: 'A', target: 'B', snps: 1, origin: ['Genetic Distance'] }]
+  });
+  assert.strictEqual(realigned, 0);
+  assert.strictEqual(root.session.data.graph.edgeCount, 1);
+});
