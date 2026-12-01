@@ -1,9 +1,11 @@
 // The interface light or dark as the system is: Bootstrap's theme follows the
 // system's setting, and changes with it; in dark, the menu bar, panel tabs,
 // toolbars, settings panes, dialogs, floating tables, table views and
-// multi-selects are dark, with light text. The views draw in their own colors.
+// multi-selects are dark, with light text. The network, graph, sankey and tree
+// draw on the theme (unless a color is chosen), and Settings has a Light, Dark
+// or System choice (#427).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, waitForModal } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, waitForModal, viewsReady } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -82,7 +84,79 @@ test('in dark, dialogs, the threshold histogram and table views are dark', async
   await dark(table.locator('.tabulator-col-title').first(), 'table header');
   await dark(table.locator('.tabulator-row .tabulator-cell').first(), 'table cell');
   expect((await shade(table.locator('.tabulator-tableholder .tabulator-table'))).background).toBeLessThan(0.1);
-  // The views keep drawing in their own colors
+  expect(errors).toEqual([]);
+});
+
+// The background the page paints for a view (#427)
+const paint = selector => page.locator(selector).first().evaluate(el => {
+  const s = getComputedStyle(el);
+  return s.backgroundColor;
+});
+const luminance = color => {
+  const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+};
+const drawn = {
+  network: '.network-view',
+  graph: '.graph-plot',
+  sankey_diagram: '.sankey-plot',
+  phylogenetic_tree: '.tree'
+};
+
+test('in dark, the network, graph, sankey and tree draw on the theme, not white', async () => {
+  // The default is automatic, not a color
+  expect(await page.evaluate(() => MT.settings.raw('background-color'))).toBe('auto');
+  // (Each is checked as it opens: a view in a background tab draws when shown)
+  for (const [name, selector] of Object.entries(drawn)) {
+    if (name !== 'network') { await launchView(page, name); await viewsReady(page); }
+    await expect.poll(async () => luminance(await paint(selector)), { message: name }).toBeLessThan(0.2);
+  }
+  // Text and gridlines contrast with it
+  expect(await page.evaluate(() => MT.settings.get('background-color-contrast'))).toBe('#ffffff');
+  // Following the theme as it changes
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const name of ['network', 'phylogenetic_tree']) {
+    const selector = drawn[name];
+    await expect.poll(async () => luminance(await paint(selector)), { message: name }).toBeGreaterThan(0.9);
+  }
   expect(await page.evaluate(() => MT.settings.get('background-color'))).toBe('#ffffff');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => page.evaluate(() => MT.settings.get('background-color'))).not.toBe('#ffffff');
+});
+
+test('a color the user chose stays, and an old session’s white loads as white', async () => {
+  await page.evaluate(() => MT.settings.set('background-color', '#ffffff'));
+  await expect.poll(async () => luminance(await paint('.tree'))).toBeGreaterThan(0.9);
+  expect(await page.evaluate(() => MT.settings.raw('background-color'))).toBe('#ffffff');
+  await page.evaluate(() => MT.settings.set('background-color', 'auto'));
+  await expect.poll(async () => luminance(await paint('.tree'))).toBeLessThan(0.2);
+});
+
+test('Settings chooses Light, Dark or System, kept in this browser and not in the session', async () => {
+  await page.click('#SettingsTab');
+  await waitForModal(page, '#global-settings-modal');
+  const dialog = page.locator('#global-settings-modal');
+  await dialog.locator('#style-tab').click();
+  const choice = dialog.locator('#theme-choice');
+  await expect(choice.locator('option')).toHaveText(['System', 'Light', 'Dark']);
+  await choice.selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
+  await expect.poll(async () => luminance(await paint('.tree'))).toBeGreaterThan(0.9);
+  expect(await page.evaluate(() => localStorage.getItem('microbetrace-theme'))).toBe('light');
+  expect(await page.evaluate(() => JSON.stringify(session.style.widgets).includes('microbetrace-theme'))).toBe(false);
+  // A reload keeps it, though the system is dark
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
+  await page.click('#SettingsTab');
+  await waitForModal(page, '#global-settings-modal');
+  await page.locator('#global-settings-modal #style-tab').click();
+  await page.locator('#theme-choice').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
+  await page.locator('#theme-choice').selectOption('system');
+  expect(await page.evaluate(() => localStorage.getItem('microbetrace-theme'))).toBeNull();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   expect(errors).toEqual([]);
 });

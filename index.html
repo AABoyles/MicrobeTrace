@@ -469,6 +469,20 @@
                 <div class="col-4"><label for="background-color">Background</label></div>
                 <div class="col-8">
                   <input type="color" id="background-color" data-setting="background-color" class="form-control form-control-sm" value="#ffffff">
+                  <div class="form-check mt-1">
+                    <input type="checkbox" id="background-color-auto" class="form-check-input">
+                    <label for="background-color-auto" class="form-check-label">Match the theme</label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Should MicrobeTrace look light or dark? System follows your device. This is kept in this browser, not in sessions.">
+                <div class="col-4"><label for="theme-choice">Theme</label></div>
+                <div class="col-8">
+                  <select id="theme-choice" class="form-select form-select-sm">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
                 </div>
               </div>
             </div>

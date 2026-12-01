@@ -11,12 +11,21 @@
 // subscribers; it is being moved onto set() view by view.
 
 export class MTSettings {
-  constructor(source) {
+  // `resolve(key, value)`, if given, turns a stored value into the one that is
+  // used (the drawing background's "auto" into the theme's color, #427)
+  constructor(source, resolve) {
     this.source = source;
+    this.resolve = resolve;
     this.subscribers = new Map();
   }
 
   get(key) {
+    const value = this.source()[key];
+    return this.resolve ? this.resolve(key, value) : value;
+  }
+
+  // The value as stored, before it is resolved
+  raw(key) {
     return this.source()[key];
   }
 

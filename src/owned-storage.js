@@ -5,8 +5,9 @@
 
 // Caches the service worker makes are named with this prefix (scripts/sw.template.js)
 export const CACHE_PREFIX = 'microbetrace-';
-// The localStorage keys the app uses (src/common.js debug switch)
-export const LOCAL_KEYS = ['MT.debug'];
+// The localStorage keys the app uses (src/common.js debug switch, and the
+// Light/Dark/System choice in src/theme.js, #427)
+export const LOCAL_KEYS = ['MT.debug', 'microbetrace-theme'];
 // The sessionStorage keys the app uses (src/webmcp.js)
 export const SESSION_KEYS = ['microbetrace-webmcp'];
 
