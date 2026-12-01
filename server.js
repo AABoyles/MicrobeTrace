@@ -3,7 +3,6 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const redirectToHTTPS = require("express-http-to-https").redirectToHTTPS;
 
 // What is served (#210). Either SITE_DIR, a directory holding exactly the
 // published files (the Docker image builds one with scripts/build-site.js), or,
@@ -54,13 +53,47 @@ for (const [key, value] of Object.entries(securityHeaders)) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. HTTPS redirect, opt-in (#210): set FORCE_HTTPS=1 when running behind a
-// proxy or load balancer that terminates TLS and sets X-Forwarded-Proto. Off by
-// default, because run directly (e.g. `docker run -p 5000:5000`) nothing serves
-// HTTPS and every request would redirect to a dead end. localhost is exempt.
+// 2. HTTPS redirect, opt-in (#210, #400): set FORCE_HTTPS=1 when running behind a
+// proxy or load balancer that terminates TLS. Off by default, because run directly
+// (e.g. `docker run -p 5000:5000`) nothing serves HTTPS and every request would
+// redirect to a dead end. localhost is exempt, with or without a port.
+//
+// req.secure is what decides, and Express sets it from X-Forwarded-Proto only when
+// "trust proxy" says the proxy may be believed. TRUST_PROXY sets that (a hop count
+// such as 1, true, false, or an address list such as loopback; see Express's
+// "trust proxy"); with FORCE_HTTPS on and TRUST_PROXY unset it is 1, one proxy in
+// front. Without it every request looked plain HTTP and the redirect never ended (#400).
+// CANONICAL_HOST (such as maps.example.org) is the host the redirect goes to; when it
+// is set, the Host header is never used for the target, so a forged one cannot make
+// the server redirect elsewhere.
 // ---------------------------------------------------------------------------
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+// The value Express wants for "trust proxy" from the text of TRUST_PROXY
+function parseTrustProxy(text) {
+  const value = String(text).trim();
+  if (/^(true|yes|on)$/i.test(value)) return true;
+  if (/^(false|no|off)$/i.test(value)) return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+}
+
+// Middleware that sends a request that did not arrive over HTTPS to the https:// URL of the same page
+function httpsRedirect(canonicalHost) {
+  const canonical = (canonicalHost || "").trim();
+  return (req, res, next) => {
+    if (req.secure) return next();
+    const hostname = String(req.hostname || "").toLowerCase();
+    if (LOCAL_HOSTS.has(hostname)) return next();
+    const host = canonical || req.headers.host;
+    if (!host) return next();
+    res.redirect(301, "https://" + host + req.originalUrl);
+  };
+}
+
 if (/^(1|true|yes|on)$/i.test(process.env.FORCE_HTTPS || "")) {
-  app.use(redirectToHTTPS([/^localhost:\d*$/, /^127\.0\.0\.1:\d*$/], [], 301));
+  app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY || "1"));
+  app.use(httpsRedirect(process.env.CANONICAL_HOST));
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +289,10 @@ app.use(notFound);
 app.use((err, _req, res, _next) => {
   console.error(`${new Date().toISOString()} ERROR: ${err.message}`);
   res.setHeader("Cache-Control", "no-cache");
-  res.status(500).type("html").send(
+  // A status the error carries (a bad Range is a 416, a malformed path a 400) is passed on; the body
+  // stays the same fixed page, so nothing about the error reaches the client (#442)
+  const status = [err.status, err.statusCode].find(code => Number.isInteger(code) && code >= 400 && code < 600) || 500;
+  res.status(status).type("html").send(
     "<!DOCTYPE html><html><head><title>Error</title></head>" +
     "<body><h1>Something went wrong</h1>" +
     "<p>Please try refreshing the page.</p></body></html>"
@@ -268,12 +304,24 @@ app.use((err, _req, res, _next) => {
 // ---------------------------------------------------------------------------
 if (require.main === module) {
   const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`MicrobeTrace server running on port ${PORT}`);
     console.log(
       `Environment: ${process.env.NODE_ENV || "production"}`
     );
   });
+  // Docker stops a container with SIGTERM and kills it after a grace period; as PID 1 node
+  // ignores the signal unless it handles it. Stop taking connections, let the open ones finish,
+  // and give up after 10 seconds (#442).
+  const shutdown = signal => {
+    console.log(`${new Date().toISOString()} ${signal} received, shutting down`);
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => shutdown(signal));
 }
 
 module.exports = app;
+module.exports.httpsRedirect = httpsRedirect;
+module.exports.parseTrustProxy = parseTrustProxy;

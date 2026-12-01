@@ -51,8 +51,7 @@
     "test": "test"
   },
   "dependencies": {
-    "express": "^5.3.0",
-    "express-http-to-https": "^1.1.4"
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@cosmos.gl/graph": "^3.6.0",
