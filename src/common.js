@@ -374,12 +374,13 @@ MT.attachGraph = data => {
 // The session as the text a saved file or a stash holds. A session too big for
 // one string (the longest a browser makes is about 500 million characters)
 // fails with an Error that says so, marked tooLarge, rather than the browser's
-// "Invalid string length" (#414).
-MT.sessionJSON = () => {
+// "Invalid string length" (#414). A stash passes the session without its sequences
+// (src/stashes.js, #469); a saved file is always the whole session.
+MT.sessionJSON = (target = env.session) => {
   try {
     // (A spreadsheet's bytes are saved as base64, since JSON has none)
-    const files = encodeFiles(env.session.files);
-    return JSON.stringify(files === env.session.files ? env.session : Object.assign({}, env.session, { files }));
+    const files = encodeFiles(target.files);
+    return JSON.stringify(files === target.files ? target : Object.assign({}, target, { files }));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     const n = env.session.data && env.session.data.nodes ? env.session.data.nodes.length : 0;

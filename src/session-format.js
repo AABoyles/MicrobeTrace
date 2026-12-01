@@ -15,6 +15,13 @@
 // The analysis log (#453), session.analysisLog, needed no new version: older versions ignore
 // it, and a session without one opens with an empty log. It is cleaned when opened
 // (src/analysis-log.js), so a malformed one is dropped rather than refused.
+//
+// A stash can keep its sequences apart (#469), as { stored: { sequences: 'sha256-...' } }
+// with no seq on its nodes (src/stashes.js); stashes needed no new version either, as they
+// never leave the browser. Both forms pass validate; MT.applySession opens only a session
+// whose sequences have been put back.
+
+import { isContentName } from './opfs-store.js';
 
 const CURRENT_VERSION = 2;
 
@@ -81,6 +88,12 @@ function validate(session) {
     if (session[part] !== undefined && !isObject(session[part])) {
       return { ok: false, error: 'This file is not a valid MicrobeTrace session: "' + part + '" is malformed.' };
     }
+  }
+  // A stash may keep its sequences apart, in a file named by their SHA-256 (#469).
+  // The name is loaded data, so only that exact form is accepted.
+  if (session.stored !== undefined && !(isObject(session.stored) && Object.keys(session.stored).length === 1 &&
+      isContentName(session.stored.sequences))) {
+    return { ok: false, error: 'This stash\'s reference to its sequences is malformed.' };
   }
   if (session.files !== undefined && !Array.isArray(session.files)) {
     return { ok: false, error: 'This file is not a valid MicrobeTrace session: "files" is malformed.' };

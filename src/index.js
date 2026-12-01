@@ -6,6 +6,7 @@
 // mt.js makes MT; importing it here means MT exists whatever order the page lists the scripts in
 import './mt.js';
 import { db } from './db.js';
+import { stashes as stashStore } from './stashes.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
@@ -164,8 +165,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const stashSession = name => {
     MT.syncLayout();
-    // (In the promise, so a session too large to stash is reported as a failed write, #414)
-    return Promise.resolve().then(() => db.setItem("stash-" + Date.now() + "-" + name, MT.sessionJSON()))
+    // (In the promise, so a session too large to stash is reported as a failed write, #414.
+    // Its sequences are kept apart, once for all stashes, where the browser can, #469.)
+    return Promise.resolve().then(() => stashStore.save("stash-" + Date.now() + "-" + name, session, MT.sessionJSON))
       .then(() => MT.toast.success("Stashed in this browser"), error => {
         console.error(error);
         MT.toast.error("Couldn't stash the session: " + db.describeError(error), 15);
@@ -239,8 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function recall(stash) {
-    db.getItem(stash.key).then(json => {
-      const data = JSON.parse(json);
+    db.getItem(stash.key).then(json => stashStore.parse(json)).then(data => {
       const load = () => {
         // A stash that is not a valid session is refused (with a message), and Recall stays open
         if (MT.applySession(data)) modal("session-recall-modal").hide();
@@ -253,7 +254,8 @@ document.addEventListener("DOMContentLoaded", () => {
       modal("session-recall-modal").hide();
     }).catch(error => {
       console.error(error);
-      MT.toast.error(`"${stashName(stash)}" couldn't be recalled.`);
+      // (A stash whose sequences are gone is kept, and says why, #469)
+      MT.toast.error(`"${stashName(stash)}" couldn't be recalled.` + (error && error.forUser ? " " + error.message : ""), error && error.forUser ? 15 : undefined);
     });
   }
 
@@ -281,8 +283,13 @@ document.addEventListener("DOMContentLoaded", () => {
       .then(json => db.removeItem(stash.key).then(() => json))
       .then(json => {
         updateStashes();
+        // Its sequences are kept while it can be undone, and removed after if no other
+        // stash uses them (#469)
+        const release = stashStore.hold(json);
+        const cleanup = () => { release(); stashStore.cleanup().catch(error => console.warn("Couldn't remove sequences no stash uses:", error)); };
         MT.toast.warning(`Deleted "${stashName(stash)}". Click here to undo.`, 10, clicked => {
-          if (clicked) db.setItem(stash.key, json).then(updateStashes);
+          if (clicked) db.setItem(stash.key, json).then(updateStashes).finally(cleanup);
+          else cleanup();
         }, { action: "Undo" });
       });
   });
@@ -309,6 +316,8 @@ document.addEventListener("DOMContentLoaded", () => {
       byId("recover-discard").removeEventListener("click", discard);
       if (answer === "discard") {
         Promise.all(keys.map(key => db.removeItem(key)))
+          // (And its sequences, unless a stash still uses them, #469)
+          .then(() => { stashStore.cleanup().catch(error => console.warn("Couldn't remove sequences no stash uses:", error)); })
           .then(() => MT.toast.success("Discarded the recovery copy"), error => {
             console.error(error);
             MT.toast.error("Couldn't discard the recovery copy: " + db.describeError(error), 15);
@@ -317,15 +326,16 @@ document.addEventListener("DOMContentLoaded", () => {
         // Keep the copy as an ordinary stash (so it is not offered again, and
         // is still there if the restore goes wrong), written before the
         // autostash copy is removed
-        db.getItem(newest).then(json => {
-          const data = JSON.parse(json);
-          return db.setItem("stash-" + Date.now() + "-Recovered session", json)
-            .then(() => Promise.all(keys.map(key => db.removeItem(key))))
+        // (Its sequences are read back first, so a copy whose sequences are gone is kept, #469;
+        // the lock keeps a cleanup from running between the new key's write and the old's removal)
+        db.getItem(newest).then(json => stashStore.parse(json).then(data => {
+          return stashStore.withLock(() => db.setItem("stash-" + Date.now() + "-Recovered session", json)
+            .then(() => Promise.all(keys.map(key => db.removeItem(key)))))
             .then(() => {
               // (applySession says why when it refuses the copy, which stays in Recall)
               if (MT.applySession(data)) MT.toast.success("Restored your previous session");
             });
-        }).catch(error => {
+        })).catch(error => {
           console.error(error);
           MT.toast.error("The recovery copy couldn't be restored: " + db.describeError(error) + " It was kept (File > Recall from Browser).", 15);
         });
@@ -333,6 +343,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, { once: true });
     modal("recover-modal", { backdrop: "static", keyboard: true }).show();
   }).catch(error => console.error("Couldn't look for a recovery copy:", error));
+  // Sequences no stash uses any more, left by a deletion that was interrupted (#469)
+  setTimeout(() => stashStore.cleanup().catch(error => console.warn("Couldn't remove sequences no stash uses:", error)), 5000);
   // (After the license agreement: the two dialogs would stack)
   db.getItem("licenseAccepted").then(accepted => {
     if (accepted) return offerRecovery();
