@@ -301,6 +301,61 @@ MT.maxGeneratedSequences = 250000;
 // How long generated sequences are, when no seed or reference is given
 MT.generatedSeedLength = 2100;
 
+// The codons that generated sequences swap, in this order (some twice) (#434)
+const sampleCodons = [
+  "GCA", "GCC", "GCG", "GCT", "AAC", "AAT", "GAC", "GAT", "TGC", "TGT", "GAC", "GAT",
+  "GAA", "GAG", "TTC", "TTT", "GGA", "GGC", "GGG", "GGT", "CAC", "CAT", "ATA", "ATC",
+  "ATT", "AAA", "AAG", "CTA", "CTC", "CTG", "CTT", "TTA", "TTG", "ATG", "AAC", "AAT",
+  "CCA", "CCC", "CCG", "CCT", "CAA", "CAG", "AGA", "AGG", "CGA", "CGC", "CGG", "CGT",
+  "AGC", "AGT", "TCA", "TCC", "TCG", "TCT", "ACA", "ACC", "ACG", "ACT", "GTA", "GTC",
+  "GTG", "GTT", "TGG", "TAC", "TAT", "CAA", "CAG", "GAA", "GAG"
+];
+
+// n picks from vec, at random
+const sample = (vec, n) => {
+  let samples = [];
+  for (let x = 0; x < n; x++) {
+    let idx = Math.floor(MT.r01() * vec.length);
+    samples.push(vec[idx]);
+  }
+  return samples;
+};
+
+// A new sequence from one of seqs, or null when the codons picked to replace
+// aren't in the last one (the caller tries again): one to ten codons swapped,
+// then up to snps random bases changed across a sequence as long as seed
+const mutateSequence = (seqs, snps, seed) => {
+  // number codons to vary
+  let nCodons = Math.floor(MT.r01() * 10) + 1;
+
+  // randomly select this many to check for existence
+  let randomCodonSet = sample(sampleCodons, nCodons).join("");
+
+  // try again if not present
+  if (seqs[seqs.length - 1].seq.indexOf(randomCodonSet) === -1) return null;
+
+  // sequence to mutate
+  let oldseed = seqs[Math.floor(MT.r01() * seqs.length)].seq;
+
+  // select codons to replace randomCodonSet
+  let replacementCodonSet = sample(sampleCodons, nCodons).join("");
+
+  // replace codon set
+  let newseed = oldseed.replace(randomCodonSet, replacementCodonSet);
+
+  // add snp substitutions randomly across entire sequence
+  // - randomly sample addedSNP
+  // - randomly pick SNPS to replace
+  let addedSNPs = Math.floor(MT.r01() * snps);
+  for (let j = 0; j < addedSNPs; j++) {
+    let randomSNP = sample(["A", "C", "G", "T"], 1)[0];
+    let locOfSNP = Math.floor(MT.r01() * seed.length);
+    newseed =
+      newseed.substr(0, locOfSNP) + randomSNP + newseed.substr(locOfSNP + 1);
+  }
+  return newseed;
+};
+
 MT.generateSeqs = (idPrefix, count, snps, seed) => {
   let start = Date.now();
   if (!count) count = 1000;
@@ -309,122 +364,13 @@ MT.generateSeqs = (idPrefix, count, snps, seed) => {
   // No reference to start from (the consensus is built later, from the data)
   if (!seed) seed = Array.from({ length: MT.generatedSeedLength }, () => "ACGT"[Math.floor(MT.r01() * 4)]).join("");
 
-  let sampleCodons = [
-    "GCA",
-    "GCC",
-    "GCG",
-    "GCT",
-    "AAC",
-    "AAT",
-    "GAC",
-    "GAT",
-    "TGC",
-    "TGT",
-    "GAC",
-    "GAT",
-    "GAA",
-    "GAG",
-    "TTC",
-    "TTT",
-    "GGA",
-    "GGC",
-    "GGG",
-    "GGT",
-    "CAC",
-    "CAT",
-    "ATA",
-    "ATC",
-    "ATT",
-    "AAA",
-    "AAG",
-    "CTA",
-    "CTC",
-    "CTG",
-    "CTT",
-    "TTA",
-    "TTG",
-    "ATG",
-    "AAC",
-    "AAT",
-    "CCA",
-    "CCC",
-    "CCG",
-    "CCT",
-    "CAA",
-    "CAG",
-    "AGA",
-    "AGG",
-    "CGA",
-    "CGC",
-    "CGG",
-    "CGT",
-    "AGC",
-    "AGT",
-    "TCA",
-    "TCC",
-    "TCG",
-    "TCT",
-    "ACA",
-    "ACC",
-    "ACG",
-    "ACT",
-    "GTA",
-    "GTC",
-    "GTG",
-    "GTT",
-    "TGG",
-    "TAC",
-    "TAT",
-    "CAA",
-    "CAG",
-    "GAA",
-    "GAG"
-  ];
-  let sampleSNPs = ["A", "C", "G", "T"];
-
-  let sample = (vec, nCodons) => {
-    let samples = [];
-    for (let x = 0; x < nCodons; x++) {
-      let idx = Math.floor(MT.r01() * vec.length);
-      samples.push(vec[idx]);
-    }
-    return samples;
-  }
-
   let seqs = [];
 
   seqs.push({ id: idPrefix + "0", seq: seed });
 
   while (seqs.length < count) {
-    // number codons to vary
-    let nCodons = Math.floor(MT.r01() * 10) + 1;
-
-    // randomly select this many to check for existence
-    let randomCodonSet = sample(sampleCodons, nCodons).join("");
-
-    // try again if not present
-    if (seqs[seqs.length - 1].seq.indexOf(randomCodonSet) === -1) continue;
-
-    // sequence to mutate
-    let oldseed = seqs[Math.floor(MT.r01() * seqs.length)].seq;
-
-    // select codons to replace randomCodonSet
-    let replacementCodonSet = sample(sampleCodons, nCodons).join("");
-
-    // replace codon set
-    let newseed = oldseed.replace(randomCodonSet, replacementCodonSet);
-
-    // add snp substitutions randomly across entire sequence
-    // - randomly sample addedSNP
-    // - randomly pick SNPS to replace
-    let addedSNPs = Math.floor(MT.r01() * snps);
-    for (let j = 0; j < addedSNPs; j++) {
-      let randomSNP = sample(sampleSNPs, 1)[0];
-      let locOfSNP = Math.floor(MT.r01() * seed.length);
-      newseed =
-        newseed.substr(0, locOfSNP) + randomSNP + newseed.substr(locOfSNP + 1);
-    }
-
+    const newseed = mutateSequence(seqs, snps, seed);
+    if (newseed === null) continue;
     seqs.push({ id: idPrefix + "" + seqs.length, seq: newseed });
   }
   MT.time('Sequence spawn', start);
