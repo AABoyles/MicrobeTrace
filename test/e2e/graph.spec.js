@@ -169,6 +169,77 @@ test('a scatterplot places each item by two variables, which can be dates or tex
   expect((await graph()).note).toBe('10 undated nodes not shown');
 });
 
+test('a scatterplot zooms with the wheel, pans by dragging, by keys, and resets (#450)', async () => {
+  await set({ 'graph-type': 'scatter', 'graph-x': 'degree', 'graph-y': 'cluster' });
+  await expect.poll(async () => (await graph()).points).toBe(310);
+  const svg = view().locator('.graph-svg');
+  const xTicks = async () => (await view().locator('.axis--x .tick text').allTextContents()).map(t => +t.replace(/,/g, ''));
+  const span = async () => { const t = await xTicks(); return t[t.length - 1] - t[0]; };
+  const whole = await span();
+  const reset = view().locator('.zoom-reset-button');
+  await expect(reset).toBeVisible();
+  await expect(reset).toBeDisabled();
+  const box = await svg.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(span).toBeLessThan(whole / 2);
+  await expect(reset).toBeEnabled();
+  // Dragging moves it: the first tick changes
+  const before = (await xTicks())[0];
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 150, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await xTicks())[0]).toBeLessThan(before);
+  // Keys: the arrows move it, + and - zoom
+  await svg.focus();
+  const where = () => svg.locator('circle.point').first().getAttribute('cx');
+  const moved = await where();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(where).not.toBe(moved);
+  const zoomedSpan = await span();
+  await page.keyboard.press('+');
+  await expect.poll(span).toBeLessThan(zoomedSpan);
+  await page.keyboard.press('-');
+  await expect.poll(span).toBeGreaterThan(zoomedSpan / 1.5);
+  // A redraw for another setting keeps where it was
+  const kept = await span();
+  await set({ 'graph-horizontal': true });
+  await expect.poll(span).toBeCloseTo(kept, 5);
+  await set({ 'graph-horizontal': false });
+  // What's exported is what's shown: the SVG is clipped to the plot
+  expect(await svg.evaluate(el => el.querySelectorAll('clipPath').length)).toBe(1);
+  await view().locator('.zoom-out-button').click();
+  await expect.poll(span).toBeGreaterThan(kept);
+  await reset.click();
+  await expect.poll(span).toBe(whole);
+  await expect(reset).toBeDisabled();
+  // A change of variable starts over
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -600);
+  await expect(reset).toBeEnabled();
+  await set({ 'graph-x': 'cluster' });
+  await expect(reset).toBeDisabled();
+  await set({ 'graph-x': 'degree' });
+});
+
+test('a line plot zooms along its dates only, and histograms do not zoom (#450)', async () => {
+  await set({ 'graph-type': 'line', 'graph-x': 'date' });
+  await expect(view().locator('path.line')).toHaveCount(1);
+  const ticks = () => view().locator('.axis--x .tick text').allTextContents();
+  const yTicks = () => view().locator('.axis--y .tick text').allTextContents();
+  const whole = await ticks(), wholeY = await yTicks();
+  const box = await view().locator('.graph-svg').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -800);
+  await expect.poll(ticks).not.toEqual(whole);
+  expect(await yTicks()).toEqual(wholeY);
+  await view().locator('.zoom-reset-button').click();
+  await expect.poll(ticks).toEqual(whole);
+  await set({ 'graph-type': 'histogram' });
+  await expect(view().locator('.zoom-in-button')).toBeHidden();
+  await set({ 'graph-type': 'scatter', 'graph-x': 'date', 'graph-y': 'state' });
+});
+
 test('pointing at a point says what it is', async () => {
   await set({ 'graph-y': 'degree' });
   await expect.poll(async () => (await graph()).points).toBe(300);
@@ -280,7 +351,7 @@ test('exports a PNG', async () => {
 
 test('closing the view stops its subscriptions', async () => {
   const subscribers = () => page.evaluate(() => ['graph-type', 'graph-x', 'graph-log'].map(k => (MT.settings.subscribers.get(k) || new Set()).size));
-  expect(await subscribers()).toEqual([2, 2, 2]);
+  expect(await subscribers()).toEqual([3, 3, 3]);
   await closeView(page, 'graph');
   expect(await subscribers()).toEqual([0, 0, 0]);
   expect(errors).toEqual([]);

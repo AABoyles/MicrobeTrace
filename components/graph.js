@@ -28,6 +28,66 @@ export function mount(root, ctx) {
   const pane = $('.left-pane');
   const message = $('.view-message');
   const svg = d3.select(plot).append('svg').attr('class', 'graph-svg').attr('font-family', 'sans-serif');
+  const clipId = 'graph-clip-' + Math.random().toString(36).slice(2, 8);
+
+  // Zoom and pan (#450). The scatterplot and the line plot zoom along each axis that is
+  // a number line or a date line (not the counts of a line plot, nor categories);
+  // bars, histograms and roses don't, because a bar's height is its count, and what a
+  // narrower range of them should show isn't clear. The transform is kept across redraws
+  // and starts over when what's drawn changes. `canZoom` says which axes this draw can.
+  let transform = d3.zoomIdentity, canZoom = { x: false, y: false }, quiet = false;
+  const zoom = d3.zoom().scaleExtent([1, 500]).filter(event => (canZoom.x || canZoom.y) && (!event.ctrlKey || event.type === 'wheel') && !event.button)
+    .on('zoom', event => {
+      if (quiet) return;
+      transform = event.transform;
+      redraw();
+    });
+  svg.call(zoom).attr('tabindex', 0).attr('role', 'application')
+    .attr('aria-label', 'Graph. Plus and minus zoom, the arrow keys move it and 0 shows all of it, in a scatterplot or line plot.');
+  const zoomed = () => transform.k > 1 || transform.x !== 0 || transform.y !== 0;
+  function resetZoom() {
+    quiet = true;
+    svg.call(zoom.transform, d3.zoomIdentity);
+    quiet = false;
+    transform = d3.zoomIdentity;
+  }
+  // The transform as it acts within the plot area, which the pointer's isn't (it is from the svg's corner)
+  const inFrame = () => d3.zoomIdentity.translate(transform.x + (transform.k - 1) * frame.left, transform.y + (transform.k - 1) * frame.top).scale(transform.k);
+  const rescale = (scale, axis) => {
+    if (!canZoom[axis] || !zoomed()) return scale;
+    return axis === 'x' ? inFrame().rescaleX(scale) : inFrame().rescaleY(scale);
+  };
+  // Draws are clipped to the plot area, which zooming would otherwise draw outside
+  function clipped(g) {
+    svg.append('clipPath').attr('id', clipId).append('rect').attr('x', -5).attr('y', -5).attr('width', frame.width + 10).attr('height', frame.height + 10);
+    g.attr('clip-path', `url(#${clipId})`);
+  }
+  // (Its range is where the pointer may take it)
+  function armZoom() {
+    const room = [[frame.left, frame.top], [frame.left + frame.width, frame.top + frame.height]];
+    zoom.extent(room).translateExtent(room);
+    for (const part of ['in', 'out', 'reset']) $(`.zoom-${part}-button`).hidden = !(canZoom.x || canZoom.y);
+    $('.zoom-reset-button').disabled = !zoomed();
+  }
+  const zoomBy = k => svg.transition().duration(150).call(zoom.scaleBy, k);
+  $('.zoom-in-button').addEventListener('click', () => zoomBy(2));
+  $('.zoom-out-button').addEventListener('click', () => zoomBy(0.5));
+  $('.zoom-reset-button').addEventListener('click', () => svg.transition().duration(150).call(zoom.transform, d3.zoomIdentity));
+  // Like the Map: + and - zoom, the arrows move it
+  svg.on('keydown', event => {
+    if (!(canZoom.x || canZoom.y) || event.ctrlKey || event.altKey || event.metaKey) return;
+    const step = 60, moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (moves[event.key]) {
+      event.preventDefault();
+      svg.transition().duration(100).call(zoom.translateBy, moves[event.key][0] / transform.k, moves[event.key][1] / transform.k);
+    } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+      event.preventDefault();
+      zoomBy(event.key === '-' ? 0.5 : 2);
+    } else if (event.key === '0') {
+      event.preventDefault();
+      svg.transition().duration(100).call(zoom.transform, d3.zoomIdentity);
+    }
+  });
 
   // What's drawn --------------------------------------------------------------------
 
@@ -194,9 +254,11 @@ export function mount(root, ctx) {
 
     const along = [0, horizontal ? frame.height : frame.width];
     // Bars across run down the view, except along a number line, which runs up it
-    const place = kind === 'band' ? d3.scaleBand(labels, along).paddingInner(0.1).paddingOuter(0.05)
+    const placed = kind === 'band' ? d3.scaleBand(labels, along).paddingInner(0.1).paddingOuter(0.05)
       : kind === 'date' ? d3.scaleTime([new Date(bins[0].x0), new Date(bins[bins.length - 1].x1)], along)
         : d3.scaleLinear([bins[0].x0, bins[bins.length - 1].x1], horizontal ? along.slice().reverse() : along);
+    canZoom.x = lines && kind !== 'band';
+    const place = rescale(placed, 'x');
     const size = countScale(most, horizontal ? [0, frame.width] : [frame.height, 0]);
     const variable = { title: MT.titleize(x), kind, period, whole: read.whole };
     const countAxis = { title: countTitle(running), kind: countKind(), grid: true, whole: true };
@@ -206,6 +268,7 @@ export function mount(root, ctx) {
     const noun = dataset().slice(0, -1), soFar = running ? ' so far' : '';
     const tell = (b, g) => `${labels[b]}${by ? ', ' + labelOf(groups[g]) : ''}: ${count(counts[b][g], noun, dataset())}${soFar}`;
     const g = svg.append('g').attr('class', lines ? 'lines' : 'bars').attr('transform', `translate(${frame.left},${frame.top})`);
+    if (lines) clipped(g);
     if (lines) {
       const at = b => kind === 'band' ? place(labels[b]) + place.bandwidth() / 2 : place(kind === 'date' ? bins[b].x0 : (bins[b].x0 + bins[b].x1) / 2);
       groups.forEach((group, i) => {
@@ -360,7 +423,9 @@ export function mount(root, ctx) {
       const room = (high - low) * 0.03;
       return d3.scaleLinear([low - room, high + room], range);
     };
-    const px = scaleOf(x, domains.x, [0, frame.width]), py = scaleOf(y, domains.y, [frame.height, 0]);
+    canZoom.x = x.kind !== 'text';
+    canZoom.y = y.kind !== 'text';
+    const px = rescale(scaleOf(x, domains.x, [0, frame.width]), 'x'), py = rescale(scaleOf(y, domains.y, [frame.height, 0]), 'y');
     const kindOf = c => c.kind === 'text' ? 'band' : c === y && log ? 'log' : c.kind;
     drawAxis('x', px, { title: MT.titleize(xVar), kind: kindOf(x), grid: true, whole: x.whole });
     drawAxis('y', py, { title: MT.titleize(yVar), kind: kindOf(y), grid: true, whole: y.whole });
@@ -368,6 +433,7 @@ export function mount(root, ctx) {
     const { by, groupOf, colorOf } = coloring(list);
     const points = shown.map(i => ({ i, x: px(x.values[i]), y: py(y.values[i]), group: groupOf(i) }));
     const g = svg.append('g').attr('class', 'scatter').attr('data-points', points.length).attr('transform', `translate(${frame.left},${frame.top})`);
+    clipped(g);
     const colors = new Map(Array.from(new Set(points.map(p => p.group)), group => [group, colorOf(group)]));
     // An outline in a darker shade, so light colors stand out from the page
     const darker = color => d3.color(color).darker(1.5) + '';
@@ -427,6 +493,7 @@ export function mount(root, ctx) {
     // A view in a background tab has no size; it draws when it's shown
     if (!width || !height) return;
     hover = null;
+    canZoom = { x: false, y: false };
     MT.tooltip(null);
     svg.selectAll('*').remove();
     svg.attr('width', width).attr('height', height).attr('data-type', type());
@@ -440,6 +507,8 @@ export function mount(root, ctx) {
     message.textContent = drawn ? '' : list.length ? `None of the ${dataset()} has a value to draw. Choose another variable in the settings.`
       : `There are no ${dataset()} to draw.`;
     svg.style('display', drawn ? null : 'none');
+    if (!drawn) canZoom = { x: false, y: false };
+    armZoom();
   }
 
   svg.on('pointermove', event => {
@@ -469,6 +538,8 @@ export function mount(root, ctx) {
       // (It may change which color table it docks)
       MT.placePanels();
     }),
+    // A different variable, kind of graph or binning has a different range: start over
+    settings.subscribe(['graph-type', 'graph-data', 'graph-x', 'graph-y', 'graph-bin', 'graph-log'], resetZoom),
     settings.subscribe(['graph-type', 'graph-data', 'graph-x', 'graph-y', 'graph-horizontal', 'graph-log', 'graph-bin', 'graph-cumulative', 'graph-stratify'], redraw),
     ...['node-color-change', 'link-color-change', 'background-color-change', 'node-visibility', 'link-visibility', 'cluster-visibility']
       .map(name => events.on(name, redraw)),

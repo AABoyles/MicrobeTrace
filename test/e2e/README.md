@@ -74,7 +74,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `binder.spec.js` | `src/binder.js` on every control type |
 | `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
-| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, restoring and export; sessions from when its types were views of their own |
+| `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
 | `crosstab.spec.js` | The crosstab's variables, pivot, datasets, redraws and export |
 | `aggregation.spec.js` | The aggregation tables: adding, changing and removing them, redraws and export |
