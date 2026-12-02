@@ -354,8 +354,10 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     }
   }
 
-  // options.html says the message is markup the caller has escaped; otherwise it is
-  // shown as text (#398). options.action names the button a toast with a callback shows (default
+  // The message is text, or a Node (an element or a DocumentFragment) the
+  // caller built, which is appended as it is: toasts show field names, file
+  // names and error messages, which are loaded data, and no toast makes HTML
+  // from a string (#398, #495). options.action names the button a toast with a callback shows (default
   // "Open"). A toast with a callback is an offer the user may want to take
   // after reading, so it stays until dismissed (WCAG 2.2.1); other toasts
   // time out, but not while the pointer or focus is in them (Bootstrap holds
@@ -381,16 +383,26 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     el.setAttribute('role', 'alert');
     el.setAttribute('aria-atomic', 'true');
     el.setAttribute('data-bs-delay', duration);
-    // The message is text unless the caller passes options.html: toasts show field
-    // names, file names and error messages, which are loaded data (#398).
-    el.innerHTML = '<div class="toast-inner">' +
-      '<div class="toast-body" data-bs-dismiss="toast"></div>' +
-      '<div class="toast-actions">' +
-      (callback ? '<button type="button" class="btn btn-sm ' + (light ? 'btn-light' : 'btn-dark') + ' toast-action" data-bs-dismiss="toast"></button>' : '') +
-      '<button type="button" class="btn-close' + (light ? ' btn-close-white' : '') + ' toast-close" data-bs-dismiss="toast" aria-label="Dismiss notification"></button>' +
-      '</div></div>';
-    const body = el.querySelector('.toast-body');
-    if (options && options.html) body.innerHTML = message;
+    // Built from elements rather than markup, so that no string becomes HTML (#486)
+    const make = (tag, className) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      return node;
+    };
+    const inner = el.appendChild(make('div', 'toast-inner'));
+    const body = inner.appendChild(make('div', 'toast-body'));
+    body.setAttribute('data-bs-dismiss', 'toast');
+    const actions = inner.appendChild(make('div', 'toast-actions'));
+    if (callback) {
+      const action = actions.appendChild(make('button', 'btn btn-sm ' + (light ? 'btn-light' : 'btn-dark') + ' toast-action'));
+      action.type = 'button';
+      action.setAttribute('data-bs-dismiss', 'toast');
+    }
+    const close = actions.appendChild(make('button', 'btn-close' + (light ? ' btn-close-white' : '') + ' toast-close'));
+    close.type = 'button';
+    close.setAttribute('data-bs-dismiss', 'toast');
+    close.setAttribute('aria-label', 'Dismiss notification');
+    if (message instanceof Node) body.appendChild(message);
     else body.textContent = message;
     if (callback) el.querySelector('.toast-action').textContent = (options && options.action) || 'Open';
     container.appendChild(el);
@@ -417,6 +429,8 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
   // Simple alertify-compatible API: success, error, warning
   function createSimple(type) {
     return function (message, duration, callback, options) {
+      // (Anything but a Node is shown as text, #495)
+      if (!(message instanceof Node)) message = '' + message;
       // Normalize arguments like alertify does
       // alertify signatures:
       //   warning(message, callback)        → duration is the callback (no autohide)
@@ -424,19 +438,19 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
       //   warning(message, 3000)             → duration is ms, no callback
       if (typeof duration === 'function') {
         // message + callback only, no autohide
-        show('' + message, type, 0, duration, callback);
+        show(message, type, 0, duration, callback);
       } else if (typeof duration === 'number') {
         // Could be ms (large number like 3000) or seconds (small number like 10)
         // alertify uses seconds, so treat as seconds → ms
         if (duration < 60000) {
           // Likely seconds: convert to ms
-          show('' + message, type, duration * 1000, callback, options);
+          show(message, type, duration * 1000, callback, options);
         } else {
           // Already in ms, no callback
-          show('' + message, type, duration, undefined, options);
+          show(message, type, duration, undefined, options);
         }
       } else {
-        show('' + message, type, 0, duration, callback);
+        show(message, type, 0, duration, callback);
       }
     };
   }

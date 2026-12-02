@@ -530,7 +530,9 @@ MT.dateFields = (items, fields) => choosable(fields).filter(field => {
 // couldn't be (so are undated), and columns whose day-first and month-first
 // dates are mixed or can't be told apart
 MT.reportDateColumns = (items, fields) => {
-  const lines = [];
+  // Built from elements, the field name as text, so no loaded value becomes
+  // HTML (#495)
+  const lines = document.createDocumentFragment();
   MT.dateFields(items, fields).forEach(field => {
     const { status, present, readable } = MT.dateColumn(valuesOf(items, field));
     const notes = [];
@@ -538,9 +540,12 @@ MT.reportDateColumns = (items, fields) => {
     if (status === 'ambiguous') notes.push('has dates that could be day-first or month-first (such as 03/04/2020), so it is read month-first');
     const unreadable = present - readable;
     if (unreadable) notes.push(`${unreadable.toLocaleString()} value${unreadable === 1 ? ' could' : 's could'} not be read as ${unreadable === 1 ? 'a date' : 'dates'} and ${unreadable === 1 ? 'is' : 'are'} undated`);
-    if (notes.length) lines.push(`<strong>${MT.escape(field)}</strong>: ${notes.join('; ')}.`);
+    if (!notes.length) return;
+    if (lines.childNodes.length) lines.appendChild(document.createElement('br'));
+    lines.appendChild(document.createElement('strong')).textContent = field;
+    lines.appendChild(document.createTextNode(`: ${notes.join('; ')}.`));
   });
-  if (lines.length) MT.toast.warning(lines.join('<br>'), 15, undefined, { html: true });
+  if (lines.childNodes.length) MT.toast.warning(lines, 15);
 };
 
 // Lets the user add GeoJSON files to a map: each file chosen with `input` is
