@@ -170,6 +170,8 @@ test("the CSP header and the page's meta tag are the same policy (#406)", async 
 test("the header carries COOP, Permissions-Policy, frame-ancestors and worker-src (#487)", async () => {
   const { headers } = await get("/health");
   assert.strictEqual(headers.get("cross-origin-opener-policy"), "same-origin");
+  // With COOP, makes the page cross-origin isolated (#481)
+  assert.strictEqual(headers.get("cross-origin-embedder-policy"), "require-corp");
   const permissions = headers.get("permissions-policy");
   for (const feature of ["camera", "microphone", "geolocation", "payment", "usb", "serial", "hid", "bluetooth"]) {
     assert.ok(permissions.includes(feature + "=()"), feature + " is off");

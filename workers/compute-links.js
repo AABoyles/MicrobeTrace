@@ -2,6 +2,7 @@ import init, { SequenceSet } from '../vendor/bx_distance_models.mjs';
 import { debugTime, serve } from './serve.js';
 import { openStore } from '../src/opfs-store.js';
 import { SUBDIRECTORY, writeRows } from '../src/distance-store.js';
+import { sequencesOf } from '../src/shared-sequences.js';
 
 // Computes genetic distances with bx-distance-models (WebAssembly) for rows
 // [rowStart, rowEnd) of the upper triangle of the pairwise matrix: pairs (i, j),
@@ -27,7 +28,9 @@ export function load(wasm = new URL('../vendor/bx_distance_models_bg.wasm', impo
 }
 
 export function computeLinks(data) {
- const { seqs, metrics, mode, fraction, rowStart, rowEnd } = data;
+ const { metrics, mode, fraction, rowStart, rowEnd } = data;
+ // Strings, or packed in shared memory where the page is cross-origin isolated (#481)
+ const seqs = sequencesOf(data.seqs);
  const thresholds = data.thresholds ? data.thresholds.map(parseFloat) : null;
 
  const hivtrace = mode === 'hivtrace-g';
@@ -52,7 +55,8 @@ export function computeLinks(data) {
 // in the background, after the links are shown. Resolves to { stored: true }, or
 // { stored: false, reason: 'unsupported' | 'quota' | 'error', message }.
 export async function storeDistances(data, directory) {
- const { seqs, metrics, mode, fraction, rowStart, rowEnd, files } = data;
+ const { metrics, mode, fraction, rowStart, rowEnd, files } = data;
+ const seqs = sequencesOf(data.seqs);
  const hivtrace = mode === 'hivtrace-g';
  const set = new SequenceSet(seqs, hivtrace ? 'resolve' : mode,
   hivtrace ? { maxAmbiguityFraction: fraction } : undefined);

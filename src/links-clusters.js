@@ -20,6 +20,7 @@ import { isSupported as isOpfsSupported } from './opfs-support.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
+import { shareSequences } from './shared-sequences.js';
 // The tree workers' flat arrays, shared with them (#369, #334)
 import * as MTFlatTree from '../workers/flat-tree.js';
 
@@ -390,9 +391,12 @@ MT.computeLinks = async subset => {
     const done = splits.slice(1).map(() => 0);
     const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
     report();
+    // Several workers, cross-origin isolated: the sequences are packed once into shared memory
+    // that every worker reads, rather than copied to each (#481). One worker gets the strings.
+    const shared = workers > 1 ? Object.assign({}, message, { seqs: shareSequences(seqs, env) }) : message;
     parts = await Promise.all(splits.slice(1).map((rowEnd, w) => new Promise((resolve, reject) => {
       MT.runWorker('workers/compute-links.js',
-        Object.assign({ rowStart: splits[w], rowEnd }, message), { name: "The distance computation" })
+        Object.assign({ rowStart: splits[w], rowEnd }, shared), { name: "The distance computation" })
         .then(data => { done[w] = 1; report(); resolve(data); }, reject);
     })));
   }

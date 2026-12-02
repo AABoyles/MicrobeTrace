@@ -46,6 +46,7 @@
 
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 import { db } from './db.js';
+import { shareSequences } from './shared-sequences.js';
 
 export const SUBDIRECTORY = 'distances';
 // The most the cache keeps on disk, in all. 20,000 sequences make 200 million pairs, 800 MB a
@@ -390,6 +391,10 @@ export function createDistanceStore({ MT, env }) {
         if (!(await hasRoom(bytes, env))) return done(db.describeError(Object.assign(new Error('no room'), { name: 'QuotaExceededError' }), 'distances'));
         MT.events.emit('stored-distances-change');
         const job = kind.job(what);
+        // Each run's worker needs every sequence: packed once into shared memory where the page
+        // is cross-origin isolated, rather than copied to each (#481). Packed here, not kept
+        // from the links' computation, so the buffer isn't held while the network is drawn.
+        if (job.seqs && runs.length > 1) job.seqs = shareSequences(job.seqs, env);
         const results = await Promise.all(runs.map(r => MT.runWorker(kind.worker, Object.assign({}, job, {
           store: true, metrics, rowStart: r.rowStart, rowEnd: r.rowEnd,
           files: metrics.map(metric => sliceName(name, metric, r.rowStart, r.rowEnd))

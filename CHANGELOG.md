@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The page is cross-origin isolated (server.js sends COEP; on GitHub Pages the service worker adds COOP, COEP and Permissions-Policy from the second visit), so the distance workers share the sequences instead of each getting a copy (Fixes #481)
 - The browser enforces that no HTML or script URL is made from a plain string (Trusted Types): the app's markup comes from one small policy that puts loaded values in as text (Fixes #486)
 - The date-column warning is built from elements, with field names as text; toasts no longer take HTML (Fixes #495)
 - server.js sends Cross-Origin-Opener-Policy, a Permissions-Policy that turns off unused browser features, and frame-ancestors and worker-src in the CSP (Fixes #487)
