@@ -172,6 +172,49 @@ test('computedMetrics does not take a name inherited from Object.prototype as a 
   }
 });
 
+test('allele metrics are computed from profiles, not sequences, and are counts in loci (#305)', () => {
+  const { MT } = loadApp();
+  assert.strictEqual(MT.metricSource('alleles'), 'profiles');
+  assert.strictEqual(MT.metricSource('tn93'), 'sequences');
+  assert.strictEqual(MT.metricSource('constructor'), 'sequences');
+  assert.strictEqual(MT.thresholdStep(MT.distanceMetrics.alleles), 1);
+  // The sequences' metrics leave the allele ones out, and the profiles' the sequence ones
+  assert.deepStrictEqual(MT.computedMetrics({ 'default-distance-metric': 'alleles', 'distance-metrics-also': ['snps', 'allele_fraction'] }), ['tn93', 'snps']);
+  assert.deepStrictEqual(MT.metricsFrom('profiles', { 'default-distance-metric': 'tn93', 'distance-metrics-also': ['snps', 'allele_fraction'] }), ['alleles', 'allele_fraction']);
+  assert.deepStrictEqual(MT.metricsFrom('profiles', { 'default-distance-metric': 'allele_fraction', 'distance-metrics-also': [] }), ['allele_fraction']);
+  assert.deepStrictEqual(MT.metricsFrom('nothing', {}), []);
+});
+
+test('computeProfileLinks keeps every pair\'s allele distance, or only those within the threshold (#305)', async () => {
+  const { encodeProfiles } = await import('../../src/alleles.js');
+  const rows = [
+    { id: 'a', calls: ['1', '1', '1', '1'] },
+    { id: 'b', calls: ['1', '2', '1', 'LNF'] },
+    { id: 'c', calls: ['2', '2', '2', '2'] },
+    { id: 'd', calls: ['0', '0', '0', '-'] }
+  ];
+  for (const storage of ['all', 'threshold']) {
+    const { MT, session } = loadApp({ 'default-distance-metric': 'alleles', 'link-sort-variable': 'alleles', 'link-threshold': 1, 'link-storage': storage });
+    session.data.nodes = rows.map((r, index) => ({ _id: r.id, index }));
+    const added = await MT.computeProfileLinks(rows.map(r => r.id), encodeProfiles(rows, 4));
+    const g = session.data.graph;
+    const values = new Map();
+    g.forEachValue('alleles', (v, e, s, t) => { values.set([g.ids[s], g.ids[t]].sort().join('-'), v); });
+    assert.ok(session.data.linkFields.includes('alleles'), storage);
+    if (storage === 'all') {
+      assert.strictEqual(added, 6);
+      assert.strictEqual(values.get('a-b'), 1);
+      assert.strictEqual(values.get('a-c'), 4);
+      assert.strictEqual(values.get('b-c'), 2);
+      assert.ok(Number.isNaN(g.denseValues('alleles')[2]), 'a and d have no locus to compare');
+      assert.strictEqual(MT.settings.get('link-stored-thresholds').alleles, undefined);
+    } else {
+      assert.deepStrictEqual([...values.keys()], ['a-b']);
+      assert.strictEqual(MT.settings.get('link-stored-thresholds').alleles, 1);
+    }
+  }
+});
+
 test('storedThresholdBelow reads only the field\'s own stored threshold (#386)', () => {
   const { MT } = loadApp({ 'link-stored-thresholds': { tn93: 0.01 } });
   assert.strictEqual(MT.storedThresholdBelow('tn93', 0.02), 0.01);

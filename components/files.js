@@ -10,10 +10,13 @@ import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { readParts } from '../src/formats/composite.js';
+import { gunzipText } from '../src/formats/vcf.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
+import { encodeProfiles } from '../src/alleles.js';
+import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -194,8 +197,18 @@ export function mount(root, app) {
       MT.processSVG(await rawfile.text());
       return;
     }
-    const contents = await readFile(rawfile, extension === 'xlsx' || extension === 'xls');
-    const file = { name: rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: contents };
+    // A gzipped VCF is unzipped here and then read as the VCF it holds (#306)
+    const gzipped = /\.vcf\.b?gz$/i.test(rawfile.name);
+    let contents;
+    if (gzipped) {
+      try {
+        contents = await gunzipText(await readFile(rawfile, true));
+      } catch (error) {
+        MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
+        return;
+      }
+    } else contents = await readFile(rawfile, extension === 'xlsx' || extension === 'xls');
+    const file = { name: gzipped ? rawfile.name.replace(/\.b?gz$/i, '') : rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: contents };
     file.rawName = file.name; // for the loading log, which shows text
     file.name = MT.escape(file.name);
     file.extension = file.name.split('.').pop().toLowerCase();
@@ -262,7 +275,7 @@ export function mount(root, app) {
     }
   }
 
-  const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick']];
+  const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick'], ['profile', 'Allele Profile']];
   let rowCount = 0, sheetCount = 0;
 
   // A file row's markup, with the kind buttons in the radio group named group.
@@ -271,7 +284,9 @@ export function mount(root, app) {
     // A composite format (one file, several kinds of data) has its own button, shown on the
     // rows of its files (see src/formats/index.js)
     const format = formatByName(kind);
-    const rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
+    let rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
+    // A Newick file may be a GrapeTree MSTree, which its contents cannot tell (#312)
+    if (kind === 'newick') rowKinds = kinds.concat([['mstree', formatByName('mstree').button]]);
     return `
       <div class="row w-100">
         <div class="file-name col">
@@ -426,7 +441,7 @@ export function mount(root, app) {
       return;
     }
     const names = [
-      type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
+      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
       type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
       ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
     ];
@@ -458,6 +473,10 @@ export function mount(root, app) {
       if (!headers.length) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a node list.`;
       if (first === 'None') return 'Choose the ID column.';
     }
+    if (type === 'profile') {
+      if (headers.length < 2) return `An allele profile table needs an ID column and a column for each locus; ${headers.length ? 'this file has one column' : 'no columns were found in this file'} (read as ${delimiterNames[file.delimiter] || 'comma'}-separated).`;
+      if (first === 'None') return 'Choose the ID column.';
+    }
     return '';
   }
 
@@ -487,11 +506,19 @@ export function mount(root, app) {
 
     function refit(rematch) {
       const type = kindOf();
-      const labels = type === 'node' ? ['ID', 'Sequence', 'Distance'] : ['Source', 'Target', 'Distance'];
+      const labels = type === 'node' || type === 'profile' ? ['ID', 'Sequence', 'Distance'] : ['Source', 'Target', 'Distance'];
       fields.forEach((f, i) => { f.querySelector('label').textContent = labels[i]; });
-      show(fields.slice(0, 2), type === 'node' || type === 'link');
+      // A profile table's other columns are its loci (and any metadata), so only its ID is chosen
+      show(fields[0], type === 'node' || type === 'link' || type === 'profile');
+      show(fields[1], type === 'node' || type === 'link');
       show(fields[2], type === 'link');
-      if (rematch && (type === 'node' || type === 'link')) {
+      // Profiles are compared by an allele metric, so choosing them chooses one (#305)
+      if (type === 'profile' && MT.metricSource(get('default-distance-metric')) !== 'profiles') settings.set('default-distance-metric', MT.metricsFrom('profiles')[0]);
+      // and sequences with no profiles beside them, a sequence metric (the allele one is remembered
+      // from an earlier load)
+      if ((type === 'fasta' || type === 'mega') && MT.metricSource(get('default-distance-metric')) === 'profiles' &&
+        !app.session.files.some(f => f.format === 'profile')) settings.set('default-distance-metric', MT.defaultWidgets['default-distance-metric']);
+      if (rematch && (type === 'node' || type === 'link' || type === 'profile')) {
         delete file.field1;
         matchHeaders(file, selects, headers, type);
       }
@@ -922,6 +949,7 @@ export function mount(root, app) {
     if (file.format === 'link') return parseLinkFile(file, ctx, origin, source, start);
     if (file.format === 'node') return parseNodeFile(file, ctx, origin, source, start);
     if (file.format === 'matrix') return parseMatrixFile(file, ctx, origin, source);
+    if (file.format === 'profile') return parseProfileFile(file, ctx, origin, source, start);
     if (isComposite(file.format)) return parseCompositeFile(file, ctx, origin, source, start);
     return parseNewickFile(file, ctx, origin, source, start);
   }
@@ -936,7 +964,14 @@ export function mount(root, app) {
     let parts;
     try {
       const metric = get('default-distance-metric');
-      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file) }));
+      // `run` lets a format do its parsing in a worker (VCF does, #306)
+      const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
+      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run }));
+      // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
+      if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
+        settings.set('default-distance-metric', format.suggestedMetric);
+        message(` - ${shownName(file)}: distance metric set to ${format.suggestedMetric.toUpperCase()}, which suits ${format.label} files; change it in the settings if you prefer another.`);
+      }
     } catch (error) {
       fail(file, format.label, error);
       return false;
@@ -957,10 +992,90 @@ export function mount(root, app) {
         done = await parseLinkFile(as({ format: 'link', field1: 'source', field2: 'target', field3: parts.links.distance ? 'distance' : 'None' }), ctx, origin, source, start, parts.links.rows);
       } else if (kind === 'node') {
         done = await parseNodeFile(as({ format: 'node', field1: '_id', field2: parts.nodes.seq ? 'seq' : 'None' }), ctx, origin, source, start, parts.nodes.rows);
+      } else if (kind === 'profile') {
+        done = mergeProfiles(file, ctx, origin, source, start, { loci: parts.profiles.loci, profiles: parts.profiles.rows });
       } else done = await parseFastaFile(file, ctx, origin, source, start, parts.sequences);
       if (!done) return false;
     }
     return true;
+  }
+
+  // An allele profile table (#305): read in a worker (a spreadsheet on the page), each row a
+  // node, and its calls kept for the distances, computed once every file is read
+  async function parseProfileFile(file, ctx, origin, source, start) {
+    message(`Parsing ${shownName(file)} as Allele Profiles...`);
+    const profileFormat = formatByName('profile');
+    let parsed;
+    try {
+      parsed = isSheet(file.extension) ?
+        profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
+        await MT.runWorker('workers/parse-profiles.js', { text: file.contents, delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
+    } catch (error) {
+      fail(file, profileFormat.label, error);
+      return false;
+    }
+    if (!parsed.loci.length) {
+      fail(file, profileFormat.label, 'no column holds allele calls');
+      return false;
+    }
+    return mergeProfiles(file, ctx, origin, source, start, parsed);
+  }
+
+  // Merges allele profiles, { loci, profiles: [{ id, calls }], nodes?, fields? }, as nodes (with
+  // their metadata, or else bare) and keeps the calls for the distances (#305). A composite
+  // format's profiles part comes here too (see src/formats/index.js).
+  function mergeProfiles(file, ctx, origin, source, start, parsed) {
+    let nodes = parsed.nodes, fields = parsed.fields;
+    if (!nodes) {
+      // (idOf counts the blank and repeated IDs)
+      const seen = new Set();
+      nodes = [];
+      parsed.profiles.forEach(p => {
+        const id = ctx.idOf(p.id, seen);
+        if (id !== null) nodes.push({ _id: id, origin });
+      });
+      fields = [];
+      seen.forEach(id => ctx.taken.add(id));
+    } else {
+      nodes.forEach(node => { node.origin = origin; });
+      tallyIds(ctx, parsed);
+    }
+    MT.addNodeField(...fields);
+    const added = MT.session.addNodes(nodes, source);
+    ctx.profiles.push({ loci: parsed.loci, profiles: parsed.profiles });
+    MT.time('Allele Profile Parse', start);
+    message(` - Parsed ${added} New, ${nodes.length} Total Nodes from ${parsed.profiles.length.toLocaleString()} allele profiles over ${parsed.loci.length.toLocaleString()} loci.`);
+    return true;
+  }
+
+  // The links between the loaded allele profiles (#305). Several files' profiles are compared
+  // over every locus any of them names; where two give the same isolate, the first read wins.
+  async function computeProfiles(ctx) {
+    if (!ctx.profiles.length) return;
+    const loci = [], at = new Map();
+    ctx.profiles.forEach(p => p.loci.forEach(name => { if (!at.has(name)) { at.set(name, loci.length); loci.push(name); } }));
+    const rows = [], seen = new Set();
+    ctx.profiles.forEach(p => {
+      const columns = p.loci.map(name => at.get(name));
+      p.profiles.forEach(({ id, calls }) => {
+        const key = MT.cleanID(id);
+        if (key === '' || seen.has(key)) return;
+        seen.add(key);
+        const aligned = new Array(loci.length).fill('');
+        columns.forEach((c, k) => { aligned[c] = calls[k]; });
+        rows.push({ id: key, calls: aligned });
+      });
+    });
+    message('Comparing Allele Profiles...');
+    step = 'comparing the allele profiles';
+    const profile = encodeProfiles(rows, loci.length);
+    const ids = rows.map(r => r.id);
+    const k = await MT.computeProfileLinks(ids, profile);
+    const metric = MT.metricsFrom('profiles')[0], threshold = parseFloat(get('link-threshold'));
+    let within = 0;
+    if (metric === get('link-sort-variable')) app.session.data.graph.forEachValue(metric, v => { if (v <= threshold) within++; });
+    message(` - Compared ${rows.length.toLocaleString()} allele profiles over ${loci.length.toLocaleString()} loci: ${k.toLocaleString()} distances` +
+      (metric === get('link-sort-variable') ? `; ${within.toLocaleString()} links are within the link threshold (${threshold}).` : '.'));
   }
 
   // The parsers below read a file with its format module (src/formats), which gives
@@ -1169,6 +1284,8 @@ export function mount(root, app) {
     const report = { duplicates: 0, blanks: 0, selfLinks: 0, repeatedLinks: 0 };
     const ctx = {
       check: app.session.files.length > 1,
+      // Allele profiles read, compared once every file is (#305)
+      profiles: [],
       report,
       taken: new Set(), linked: new Set(),
       // A node's ID as it is kept; a repeat within its file is counted, and a blank one is not a node
@@ -1193,7 +1310,7 @@ export function mount(root, app) {
     if (settled.some(result => result.value === false)) return; // a file failed and said so
     if (MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
     reportMerges(ctx);
-    return processSequences();
+    return processSequences(ctx);
   }
 
   // Merged, dropped and overwritten rows are said, not silent (#219)
@@ -1228,12 +1345,16 @@ export function mount(root, app) {
     }
   }
 
-  async function processSequences() {
+  async function processSequences(ctx) {
     if (!app.session.data.nodes.length) throw new Error('no nodes were found in the files (are they empty, or the wrong kind of file?)');
+    if (!ctx.profiles.length && app.session.meta.anySequences && MT.metricSource(get('default-distance-metric')) === 'profiles') {
+      throw new Error('the distance metric is computed from allele profiles, and no allele profile table was loaded: choose a sequence metric in the Files settings, or add the profiles');
+    }
     // Where files disagree about nodes, say so (the top file's values are used)
     const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
     if (differ) message(` - ${differ.toLocaleString()} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
     if (!app.session.meta.anySequences) {
+      await computeProfiles(ctx);
       await checkLinkCount();
       return MT.runHamsters();
     }
@@ -1283,6 +1404,8 @@ export function mount(root, app) {
     message(` - Computed ${k.toLocaleString()} distances between sequences; ${within.toLocaleString()} links are within the link threshold (${threshold}).`);
     const also = MT.computedMetrics().slice(1);
     if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
+    // (After the sequences', so that profiles of other nodes are kept as links beside them)
+    await computeProfiles(ctx);
     await checkLinkCount();
     step = 'drawing the network';
     MT.progress('Drawing the network');

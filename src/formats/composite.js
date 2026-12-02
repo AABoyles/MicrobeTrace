@@ -6,7 +6,7 @@
 // each part as it merges a file of that kind. Nothing here reads or writes the session.
 
 // The kinds, in the order the Files view loads them (its `hierarchy`), with each part's name
-export const PART_KINDS = [['tree', 'newick'], ['matrix', 'matrix'], ['links', 'link'], ['nodes', 'node'], ['sequences', 'fasta']];
+export const PART_KINDS = [['tree', 'newick'], ['matrix', 'matrix'], ['links', 'link'], ['nodes', 'node'], ['sequences', 'fasta'], ['profiles', 'profile']];
 
 // A value as a node or link keeps it: text, a number or true/false; a list of those is joined
 // with "; ", as the exports join lists; anything else (an object) is left out.
@@ -43,6 +43,19 @@ const text = (value, what) => {
   return value;
 };
 
+// Allele profiles (#305): { loci: [name], rows: [{ id, calls }] }, the names and calls as text
+// (a call that is no text or number is a missing one)
+function profilesPart(value) {
+  if (!value || typeof value !== 'object') throw new Error('its allele profiles are not a record');
+  const loci = list(value.loci, 'loci').map(name => String(name));
+  const rows = list(value.rows, 'allele profiles').map((row, i) => {
+    if (!row || typeof row !== 'object' || (typeof row.id !== 'string' && typeof row.id !== 'number')) throw new Error(`Allele profile ${i + 1} has no ID`);
+    const calls = list(row.calls, 'allele calls').map(call => typeof call === 'string' || typeof call === 'number' ? String(call) : '');
+    return { id: String(row.id), calls };
+  });
+  return { loci, rows };
+}
+
 // The parts a composite format's parse gave, checked and in the readers' shapes, or throws an
 // Error saying what is wrong with them. Returns { tree, matrix, links, nodes, sequences,
 // warnings, kinds }, each null when the file has no such part:
@@ -51,10 +64,12 @@ const text = (value, what) => {
 //                  for links.parse, and whether any row has a distance
 //   nodes          { rows, seq }: rows with `_id` for nodes.parse, and whether any has a `seq`
 //   sequences      [{ id, seq, description? }], for fasta.parse
+//   profiles       { loci, rows: [{ id, calls }] }: allele profiles (#305), the loci and the
+//                  calls as text
 //   kinds          the kinds of the parts it has, in the load order ('newick', 'node', ...)
 export function readParts(parts) {
   if (!parts || typeof parts !== 'object') throw new Error('it was read as nothing');
-  const result = { tree: null, matrix: null, links: null, nodes: null, sequences: null, warnings: [], kinds: [] };
+  const result = { tree: null, matrix: null, links: null, nodes: null, sequences: null, profiles: null, warnings: [], kinds: [] };
   if (parts.tree != null) result.tree = text(parts.tree, 'tree');
   if (parts.matrix != null) result.matrix = text(parts.matrix, 'distance matrix');
   if (parts.links != null) {
@@ -71,8 +86,9 @@ export function readParts(parts) {
       return description === undefined ? { id, seq: seq == null ? '' : String(seq) } : { id, seq: seq == null ? '' : String(seq), description: String(description) };
     });
   }
+  if (parts.profiles != null) result.profiles = profilesPart(parts.profiles);
   if (parts.warnings != null) result.warnings = list(parts.warnings, 'warnings').map(String);
   result.kinds = PART_KINDS.filter(([part]) => result[part] !== null).map(([, kind]) => kind);
-  if (!result.kinds.length) throw new Error('it holds no tree, distances, links, nodes or sequences');
+  if (!result.kinds.length) throw new Error('it holds no tree, distances, links, nodes, sequences or allele profiles');
   return result;
 }

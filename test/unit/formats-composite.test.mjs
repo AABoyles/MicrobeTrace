@@ -34,7 +34,7 @@ test('a composite format is told by its carries, and loads at the first kind it 
     assert.ok(isComposite('test-mix'));
     assert.ok(!isComposite('node') && !isComposite('fasta') && !isComposite('nope'));
     assert.strictEqual(loadRank('test-mix'), loadRank('newick'));
-    assert.deepStrictEqual(['fasta', 'node', 'link', 'matrix', 'newick', undefined].map(loadRank), [4, 3, 2, 1, 0, 5]);
+    assert.deepStrictEqual(['profile', 'fasta', 'node', 'link', 'matrix', 'newick', undefined].map(loadRank), [5, 4, 3, 2, 1, 0, 6]);
     // Detected from its contents, with no delimiter of its own
     assert.deepStrictEqual(detectFormat('#MIX\n(A:1,B:2);\n', 'x.txt'), { kind: 'test-mix', delimiter: ',' });
   } finally {
@@ -72,7 +72,7 @@ test('links are read as a link list\'s rows, with a distance when any has one', 
 
 test('parts that are the wrong shape, or none at all, are refused with a reason', () => {
   assert.throws(() => readParts(null), /read as nothing/);
-  assert.throws(() => readParts({}), /holds no tree, distances, links, nodes or sequences/);
+  assert.throws(() => readParts({}), /holds no tree, distances, links, nodes, sequences or allele profiles/);
   assert.throws(() => readParts({ tree: 5 }), /tree is not text/);
   assert.throws(() => readParts({ nodes: 'a,b' }), /nodes are not a list/);
   assert.throws(() => readParts({ nodes: [{ _id: 'a' }, 'b'] }), /Node 2 is not a record/);

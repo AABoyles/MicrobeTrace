@@ -9,7 +9,7 @@ export const FILES_VIEW_WAIT_MS = 20000;
 
 export const timeoutSchema = def => ({ type: 'integer', minimum: 1000, description: 'Milliseconds to wait for the network to finish loading before giving up (default ' + def + ')', default: def });
 
-export const FORMATS = ['link', 'node', 'matrix', 'fasta', 'newick', 'microreact', 'genbank', 'auspice', 'nexus'];
+export const FORMATS = ['link', 'node', 'matrix', 'fasta', 'newick', 'microreact', 'genbank', 'auspice', 'nexus', 'vcf', 'graphml', 'gexf', 'gml', 'profile', 'mstree'];
 
 export const dataLoaded = () => !!(self.session && self.session.data && self.session.data.nodes.length);
 

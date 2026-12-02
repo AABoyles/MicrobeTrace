@@ -1,0 +1,9 @@
+FILE	lmo0001.fasta	lmo0002.fasta	lmo0003.fasta	lmo0004.fasta	lmo0005.fasta	lmo0006.fasta	lmo0007.fasta	lmo0008.fasta	lmo0009.fasta	lmo0010.fasta	lmo0011.fasta	lmo0012.fasta	lmo0013.fasta	lmo0014.fasta	lmo0015.fasta	lmo0016.fasta	lmo0017.fasta	lmo0018.fasta	lmo0019.fasta	lmo0020.fasta	lmo0021.fasta	lmo0022.fasta	lmo0023.fasta	lmo0024.fasta	ST
+A.fasta	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	ST1
+B.fasta	2	3	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	ST1
+C.fasta	1	1	2	2	2	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	ST1
+D.fasta	LNF	1	1	1	1	4	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	ST1
+E.fasta	1	1	1	1	1	1	5	5	5	5	5	5	5	5	5	5	PLOT3	1	1	1	1	1	1	1	ST5
+F.fasta	1	1	1	1	1	1	5	5	5	5	5	5	5	5	5	5	PLOT3	INF-7	1	1	1	1	1	1	ST5
+G.fasta	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	1	a1b2c3d4e5f60718	1	1	1	1	1	ST1
+H.fasta	1	1	0	0	0	0	0	0	0	0	0	0	-	-	-	-	-	-	-	-	-	-	-	-	

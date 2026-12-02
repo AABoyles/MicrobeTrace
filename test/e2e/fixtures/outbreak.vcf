@@ -1,0 +1,13 @@
+##fileformat=VCFv4.2
+##reference=ref.fa
+##contig=<ID=chr1,length=1000>
+##FILTER=<ID=PASS,Description="All filters passed">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2	S3	S4
+chr1	10	.	A	G	50	PASS	.	GT:DP	0:30	1:28	1:25	0:20
+chr1	25	.	C	T	50	PASS	.	GT:DP	0:30	0:28	1:25	1:20
+chr1	40	.	G	A,C	50	PASS	.	GT:DP	0:30	1:28	2:25	0:20
+chr1	55	.	AT	A	50	PASS	.	GT:DP	0:30	0:28	1:25	0:20
+chr1	70	.	T	C	10	LowQual	.	GT:DP	1:30	0:28	0:25	0:20
+chr1	85	.	G	T	50	PASS	.	GT:DP	.:0	0:28	1:25	0:20
+chr1	100	.	A	C	50	PASS	.	GT:DP	0:30	0:28	0:25	1:20
