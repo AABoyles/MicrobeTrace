@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Files view reads GenBank (`.gb`, `.gbk`, `.gbff`) and EMBL (`.embl`) files: each record becomes a node with its sequence and the fields of its source feature (host, country and region, collection date, latitude and longitude, strain and so on) (Fixes #308)
 - MEGA files (`.meg`, `.mega`, `.mas`: sequences or a distance matrix) load in the Files view, and the Sequences view's MEGA export now writes the `#mega` header and a title, so it reads back (Fixes #303)
 - The network exports as GraphML from its Export dialog: the visible nodes and links, with their fields typed for Cytoscape, Gephi, yEd and NetworkX, named by their IDs, with the distance, and optionally the layout (x, y, color, size) and sequences (Fixes #314)
 - The Heatmap exports its distances, and the Sequences view its alignment, as PHYLIP (relaxed or strict names, square or lower-triangular matrix); names PHYLIP readers could not take are changed and listed, and nan or inf distances are written as such and flagged (Fixes #313)

@@ -1,0 +1,31 @@
+ID   LC100001; SV 1; linear; genomic RNA; STD; VRL; 60 BP.
+XX
+AC   LC100001;
+XX
+DE   Hepatitis B virus DNA, complete genome, strain: HBV-JP1,
+DE   isolate: Tokyo7.
+XX
+OS   Hepatitis B virus
+XX
+FH   Key             Location/Qualifiers
+FH
+FT   source          1..60
+FT                   /organism="Hepatitis B virus"
+FT                   /strain="HBV-JP1"
+FT                   /host="Homo sapiens"
+FT                   /country="Japan: Tokyo"
+FT                   /collection_date="2012-05-04"
+FT                   /serotype="adw2"
+XX
+SQ   Sequence 60 BP; 15 A; 15 C; 15 G; 15 T; 0 other;
+     acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt        60
+//
+ID   LC100002; SV 2; linear; genomic RNA; STD; VRL; 60 BP.
+XX
+AC   LC100002;
+DE   Hepatitis B virus, no qualifiers but the organism
+FT   source          1..60
+FT                   /organism="Hepatitis B virus"
+SQ   Sequence 60 BP;
+     acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtacgc        60
+//
