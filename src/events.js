@@ -19,6 +19,7 @@ const EVENTS = {
   'session-data-change': 'session.data was written through src/session.js (detail: a list of what changed: nodes, links, fields, exclusions, reference, consensus, clusters, sources or reset)',
   'session-loaded': 'a network finished loading and its clusters are tagged (files were launched or a session was opened)',
   'session-load-failed': 'launching the files failed (detail: the message the user was shown)',
+  'stored-distances-change': 'every distance started or finished being written to disk, or could not be (src/distance-store.js, #468)',
   'stop-force-simulation': 'the network layout should stop (a new session is replacing this one)'
 };
 

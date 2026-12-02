@@ -16,6 +16,8 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { db } from './db.js';
+import { stashes } from './stashes.js';
+import { isSupported as isOpfsSupported } from './opfs-store.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
@@ -239,6 +241,47 @@ MT.storedThresholdBelow = (field, threshold) => {
   return stored != null && parseFloat(threshold) > stored ? stored : null;
 };
 
+// Every pairwise distance kept on disk (src/distance-store.js, #468), so a higher threshold
+// shows more links without a reload. The module loads on first use, as it isn't needed at startup.
+let distanceStore = null;
+MT.distanceStore = () => distanceStore || (distanceStore = import('./distance-store.js')
+  .then(module => (loadedStore = module.createDistanceStore({ MT, env })))
+  .catch(error => { distanceStore = null; throw error; }));
+// The store once loaded, for the questions the page asks synchronously
+let loadedStore = null;
+// Whether every distance is being written now, and why it couldn't be, for the user (null
+// when it could, or wasn't tried)
+MT.storingDistances = () => !!(loadedStore && loadedStore.writing);
+MT.storedDistancesProblem = () => loadedStore ? loadedStore.problem : null;
+// A new session (File > New, or another opened) stops the writing, whose files would be the old one's
+MT.events.on('session-data-change', what => { if (what.includes('reset') && loadedStore) loadedStore.stop(); });
+// References whose files turned out to be gone (or another dataset's): they aren't tried again
+const unusable = new WeakSet();
+
+// Whether the links of `field` past its stored threshold can be read from disk
+MT.storedLinksAvailable = field => {
+  const reference = env.session.distanceCache;
+  return !!reference && typeof reference === 'object' && Array.isArray(reference.metrics) &&
+    reference.metrics.includes(field) && !unusable.has(reference);
+};
+
+// Adds the links of `field` up to `threshold` from disk, and raises its stored threshold.
+// Resolves to true when they were added (or needn't be), false when they can't be.
+MT.loadStoredLinks = async (field, threshold) => {
+  const reference = env.session.distanceCache;
+  if (!MT.storedLinksAvailable(field)) return false;
+  try {
+    const ds = await MT.distanceStore();
+    MT.debug(`Loading the ${field} links up to ${threshold} from the stored distances`);
+    return await ds.loadMore(field, threshold);
+  } catch (error) {
+    console.warn('Couldn\'t read the stored distances:', error);
+    unusable.add(reference);
+    return false;
+  }
+};
+
+let computeGeneration = 0;
 MT.computeLinks = async subset => {
   const widgets = env.session.style.widgets;
   const metrics = MT.computedMetrics(widgets), metric = metrics[0];
@@ -276,17 +319,40 @@ MT.computeLinks = async subset => {
     threshold: thresholds && thresholds[0],
     thresholds
   };
+
+  computeGeneration++;
+  // The distances on disk are this session's no longer, until new ones are found or written (#468)
+  delete env.session.distanceCache;
+  if (loadedStore) loadedStore.stop();
+  // Keeping only the links within the threshold, every distance may be on disk already, from
+  // loading these sequences before: then the links are read from there, and none computed
+  const found = sparse && n > 1 && isOpfsSupported(env) ? await MT.distanceStore().then(ds => ds.lookup(message)).catch(() => null) : null;
+
   // Each worker's results, a part per metric
   // Progress is the share of the distance workers done: a worker counts as
   // done when it replies
-  const done = splits.slice(1).map(() => 0);
-  const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
-  report();
-  const parts = await Promise.all(splits.slice(1).map((rowEnd, w) => new Promise((resolve, reject) => {
-    MT.runWorker('workers/compute-links.js',
-      Object.assign({ rowStart: splits[w], rowEnd }, message), { name: "The distance computation" })
-      .then(data => { done[w] = 1; report(); resolve(data); }, reject);
-  })));
+  let parts;
+  if (found && found.parts) {
+    MT.debug('Read every link within the threshold from the stored distances');
+    // As the workers give them: parts[w].results[m]
+    parts = [];
+    found.parts.forEach((metricParts, m) => metricParts.forEach((part, w) => {
+      if (!parts[w]) parts[w] = { results: [], start: Date.now() };
+      parts[w].results[m] = part;
+    }));
+    // (A metric's runs may be fewer than another's; those it lacks are empty)
+    const none = { source: new Uint32Array(0), target: new Uint32Array(0), distance: new Float32Array(0) };
+    parts.forEach(p => metrics.forEach((m, i) => { if (!p.results[i]) p.results[i] = none; }));
+  } else {
+    const done = splits.slice(1).map(() => 0);
+    const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
+    report();
+    parts = await Promise.all(splits.slice(1).map((rowEnd, w) => new Promise((resolve, reject) => {
+      MT.runWorker('workers/compute-links.js',
+        Object.assign({ rowStart: splits[w], rowEnd }, message), { name: "The distance computation" })
+        .then(data => { done[w] = 1; report(); resolve(data); }, reject);
+    })));
+  }
 
   MT.time('Links Transit', Math.min(...parts.map(p => p.start)));
   let start = Date.now();
@@ -320,6 +386,22 @@ MT.computeLinks = async subset => {
     }
   });
   MT.time('Links Merge', start);
+  if (found) {
+    const ids = order.map(d => d._id);
+    const ds = await MT.distanceStore();
+    if (found.parts) ds.use({ name: found.name, ids, mode: message.mode, fraction: message.fraction, metrics });
+    else {
+      // In the background, once the network is shown: it computes every pair in full, which
+      // takes longer than finding those within the threshold, and would slow the loading
+      const generation = computeGeneration, session = env.session, data = session.data;
+      const off = MT.events.on('session-loaded', () => {
+        off();
+        if (generation === computeGeneration && env.session === session && session.data === data) {
+          ds.write({ name: found.name, ids, seqs, mode: message.mode, fraction: message.fraction, metrics, splits });
+        }
+      });
+    }
+  }
   return g.edgeCount - before;
 };
 
@@ -614,19 +696,29 @@ MT.finishUp = async (oldSession) => {
         // session itself when its layout settles and after a drag, so the copy
         // has the layout as it last stood still. (Saving and stashing by hand
         // still read it back.)
-        const text = MT.sessionJSON();
-        // Nothing has changed since the last copy: it stays, and isn't written again
-        if (state.key && text === state.text) {
-          state.time = Date.now();
-          return;
-        }
-        await db.setItem(newKey, text);
-        state.text = text;
-        const oldKey = state.key;
-        state.key = newKey;
+        // The sequences are kept apart and written once (#469), so the text built and
+        // compared each minute is the rest of the session. The lock keeps a cleanup from
+        // removing new sequences before the copy that refers to them is written.
+        let wrote = false, stored = null;
+        await stashes.withLock(async () => {
+          const result = await stashes.stashText(env.session, MT.sessionJSON);
+          stored = result.stored;
+          // Nothing has changed since the last copy: it stays, and isn't written again
+          if (state.key && result.text === state.text) return;
+          await db.setItem(newKey, result.text);
+          state.text = result.text;
+          const oldKey = state.key;
+          state.key = newKey;
+          state.warned = false;
+          wrote = true;
+          if (oldKey) await db.removeItem(oldKey).catch(error => console.warn("Couldn't remove the previous autostash:", error));
+        });
         state.time = Date.now();
-        state.warned = false;
-        if (oldKey) await db.removeItem(oldKey).catch(error => console.warn("Couldn't remove the previous autostash:", error));
+        // The previous copy's sequences, when they were others, may no longer be needed
+        if (wrote && stored !== state.stored) {
+          state.stored = stored;
+          stashes.cleanup().catch(error => console.warn("Couldn't remove sequences no stash uses:", error));
+        }
       } catch (error) {
         console.error("Autostash failed:", error);
         if (!state.warned) {

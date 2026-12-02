@@ -2,7 +2,7 @@
 import { requireData } from '../core.js';
 import { obj, str } from '../schema.js';
 import { quote, stashOf } from './helpers.js';
-import { db } from '../../db.js';
+import { stashes } from '../../stashes.js';
 
 export default {
   name: 'stash_session',
@@ -14,8 +14,9 @@ export default {
     requireData();
     const key = 'stash-' + Date.now() + '-' + (args.name || '');
     if (self.MT.syncLayout) self.MT.syncLayout();
-    // (MT.sessionJSON says so when the session is too large to stash, #414)
-    await db.setItem(key, self.MT.sessionJSON());
+    // (MT.sessionJSON says so when the session is too large to stash, #414. The sequences
+    // are kept apart, once for all stashes, where the browser can, #469.)
+    await stashes.save(key, self.session, self.MT.sessionJSON);
     return stashOf(key);
   }
 };

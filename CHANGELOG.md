@@ -4,6 +4,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- With Keep Links: Within Link Threshold, every distance is stored in the browser's private file storage, so raising the threshold shows more links without reloading, and loading the same sequences again skips computing them (Fixes #468)
+- Stashes and autostash keep a dataset's sequences once, in the browser's private file storage, so stashes are smaller and autostash no longer copies the sequences each minute; saved files still hold everything (Fixes #469)
 - Tie Tolerance shows the value actually used (default 1e-8, not 0.001); its slider now spans 10^-10 to 10^2 (Fixes #463)
 - Turning on alignment now changes the distances: links, clusters, the tree, the Sequences view and FASTA export use the aligned sequences, not the ones as loaded (Fixes #462)
 - Undo and redo (Edit menu, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y; Cmd on a Mac) for changes to settings and to the selection, up to 100 steps; loading data is not undoable (Fixes #457)

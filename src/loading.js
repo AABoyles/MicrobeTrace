@@ -109,6 +109,14 @@ MT.applySession = oldSession => {
     console.error(check.error);
     return false;
   }
+  // A stash's sequences are put back before it is applied (src/stashes.js, #469), so a
+  // session still without them is a stash's text copied into a file
+  if (oldSession.stored !== undefined) {
+    const error = "This session's sequences are kept in another browser's storage, so it can't be opened here. Save the session to a file from the browser that stashed it.";
+    MT.toast.error(error);
+    console.error(error);
+    return false;
+  }
 
   MT.events.emit("stop-force-simulation"); // stop previous network ticks so previous polygon won't show up
 
@@ -133,6 +141,9 @@ MT.applySession = oldSession => {
   MT.restoreAnalysisLog(oldSession.analysisLog);
   MT.logAnalysis('open', 'Opened a saved session (' + env.session.data.nodes.length.toLocaleString('en-US') + ' nodes).');
   if(oldSession.network) env.session.network = oldSession.network;
+  // Where every distance is kept on disk, if it still is (src/distance-store.js, #468): used only
+  // once the nodes' sequences are found to hash to its name
+  if (oldSession.distanceCache !== undefined) env.session.distanceCache = oldSession.distanceCache;
   keepBrushedDates();
   // Sessions from before distances were kept under their metric's name (#249)
   // kept the distance metric's as distance: they filter on that
