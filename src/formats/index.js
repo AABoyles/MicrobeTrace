@@ -21,10 +21,48 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 //                                   writes of the session, `temp` or the page
 // Detection tries the formats in this order, so a more particular one comes first; the
 // last, the link list, is what a file is when no other fits.
+//
+// A composite format holds more than one kind of data in one file: sequences and their
+// metadata (GenBank, EMBL), a tree and its nodes' values (Auspice JSON), trees, alignments and
+// distances (Nexus) (#308, #309, #310, #316). Such a module also exports
+//   carries     the kinds it can hold, of 'newick', 'matrix', 'link', 'node' and 'fasta'.
+//               Exporting it is what makes a format composite. The file is loaded among the
+//               others at the place of the first of these in the load order (newick, matrix,
+//               link, node, fasta).
+//   button      (optional) the short name on the file row's kind button ('GenBank'); the
+//               label is used when there is none
+// and its parse(contents, { origin, metric, fileName }) returns, or resolves to, an object
+// of parts, each optional (but one at least), in the shapes the single-kind readers take:
+//   tree        Newick text: read as a Newick file is (its leaves are nodes, the distances
+//               along it links, and it is the tree the Phylogenetic Tree view draws)
+//   matrix      a distance matrix as CSV text: read as a matrix file is
+//   links       [{ source, target, distance?, ...fields }]: read as a link list's rows, the
+//               distance stored under the distance metric
+//   nodes       [{ _id, seq?, ...fields }]: read as a node list's rows, _id the ID
+//   sequences   [{ id, seq, description? }]: read as a FASTA file's records are
+//   warnings    [text]: told to the user, as a tree's warnings are
+// It throws an Error whose message says what is wrong when the file cannot be read. A field's
+// value is text, a number or true/false (a list of those is joined with "; ", anything else is
+// dropped), and "__proto__" is never a field; see readParts in composite.js, which checks the
+// parts. The Files view merges the parts in the load order, each as a file of its kind, all
+// under the one file's name: its place in the file list ranks every value it gives, so where
+// files disagree about a node, the top file's values win as usual. A composite file has no
+// columns to choose, so its row shows none.
 /** @type {{ name: string, matchName?: (extension: string, fileName?: string) => boolean, detect?: (text: string, fileName: string, table: () => any) => boolean }[]} */
 export const formats = [fasta, mega, newick, matrix, nodes, links];
 
 export const formatByName = name => formats.find(format => format.name === name);
+
+// The order the Files view loads the kinds of file in, and where a file of a format falls in
+// it: a composite one at the first kind it carries (see above)
+export const LOAD_ORDER = ['newick', 'matrix', 'link', 'node', 'fasta'];
+export function loadRank(name) {
+  const format = /** @type {any} */ (formatByName(name));
+  const kinds = format && Array.isArray(format.carries) ? format.carries : [name];
+  const ranks = kinds.map(kind => LOAD_ORDER.indexOf(kind)).filter(i => i > -1);
+  return ranks.length ? Math.min(...ranks) : LOAD_ORDER.length;
+}
+export const isComposite = name => { const format = /** @type {any} */ (formatByName(name)); return !!(format && Array.isArray(format.carries)); };
 
 // What a file is, from what it holds rather than what it is called (#267): FASTA starts
 // with ">", a Newick tree is parenthesised, a distance matrix is a square or triangular
@@ -32,13 +70,14 @@ export const formatByName = name => formats.find(format => format.name === name)
 // Source and Target. Returns { kind, delimiter }: the delimiter of a table (a comma, tab,
 // semicolon or bar) and the format's name, or no kind when the contents say none (the
 // name of the file then decides, see guessByName). The kind is a guess.
-// `contents` is text, or the bytes of a spreadsheet when the extension says so.
-export function detectFormat(contents, fileName = '') {
+// `contents` is text, or the bytes of a spreadsheet when the extension says so; `sheet` names
+// the sheet to read (the first with something in it, when it is not given, #307).
+export function detectFormat(contents, fileName = '', { sheet = undefined } = {}) {
   const extension = fileName.split('.').pop().toLowerCase();
   let text = contents;
   if (isSheet(extension)) {
     try {
-      text = sheetText(contents);
+      text = sheetText(contents, { sheet });
     } catch {
       return { delimiter: ',' };
     }
@@ -50,7 +89,7 @@ export function detectFormat(contents, fileName = '') {
   for (const format of formats) {
     if (!format.detect || !format.detect(text, fileName, table)) continue;
     // FASTA and trees are not tables, so they have no delimiter of their own
-    return { kind: format.name, delimiter: format === fasta || format === mega || format === newick ? ',' : table().delimiter };
+    return { kind: format.name, delimiter: format === fasta || format === mega || format === newick || /** @type {any} */ (format).carries ? ',' : table().delimiter };
   }
   return { delimiter: table().delimiter };
 }

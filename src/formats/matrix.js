@@ -13,8 +13,9 @@ export const extensions = [];
 // (A matrix is not told from its name)
 export const matchName = () => false;
 
-// A spreadsheet's first sheet as the CSV text the worker reads. Throws when it has no sheets.
-export const toText = contents => sheetText(contents, { dates: true });
+// A spreadsheet's sheet (the one named, or the first with something in it, #307) as the CSV
+// text the worker reads. Throws when it has no sheets.
+export const toText = (contents, sheet) => sheetText(contents, { dates: true, sheet });
 
 // A matrix's header names (all of) its rows, in order, below a corner that is empty or holds
 // a label (#409); or,
