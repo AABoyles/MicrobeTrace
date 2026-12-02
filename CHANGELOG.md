@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Each release has a ready-made `microbetrace-<version>.zip` and `.tar.gz` build attached, and master builds are workflow artifacts, so a static host needs no npm (Fixes #394)
 - GrapeTree MSTree Newick files (`.mstree`, a name with "mstree" or "grapetree", or the GrapeTree MSTree kind) load as a network: each branch is a link with its length as the distance, not a patristic path sum; GrapeTree profile files (header starting with `#`) are read as allele profiles (Fixes #312)
 - PHYLOViZ profile files (tab-separated, keyed by ST, even with only seven loci) are read as allele profiles, and a PHYLOViZ auxiliary file keyed by the same ST adds columns to the nodes (Fixes #311)
 - The Files view reads VCF files (`.vcf`, `.vcf.gz`): each sample becomes a node with a pseudo-sequence over the SNP sites, compared with the SNPs metric; indels and filtered sites are skipped and counted (Refs #306)
