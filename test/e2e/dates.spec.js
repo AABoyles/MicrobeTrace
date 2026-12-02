@@ -141,6 +141,10 @@ test('a single date is a dot, and hovering a row says its dates', async () => {
 // The sequences
 const sequences = () => page.locator('.lm_content:has(.modal-title:has-text("Export Sequences"))').first();
 const alignment = () => sequences().locator('canvas').first();
+// How long a redraw of the alignment may take: it is drawn by a worker, and replacing the
+// width-10 drawing (some 10,000 by 3,700 pixels here) took over 5 s with six browsers sharing
+// the processor
+const REDRAW = 30000;
 // The alignment's colors, and how many of its pixels are a letter's black
 const pixels = () => alignment().evaluate(canvas => {
   const data = canvas.getContext('2d').getImageData(0, 0, Math.min(canvas.width, 400), Math.min(canvas.height, 200)).data;
@@ -178,12 +182,12 @@ test('letters are drawn only in cells wide enough for them', async () => {
   // The alignment is drawn by a worker: its canvas is as wide as the longest
   // sequence at two pixels a cell once the new draw has arrived
   const longest = await page.evaluate(() => Math.max(...session.data.nodes.map(d => (d.seq || '').length)));
-  await expect.poll(() => alignment().evaluate(c => c.width)).toBe(2 * longest);
+  await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(2 * longest);
   expect((await pixels()).dark).toBe(0);
   await sequences().locator('button[title="Sequences Settings"]').click();
   await expect(sequences().locator('.sequences-letters-note')).toBeVisible();
   await set('sequences-cell-width', 10);
-  await expect.poll(async () => (await pixels()).dark).toBeGreaterThan(0);
+  await expect.poll(async () => (await pixels()).dark, { timeout: REDRAW }).toBeGreaterThan(0);
   await expect(sequences().locator('.sequences-letters-note')).toBeHidden();
   await sequences().locator('button[title="Sequences Settings"]').click();
   await set('sequences-cell-width', 2);
@@ -192,7 +196,7 @@ test('letters are drawn only in cells wide enough for them', async () => {
 test('bases have four distinct colors, with a key', async () => {
   await opened('sequences');
   await set('sequences-cell-width', 2);
-  await expect.poll(async () => (await pixels()).dark).toBe(0);
+  await expect.poll(async () => (await pixels()).dark, { timeout: REDRAW }).toBe(0);
   const key = sequences().locator('.sequences-key');
   await expect(key).toBeVisible();
   expect(await key.locator('span').allInnerTexts()).toEqual(['A', 'C', 'G', 'T', 'Other']);
