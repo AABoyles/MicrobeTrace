@@ -1,5 +1,6 @@
 // @ts-check
 import * as fasta from './fasta.js';
+import * as mega from './mega.js';
 import * as newick from './newick.js';
 import * as matrix from './matrix.js';
 import * as nodes from './nodes.js';
@@ -21,7 +22,7 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 // Detection tries the formats in this order, so a more particular one comes first; the
 // last, the link list, is what a file is when no other fits.
 /** @type {{ name: string, matchName?: (extension: string, fileName?: string) => boolean, detect?: (text: string, fileName: string, table: () => any) => boolean }[]} */
-export const formats = [fasta, newick, matrix, nodes, links];
+export const formats = [fasta, mega, newick, matrix, nodes, links];
 
 export const formatByName = name => formats.find(format => format.name === name);
 
@@ -49,7 +50,7 @@ export function detectFormat(contents, fileName = '') {
   for (const format of formats) {
     if (!format.detect || !format.detect(text, fileName, table)) continue;
     // FASTA and trees are not tables, so they have no delimiter of their own
-    return { kind: format.name, delimiter: format === fasta || format === newick ? ',' : table().delimiter };
+    return { kind: format.name, delimiter: format === fasta || format === mega || format === newick ? ',' : table().delimiter };
   }
   return { delimiter: table().delimiter };
 }

@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
+import { write as writeMega } from '../src/formats/mega.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -116,8 +117,7 @@ export function mount(root, ctx) {
     return out;
   }
 
-  // A FASTA header is the ID and the description the file came with (#412); a MEGA
-  // name is the ID alone, since MEGA names have no spaces
+  // A FASTA header is the ID and the description the file came with (#412)
   const saveText = (prefix, extension, name) => filename => MT.saveAs(
     new Blob([sequences().map(d => prefix + name(d) + '\r\n' + d.seq).join('\r\n')]),
     filename + '.' + extension
@@ -127,7 +127,11 @@ export function mount(root, ctx) {
   MT.tableExport(root, {
     png: filename => canvas && image().toBlob(blob => MT.saveImage(blob, filename + '.png')),
     fasta: saveText('>', 'fasta', fastaHeader),
-    mega: saveText('#', 'mega', d => d._id)
+    // With the "#mega" header and a title, which MEGA and the Files view need to read it (#303)
+    mega: filename => MT.saveAs(
+      new Blob([writeMega(sequences().map(d => ({ id: d._id, seq: d.seq })), filename)]),
+      filename + '.mega'
+    )
   });
 
   const stop = [

@@ -295,13 +295,6 @@ MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "Th
   return data.nodes;
 });
 
-// Nothing calls this yet: whether to wire MEGA import in is still open (#303), so the parser and
-// workers/parse-mega.js stay until it is decided (#436).
-MT.parseMEGA = text => MT.runWorker("workers/parse-mega.js", text, { name: "The MEGA parser" }).then(data => {
-  MT.time('MEGA Transit', data.start);
-  return data.nodes;
-});
-
 // Reads a distance matrix (CSV text in file.contents) into the graph. Rejects
 // with an Error saying why when the file cannot be read as one.
 MT.parseCSVMatrix = (file, source, nodeOrigin) => {

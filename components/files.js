@@ -244,7 +244,7 @@ export function mount(root, app) {
     }
   }
 
-  const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['newick', 'Newick']];
+  const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick']];
   let rowCount = 0;
 
   // A file row's markup, with the kind buttons in the radio group named group.
@@ -281,7 +281,7 @@ export function mount(root, app) {
     if (!detected) return;
     const note = row.querySelector('.file-detected');
     const d = delimiterNames[file.delimiter];
-    note.textContent = detected + (d && d !== 'comma' && !['fasta', 'newick'].includes(kind) ? ` (${d}-separated)` : '') + '. Change it with the buttons if that is wrong.';
+    note.textContent = detected + (d && d !== 'comma' && !['fasta', 'mega', 'newick'].includes(kind) ? ` (${d}-separated)` : '') + '. Change it with the buttons if that is wrong.';
     note.hidden = false;
   }
 
@@ -763,7 +763,7 @@ export function mount(root, app) {
 
   // Files are read in the order their kinds need, but where they disagree
   // about a node, the values of the file nearest the top of the list win
-  const hierarchy = ['newick', 'matrix', 'link', 'node', 'fasta'];
+  const hierarchy = ['newick', 'matrix', 'link', 'node', 'fasta', 'mega'];
 
   // ctx is what the files of one load share: whether to check for repeats, what
   // was merged, dropped or overwritten without a word (#219), the IDs from node
@@ -780,6 +780,24 @@ export function mount(root, app) {
       return false;
     }
 
+    if (file.format === 'mega') {
+      // A MEGA file holds sequences or a distance matrix, which the FASTA and matrix paths
+      // read once it is turned into their text (#303)
+      const mega = formatByName('mega');
+      let parsed;
+      try {
+        parsed = mega.parse(contents);
+      } catch (error) {
+        fail(file, mega.label, error);
+        return false;
+      }
+      if (parsed.problem) {
+        fail(file, mega.label, parsed.problem);
+        return false;
+      }
+      if (parsed.kind === 'matrix') return parseMatrixFile(Object.assign({}, file, { contents: parsed.csv, format: 'matrix', extension: 'csv', delimiter: ',' }), ctx, origin, source);
+      return parseFastaFile(Object.assign({}, file, { contents: mega.toFasta(parsed.sequences), format: 'fasta' }), ctx, origin, source, start);
+    }
     if (file.format === 'fasta') return parseFastaFile(file, ctx, origin, source, start);
     if (file.format === 'link') return parseLinkFile(file, ctx, origin, source, start);
     if (file.format === 'node') return parseNodeFile(file, ctx, origin, source, start);
@@ -972,7 +990,7 @@ export function mount(root, app) {
     const files = app.session.files.slice().sort((a, b) => hierarchy.indexOf(a.format) - hierarchy.indexOf(b.format));
     MT.session.resetSources();
 
-    app.session.meta.anySequences = app.session.files.some(file => (file.format === "fasta") || (file.format === "node" && file.field2 !== "None"));
+    app.session.meta.anySequences = app.session.files.some(file => (file.format === "fasta") || (file.format === "mega" && !/datatype\s*=\s*distance/i.test(file.contents)) || (file.format === "node" && file.field2 !== "None"));
 
     const report = { duplicates: 0, blanks: 0, selfLinks: 0, repeatedLinks: 0 };
     const ctx = {
