@@ -1,5 +1,6 @@
 // @ts-check
 import { claimId } from './shared.js';
+import { sniff } from './phylip.js';
 
 // FASTA: sequences, each under a ">" line (#337).
 export const name = 'fasta';
@@ -9,8 +10,8 @@ export const extensions = ['fasta', 'fas', 'fa'];
 // What the file is called, when its contents do not say: "fas" anywhere in the extension
 export const matchName = extension => extension.indexOf('fas') > -1;
 
-// FASTA starts with ">"
-export const detect = text => text.trimStart().startsWith('>');
+// FASTA starts with ">"; a PHYLIP alignment is read as FASTA too (#304), see phylip.js
+export const detect = text => text.trimStart().startsWith('>') || sniff(text) === 'alignment';
 
 // The nodes of a FASTA file. `sequences` are its records, [{ id, seq, description }],
 // read by the FASTA worker (workers/parse-fasta.js), which this module does not

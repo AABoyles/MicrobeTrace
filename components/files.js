@@ -10,6 +10,7 @@ import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
 import { textProblem } from '../src/formats/shared.js';
+import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 export function mount(root, app) {
@@ -411,8 +412,9 @@ export function mount(root, app) {
 
   async function readFastas() {
     let data = [];
-    for (const fasta of app.session.files.filter(f => f.extension.includes('fas'))) {
-      data = data.concat(await MT.parseFASTA(fasta.contents));
+    // (A PHYLIP alignment is read as FASTA too (#304))
+    for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
+      data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? asFasta(fasta.contents) : fasta.contents));
     }
     return data;
   }
@@ -822,8 +824,10 @@ export function mount(root, app) {
     let newNodes = 0;
     try {
       // The sequences are read in a worker; what to make of them is the format's
-      const sequences = await MT.parseFASTA(file.contents);
-      const parsed = formatByName('fasta').parse(file.contents, { sequences, origin });
+      // (A PHYLIP alignment is turned into FASTA text first (#304))
+      const text = typeof file.contents === 'string' ? asFasta(file.contents) : file.contents;
+      const sequences = await MT.parseFASTA(text);
+      const parsed = formatByName('fasta').parse(text, { sequences, origin });
       if (parsed.problem) {
         fail(file, 'FASTA', parsed.problem);
         return false;
@@ -920,6 +924,16 @@ export function mount(root, app) {
         nodeOrigin = origin;
       } catch (error) {
         fail(file, 'a distance matrix', error);
+        return false;
+      }
+    }
+    // A PHYLIP matrix is turned into the CSV text the parser reads (#304)
+    if (typeof file.contents === 'string') {
+      try {
+        const csv = asMatrixCsv(file.contents);
+        if (csv !== file.contents) matrixFile = Object.assign({}, file, { contents: csv });
+      } catch (error) {
+        fail(file, 'a PHYLIP distance matrix', error);
         return false;
       }
     }

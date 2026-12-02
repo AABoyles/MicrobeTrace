@@ -6,6 +6,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - MEGA files (`.meg`, `.mega`, `.mas`: sequences or a distance matrix) load in the Files view, and the Sequences view's MEGA export now writes the `#mega` header and a title, so it reads back (Fixes #303)
 - The network exports as GraphML from its Export dialog: the visible nodes and links, with their fields typed for Cytoscape, Gephi, yEd and NetworkX (Fixes #314)
+- The Heatmap exports its distances, and the Sequences view its alignment, as PHYLIP (relaxed or strict names, square or lower-triangular matrix); names PHYLIP readers could not take are changed and listed, and nan or inf distances are written as such and flagged (Fixes #313)
+- The Files view reads PHYLIP alignments (sequential or interleaved, strict or relaxed names) as sequences and PHYLIP distance matrices (square or lower triangle) as distance matrices (Fixes #304)
 - With Keep Links: Within Link Threshold, every distance is stored in the browser's private file storage, so raising the threshold shows more links without reloading, and loading the same sequences again skips computing them (Fixes #468)
 - Stashes and autostash keep a dataset's sequences once, in the browser's private file storage, so stashes are smaller and autostash no longer copies the sequences each minute; saved files still hold everything (Fixes #469)
 - Tie Tolerance shows the value actually used (default 1e-8, not 0.001); its slider now spans 10^-10 to 10^2 (Fixes #463)

@@ -5,6 +5,7 @@
 import { MTBind } from '../src/binder.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
 import { write as writeMega } from '../src/formats/mega.js';
+import { writeAlignment, describeChanges } from '../src/formats/phylip.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -123,6 +124,18 @@ export function mount(root, ctx) {
     filename + '.' + extension
   );
 
+  // PHYLIP needs one length and names its readers take, so it says what it padded and renamed (#313)
+  $('[name="export-filetype"]').addEventListener('change', e => { $('.phylip-options').hidden = e.target.value !== 'phylip'; });
+  const phylip = filename => {
+    const strict = $('[name="phylip-names"]').value === 'strict';
+    const out = writeAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })), { strict });
+    MT.exportBlob(out.text, 'text/plain', filename + '.phy');
+    const notes = [describeChanges(out.changed, strict)];
+    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    const text = notes.filter(Boolean).join(' ');
+    if (text) MT.toast.warning(text);
+  };
+
   MT.paneToggle($('.settings-toggle'), pane);
   MT.tableExport(root, {
     png: filename => canvas && image().toBlob(blob => MT.saveImage(blob, filename + '.png')),
@@ -131,7 +144,8 @@ export function mount(root, ctx) {
     mega: filename => MT.saveAs(
       new Blob([writeMega(sequences().map(d => ({ id: d._id, seq: d.seq })), filename)]),
       filename + '.mega'
-    )
+    ),
+    phylip
   });
 
   const stop = [
