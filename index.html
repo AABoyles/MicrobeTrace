@@ -809,6 +809,7 @@
             <li><strong>FASTA</strong>: sequences. MicrobeTrace computes the distances between them (the distance metric is in the Files settings), and can align them first.</li>
             <li><strong>MEGA</strong> (<code>.meg</code>, <code>.mega</code>, <code>.mas</code>): sequences, or a distance matrix, in MEGA's own format. The Sequences view exports it too.</li>
             <li><strong>Microreact</strong> (<code>.microreact</code>): a Microreact project. Its data tables become nodes (by the table's ID column) and its first tree the Newick tree. Tables and trees that the project only names by a URL are skipped, with a message, because MicrobeTrace cannot fetch them; panels, colours and styling are not read.</li>
+            <li><strong>GenBank or EMBL</strong> (<code>.gb</code>, <code>.gbk</code>, <code>.gbff</code>, <code>.embl</code>): flat files from NCBI and ENA. Each record is a node named by its versioned accession, with its sequence and the fields of its source feature (definition, organism, host, strain, isolate, collection date, country and region, latitude and longitude, and so on); other features are not read. Where a record has several source features the first is used.</li>
             <li><strong>Newick</strong>: a phylogenetic tree.</li>
             <li><strong>A saved MicrobeTrace session</strong> (<code>.microbetrace</code>): opens the whole session as it was saved.</li>
           </ul>
