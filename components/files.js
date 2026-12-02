@@ -284,7 +284,9 @@ export function mount(root, app) {
     // A composite format (one file, several kinds of data) has its own button, shown on the
     // rows of its files (see src/formats/index.js)
     const format = formatByName(kind);
-    const rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
+    let rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
+    // A Newick file may be a GrapeTree MSTree, which its contents cannot tell (#312)
+    if (kind === 'newick') rowKinds = kinds.concat([['mstree', formatByName('mstree').button]]);
     return `
       <div class="row w-100">
         <div class="file-name col">

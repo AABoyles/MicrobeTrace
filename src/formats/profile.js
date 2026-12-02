@@ -29,7 +29,7 @@ export function detect(text, fileName, table) {
   const { rows, usable } = table();
   if (!usable) return false;
   const header = rows[0];
-  if (header.length < 9) return false;
+  if (header.filter((c, k) => k === 0 || !cleanCell(c).startsWith('#')).length < 9) return false;
   const names = header.map(c => cleanCell(c).toLowerCase());
   if (names.includes('source') && names.includes('target')) return false;
   const body = rows.slice(1).filter(r => r.length === header.length);
@@ -37,6 +37,7 @@ export function detect(text, fileName, table) {
   let cells = 0, alleles = 0, called = 0, markers = 0;
   for (const row of body) {
     for (let c = 1; c < row.length; c++) {
+      if (names[c].startsWith('#')) continue; // a comment column (#312)
       cells++;
       if (isAlleleLike(row[c])) {
         alleles++;
@@ -46,7 +47,8 @@ export function detect(text, fileName, table) {
     }
   }
   if (alleles < 0.95 * cells || !called) return false;
-  return names[0] === 'file' || markers > 0 || header.length - 1 >= 20;
+  // GrapeTree's profile files start their header with "#" (#312)
+  return names[0] === 'file' || names[0].startsWith('#') || markers > 0 || header.length - 1 >= 20;
 }
 
 // chewBBACA names an isolate by its genome's file; the ID is the name without the extension, so
@@ -76,11 +78,14 @@ export function readTable(table, { idColumn = undefined, loci = undefined, origi
   const body = table.slice(1).filter(r => Array.isArray(r) && r.some(c => cleanID(c) !== ''));
   let idAt = idColumn == null ? 0 : header.indexOf(cleanID(idColumn));
   if (idAt < 0) idAt = 0;
+  // GrapeTree marks its header's first cell with "#" ("#Strain"); that is not part of the name
+  if (idAt === 0 && header[0].startsWith('#')) header[0] = header[0].replace(/^#+\s*/, '');
   const fileIds = /^file$/i.test(header[idAt] || '');
   const chosen = Array.isArray(loci) ? new Set(loci.map(cleanID)) : null;
   const sample = body.slice(0, SAMPLE_ROWS);
   const isLocus = c => {
-    if (c === idAt || header[c] === '') return false;
+    // A column whose name starts with "#" is a comment in a GrapeTree profile (#312)
+    if (c === idAt || header[c] === '' || header[c].startsWith('#')) return false;
     if (chosen) return chosen.has(header[c]);
     if (METADATA.test(header[c]) || RESERVED.has(header[c])) return false;
     let filled = 0, like = 0;
@@ -99,7 +104,7 @@ export function readTable(table, { idColumn = undefined, loci = undefined, origi
       const times = (named.get(name) || 0) + 1;
       named.set(name, times);
       result.loci.push(times > 1 ? `${name} (${times})` : name);
-    } else if (name !== '' && !RESERVED.has(name) && !metaAt.some(m => header[m] === name)) metaAt.push(c);
+    } else if (name !== '' && !name.startsWith('#') && !RESERVED.has(name) && !metaAt.some(m => header[m] === name)) metaAt.push(c);
   });
   result.fields = metaAt.map(c => header[c]).concat('loci_called');
   for (const row of body) {
