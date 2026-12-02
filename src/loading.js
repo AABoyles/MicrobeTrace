@@ -324,7 +324,9 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
 
 MT.r01 = Math.random;
 
-// ported from https://github.com/aaboyles/SeqSpawnR/blob/91d5857dbda5998839a002fbecae0f494dca960a/R/SequenceSpawner.R
+// Random sequences for the Generate button, which evolve from one another
+// (#472), made in a worker (workers/spawn-sequences.js) so the page stays
+// responsive (#473).
 // The most characters the Generate button puts in one node file (#301): a
 // browser's longest string is about 500 million, and each is read whole
 MT.generatedFileChars = 2e8;
@@ -336,80 +338,29 @@ MT.maxGeneratedSequences = 250000;
 // How long generated sequences are, when no seed or reference is given
 MT.generatedSeedLength = 2100;
 
-// The codons that generated sequences swap, in this order (some twice) (#434)
-const sampleCodons = [
-  "GCA", "GCC", "GCG", "GCT", "AAC", "AAT", "GAC", "GAT", "TGC", "TGT", "GAC", "GAT",
-  "GAA", "GAG", "TTC", "TTT", "GGA", "GGC", "GGG", "GGT", "CAC", "CAT", "ATA", "ATC",
-  "ATT", "AAA", "AAG", "CTA", "CTC", "CTG", "CTT", "TTA", "TTG", "ATG", "AAC", "AAT",
-  "CCA", "CCC", "CCG", "CCT", "CAA", "CAG", "AGA", "AGG", "CGA", "CGC", "CGG", "CGT",
-  "AGC", "AGT", "TCA", "TCC", "TCG", "TCT", "ACA", "ACC", "ACG", "ACT", "GTA", "GTC",
-  "GTG", "GTT", "TGG", "TAC", "TAT", "CAA", "CAG", "GAA", "GAG"
-];
+// The mean number of substitutions a generation, per site (#472): about 9 in
+// 2,100 bases, so that generated networks look much as they did when each
+// sequence was up to 19 changes from another
+MT.generatedSubstitutionRate = 0.0045;
 
-// n picks from vec, at random
-const sample = (vec, n) => {
-  let samples = [];
-  for (let x = 0; x < n; x++) {
-    let idx = Math.floor(MT.r01() * vec.length);
-    samples.push(vec[idx]);
-  }
-  return samples;
-};
-
-// A new sequence from one of seqs, or null when the codons picked to replace
-// aren't in the last one (the caller tries again): one to ten codons swapped,
-// then up to snps random bases changed across a sequence as long as seed
-const mutateSequence = (seqs, snps, seed) => {
-  // number codons to vary
-  let nCodons = Math.floor(MT.r01() * 10) + 1;
-
-  // randomly select this many to check for existence
-  let randomCodonSet = sample(sampleCodons, nCodons).join("");
-
-  // try again if not present
-  if (seqs[seqs.length - 1].seq.indexOf(randomCodonSet) === -1) return null;
-
-  // sequence to mutate
-  let oldseed = seqs[Math.floor(MT.r01() * seqs.length)].seq;
-
-  // select codons to replace randomCodonSet
-  let replacementCodonSet = sample(sampleCodons, nCodons).join("");
-
-  // replace codon set
-  let newseed = oldseed.replace(randomCodonSet, replacementCodonSet);
-
-  // add snp substitutions randomly across entire sequence
-  // - randomly sample addedSNP
-  // - randomly pick SNPS to replace
-  let addedSNPs = Math.floor(MT.r01() * snps);
-  for (let j = 0; j < addedSNPs; j++) {
-    let randomSNP = sample(["A", "C", "G", "T"], 1)[0];
-    let locOfSNP = Math.floor(MT.r01() * seed.length);
-    newseed =
-      newseed.substr(0, locOfSNP) + randomSNP + newseed.substr(locOfSNP + 1);
-  }
-  return newseed;
-};
-
-MT.generateSeqs = (idPrefix, count, snps, seed) => {
-  let start = Date.now();
-  if (!count) count = 1000;
-  if (!snps) snps = 100;
-  if (!seed) seed = env.session.data.reference;
-  // No reference to start from (the consensus is built later, from the data)
-  if (!seed) seed = Array.from({ length: MT.generatedSeedLength }, () => "ACGT"[Math.floor(MT.r01() * 4)]).join("");
-
-  let seqs = [];
-
-  seqs.push({ id: idPrefix + "0", seq: seed });
-
-  while (seqs.length < count) {
-    const newseed = mutateSequence(seqs, snps, seed);
-    if (newseed === null) continue;
-    seqs.push({ id: idPrefix + "" + seqs.length, seq: newseed });
-  }
+// Resolves the generated node files, [{ name, blob }]: count sequences, the first
+// the reference (or a random sequence when there is none) and each of the others a
+// descendant of one before it. Each row names its parent and generation, the
+// true genealogy. The worker's seed is drawn from MT.r01, so seeding that fixes
+// the output. onProgress(fraction) hears how far it has got.
+MT.generateSeqs = async (idPrefix, count, { onProgress } = /** @type {any} */ ({})) => {
+  const start = Date.now();
+  const reference = typeof env.session.data.reference === "string" ? env.session.data.reference : "";
+  const length = reference.length || MT.generatedSeedLength;
+  const perFile = Math.max(1, Math.floor(MT.generatedFileChars / (length + 50)));
+  const message = {
+    idPrefix, count, reference, length, perFile,
+    rate: MT.generatedSubstitutionRate,
+    seed: Math.floor(MT.r01() * 4294967296) | 0
+  };
+  const { files } = await MT.runWorker("workers/spawn-sequences.js", message, { name: "The sequence generator", onProgress });
   MT.time('Sequence spawn', start);
-  return seqs;
+  return files.map((blob, i) => ({ name: files.length === 1 ? "generatedNodes.csv" : `generatedNodes-${i + 1}.csv`, blob }));
 };
 
 // Puts aligned sequences (nodes with _seq and _padding) on the reference's

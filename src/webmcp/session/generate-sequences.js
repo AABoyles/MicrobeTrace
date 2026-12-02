@@ -6,7 +6,7 @@ import { timeoutSchema, dataLoaded, filesView, loading, summary, pending } from 
 export default {
   name: 'generate_sequences',
   title: 'Generate random sequences',
-  description: 'Adds a node file of randomly generated, related sequences (as the Files view\'s Generate button does) as generatedNodes.csv, or as generatedNodes-1.csv, -2 and so on when there are too many for one file (replacing those generated before), useful for trying MicrobeTrace without data. Link distances are then computed from the sequences at launch; hundreds of thousands take minutes. ' +
+  description: 'Adds a node file of randomly generated sequences that evolve from one another, each row naming its true parent and generation (as the Files view\'s Generate button does) as generatedNodes.csv, or as generatedNodes-1.csv, -2 and so on when there are too many for one file (replacing those generated before), useful for trying MicrobeTrace without data. Link distances are then computed from the sequences at launch; hundreds of thousands take minutes. ' +
     'With launch true, launches immediately and returns the network summary; otherwise returns the pending files.',
   inputSchema: obj({
     count: { type: 'integer', minimum: 1, maximum: self.MT.maxGeneratedSequences, default: 100, description: 'How many sequences to generate (at most ' + self.MT.maxGeneratedSequences.toLocaleString('en-US') + ', as the Generate button)' },
@@ -18,7 +18,7 @@ export default {
   execute: async (args) => {
     const view = await filesView();
     try {
-      view.generate(args.count == null ? 100 : args.count);
+      await view.generate(args.count == null ? 100 : args.count);
     } catch (e) {
       fail(e.message);
     }

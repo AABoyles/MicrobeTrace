@@ -1,0 +1,188 @@
+import { debugTime, serve } from './serve.js';
+
+// Random sequences that evolve (#472): the Generate button's node files. Each new
+// sequence descends from one that came before it, picked at random, with a Poisson
+// number of substitutions; the first is the root (the reference, or a random sequence).
+// The tree this makes is a random recursive tree, in which the number of generations
+// between two sequences picked at random is close to normal (with mean about 2 ln n),
+// so their distances are too, as they were when every sequence was a few changes from
+// one picked at random. Unlike then, the genealogy is real and is recorded: each row
+// names its parent and generation, so a tree or network inferred from the sequences can
+// be checked against the truth.
+//
+// It runs here, off the page, because 50,000 sequences took the page over a second
+// (#473). The rows are written as bytes straight into each file's buffer: a depth-first
+// walk of the tree keeps one working sequence, applying a node's substitutions on the
+// way down and undoing them on the way back, so no sequence is ever built as a string.
+
+// A seeded generator (mulberry32): the same seed gives the same sequences
+export function random(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// A Poisson draw: Knuth's method for small means, a rounded normal for large ones
+// (where exp(-mean) would underflow, and the two hardly differ)
+export function poisson(mean, r01) {
+  if (!(mean > 0)) return 0;
+  if (mean > 50) {
+    const z = Math.sqrt(-2 * Math.log(1 - r01())) * Math.cos(2 * Math.PI * r01());
+    return Math.max(0, Math.round(mean + Math.sqrt(mean) * z));
+  }
+  const limit = Math.exp(-mean);
+  let k = 0, p = r01();
+  while (p > limit) { k++; p *= r01(); }
+  return k;
+}
+
+// Bases by code (A0 C1 G2 T3), upper and lower case. A substitution is a code XORed
+// with 2 (a transition: A<->G, C<->T) or 1 or 3 (the transversions)
+const BASES = [65, 67, 71, 84], LOWER = [97, 99, 103, 116];
+const CODE = new Int8Array(256).fill(-1);
+BASES.forEach((b, i) => { CODE[b] = i; CODE[LOWER[i]] = i; });
+// Transitions twice as likely as each transversion (#472)
+const KINDS = [2, 2, 1, 3];
+
+// The genealogy of count sequences: each one's parent (-1 for the root) and
+// generation, and its substitutions (from mutStart[i] to mutStart[i + 1] in mutSite and
+// mutKind) as positions in sites (the places that hold a base) and kinds (see KINDS).
+// rate is the mean number of substitutions a generation, per site.
+export function spawnGenealogy(count, siteCount, rate, r01) {
+  const parents = new Int32Array(count), generations = new Int32Array(count);
+  const counts = new Int32Array(count);
+  parents[0] = -1;
+  let total = 0;
+  for (let i = 1; i < count; i++) {
+    const p = Math.floor(r01() * i);
+    parents[i] = p;
+    generations[i] = generations[p] + 1;
+    counts[i] = siteCount ? poisson(rate * siteCount, r01) : 0;
+    total += counts[i];
+  }
+  const mutStart = new Int32Array(count + 1), mutSite = new Int32Array(total), mutKind = new Uint8Array(total);
+  let m = 0;
+  for (let i = 0; i < count; i++) {
+    mutStart[i] = m;
+    for (let k = 0; k < counts[i]; k++, m++) {
+      mutSite[m] = Math.floor(r01() * siteCount);
+      mutKind[m] = KINDS[Math.floor(r01() * 4)];
+    }
+  }
+  mutStart[count] = m;
+  return { parents, generations, mutStart, mutSite, mutKind };
+}
+
+const encoder = new TextEncoder();
+
+// A CSV field as bytes, quoted when it has to be (a reference is loaded data, and may hold anything)
+function field(text) {
+  return encoder.encode(/[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text);
+}
+
+const digits = n => n < 10 ? 1 : Math.floor(Math.log10(n)) + 1;
+
+// Writes n's digits at offset; returns the next offset
+function writeNumber(out, offset, n) {
+  const end = offset + digits(n);
+  for (let i = end - 1; i >= offset; i--) { out[i] = 48 + n % 10; n = Math.floor(n / 10); }
+  return end;
+}
+
+// The generated node files as bytes (CSV: id, seq, parent, generation), each of
+// perFile rows. options: { idPrefix, count, reference (the root's sequence), rate, seed,
+// perFile }. onProgress(done, total) is told now and then how far it has got.
+export function spawnSequences({ idPrefix = 'gen-', count, reference, rate, seed = 1, perFile = Infinity }, onProgress = () => {}) {
+  const r01 = random(seed);
+  const root = field(String(reference));
+  const prefix = field(String(idPrefix));
+  // (A quoted prefix would need the number inside the quotes)
+  if (prefix[0] === 34) throw new Error('The ID prefix cannot hold commas, quotes or line breaks');
+  const sites = [];
+  root.forEach((b, i) => { if (CODE[b] >= 0) sites.push(i); });
+  const g = spawnGenealogy(count, sites.length, rate, r01);
+
+  // Each row's length, then each file's buffer and each row's place in it
+  const header = encoder.encode('id,seq,parent,generation\n');
+  const rowLength = i => prefix.length + digits(i) + 1 + root.length + 1 +
+    (i ? prefix.length + digits(g.parents[i]) : 0) + 1 + digits(g.generations[i]) + 1;
+  perFile = Math.max(1, Math.min(count, Math.floor(perFile) || count));
+  const files = Math.ceil(count / perFile), buffers = [], offsets = new Float64Array(count);
+  for (let f = 0; f < files; f++) {
+    let size = header.length;
+    for (let i = f * perFile; i < Math.min(count, (f + 1) * perFile); i++) { offsets[i] = size; size += rowLength(i); }
+    const buffer = new Uint8Array(size);
+    buffer.set(header);
+    buffers.push(buffer);
+  }
+
+  // The children of each node, for the walk
+  const childStart = new Int32Array(count + 1), children = new Int32Array(Math.max(0, count - 1));
+  for (let i = 1; i < count; i++) childStart[g.parents[i] + 1]++;
+  for (let i = 0; i < count; i++) childStart[i + 1] += childStart[i];
+  const fill = childStart.slice(0, count);
+  for (let i = 1; i < count; i++) children[fill[g.parents[i]]++] = i;
+
+  const seq = root.slice(), undo = new Uint8Array(g.mutSite.length);
+  const writeRow = i => {
+    const out = buffers[Math.floor(i / perFile)];
+    let o = offsets[i];
+    out.set(prefix, o); o = writeNumber(out, o + prefix.length, i);
+    out[o++] = 44;
+    out.set(seq, o); o += seq.length;
+    out[o++] = 44;
+    if (i) { out.set(prefix, o); o = writeNumber(out, o + prefix.length, g.parents[i]); }
+    out[o++] = 44;
+    o = writeNumber(out, o, g.generations[i]);
+    out[o] = 10;
+  };
+  // Depth first: a node is pushed as itself to enter it, and as ~itself to leave it
+  const stack = [0];
+  const every = Math.max(1, Math.floor(count / 100));
+  let done = 0;
+  while (stack.length) {
+    const top = stack.pop();
+    if (top < 0) {
+      const i = ~top;
+      for (let m = g.mutStart[i + 1] - 1; m >= g.mutStart[i]; m--) seq[sites[g.mutSite[m]]] = undo[m];
+      continue;
+    }
+    for (let m = g.mutStart[top]; m < g.mutStart[top + 1]; m++) {
+      const at = sites[g.mutSite[m]], b = seq[at];
+      undo[m] = b;
+      const code = CODE[b] ^ g.mutKind[m];
+      seq[at] = b >= 97 ? LOWER[code] : BASES[code];
+    }
+    writeRow(top);
+    if (++done % every === 0) onProgress(done, count);
+    stack.push(~top);
+    for (let c = childStart[top]; c < childStart[top + 1]; c++) stack.push(children[c]);
+  }
+  return { files: buffers, parents: g.parents, generations: g.generations, substitutions: g.mutStart };
+}
+
+// A random root of length bases, when there is no reference to start from
+export function randomRoot(length, seed) {
+  const r01 = random(seed ^ 0x5bd1e995);
+  let s = '';
+  for (let i = 0; i < length; i++) s += 'ACGT'[Math.floor(r01() * 4)];
+  return s;
+}
+
+// message: as spawnSequences, with length (for a random root) when there is no
+// reference. Replies { files: [Blob] }, after { progress } (0 to 1) as it goes.
+export function handle(message, post) {
+  const start = Date.now();
+  const reference = message.reference || randomRoot(message.length, message.seed);
+  const { files } = spawnSequences({ ...message, reference }, (done, total) => post({ progress: done / total }));
+  // Blobs go to the page by reference, not copied, and become files as they are
+  const blobs = files.map(bytes => new Blob([bytes], { type: 'text/csv' }));
+  debugTime('Sequence spawn', start);
+  post({ files: blobs });
+}
+
+serve(handle);

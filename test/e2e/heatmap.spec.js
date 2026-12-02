@@ -191,3 +191,71 @@ test('exports PHYLIP, square and lower, with the same distances as the CSV', asy
   expect(half.rows.every((r, i) => r.every((v, j) => v === grid[i][j]))).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// What the CSV export holds: the labels down the side, and the numbers (#375, #376)
+const openPane = async () => {
+  if (!await pane().isVisible()) await view().locator('.view-controls button').first().click();
+  await expect(pane()).toBeVisible();
+};
+const csvGrid = async () => {
+  const modal = await openExport(page, view(), 'Export Heatmap');
+  await modal.getByPlaceholder('Filename').fill('heatmap-test');
+  await modal.locator('select[name="export-filetype"]').selectOption('csv');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  await expect(modal).toBeHidden();
+  const rows = fs.readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/).map(line => line.split(','));
+  return { names: rows.slice(1).map(r => r[0]), values: rows.slice(1).map(r => r.slice(1).map(v => v === '' ? null : Number(v))) };
+};
+
+test('the Variable setting lists the numeric link fields and changes what is drawn', async () => {
+  await openPane();
+  const select = pane().locator('select[data-setting="heatmap-variable"]');
+  await expect(pane().getByLabel('Variable')).toBeVisible();
+  const options = await select.locator('option').evaluateAll(list => list.map(o => o.value));
+  expect(options).toEqual(['', ...await page.evaluate(() => MT.numericLinkFields())]);
+  expect(options).toContain('distance');
+  // Another field than the network's distance metric
+  const other = options.find(v => v && v !== 'tn93');
+  const expected = await page.evaluate(async other => {
+    const dm = await MT.getDM(undefined, { metric: other });
+    const n = Math.sqrt(dm.length);
+    return Array.from(dm.subarray(0, n), v => v === v ? v : null);
+  }, other);
+  await select.selectOption(other);
+  expect(await widget('heatmap-variable')).toBe(other);
+  await expect(view().locator('.color-scale > text')).toHaveText(await page.evaluate(f => MT.titleize(f), other));
+  await expect.poll(async () => (await csvGrid()).values[0]).toEqual(expected);
+  expect(errors).toEqual([]);
+  await select.selectOption('');
+  expect(await widget('heatmap-variable')).toBe('');
+  await expect(view().locator('.color-scale > text')).toHaveText(await page.evaluate(() => MT.titleize(MT.settings.get('link-sort-variable'))));
+});
+
+test('the Order setting changes the row order, and exports follow it', async () => {
+  await openPane();
+  const select = pane().locator('select[data-setting="heatmap-order"]');
+  await expect(pane().getByLabel('Order')).toBeVisible();
+  const loaded = await labels();
+  expect((await csvGrid()).names).toEqual(loaded);
+  const clusters = await page.evaluate(() => Object.fromEntries(session.data.nodes.map(d => [String(d._id), d.cluster])));
+  for (const method of ['cluster', 'similarity', 'tree']) {
+    await select.selectOption(method);
+    expect(await widget('heatmap-order')).toBe(method);
+    // (The tree is built the first time it is asked for. Clusters of one may leave the order as loaded.)
+    if (method !== 'cluster') await expect.poll(async () => (await csvGrid()).names, { timeout: 60000 }).not.toEqual(loaded);
+    else await page.waitForTimeout(1500);
+    const { names, values } = await csvGrid();
+    expect([...names].sort()).toEqual([...loaded].sort());
+    // The matrix was reordered with the labels: the diagonal is still zero
+    expect(values.every((row, i) => row[i] === 0)).toBe(true);
+    if (method === 'cluster') {
+      // Each cluster's nodes run together
+      const seen = [];
+      names.forEach(name => { if (seen[seen.length - 1] !== clusters[name]) seen.push(clusters[name]); });
+      expect(seen.length).toBe(new Set(seen).size);
+    }
+  }
+  await select.selectOption('loaded');
+  await expect.poll(async () => (await csvGrid()).names).toEqual(loaded);
+  expect(errors).toEqual([]);
+});

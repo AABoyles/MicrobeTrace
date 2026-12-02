@@ -130,6 +130,8 @@ MT.defaultWidgets = {
   "heatmap-color-medium": "#ffffbf",
   "heatmap-color-low": "#313695",
   "heatmap-axislabels-show": false,
+  "heatmap-order": "loaded", // or "cluster", "tree" or "similarity" (#375)
+  "heatmap-variable": "", // a numeric link field; empty is the network's distance metric (#376)
   "infer-directionality-false": true,
   "link-color": "#a6cee3",
   "link-color-table-name-sort": "ASC",

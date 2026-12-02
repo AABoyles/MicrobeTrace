@@ -79,6 +79,12 @@ _A directory for build scripts_
   which `server.js` sends to browsers that accept them (#350); `server.js` compresses nothing
   itself, so serve the built site (`SITE_DIR=_site npm start`, as the Docker image does).
   `--no-compress` leaves the copies out: the Pages deploy uses it, as GitHub Pages compresses on its own.
+  The site is self-contained: nothing in it depends on `server.js` (which only adds headers and
+  the `.br`/`.gz` negotiation), so any static host can serve it.
+- `.github/workflows/package.yml` builds that site the way the Pages deploy does (`--no-compress`)
+  and, on every push to `master`, uploads it as a workflow artifact. When a release is published it
+  also attaches `microbetrace-<version>.zip` and `.tar.gz` (one top-level folder each) to the
+  release, with `gh release upload` in a separate job that alone has `contents: write` (#394).
 
 - [`build-site.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-site.js) also
   writes a `<link rel="modulepreload">` for each module the page imports at startup into the published
