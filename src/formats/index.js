@@ -41,7 +41,16 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 //               link, node, fasta, profile).
 //   button      (optional) the short name on the file row's kind button ('GenBank'); the
 //               label is used when there is none
-// and its parse(contents, { origin, metric, fileName }) returns, or resolves to, an object
+//   listTrees   (optional) for a format whose files may hold several trees (Nexus, Microreact):
+//               listTrees(contents) returns { count, shown: [{ index, name }] } at once and
+//               cheaply (a posterior may hold tens of thousands of trees): how many trees the
+//               file holds, and the first few and last few by index (from 0) and name. When
+//               count is 2 or more, the file's row in the Files view has a Tree menu, and the
+//               choice, file.tree (an index from 0, saved with the session), reaches parse as
+//               options.tree. Without a choice, or with the first, parse reads the first tree.
+//               parse throws when there is no tree of that index, and warns that it read one of
+//               several (#316, #310).
+// and its parse(contents, { origin, metric, fileName, tree }) returns, or resolves to, an object
 // of parts, each optional (but one at least), in the shapes the single-kind readers take:
 //   tree        Newick text: read as a Newick file is (its leaves are nodes, the distances
 //               along it links, and it is the tree the Phylogenetic Tree view draws)
