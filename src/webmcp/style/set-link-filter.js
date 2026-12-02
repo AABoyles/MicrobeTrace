@@ -14,7 +14,7 @@ export default {
     variable: str('Numeric link field to filter on (link-sort-variable), e.g. "tn93", "snps", "distance". See get_filter_state.numericLinkFields'),
     threshold: num('Maximum link value that still counts as a link (link-threshold); must be >= 0', { minimum: 0 }),
     prune: { type: 'string', enum: ['none', 'nn', 'mst'], description: 'How to prune links (link-prune): "none" keeps every link within the threshold; "nn" keeps each node\'s links to its nearest neighbors (can split clusters); "mst" keeps the minimum spanning tree (keeps clusters connected). Both keep near-ties (see epsilon) and may take a while for big networks' },
-    epsilon: num('Tie tolerance exponent (filtering-epsilon, shown as Tie Tolerance): distances within a fraction 10^epsilon of each other count as ties when pruning. UI range -3..2')
+    epsilon: num('Tie tolerance exponent (filtering-epsilon, shown as Tie Tolerance): distances within a fraction 10^epsilon of each other count as ties when pruning. UI range -10..2, default -8')
   }),
   execute: async args => {
     T.requireData();

@@ -95,6 +95,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `cluster-growth.spec.js` | The Cluster Growth view: a row per cluster, the user's own flagging criteria (labelled as such), undated nodes reported, row clicks selecting the cluster, CSV export, and the WebMCP tool |
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |
 | `gantt.spec.js` | The Gantt chart: adding, changing and removing dates, colors, redraws, restoring and export |
+| `alignment.spec.js` | Turning on alignment in the Files view computes the links from the aligned sequences, which the nodes keep as their sequences (#462) |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |
 | `bubbles.spec.js` | The bubbles: grouping, size, selection, colors, redraws, restoring and export |
 | `phylogenetic_tree.spec.js` | The tree: layout, type and branch settings, leaf sizes, colors, labels and tooltips, selection, the context menu, restoring (older sessions' size variable too), export, and links directed by it |
