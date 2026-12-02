@@ -546,6 +546,19 @@ Note that this may cause slow performance on larger networks.">
             </select>
           </div>
         </div>
+        <fieldset class="export-graphml-options mt-2" hidden>
+          <legend class="h6">GraphML options</legend>
+          <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="network-export-layout" name="export-graphml-layout" checked>
+            <label class="form-check-label" for="network-export-layout">Include layout</label>
+            <div class="form-text">Adds each node's position (x, y), color and size as the network shows them, so Gephi or Cytoscape can draw the same picture.</div>
+          </div>
+          <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="network-export-sequences" name="export-graphml-sequences">
+            <label class="form-check-label" for="network-export-sequences">Include sequences</label>
+            <div class="form-text">Adds each node's sequence. This can make the file very large.</div>
+          </div>
+        </fieldset>
         <div class="form-group row mb-0">
           <div class="col-3 offset-9">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#network-export-advanced" aria-expanded="false" aria-controls="network-export-advanced">Advanced</button>
