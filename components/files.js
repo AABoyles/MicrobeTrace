@@ -6,14 +6,16 @@
 
 import { MTBind } from '../src/binder.js';
 import { zipProblem } from '../src/zip-limits.js';
+import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
+import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
@@ -139,7 +141,9 @@ export function mount(root, app) {
   });
 
   // Session files (and zips, which hold them) replace the current session
-  const isSession = file => ['zip', 'microbetrace', 'hivtrace'].includes(file.name.split('.').pop().toLowerCase());
+  // (A compressed session is name.microbetrace.gz, #483)
+  const isGzipSession = file => /\.(microbetrace|hivtrace)\.gz$/i.test(file.name);
+  const isSession = file => ['zip', 'microbetrace', 'hivtrace'].includes(file.name.split('.').pop().toLowerCase()) || isGzipSession(file);
 
   function processFiles(files) {
     files = Array.from(files);
@@ -156,16 +160,33 @@ export function mount(root, app) {
     launchButton.focus();
   }
 
-  // Reads a file as text, or as bytes for a spreadsheet. A read that fails
-  // never settles, as it never did (the reader's onload was all that was set).
-  const readFile = (rawfile, asBytes) => new Promise(resolve => {
+  // Reads a spreadsheet as bytes. A read that fails never settles, as it never
+  // did (the reader's onload was all that was set).
+  const readBytes = rawfile => new Promise(resolve => {
     const reader = new FileReader();
     reader.onload = e => resolve(e.target.result);
-    if (asBytes) reader.readAsArrayBuffer(rawfile); else reader.readAsText(rawfile);
+    reader.readAsArrayBuffer(rawfile);
   });
+
+  // Files larger than this are told apart in a worker (#482): below it, a file is one slice
+  // (see readText), and reading its text whole takes the page a few milliseconds
+  const DETECT_IN_WORKER_BYTES = SLICE_BYTES;
+  // What the worker found a file to be, { kind, delimiter }, kept until its row is drawn
+  const guesses = new WeakMap();
+  // What a file is from its contents (see detectFormat), found in a worker for a large file
+  const guessOf = (file, options) => guesses.get(file) || detectFormat(file.contents, file.name, options);
 
   async function processFile(rawfile) {
     const extension = rawfile.name.split('.').pop().toLowerCase();
+    if (isGzipSession(rawfile)) {
+      try {
+        const { text, extension: inner } = await readGzipSession(rawfile);
+        MT.processJSON(text, inner);
+      } catch (error) {
+        MT.toast.error(error.message);
+      }
+      return;
+    }
     // The spreadsheet and zip reader is fetched the first time one is added (#324)
     if (extension === 'zip' || extension === 'xlsx' || extension === 'xls') {
       try {
@@ -198,19 +219,29 @@ export function mount(root, app) {
     }
     // A gzipped VCF is unzipped here and then read as the VCF it holds (#306)
     const gzipped = /\.vcf\.b?gz$/i.test(rawfile.name);
-    let contents;
-    if (gzipped) {
-      try {
-        contents = await gunzipText(await readFile(rawfile, true));
-      } catch (error) {
-        MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
-        return;
-      }
-    } else contents = await readFile(rawfile, extension === 'xlsx' || extension === 'xls');
-    const file = { name: gzipped ? rawfile.name.replace(/\.b?gz$/i, '') : rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: contents };
+    const file = { name: gzipped ? rawfile.name.replace(/\.b?gz$/i, '') : rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: null };
     file.rawName = file.name; // for the loading log, which shows text
     file.name = MT.escape(file.name);
     file.extension = file.name.split('.').pop().toLowerCase();
+    // A file's text is read a few megabytes at a time, and what a large one is is found in a
+    // worker from the File, so that no task of the page's reads the whole text: it is kept for
+    // the session, and the parse workers are sent the File (#482)
+    const text = !gzipped && !isSheet(extension);
+    const inWorker = text && rawfile.size > DETECT_IN_WORKER_BYTES;
+    try {
+      const [contents, guess] = await Promise.all([
+        gzipped ? gunzipText(rawfile) : text ? readText(rawfile) : readBytes(rawfile),
+        inWorker ? MT.runWorker('workers/detect-format.js', { file: rawfile, name: file.name }, { name: 'The file reader' }).catch(() => null) : null
+      ]);
+      if (text) {
+        file.contents = contents.text;
+        keepSource(file, rawfile, contents.head);
+      } else file.contents = contents;
+      if (guess) guesses.set(file, guess);
+    } catch (error) {
+      MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
+      return;
+    }
     app.session.files.push(file);
     await readyTrees(file);
     addToTable(file);
@@ -241,7 +272,7 @@ export function mount(root, app) {
       }
     }
     //#291 restore to previous filetype selection if available
-    const guess = detectFormat(file.contents, file.name, { sheet: file.sheet });
+    const guess = guessOf(file, { sheet: file.sheet });
     if (!file.delimiter) file.delimiter = guess.delimiter;
     const kind = file.format || guess.kind || guessByName(file.name, extension);
     const detected = !file.format && guess.kind ? `Read as ${formatByName(guess.kind).label} from its contents` : '';
@@ -263,13 +294,14 @@ export function mount(root, app) {
     } else {
       // A table's rows have as many columns as its header: prose (notes, say)
       // doesn't, however its commas fall
-      const sample = Papa.parse(file.contents, { delimiter: file.delimiter, preview: 20, skipEmptyLines: true }).data;
+      // (Read from the file's first lines: Papa Parse splits the whole of what it is given (#482))
+      const sample = Papa.parse(firstLines(headOf(file), 80), { delimiter: file.delimiter, preview: 20, skipEmptyLines: true }).data;
       // A file cut off mid-row ends in a short row, which doesn't make it prose
       // (in a short file, that one row would otherwise be most of the sample)
       const rows = sample.slice(1);
       const body = rows.length > 1 && rows[rows.length - 1].length !== sample[0].length ? rows.slice(0, -1) : rows;
       const tabular = sample.length > 1 && body.filter(r => r.length === sample[0].length).length >= 0.8 * body.length;
-      Papa.parse(file.contents, {
+      Papa.parse(firstLines(headOf(file), 20), {
         delimiter: file.delimiter,
         header: true,
         preview: 1,
@@ -399,7 +431,7 @@ export function mount(root, app) {
   // A file added from disk loads its kind's reader first, so its row has its Tree menu when drawn
   const readyTrees = file => {
     if (typeof file.contents !== 'string') return Promise.resolve(null);
-    const kind = file.format || detectFormat(file.contents, file.name).kind;
+    const kind = file.format || guessOf(file).kind;
     return kind ? loadTreeReader(kind).catch(() => null) : Promise.resolve(null);
   };
   // Otherwise (a session's files, reopened) the menu is added once the reader is here
@@ -479,7 +511,7 @@ export function mount(root, app) {
       if (sheet && !isBytes(file.contents)) shown = { rows: [] };
       else {
         const table = sheet || (!['fasta', 'newick'].includes(kind) && !isComposite(kind) && headers.length > 0);
-        shown = previewRows(file.contents, { delimiter: file.delimiter, table, sheet: file.sheet });
+        shown = previewRows(headOf(file), { delimiter: file.delimiter, table, sheet: file.sheet });
       }
     } catch (error) {
       console.error(error);
@@ -537,7 +569,8 @@ export function mount(root, app) {
     });
     row.querySelector('a[title="Resave this file"]').addEventListener('click', e => {
       e.preventDefault();
-      MT.saveAs(new Blob([file.contents], { type: file.type || 'text' }), file.name);
+      const source = sourceFor(file);
+      MT.saveAs(source instanceof Blob ? source : new Blob([file.contents], { type: file.type || 'text' }), file.name);
     });
   }
 
@@ -570,7 +603,8 @@ export function mount(root, app) {
     if (/\.xlsx?$/i.test(file.name) && !isBytes(file.contents)) {
       return 'This spreadsheet’s contents weren’t saved with the session. Remove it and add the file again.';
     }
-    const unreadable = textProblem(file.contents); // (#430)
+    // (Of the start of a large file: 4 MB of spaces is not looked past (#482))
+    const unreadable = textProblem(headOf(file)); // (#430)
     if (unreadable) return unreadable;
     if (type === 'link') {
       if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
@@ -671,7 +705,7 @@ export function mount(root, app) {
     let data = [];
     // (A PHYLIP alignment is read as FASTA too (#304))
     for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
-      data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? asFasta(fasta.contents) : fasta.contents));
+      data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? sourceFor(fasta, asFasta(fasta.contents)) : fasta.contents));
     }
     return data;
   }
@@ -741,7 +775,8 @@ export function mount(root, app) {
   $('.reference-file').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file) return;
-    file.text().then(text => MT.parseFASTA(text)).then(nodes => {
+    // (The worker reads the File itself (#482))
+    MT.parseFASTA(file).then(nodes => {
       if (!nodes.length) return MT.toast.error(`${file.name} holds no sequences, so it can't be the reference.`);
       referenceSelect.replaceChildren(...nodes.map(d => html`<option value="${d.seq}">${d.id}</option>`));
       referenceSelect.selectedIndex = 0;
@@ -1091,7 +1126,8 @@ export function mount(root, app) {
     try {
       const metric = get('default-distance-metric');
       // `run` lets a format do its parsing in a worker (VCF does, #306)
-      const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
+      // (A worker is sent the File the text was read from, while it is still the whole text (#482))
+      const run = (script, text) => MT.runWorker(script, sourceFor(file, text), { name: 'The ' + format.label + ' parser' });
       // (readParts and the format's reader load now, not with the page (Refs #421))
       const { readParts } = await loadModule(import('../src/formats/composite.js'));
       parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run, tree: file.tree }));
@@ -1137,7 +1173,7 @@ export function mount(root, app) {
     try {
       parsed = isSheet(file.extension) ?
         await profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
-        await MT.runWorker('workers/parse-profiles.js', { text: file.contents, delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
+        await MT.runWorker('workers/parse-profiles.js', { text: sourceFor(file), delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
     } catch (error) {
       fail(file, profileFormat.label, error);
       return false;
@@ -1227,7 +1263,8 @@ export function mount(root, app) {
       // The sequences are read in a worker; what to make of them is the format's
       // (A PHYLIP alignment is turned into FASTA text first (#304))
       const text = typeof file.contents === 'string' ? asFasta(file.contents) : file.contents;
-      const sequences = records || await MT.parseFASTA(text);
+      // (The worker reads the File the text came from, unless it was PHYLIP (#482))
+      const sequences = records || await MT.parseFASTA(sourceFor(file, text));
       const parsed = formatByName('fasta').parse(text, { sequences, origin });
       if (parsed.problem) {
         fail(file, 'FASTA', parsed.problem);
@@ -1283,7 +1320,8 @@ export function mount(root, app) {
 
     try {
       // The text is parsed in a worker, so a large list does not freeze the page
-      const results = await MT.runWorker('workers/parse-links.js', { text: file.contents, delimiter: file.delimiter, field1: file.field1, field2: file.field2 }, { name: 'The link list parser' });
+      // (It is sent the File the text was read from, which costs the page nothing (#482))
+      const results = await MT.runWorker('workers/parse-links.js', { text: sourceFor(file), delimiter: file.delimiter, field1: file.field1, field2: file.field2 }, { name: 'The link list parser' });
       const parsed = linkFormat.parse(file.contents, Object.assign(options, { rows: results.rows, fields: results.fields }));
       const l = mergeLinks(parsed);
       message(` - Parsed ${l} New, ${parsed.total} Total Links from Link CSV.`);

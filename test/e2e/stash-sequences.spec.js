@@ -20,8 +20,9 @@ const blobs = page => page.evaluate(async () => {
 });
 const stashTexts = page => page.evaluate(async () => {
   const { db } = await import('/src/db.js');
+  const { stashTextOf } = await import('/src/stashes.js');
   const out = {};
-  for (const key of await db.keys()) if (/^stash-\d/.test(key)) out[key.replace(/^stash-\d+-/, '')] = await db.getItem(key);
+  for (const key of await db.keys()) if (/^stash-\d/.test(key)) out[key.replace(/^stash-\d+-/, '')] = await stashTextOf(await db.getItem(key));
   return out;
 });
 const sequences = page => page.evaluate(() => session.data.nodes.map(d => d._id + ':' + d.seq).sort().join('\n'));
@@ -174,4 +175,32 @@ test('Delete everything removes the stashed sequences', async ({ page }) => {
     for await (const name of (await navigator.storage.getDirectory()).keys()) names.push(name);
     return names;
   })).toEqual([]);
+});
+
+test('a stash is stored as gzip when that helps, and a stash from before is still recalled (#483)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await loadSequences(page);
+  const before = await sequences(page);
+  await stash(page, 'packed');
+  const kinds = await page.evaluate(async () => {
+    const { db } = await import('/src/db.js');
+    const raw = await db.getItem((await db.keys()).find(k => /^stash-\d+-packed$/.test(k)));
+    return { type: typeof raw, bytes: raw && raw.gzip && raw.gzip.length, gzip: raw && [raw.gzip[0], raw.gzip[1]] };
+  });
+  expect(kinds.type).toBe('object');
+  expect(kinds.gzip).toEqual([0x1f, 0x8b]);
+  const text = (await stashTexts(page)).packed;
+  expect(kinds.bytes).toBeLessThan(text.length);
+  // A stash written by an earlier version is a plain string, with its sequences inside
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db.js');
+    await db.setItem('stash-1-legacy', MT.sessionJSON());
+  });
+  await newSession(page);
+  await openRecall(page);
+  await recallRow(page, 'legacy').click();
+  await page.click('#recall-load-stash');
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  expect(await sequences(page)).toBe(before);
+  expect(errors).toEqual([]);
 });

@@ -34,9 +34,10 @@ export async function parse(contents, { run = undefined } = {}) {
 // that the size is checked as it grows: a few kilobytes can inflate to gigabytes.
 export const MAX_TEXT_BYTES = 400 * 1024 * 1024;
 export const isGzip = bytes => bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+// `buffer` is the file's bytes, or the File itself (#482).
 export async function gunzipText(buffer, maxBytes = MAX_TEXT_BYTES) {
   if (typeof DecompressionStream === 'undefined') throw new Error('this browser cannot unzip gzip files; unzip it first');
-  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const stream = (buffer instanceof Blob ? buffer : new Blob([buffer])).stream().pipeThrough(new DecompressionStream('gzip'));
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let text = '', size = 0;

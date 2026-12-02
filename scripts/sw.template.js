@@ -97,6 +97,39 @@ self.addEventListener("activate", event => {
   );
 });
 
+// The headers that make the page cross-origin isolated (#481), and the features it turns off,
+// as server.js sends them (test/unit/sw.test.js checks they match). GitHub Pages can send none
+// of them, so the worker adds them to the page and to the workers' scripts it serves: COOP and
+// COEP isolate the page, which lets the distance workers share the sequences (SharedArrayBuffer)
+// rather than each get a copy, and a dedicated worker's script needs COEP too, or it is refused.
+// A header the response already has (server.js sends them all) is left as it is, so the two never
+// disagree. They are added as a response is served, never stored: the cache keeps the files as
+// they came. The first visit isn't covered, since the worker isn't there yet (it registers after
+// load, #421); the page runs without isolation then, and the code that shares checks
+// crossOriginIsolated first.
+const ADDED_HEADERS = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+  "Permissions-Policy":
+    "accelerometer=(), bluetooth=(), camera=(), display-capture=(), fullscreen=(), " +
+    "geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
+    "payment=(), serial=(), usb=(), clipboard-write=(self)",
+};
+// Statuses whose response can't have a body
+const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
+// The response with the ADDED_HEADERS it lacks. Only a plain response from this origin (or one
+// made here) is remade: a redirect or an opaque response is passed on as it is, since remaking it
+// would break it, and one that already has every header needs no copy.
+const withAddedHeaders = response => {
+  if (!response || (response.type !== "basic" && response.type !== "default") || response.redirected || response.status < 200) return response;
+  const missing = Object.keys(ADDED_HEADERS).filter(name => !response.headers.has(name));
+  if (!missing.length) return response;
+  const headers = new Headers(response.headers);
+  for (const name of missing) headers.set(name, ADDED_HEADERS[name]);
+  return new Response(NULL_BODY.has(response.status) ? null : response.body, { status: response.status, statusText: response.statusText, headers });
+};
+
 // Navigations: app shell. The page comes from the current cache version, like
 // every asset it loads, so a reload never mixes a new index.html with old
 // scripts (#211). The root URL means index.html; the network is only asked for
@@ -116,9 +149,12 @@ self.addEventListener("fetch", event => {
     event.respondWith(
       caches.open(CACHE).then(cache => cache.match(isRoot ? INDEX : request, { ignoreSearch: true }))
         .then(hit => hit || fetch(request))
+        .then(withAddedHeaders)
     );
     return;
   }
+  // A dedicated worker's script needs COEP when the page has it (#481)
+  const isWorker = request.destination === "worker";
 
   event.respondWith(
     caches.open(CACHE).then(cache =>
@@ -132,6 +168,6 @@ self.addEventListener("fetch", event => {
           cache.put(plain.href, response.clone());
         }
         return response;
-      })))
+      })).then(response => isWorker ? withAddedHeaders(response) : response))
   );
 });

@@ -8,6 +8,7 @@ This is where we're developing MicrobeTrace's unit tests.
 `charts.test.mjs` checks `src/charts.js`: reading and binning the values the Graph view draws, and upgrading sessions from before it (#366).
 `nodes.test.mjs` checks `src/nodes.js`, the values each file gives its nodes: which file wins where they disagree, provenance and conflicts.
 `formats-detect.test.mjs` and `formats-parse.test.mjs` check the format modules in `src/formats/` (#337): which format a file's contents are, and the plain data each parses to (repeated and blank IDs, tab-separated, triangular and labelled matrices, cut-off and empty files, spreadsheets). They set the bundles' `Papa`, `patristic` and `XLSX` on `globalThis` first.
+`file-source.test.mjs` checks how added files are read (#482): `src/file-source.js` reading a file in slices to what `blob.text()` gives whole, a worker being sent the File only while the text is still its whole text (never anything a session holds), the first-lines helpers detection reads, the detection worker agreeing with `detectFormat`, and each parse worker giving the same from a Blob as from its text (FASTA read as a stream split anywhere).
 
 `formats-lazy.test.mjs` checks that each format descriptor (`src/formats/NAME-file.js`) agrees with the reader it loads, and that the readers, writers, allele distances and stash store are not in the app shell (Refs #421).
 

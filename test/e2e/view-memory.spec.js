@@ -128,3 +128,20 @@ test('a view shown draws once, and closing Files stops its timer', async ({ page
   expect(await page.evaluate(() => window.stillWorking)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+// A transition still running when its view closes must not run on the view's
+// detached SVG. The tree's SVG is 100% wide, which can't be read once it has
+// left the page, so the zoom's transition throws (#498).
+test('a transition running when the tree closes is stopped with it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await loadNetwork(page);
+  await closeAll(page);
+  await launchView(page, 'phylogenetic_tree');
+  await viewsReady(page);
+  await frames(page, 5);
+  // Recentering runs a transition of the tree's zoom on its SVG
+  await page.locator('.lm_content .fit-button').first().click();
+  await closeView(page, 'phylogenetic_tree');
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+});

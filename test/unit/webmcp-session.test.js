@@ -208,7 +208,7 @@ MT.applySession = saved => {
 const store = new Map();
 Object.assign(db, {
   getItem: async key => (store.has(key) ? store.get(key) : null),
-  setItem: async (key, value) => { store.set(key, String(value)); },
+  setItem: async (key, value) => { store.set(key, typeof value === 'object' ? value : String(value)); },
   removeItem: async key => { store.delete(key); },
   keys: async () => Array.from(store.keys())
 });
@@ -375,6 +375,13 @@ test('add_file unzips a zip holding a session, and says what a zip without one h
   const emptyBytes = await empty.generateAsync({ type: 'nodebuffer' });
   await fails('add_file', { name: 'bundle.zip', contentsBase64: emptyBytes.toString('base64') }, /The zip has no \.microbetrace or \.hivtrace file \(it has: notes\.txt\)/);
   await fails('add_file', { name: 'bundle.zip', contents: 'x' }, /A zip file must be given as contentsBase64/);
+}));
+
+test('open_session opens a gzip session by its first bytes, and says when a gzip is damaged (#483)', withEnabled(async () => {
+  const bytes = require('node:zlib').gzipSync(sessionFile());
+  const r = ok(await call('open_session', { contentsBase64: bytes.toString('base64') }));
+  assert.strictEqual(r.nodes, 2);
+  await fails('open_session', { contentsBase64: Buffer.from('not gzip').toString('base64'), extension: 'gzip' }, /Could not read that as a gzip file/);
 }));
 
 test('add_file asks the user first, and a refusal adds nothing', withEnabled(async () => {
@@ -655,7 +662,9 @@ test('stash_session stores a copy of the network in the browser, and list_stashe
   const stashed = ok(await call('stash_session', { name: 'before lunch' }));
   assert.strictEqual(stashed.name, 'before lunch');
   assert.ok(store.has(stashed.key), 'the stash is written under its key');
-  assert.strictEqual(JSON.parse(store.get(stashed.key)).data.nodes.length, 3);
+  // (Stored as gzip when that is smaller, #483)
+  const { stashTextOf } = await import('../../src/stashes.js');
+  assert.strictEqual(JSON.parse(await stashTextOf(store.get(stashed.key))).data.nodes.length, 3);
   const listed = ok(await call('list_stashes', {}));
   assert.deepStrictEqual(listed.stashes.map(s => s.name), ['before lunch', 'old']);
   assert.strictEqual(listed.stashes[0].key, stashed.key);

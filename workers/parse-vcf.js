@@ -1,4 +1,4 @@
-import { serve } from './serve.js';
+import { serve, textOf } from './serve.js';
 
 // Reads a VCF file (variant calls, one line per site and one column per sample) into one
 // pseudo-sequence per sample over the file's SNP sites (#306). Every kept site adds one
@@ -127,8 +127,9 @@ function describeSkips(skipped) {
   return parts.length ? ': ' + parts.join(', ') : '';
 }
 
-export function handle(message, post) {
-  post(parseVcf(String(message)));
+// Sent the file's text, or the File it was read from (#482)
+export async function handle(message, post) {
+  post(parseVcf(String(await textOf(message))));
 }
 
 serve(handle);

@@ -44,10 +44,19 @@ export function mount(root, ctx) {
   const eventOf = args => args[1];
   const nodeOf = id => MT.nodeById(id);
 
+  // Its SVG's transitions (a recentering, say) run the zoom on it, which reads the
+  // SVG's width: that is relative, so it can't be read once the SVG has left the
+  // page. So they are stopped while it's still in the page (#498).
+  function stopTree() {
+    if (!tree) return;
+    d3.select(container).selectAll('svg').interrupt().on('.zoom', null);
+    tree.destroy();
+  }
+
   function draw() {
     if (!data || !root.clientWidth || !root.clientHeight) return;
     size = [root.clientWidth, root.clientHeight];
-    if (tree) tree.destroy();
+    stopTree();
     tree = new TidyTree(data, {
       // Since 0.8, a d3 selection (or a selector, which would find any view's .tree)
       parent: d3.select(container),
@@ -388,7 +397,7 @@ export function mount(root, ctx) {
       stop.forEach(fn => fn());
       window.removeEventListener('keydown', menuKeys, true);
       MT.tooltip(null);
-      if (tree) tree.destroy();
+      stopTree();
       if (ctx.temp.phylogeneticTree === handle) delete ctx.temp.phylogeneticTree;
     }
   };

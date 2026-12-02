@@ -1,5 +1,5 @@
 import Papa from '../vendor/papaparse.mjs';
-import { serve } from './serve.js';
+import { serve, textOf } from './serve.js';
 import { typeRow } from './cells.js';
 
 // Reads a link list's CSV text into rows, off the main thread (#253).
@@ -21,8 +21,9 @@ export function parseLinks({ text, delimiter, field1, field2 }) {
  return reply;
 }
 
-export function handle(data, post) {
- post(parseLinks(data));
+// The text may be sent as the File it was read from (#482)
+export async function handle(data, post) {
+ post(parseLinks({ ...data, text: await textOf(data.text) }));
 }
 
 serve(handle);

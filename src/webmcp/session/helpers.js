@@ -3,6 +3,8 @@ import { obj, str, bool } from '../schema.js';
 import { db } from '../../db.js';
 import { MTSessionFormat } from '../../session-format.js';
 import { sheetRows } from '../../formats/shared.js';
+import { gunzipText } from '../../gzip.js';
+import { sourceFor } from '../../file-source.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
@@ -163,6 +165,18 @@ export function openJSON(text, extension) {
   self.MT.processJSON(text, extension);
 }
 
+// The session JSON in a gzip (File > Save's compressed file), as {text, extension}. The gzip
+// does not say what it holds, so openJSON tells which kind it is (#483).
+export async function sessionInGzip(bytes) {
+  let text;
+  try {
+    text = await gunzipText(bytes);
+  } catch (error) {
+    fail('Could not read that as a gzip file: ' + error.message);
+  }
+  return { text, extension: 'auto' };
+}
+
 // The session JSON inside a zip, as {text, extension}
 export async function sessionInZip(bytes) {
   let zip;
@@ -245,7 +259,7 @@ export async function pendingSequences() {
   const MT = self.MT, data = [];
   for (const file of self.session.files) {
     if (file.format === 'fasta') {
-      for (const d of await MT.parseFASTA(file.contents)) data.push(d); // (no spread: it overflows the stack on large files)
+      for (const d of await MT.parseFASTA(sourceFor(file))) data.push(d); // (no spread: it overflows the stack on large files)
     } else if (file.format === 'node' && file.field2 && file.field2 !== 'None') {
       let rows;
       if (file.extension === 'xlsx' || file.extension === 'xls') {
