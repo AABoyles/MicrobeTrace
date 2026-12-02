@@ -5,7 +5,7 @@
 // from self.
 // mt.js makes MT; importing it here means MT exists whatever order the page lists the scripts in
 import './mt.js';
-import { db } from './db.js';
+import { db, onStashesChanged } from './db.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
@@ -245,6 +245,9 @@ document.addEventListener("DOMContentLoaded", () => {
       .then(keys => stashes.setData(keys.map(stashOf).filter(Boolean)))
       .then(showChoice);
   }
+
+  // Another tab stashed or deleted something: bring the list up to date, if it has been built (#494)
+  onStashesChanged(() => { if (stashes) updateStashes().catch(error => console.warn("Couldn't refresh the stash list:", error)); });
 
   function recall(stash) {
     db.getItem(stash.key).then(json => stashStore().then(store => store.parse(json))).then(data => {
