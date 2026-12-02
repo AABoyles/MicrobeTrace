@@ -3,6 +3,7 @@
 // stay globals; MT comes from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { writeMatrix, describeChanges } from '../src/formats/phylip.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'heatmap-';
@@ -176,7 +177,26 @@ export function mount(root, ctx) {
       [label].concat(Array.from(matrix.subarray(i * n, (i + 1) * n), v => v === v ? v : null))));
   };
   MT.paneToggle($('.settings-toggle'), pane, false, { beside: plot, resize });
+  // The PHYLIP choices show only for the PHYLIP format (#313)
+  const phylipOptions = root.querySelector('.phylip-options');
+  root.querySelector('[name="export-filetype"]').addEventListener('change', e => { phylipOptions.hidden = e.target.value !== 'phylip'; });
+  const phylipChoice = name => root.querySelector(`[name="${name}"]`).value;
+
   MT.svgExport(root, () => svg.node(), settings, {
+    // The distances as the view has them, for the nodes shown, under the distance metric the
+    // Files settings name. Names that had to change, and distances written as nan or inf, are said.
+    phylip: filename => {
+      if (!labels.length) {
+        MT.toast.error('There is no distance matrix to export yet.');
+        return;
+      }
+      const strict = phylipChoice('phylip-names') === 'strict';
+      const out = writeMatrix(labels, matrix, { layout: phylipChoice('phylip-layout'), strict });
+      MT.exportBlob(out.text, 'text/plain', filename + '.phy');
+      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.settings.get('default-distance-metric')} distances.`, describeChanges(out.changed, strict)];
+      if (out.special) notes.push(`${out.special.toLocaleString()} distance${out.special === 1 ? ' is' : 's are'} written as nan (no comparable sites) or inf (saturated); PHYLIP's own programs do not read those.`);
+      (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
+    },
     csv: filename => MT.exportBlob(MT.toCSV(table()), 'text/csv', filename + '.csv'),
     xlsx: async filename => {
       await MT.loadLibrary('xlsx');

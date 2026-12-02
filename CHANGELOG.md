@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Heatmap exports its distances, and the Sequences view its alignment, as PHYLIP (relaxed or strict names, square or lower-triangular matrix); names PHYLIP readers could not take are changed and listed, and nan or inf distances are written as such and flagged (Fixes #313)
 - The Files view reads PHYLIP alignments (sequential or interleaved, strict or relaxed names) as sequences and PHYLIP distance matrices (square or lower triangle) as distance matrices (Fixes #304)
 - With Keep Links: Within Link Threshold, every distance is stored in the browser's private file storage, so raising the threshold shows more links without reloading, and loading the same sequences again skips computing them (Fixes #468)
 - Stashes and autostash keep a dataset's sequences once, in the browser's private file storage, so stashes are smaller and autostash no longer copies the sequences each minute; saved files still hold everything (Fixes #469)

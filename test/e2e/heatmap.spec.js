@@ -1,4 +1,5 @@
 // The heatmap view: its settings, what they draw, restoring them, and export.
+const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
@@ -155,10 +156,38 @@ for (const filetype of ['png', 'csv']) {
   test(`exports ${filetype.toUpperCase()}`, async () => {
     const modal = await openExport(page, view(), 'Export Heatmap');
     await modal.getByPlaceholder('Filename').fill('heatmap-test');
-    await modal.locator('select').selectOption(filetype);
+    await modal.locator('select[name="export-filetype"]').selectOption(filetype);
     const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
     expect(download.suggestedFilename()).toBe('heatmap-test.' + filetype);
     await expect(modal).toBeHidden();
     expect(errors).toEqual([]);
   });
 }
+
+// A PHYLIP export read back by the PHYLIP reader gives the CSV export's distances (#313)
+test('exports PHYLIP, square and lower, with the same distances as the CSV', async () => {
+  const { read } = await import('../../src/formats/phylip.js');
+  const save = async (filetype, extra) => {
+    const modal = await openExport(page, view(), 'Export Heatmap');
+    await modal.getByPlaceholder('Filename').fill('heatmap-test');
+    await modal.locator('select[name="export-filetype"]').selectOption(filetype);
+    if (extra) await modal.locator(`select[name="${extra[0]}"]`).selectOption(extra[1]);
+    const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+    await expect(modal).toBeHidden();
+    return [download.suggestedFilename(), fs.readFileSync(await download.path(), 'utf8')];
+  };
+  const [, csv] = await save('csv');
+  const grid = csv.trim().split(/\r?\n/).slice(1).map(line => line.split(',').slice(1).map(v => v === '' ? null : Number(v)));
+  const names = await labels();
+  const [name, square] = await save('phylip');
+  expect(name).toBe('heatmap-test.phy');
+  const full = read(square);
+  expect(full.shape).toBe('square');
+  expect(full.names).toEqual(names);
+  expect(full.rows.map(r => r.map(v => v === null ? null : v))).toEqual(grid.map(r => r.map(v => v === null ? null : v)));
+  const [, lower] = await save('phylip', ['phylip-layout', 'lower']);
+  const half = read(lower);
+  expect(half.shape).toBe('lower');
+  expect(half.rows.every((r, i) => r.every((v, j) => v === grid[i][j]))).toBe(true);
+  expect(errors).toEqual([]);
+});

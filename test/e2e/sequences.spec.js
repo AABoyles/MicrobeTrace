@@ -60,13 +60,33 @@ for (const [filetype, filename] of [['fasta', 'seqs-test.fasta'], ['mega', 'seqs
   test(`exports ${filetype}`, async () => {
     const modal = await openExport(page, view(), 'Export Sequences');
     await modal.getByPlaceholder('Filename').fill('seqs-test');
-    await modal.locator('select').selectOption(filetype);
+    await modal.locator('select[name="export-filetype"]').selectOption(filetype);
     const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
     expect(download.suggestedFilename()).toBe(filename);
     if (filetype !== 'png') {
       const text = fs.readFileSync(await download.path(), 'utf8');
       expect(text.split(filetype === 'fasta' ? '>' : '#').length - 1).toBe(await sequences());
     }
+    expect(errors).toEqual([]);
+  });
+}
+
+// A PHYLIP export, strict or relaxed, reads back as the alignment shown (#313)
+for (const names of ['relaxed', 'strict']) {
+  test(`exports PHYLIP with ${names} names`, async () => {
+    const { read } = await import('../../src/formats/phylip.js');
+    const modal = await openExport(page, view(), 'Export Sequences');
+    await modal.getByPlaceholder('Filename').fill('seqs-test');
+    await modal.locator('select[name="export-filetype"]').selectOption('phylip');
+    await modal.locator('select[name="phylip-names"]').selectOption(names);
+    const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+    expect(download.suggestedFilename()).toBe('seqs-test.phy');
+    const found = read(fs.readFileSync(await download.path(), 'utf8'));
+    expect(found.kind).toBe('alignment');
+    const shown = await page.evaluate(() => session.data.nodes.filter(d => d.seq).map(d => [String(d._id), d.seq]));
+    const sites = Math.max(...shown.map(([, seq]) => seq.length));
+    expect(found.records.map(r => r.id)).toEqual(shown.map(([id]) => id.slice(0, names === 'strict' ? 10 : undefined)));
+    expect(found.records.map(r => r.seq)).toEqual(shown.map(([, seq]) => seq.padEnd(sites, '-')));
     expect(errors).toEqual([]);
   });
 }
