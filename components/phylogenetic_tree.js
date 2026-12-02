@@ -195,7 +195,7 @@ export function mount(root, ctx) {
     // The leaf's circle carries the tooltip variable (see styleNow); since 0.8
     // the event comes from the node's group around it
     const e = eventOf(args), circle = e.currentTarget && e.currentTarget.querySelector('circle');
-    MT.tooltip(MT.escape(circle ? circle.getAttribute('title') : branchOf(args).data.id), e);
+    MT.tooltip(circle ? circle.getAttribute('title') : branchOf(args).data.id, e);
   }
 
   // The context menu: rotate, flip or reroot at a branch

@@ -42,7 +42,10 @@ const securityHeaders = {
     "img-src 'self' data:; " +
     "style-src 'self' 'unsafe-inline'; " +
     "manifest-src 'self'; font-src 'self'; " +
-    "base-uri 'none'; form-action 'none'; object-src 'none';",
+    "base-uri 'none'; form-action 'none'; object-src 'none'; " +
+    // Trusted Types (#486): no HTML or script URL from a plain string, only from
+    // the policies in src/trusted.js
+    "require-trusted-types-for 'script'; trusted-types microbetrace default;",
 };
 
 for (const [key, value] of Object.entries(securityHeaders)) {

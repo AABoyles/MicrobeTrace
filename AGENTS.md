@@ -83,6 +83,11 @@ touched, not the whole suite, unless asked. Tests tagged `@slow` run nightly, no
 - Treat every loaded value (IDs, field names, values, session files) as hostile. Values are stored
   as loaded and escaped where shown: use `textContent`, or build elements, never interpolate data
   into `innerHTML`. `test/e2e/injection.spec.js` checks this with the files in `test/security/`.
+  The CSP requires Trusted Types (#486), so the browser throws on a string given to `innerHTML`,
+  `insertAdjacentHTML`, `DOMParser`, a script's `src` or `new Worker`: make markup with the `html`
+  tag from `src/trusted.js` (`` html`<td>${value}</td>` `` puts the value in as text; keep values
+  inside elements, not between table rows), clear with `replaceChildren()`, and give script and
+  worker URLs through its `scriptURL`. Tooltips (`MT.tooltip`) and toasts take text or a Node.
 - Genetic distances can be `NaN` (no comparable sites) or `Infinity` (saturated), and corrected
   distances can exceed 1. Code that consumes distances must tolerate both.
 - Comments explain why, in plain sentences, and cite the issue (`(#253)`). Keep that style.

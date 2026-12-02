@@ -4,7 +4,7 @@
 // #316): their parts merge as files of those kinds, and the top file's values still win.
 const XLSX = require('@e965/xlsx');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, launchView } = require('./helpers');
+const { watchErrors, open, launchView, loadAxe } = require('./helpers');
 
 let page, errors;
 test.beforeEach(async ({ browser }) => {
@@ -16,8 +16,7 @@ test.afterEach(() => page.close());
 
 // What axe finds in the file rows, as "rule: element" lines (as a11y.spec.js runs it)
 async function axe() {
-  await page.route('**/__axe.js', route => route.fulfill({ path: require.resolve('axe-core/axe.min.js'), contentType: 'text/javascript' }));
-  await page.addScriptTag({ url: '/__axe.js' });
+  await loadAxe(page);
   return page.evaluate(async () => {
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
     const { violations } = await window.axe.run('#file-table', { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });

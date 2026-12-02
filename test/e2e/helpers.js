@@ -163,4 +163,13 @@ async function imageStats(page, download) {
   }, data);
 }
 
-module.exports = { frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, viewNames, closeView, enableWebMCP, allowing, webmcp };
+// Loads axe-core into the page, served from the page's own origin: the content
+// security policy allows no inline script, which is what addScriptTag({ path })
+// would add, and its Trusted Types refuse a script's src set from a plain string,
+// which is what addScriptTag({ url }) does (#486). An import is neither.
+async function loadAxe(page) {
+  await page.route('**/__axe.js', route => route.fulfill({ path: require.resolve('axe-core/axe.min.js'), contentType: 'text/javascript' }));
+  await page.evaluate(() => import('/__axe.js'));
+}
+
+module.exports = { loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, viewNames, closeView, enableWebMCP, allowing, webmcp };

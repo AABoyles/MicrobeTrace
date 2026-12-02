@@ -15,7 +15,9 @@ test.beforeAll(async ({ browser }) => {
     const root = document.createElement('div');
     root.id = 'binder-test';
     root.style.cssText = 'position: fixed; top: 0; left: 0; z-index: 100000; background: #fff; padding: 8px;';
-    root.innerHTML = `
+    // (Made with the app's html tag: the page's Trusted Types refuse innerHTML, #486)
+    const { html } = await import('/src/trusted.js');
+    root.append(html`
       <select data-setting="t-select"><option>a</option><option>b</option><option>c</option></select>
       <input type="range" data-setting="t-range" min="0" max="10">
       <input type="number" data-setting="t-number" value="3">
@@ -24,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
       <div class="btn-group btn-group-toggle">
         <label class="btn btn-light" id="on"><input type="radio" name="t-flag" data-setting="t-flag" value="true" checked> On</label>
         <label class="btn btn-light" id="off"><input type="radio" name="t-flag" data-setting="t-flag" value="false"> Off</label>
-      </div>`;
+      </div>`);
     document.body.prepend(root);
     const { MTBind } = await import('/src/binder.js');
     window.unbindTest = MTBind(root, MT.settings);

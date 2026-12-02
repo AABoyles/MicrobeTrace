@@ -2,6 +2,7 @@
 // stay globals; MT and the session come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { html } from '../src/trusted.js';
 export const libraries = ['sankey'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -24,9 +25,9 @@ export function mount(root, ctx) {
   function addVariable(value) {
     const item = document.createElement('li');
     item.className = 'sankey-items';
-    item.innerHTML = `<span class="bi bi-x sankey-remove" title="Remove this variable"></span>
+    item.append(html`<span class="bi bi-x sankey-remove" title="Remove this variable"></span>
       <select class="form-select form-select-sm sankey-selector" aria-label="Sankey variable"></select>
-      <span class="bi bi-grip-vertical" title="Drag to reorder"></span>`;
+      <span class="bi bi-grip-vertical" title="Drag to reorder"></span>`);
     fill(item.querySelector('select'), valid(value));
     list.appendChild(item);
     MT.sortable(list, 'reload');

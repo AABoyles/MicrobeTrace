@@ -34,8 +34,8 @@ function fakeElement(props = {}) {
 const elements = new Map(); // what document.getElementById finds
 const dialogParts = {};
 const part = id => dialogParts[id] || (dialogParts[id] = fakeElement());
-// The #webmcp-confirm dialog that webmcp.js builds with innerHTML: only its parts are needed
-const confirmDialog = fakeElement({ isConnected: true, querySelector: sel => part(sel.slice(1)) });
+// The #webmcp-confirm dialog that webmcp.js builds: only its parts are needed
+const confirmDialog = fakeElement({ isConnected: true, querySelector: sel => part(sel.slice(1)), append() {} });
 // Controls with a data-setting attribute, which the settings tools read for their labels and ranges
 let controls = [];
 // Canvas stand-in for toHex: a named colour becomes its hex; an invalid one is ignored, as a browser does
@@ -82,8 +82,12 @@ globalThis.document = {
   getElementById: id => elements.get(id) || null,
   querySelector: () => null,
   querySelectorAll: sel => (sel === '[data-setting]' ? controls : []),
-  createElement: tag => (tag === 'canvas' ? { getContext: () => colorContext } : confirmDialog)
+  // The dialog's markup is made with trusted.js's html tag (#486), from a <template>: here an
+  // empty one, as only the dialog's parts, found by ID above, are used
+  createElement: tag => (tag === 'canvas' ? { getContext: () => colorContext } : tag === 'template' ? { content: {} } : confirmDialog),
+  createTreeWalker: () => ({ nextNode: () => null })
 };
+globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
 globalThis.getComputedStyle = el => ({ display: el.computedDisplay || 'block' });
 // `self` is the page's global scope: the tools read MT, session, temp and layout from it
 globalThis.self = ctx;

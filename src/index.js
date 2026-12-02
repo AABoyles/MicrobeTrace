@@ -16,6 +16,7 @@ import { PALETTE_MAX_CHARS } from './palette.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { emptyFilters } from './node-filters.js';
+import { html, scriptURL } from './trusted.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -111,7 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     // Registered once the page has loaded (#421): installing the worker downloads the app shell,
     // which on a first visit would otherwise compete with the page's own files for a slow connection.
-    const register = () => navigator.serviceWorker.register("sw.js").then(registration => {
+    const register = () => navigator.serviceWorker.register(scriptURL("sw.js")).then(registration => {
       if (!registration) return;
       // Only an update has a controller already; the first install needs no prompt
       if (registration.waiting && navigator.serviceWorker.controller) offerUpdate(registration.waiting);
@@ -220,10 +221,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // (Columns resized from the cells would take the clicks choosing a stash)
     columnDefaults: { resizable: false },
     columns: [
-      { title: "Name", field: "name", formatter: cell => cell.getValue() ? MT.escape(cell.getValue()) : '<span class="text-muted">Untitled</span>' },
+      { title: "Name", field: "name", formatter: cell => cell.getValue() ? document.createTextNode(cell.getValue()) : html`<span class="text-muted">Untitled</span>`.firstChild },
       {
         title: "Stashed", field: "time", width: 190, hozAlign: "right", sorter: "number",
-        formatter: cell => MT.escape(new Date(cell.getValue()).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))
+        formatter: cell => document.createTextNode(new Date(cell.getValue()).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))
       }
     ]
   };
@@ -699,7 +700,7 @@ document.addEventListener("DOMContentLoaded", () => {
       height = 48,
       svg = d3
         .select("svg#link-threshold-sparkline")
-        .html(null)
+        .each(function () { this.replaceChildren(); })
         .attr("viewBox", `0 0 ${width} ${height}`)
         .attr("preserveAspectRatio", "none");
 
@@ -899,8 +900,8 @@ document.addEventListener("DOMContentLoaded", () => {
       countHeader.append(sortLink("counts", "name"));
       header.append(countHeader);
     }
-    if (frequencies) header.insertAdjacentHTML("beforeend", "<th>Frequency</th>");
-    header.insertAdjacentHTML("beforeend", "<th>Color</th>");
+    if (frequencies) header.append(html`<th>Frequency</th>`);
+    header.append(html`<th>Color</th>`);
     //#295
     nameHeader.addEventListener("focusout", () => {
       session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
@@ -960,10 +961,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }) {
     const value = values[i];
     const row = document.createElement("tr");
-    row.innerHTML = `<td data-value="${MT.escape(value)}">${MT.escape(names[value] || MT.valueLabel(value))}</td>` +
-      (counts ? `<td>${aggregates[value]}</td>` : "") +
-      (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : "") +
-      `<td><input type="color">${MT.transparencyButton}</td>`;
+    row.append(html`<td data-value="${value}">${names[value] || MT.valueLabel(value)}</td>`);
+    if (counts) row.append(html`<td>${aggregates[value]}</td>`);
+    if (frequencies) row.append(html`<td>${(aggregates[value] / total).toLocaleString()}</td>`);
+    row.append(html`<td><input type="color">${MT.transparencyButton()}</td>`);
     // (Set as a property: the color comes from the session, and could be markup)
     row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
     MT.nameRow(row, names[value] || MT.valueLabel(value));
@@ -988,13 +989,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
     const widget = name => kind + "-color-table-" + name;
     if (variable === "None") {
-      table.innerHTML = "";
+      table.replaceChildren();
       wrapper.style.display = "none";
       events.emit(kind + "-color-change");
       return;
     }
     const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
-    table.innerHTML = "<tr></tr>";
+    table.replaceChildren(html`<tbody><tr></tr></tbody>`);
     colorTableHeader(kind, variable, table.querySelector("tr"), counts, frequencies);
 
     const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
@@ -1056,7 +1057,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // (Up to six values, or seven with (Empty), are still told apart by color)
     if (values <= 6) return;
     shapeSuggested.add(variable);
-    const name = MT.escape(MT.titleize(variable));
+    // (A toast is text, so the name needs no escaping, #398)
+    const name = MT.titleize(variable);
     MT.toast.info(`${values.toLocaleString()} values of ${name} are hard to tell apart by color alone. Show ${name} as shapes too?`,
       taken => { if (taken && get("node-color-variable") === variable) settings.set("node-symbol-variable", variable); },
       { action: "Show as shapes" });
@@ -1129,7 +1131,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Turns the timeline off: every node is shown again, and the nodes are
   // pinned or not as they were before the timeline pinned them
   function hideTimeline(pin) {
-    byId("global-timeline-field").innerHTML = "";
+    byId("global-timeline-field").replaceChildren();
     settings.set("timeline-date-field", 'None');
     showTimelineBar(false);
     if (pin) pin.disabled = false;
@@ -1380,7 +1382,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
   const hideResults = () => {
-    results.innerHTML = "";
+    results.replaceChildren();
     results.style.display = "none";
     search.setAttribute("aria-expanded", "false");
     search.removeAttribute("aria-activedescendant");

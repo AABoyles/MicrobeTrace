@@ -21,11 +21,13 @@ import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
 import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
 import { upgradeGraphs } from './charts.js';
+import { parseInert } from './trusted.js';
 
 export function installLoading(MT, env) {
 
 MT.processSVG = svg => {
-  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  // (Parsed to read, never shown, so it needs no sanitizing, #486)
+  const doc = parseInert(svg, "image/svg+xml");
   const all = selector => Array.from(doc.querySelectorAll(selector));
   let nodes = [];
   if (doc.querySelector("#edges")) {

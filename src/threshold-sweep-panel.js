@@ -47,7 +47,8 @@ export function installThresholdSweepPanel(MT) {
 
   const draw = result => {
     const rows = result.rows;
-    const svg = d3.select(chart).html(null).attr('viewBox', `0 0 ${WIDTH} ${HEIGHT}`).attr('preserveAspectRatio', 'none');
+    chart.replaceChildren();
+    const svg = d3.select(chart).attr('viewBox', `0 0 ${WIDTH} ${HEIGHT}`).attr('preserveAspectRatio', 'none');
     x = d3.scaleLinear().domain([rows[0].threshold, rows[rows.length - 1].threshold || 1]).range([MARGIN.left, WIDTH - MARGIN.right]);
     const top = d3.max(rows, r => Math.max(r.clusters, r.largest_cluster, r.singletons)) || 1;
     const y = d3.scaleLinear().domain([0, top]).nice().range([HEIGHT - MARGIN.bottom, MARGIN.top]);
@@ -97,7 +98,7 @@ export function installThresholdSweepPanel(MT) {
   };
 
   const clear = text => {
-    d3.select(chart).html(null);
+    chart.replaceChildren();
     x = null;
     body.replaceChildren();
     last = null;

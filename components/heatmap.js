@@ -216,7 +216,7 @@ export function mount(root, ctx) {
     if (!(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) return MT.tooltip(null);
     const column = Math.floor((area.invertX ? 1 - fx : fx) * n), row = Math.floor((area.invertY ? 1 - fy : fy) * n);
     const value = matrix[row * n + column];
-    MT.tooltip(value === value ? MT.escape(`${labels[row]} and ${labels[column]}: ${value}`) : null, event);
+    MT.tooltip(value === value ? `${labels[row]} and ${labels[column]}: ${value}` : null, event);
   }).on('pointerleave', () => MT.tooltip(null));
 
   // A new size needs no new matrix

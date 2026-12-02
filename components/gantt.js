@@ -1,6 +1,7 @@
 // The gantt view, loaded as an ES module by src/views.js (#339). Library globals (d3)
 // stay globals; MT, the session and temp come from ctx.
 import { MTDates } from '../src/dates.js';
+import { html } from '../src/trusted.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'gantt-';
@@ -141,11 +142,11 @@ export function mount(root, ctx) {
 
   // The settings for each date
   function showDates() {
-    list.innerHTML = '';
+    list.replaceChildren();
     dates().forEach((date, i) => {
       const row = document.createElement('div');
       row.className = 'form-group gantt-date';
-      row.innerHTML = `
+      row.append(html`
         <div class="d-flex justify-content-between align-items-center mb-1">
           <strong>Date ${i + 1}</strong>
           <a href="#" class="icon-action" title="Remove this date"><span class="bi bi-x-circle"></span> Remove</a>
@@ -165,7 +166,7 @@ export function mount(root, ctx) {
         <div class="row">
           <div class="col-4">Transparency</div>
           <div class="col-8"><input type="range" class="form-range" name="transparency" aria-label="Transparency" min="0" max="1" step="0.01"></div>
-        </div>`;
+        </div>`);
       const field = name => row.querySelector(`[name="${name}"]`);
       ['start', 'end'].forEach(name => MT.fillSelect(field(name), ctx.session.data.nodeFields, { none: true }));
       field('start').value = date.start;

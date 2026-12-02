@@ -16,9 +16,13 @@
 // A column heading for a Tabulator table, shown as text (Tabulator reads a
 // plain title as markup, and names come from the loaded files)
 
+import { html } from './trusted.js';
+
 export function installUI(MT, env) {
-// A value as text in markup: the one escape for HTML built as a string, such as a table cell or
-// a tooltip (#437). Text set with textContent, toasts among it (#398), needs none.
+// A value as text in markup. The app builds no HTML from strings any more: markup is made with
+// the html tag from trusted.js, which puts values in as text (#486), and text is set with
+// textContent (toasts, #398, and tooltips). What still calls this is the Files view, whose
+// pending files' names are kept escaped (and WebMCP's tools that find them by name).
 MT.escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "\\": "&#x5C;" })[c]);
 
 MT.columnTitle = (title, definition) => ({ ...definition, title, titleFormatter: () => document.createTextNode(title) });
@@ -86,7 +90,15 @@ MT.enableSearch = enabled => {
 // and its rows, and marks column groups with a role and an attribute ARIA
 // doesn't have (and puts their columns' headers inside the group's)
 MT.table = (element, options) => {
-  const table = new Tabulator(element, options);
+  // Tabulator writes its sort arrow and a text placeholder as markup; given
+  // elements instead, it needs no HTML from strings (Trusted Types, #486)
+  const arrow = () => Object.assign(document.createElement('div'), { className: 'tabulator-arrow' });
+  let placeholder = options.placeholder;
+  if (typeof placeholder === 'string') {
+    placeholder = document.createElement('div');
+    placeholder.textContent = options.placeholder;
+  }
+  const table = new Tabulator(element, { headerSortElement: arrow, ...options, ...(placeholder === undefined ? {} : { placeholder }) });
   // A view can be resized (its tab brought forward, say) between mounting and
   // its table being built, or after the table is destroyed. Tabulator's
   // redraw throws then; building lays the table out anyway, so skip it.
@@ -126,12 +138,38 @@ MT.table = (element, options) => {
 MT.multiSelect = (select, { max } = {}) => {
   const label = select.labels && select.labels[0];
   const name = select.getAttribute('aria-label') || (label ? label.textContent.trim() : select.title);
+  // Tom Select renders its options as markup unless its renders return
+  // elements, and restores the select's markup when destroyed: given elements,
+  // and the options put back by hand, it needs no HTML from strings beyond the
+  // fixed few the default policy in trusted.js allows (Trusted Types, #486)
+  const div = (text, className) => {
+    const element = document.createElement('div');
+    if (className) element.className = className;
+    if (text != null) element.textContent = text;
+    return element;
+  };
+  const options = Array.from(select.childNodes, node => node.cloneNode(true));
   const menu = new TomSelect(select, {
     plugins: ['remove_button'],
     maxItems: max || null,
     hideSelected: true,
-    dropdownParent: 'body'
+    dropdownParent: 'body',
+    render: {
+      dropdown: () => div(),
+      option: data => div(data.text),
+      item: data => div(data.text),
+      optgroup_header: data => div(data.label, 'optgroup-header'),
+      option_create: data => div('Add ' + data.input + '…', 'create'),
+      no_results: () => div('No results found', 'no-results'),
+      loading: () => div(null, 'spinner')
+    }
   });
+  const destroy = menu.destroy.bind(menu);
+  menu.destroy = () => {
+    menu.revertSettings.innerHTML = '';
+    destroy();
+    select.replaceChildren(...options);
+  };
   // Tom Select moves the label to its own field, leaving the original (kept
   // for forms, but still read out) without a name
   select.setAttribute('aria-label', name);
@@ -169,7 +207,7 @@ MT.floatingTable = (wrapper, menu, { onHide, onCounts, onFrequencies, onSelect }
   button.title = 'Table options: hide, expand, rename values (or right-click the table)';
   button.setAttribute('aria-label', 'Table options');
   button.setAttribute('aria-haspopup', 'menu');
-  button.innerHTML = '<span class="bi bi-three-dots" aria-hidden="true"></span>';
+  button.append(html`<span class="bi bi-three-dots" aria-hidden="true"></span>`);
   wrapper.prepend(button);
   const openFrom = (target, box) => {
     row = target.closest && target.closest('[data-value]');
@@ -290,10 +328,10 @@ MT.sortButton = () => {
   button.className = 'icon-action table-control ms-1';
   button.title = 'Sort';
   button.contentEditable = false; // inside an editable header
-  button.innerHTML = '<span class="bi bi-arrow-down-up"></span>';
+  button.append(html`<span class="bi bi-arrow-down-up"></span>`);
   return button;
 };
-MT.transparencyButton = '<a role="button" class="icon-action table-control ms-1" title="Transparency"><span class="bi bi-droplet-half"></span></a>';
+MT.transparencyButton = () => html`<a role="button" class="icon-action table-control ms-1" title="Transparency"><span class="bi bi-droplet-half"></span></a>`;
 // Names a color or shape table row's controls for the value it's for, as in
 // "G0 color" and "G0 transparency"
 MT.nameRow = (row, value) => {
@@ -307,6 +345,13 @@ MT.nameRow = (row, value) => {
 // them as a listbox's options, which they aren't (a table's rows, a list of
 // menus), and hides from assistive technology the controls inside them.
 MT.sortable = (element, options) => {
+  // A table's placeholder row, which html5sortable would write as markup
+  // (Trusted Types, #486)
+  if (options && typeof options === 'object' && !options.placeholder && /^(TABLE|TBODY)$/.test(element.tagName)) {
+    const row = document.createElement('tr'), cell = row.appendChild(document.createElement('td'));
+    cell.colSpan = 100;
+    options = { ...options, placeholder: row };
+  }
   const result = sortable(element, options);
   if (options !== 'destroy') {
     element.removeAttribute('aria-dropeffect');
@@ -318,15 +363,19 @@ MT.sortable = (element, options) => {
   return result;
 };
 
-// Shows the shared tooltip at a mouse event, or hides it (html == null)
-MT.tooltip = (html, event) => {
+// Shows the shared tooltip at a mouse event, or hides it (content == null).
+// The content is text, an array of lines of text, or a Node the caller built:
+// tooltips show IDs and values, which are loaded data (#486).
+MT.tooltip = (content, event) => {
   const tooltip = document.getElementById('tooltip');
-  if (html == null) {
+  if (content == null) {
     tooltip.style.opacity = 0;
     tooltip.style.zIndex = -1;
     return;
   }
-  tooltip.innerHTML = html;
+  if (content instanceof Node) tooltip.replaceChildren(content);
+  else if (Array.isArray(content)) tooltip.replaceChildren(...content.flatMap((line, i) => i ? [document.createElement('br'), String(line)] : [String(line)]));
+  else tooltip.textContent = content;
   tooltip.style.left = (event.clientX + 8) + 'px';
   tooltip.style.top = (event.clientY + 18) + 'px';
   tooltip.style.zIndex = 1001;

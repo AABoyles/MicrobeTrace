@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The browser enforces that no HTML or script URL is made from a plain string (Trusted Types): the app's markup comes from one small policy that puts loaded values in as text (Fixes #486)
 - The date-column warning is built from elements, with field names as text; toasts no longer take HTML (Fixes #495)
 - A Nexus or Microreact file that holds several trees has a Tree menu in the Files view (the first and last few of a long posterior, with a box for any tree's number); the choice is saved with the session and set by update_pending_file (Refs #316, #310)
 - Allele profiles' distances are stored in the browser too: with Keep Links: Within Link Threshold, raising the threshold shows more allele links without reloading, and loading the same profiles again skips comparing them (Refs #468, #305)

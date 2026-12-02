@@ -47,7 +47,7 @@ function fakeElement(props = {}) {
 const elements = new Map();
 const dialogParts = {};
 const part = id => dialogParts[id] || (dialogParts[id] = fakeElement());
-const confirmDialog = fakeElement({ isConnected: true, querySelector: sel => part(sel.slice(1)) });
+const confirmDialog = fakeElement({ isConnected: true, querySelector: sel => part(sel.slice(1)), append() {} });
 const colorContext = { _fill: '#000000', set fillStyle(v) { if (/^#[0-9a-f]{6}$/i.test(String(v))) this._fill = String(v).toLowerCase(); }, get fillStyle() { return this._fill; } };
 
 // What the user answers when a tool asks: 'allow', 'deny', or 'none' (the dialog is left open)
@@ -68,8 +68,12 @@ globalThis.document = {
   getElementById: id => elements.get(id) || null,
   querySelector: () => null,
   querySelectorAll: () => [],
-  createElement: tag => (tag === 'canvas' ? { getContext: () => colorContext } : confirmDialog)
+  // The dialog's markup is made with trusted.js's html tag (#486), from a <template>: here an
+  // empty one, as only the dialog's parts, found by ID above, are used
+  createElement: tag => (tag === 'canvas' ? { getContext: () => colorContext } : tag === 'template' ? { content: {} } : confirmDialog),
+  createTreeWalker: () => ({ nextNode: () => null })
 };
+globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
 
 // The page's demo files, served from memory: fetch returns them as a browser would
 const DEMO = {

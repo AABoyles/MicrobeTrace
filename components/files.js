@@ -10,6 +10,7 @@ import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
+import { html } from '../src/trusted.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
@@ -290,7 +291,7 @@ export function mount(root, app) {
     let rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
     // A Newick file may be a GrapeTree MSTree, which its contents cannot tell (#312)
     if (kind === 'newick') rowKinds = kinds.concat([['mstree', formatByName('mstree').button]]);
-    return `
+    const markup = html`
       <div class="row w-100">
         <div class="file-name col">
           <span class="bi bi-grip-vertical file-grip" title="Drag to reorder"></span>
@@ -298,9 +299,9 @@ export function mount(root, app) {
           <button type="button" class="btn btn-light btn-sm file-move-down" title="Move this file down" aria-label="Move this file down"><span class="bi bi-arrow-down" aria-hidden="true"></span></button>
           <span class="file-title p-1"></span>
           <div class="btn-group btn-group-toggle btn-group-sm">
-            ${rowKinds.map(([value, label]) => `<label class="btn btn-light">
-              <input type="radio" name="${group}" value="${value}" autocomplete="off"${value === kind ? ' checked' : ''}>${label}
-            </label>`).join('')}
+            ${rowKinds.map(([value, label]) => html`<label class="btn btn-light">
+              <input type="radio" name="${group}" value="${value}" autocomplete="off">${label}
+            </label>`)}
           </div>
           <a href="#" class="icon-action bi bi-download p-1 ms-2" title="Resave this file" aria-label="Resave this file"></a>
           <a href="#" class="icon-action icon-remove bi bi-x-circle p-1" title="Remove this file" aria-label="Remove this file"></a>
@@ -309,10 +310,10 @@ export function mount(root, app) {
       <p class="file-detected small text-body-secondary mb-0 mt-1" hidden></p>
       <p class="file-problem small text-danger mb-0 mt-1" hidden></p>
       <div class="row w-100">
-        ${[1, 2, 3].map(() => `<div class="col-4 file-field">
+        ${[1, 2, 3].map(() => html`<div class="col-4 file-field">
           <label></label>
           <select class="form-select form-select-sm"></select>
-        </div>`).join('')}
+        </div>`)}
       </div>
       <div class="file-sheet mt-1" hidden></div>
       <p class="file-sheet-note small text-body-secondary mb-0 mt-1" hidden></p>
@@ -321,6 +322,8 @@ export function mount(root, app) {
         <summary class="small">Preview the first rows</summary>
         <div class="file-preview-body overflow-auto" tabindex="0" role="region"></div>
       </details>`;
+    markup.querySelectorAll('input[type="radio"]').forEach(input => { input.checked = input.value === kind; });
+    return markup;
   }
 
   // A workbook's sheets on its row (#307): a menu of those that are shown and hold something,
@@ -590,7 +593,7 @@ export function mount(root, app) {
     const row = document.createElement('div');
     row.className = 'file-table-row';
     const group = 'file-kind-' + (rowCount++);
-    row.innerHTML = fileRowMarkup(kind, group);
+    row.replaceChildren(fileRowMarkup(kind, group));
     row.querySelector('.file-title').textContent = file.name;
     showDetected(row, file, kind, detected);
     showSheets(row, file, sheets);
@@ -675,7 +678,7 @@ export function mount(root, app) {
 
   function previewFailed(error) {
     console.error(error);
-    preview.innerHTML = '';
+    preview.replaceChildren();
     MT.toast.error(`The sequences could not be previewed: ${(error && error.message) || '' + error}.`);
   }
 
@@ -696,11 +699,10 @@ export function mount(root, app) {
   }
 
   async function updatePreview(data) {
-    preview.innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+    preview.replaceChildren(html`<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>`);
     if (get('align-sw')) {
       const reference = await previewReference(data);
       if (!reference) {
-        preview.innerHTML = '';
         preview.textContent = referenceSource() === 'file' ? 'Load a reference from a FASTA file to preview the alignment.' : 'No reference could be made from these sequences.';
         return;
       }
@@ -713,8 +715,7 @@ export function mount(root, app) {
     await MT.loadLibrary('alignment');
     // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
     const canvas = await alignmentViewer(data, { worker: false });
-    preview.innerHTML = '';
-    preview.append(canvas);
+    preview.replaceChildren(canvas);
   }
 
   const referenceSource = () => ['file', 'first', 'consensus'].find(s => get('reference-source-' + s)) || 'consensus';
@@ -742,7 +743,8 @@ export function mount(root, app) {
     if (!file) return;
     file.text().then(text => MT.parseFASTA(text)).then(nodes => {
       if (!nodes.length) return MT.toast.error(`${file.name} holds no sequences, so it can't be the reference.`);
-      referenceSelect.innerHTML = nodes.map((d, i) => `<option value="${MT.escape(d.seq)}"${i === 0 ? ' selected' : ''}>${MT.escape(d.id)}</option>`).join('');
+      referenceSelect.replaceChildren(...nodes.map(d => html`<option value="${d.seq}">${d.id}</option>`));
+      referenceSelect.selectedIndex = 0;
       referenceSelect.dispatchEvent(new Event('change'));
     }).catch(error => MT.toast.error(`Could not read ${file.name} as FASTA: ${(error && error.message) || '' + error}.`));
     $('.reference-file-name').textContent = file.name;
@@ -761,7 +763,7 @@ export function mount(root, app) {
     const row = document.createElement('div');
     row.className = 'alert alert-warning w-100 d-flex justify-content-between';
     row.setAttribute('role', 'alert');
-    row.innerHTML = '<span></span><button type="button" class="btn btn-warning btn-sm audit-exclude">Exclude</button>';
+    row.append(html`<span></span><button type="button" class="btn btn-warning btn-sm audit-exclude">Exclude</button>`);
     row.querySelector('span').textContent = `${id} appears to be ${type}.`;
     const button = row.querySelector('button');
     button.addEventListener('click', () => {
@@ -808,7 +810,7 @@ export function mount(root, app) {
   $('.audit-launcher').addEventListener('click', () => readFastas().then(data => {
     const start = Date.now();
     const check = name => modal.querySelector(`[name="audit-${name}"]`).checked;
-    audited.innerHTML = '';
+    audited.replaceChildren();
     auditSequences(data, check).forEach(({ id, type }) => logAudit(id, type));
     MT.time('Sequence Auditing', start);
   }));
@@ -923,7 +925,7 @@ export function mount(root, app) {
   const openLoadingDialog = (loading, information) => new Promise((resolve, reject) => {
     loading.addEventListener('shown.bs.modal', () => {
       app.session.messages = [];
-      information.innerHTML = '';
+      information.replaceChildren();
       resolve('done');
     }, { once: true });
     bootstrap.Modal.getOrCreateInstance(loading, { backdrop: false, keyboard: false }).show();
@@ -936,7 +938,7 @@ export function mount(root, app) {
     MT.startWork();
     document.getElementById('loading-progress').hidden = true;
     const information = document.getElementById('loading-information');
-    information.innerHTML = '<p>Processing file(s)...</p>';
+    information.replaceChildren(html`<p>Processing file(s)...</p>`);
     const loading = document.getElementById('loading-information-modal');
     const n = app.session.files.length;
     document.getElementById('loading-title').textContent = `Loading ${n} file${n === 1 ? '' : 's'}`;
@@ -1678,7 +1680,7 @@ export function mount(root, app) {
     settings.subscribe('align-sw', () => {
       settings.set('align-none', !get('align-sw'));
       showAlignmentRows();
-      preview.innerHTML = '';
+      preview.replaceChildren();
     })
   ];
   applyMetric(false);

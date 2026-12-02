@@ -9,6 +9,7 @@
 // and asks nothing of any other server.
 import { MTBind } from '../src/binder.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
+import { html } from '../src/trusted.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
@@ -497,12 +498,12 @@ export function mount(root, ctx) {
     const found = hit(pointer(e));
     const text = (key, d) => {
       const v = settings.get(key);
-      return d && v && v !== 'None' && d[v] != null && d[v] !== '' ? MT.escape(d[v]) : '';
+      return d && v && v !== 'None' && d[v] != null && d[v] !== '' ? String(d[v]) : '';
     };
-    const html = found.node ? text('map-node-tooltip-variable', found.node)
+    const content = found.node ? text('map-node-tooltip-variable', found.node)
       : found.link ? text('map-link-tooltip-variable', found.link)
-      : found.region ? `<b>${MT.escape(found.region.feature.properties.name)}</b>&nbsp;${found.region.count}` : '';
-    MT.tooltip(html || null, e);
+      : found.region ? html`<b>${found.region.feature.properties.name}</b>&nbsp;${found.region.count}` : '';
+    MT.tooltip(content || null, e);
     canvas.style.cursor = found.node ? 'pointer' : '';
   }
   canvas.addEventListener('pointermove', e => { if (!e.buttons) showTooltip(e); });
