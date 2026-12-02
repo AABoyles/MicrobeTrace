@@ -1,0 +1,78 @@
+{
+  "version": "v2",
+  "meta": {
+    "title": "Example outbreak (hand-written, shaped like augur export v2)",
+    "updated": "2024-01-15",
+    "colorings": [
+      { "key": "country", "title": "Country", "type": "categorical" },
+      { "key": "clade_membership", "title": "Clade", "type": "categorical" },
+      { "key": "num_date", "title": "Date", "type": "continuous" }
+    ],
+    "panels": ["tree", "map"]
+  },
+  "tree": {
+    "name": "NODE_0000000",
+    "node_attrs": { "div": 0, "num_date": { "value": 2019.9, "confidence": [2019.8, 2020.0] } },
+    "children": [
+      {
+        "name": "NODE_0000001",
+        "node_attrs": { "div": 0.002, "num_date": { "value": 2020.05, "confidence": [2020.0, 2020.1] } },
+        "children": [
+          {
+            "name": "Alpha/Peru/2020",
+            "node_attrs": {
+              "div": 0.004,
+              "num_date": { "value": 2020.2, "confidence": [2020.19, 2020.21] },
+              "country": { "value": "Peru" },
+              "clade_membership": { "value": "20A" },
+              "author": { "value": "Smith et al", "title": "Authors", "paper_url": "https://example.org/paper" },
+              "accession": "EPI_ISL_1"
+            }
+          },
+          {
+            "name": "Beta/Peru/2020",
+            "node_attrs": {
+              "div": 0.0045,
+              "num_date": { "value": 2020.3 },
+              "country": { "value": "Peru" },
+              "clade_membership": { "value": "20A" }
+            }
+          }
+        ]
+      },
+      {
+        "name": "NODE_0000002",
+        "node_attrs": { "div": 0.001, "num_date": { "value": 2020.0 } },
+        "children": [
+          {
+            "name": "Gamma/Chile/2021",
+            "node_attrs": {
+              "div": 0.006,
+              "num_date": { "value": 2021.5 },
+              "country": { "value": "Chile" },
+              "clade_membership": { "value": "20B" }
+            }
+          },
+          {
+            "name": "Delta/Chile/2021",
+            "node_attrs": {
+              "div": 0.0065,
+              "num_date": { "value": 2021.75 },
+              "country": { "value": "Chile" },
+              "clade_membership": { "value": "20B" }
+            }
+          },
+          {
+            "name": "Epsilon Brazil",
+            "node_attrs": {
+              "div": 0.005,
+              "num_date": { "value": 2020.9 },
+              "country": { "value": "Brazil" },
+              "clade_membership": { "value": "20B" }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
