@@ -13,7 +13,7 @@ const files = [
   'fastaIDInjection.fasta', 'fastaSequenceInjection.fasta',
   'linksFieldnameInjection.csv', 'linksValueInjection.csv',
   'nodesFieldnameInjection.csv', 'nodesPaletteInjection.csv', 'nodesValueInjection.csv',
-  'sessionInjection.microbetrace', 'hivtraceInjection.json'
+  'sessionInjection.microbetrace', 'hivtraceInjection.json', 'graphmlInjection.graphml'
 ];
 
 // A file added to test/security/ must be loaded by the loop below (#173)

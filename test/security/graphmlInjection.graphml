@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="k0" for="node" attr.name="&lt;img src=x onerror=alert(1)&gt;" attr.type="string"/>
+  <key id="k1" for="node" attr.name="note" attr.type="string"/>
+  <key id="k2" for="edge" attr.name="distance" attr.type="double"/>
+  <key id="k3" for="edge" attr.name="&lt;script src=&quot;http://localhost:5000/test/security/pwn.js&quot;&gt;&lt;/script&gt;" attr.type="string"/>
+  <graph edgedefault="undirected">
+    <node id="&lt;script src=&quot;http://localhost:5000/test/security/pwn.js&quot;&gt;&lt;/script&gt;"><data key="k0">&lt;img src=x onerror=alert(1)&gt;</data><data key="k1">&lt;svg onload=alert(1)&gt;</data></node>
+    <node id="&lt;img src=x onerror=alert(1)&gt;"><data key="k1">&lt;script&gt;alert(1)&lt;/script&gt;</data></node>
+    <node id="__proto__"><data key="k1">polluted</data></node>
+    <edge source="&lt;img src=x onerror=alert(1)&gt;" target="__proto__"><data key="k2">0.01</data><data key="k3">&lt;img src=x onerror=alert(1)&gt;</data></edge>
+    <edge source="__proto__" target="&lt;script src=&quot;http://localhost:5000/test/security/pwn.js&quot;&gt;&lt;/script&gt;"><data key="k2">0.02</data></edge>
+  </graph>
+</graphml>
