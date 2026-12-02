@@ -100,3 +100,8 @@ _A directory for build scripts_
   and the requests and kilobytes until ready (#421), medianed over runs. Point it at a running
   server: `node scripts/measure-startup.js http://localhost:5057 15 label`. Serve the published build with
   `SITE_DIR=_site node server.js` to measure what GitHub Pages serves.
+
+- [`measure-float16.mjs`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-float16.mjs) -
+  The #485 experiment: what storing distances as Float16 instead of Float32 would change (links,
+  clusters, the threshold sweep, nearest neighbours, the MST, bytes) on the demo outbreak and generated
+  sequences. It changes nothing in the app. Needs Node 26: `node scripts/measure-float16.mjs --n 600`.
