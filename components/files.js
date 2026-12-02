@@ -10,6 +10,7 @@ import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { readParts } from '../src/formats/composite.js';
+import { gunzipText } from '../src/formats/vcf.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
@@ -194,8 +195,18 @@ export function mount(root, app) {
       MT.processSVG(await rawfile.text());
       return;
     }
-    const contents = await readFile(rawfile, extension === 'xlsx' || extension === 'xls');
-    const file = { name: rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: contents };
+    // A gzipped VCF is unzipped here and then read as the VCF it holds (#306)
+    const gzipped = /\.vcf\.b?gz$/i.test(rawfile.name);
+    let contents;
+    if (gzipped) {
+      try {
+        contents = await gunzipText(await readFile(rawfile, true));
+      } catch (error) {
+        MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
+        return;
+      }
+    } else contents = await readFile(rawfile, extension === 'xlsx' || extension === 'xls');
+    const file = { name: gzipped ? rawfile.name.replace(/\.b?gz$/i, '') : rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: contents };
     file.rawName = file.name; // for the loading log, which shows text
     file.name = MT.escape(file.name);
     file.extension = file.name.split('.').pop().toLowerCase();
@@ -936,7 +947,14 @@ export function mount(root, app) {
     let parts;
     try {
       const metric = get('default-distance-metric');
-      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file) }));
+      // `run` lets a format do its parsing in a worker (VCF does, #306)
+      const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
+      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run }));
+      // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
+      if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
+        settings.set('default-distance-metric', format.suggestedMetric);
+        message(` - ${shownName(file)}: distance metric set to ${format.suggestedMetric.toUpperCase()}, which suits ${format.label} files; change it in the settings if you prefer another.`);
+      }
     } catch (error) {
       fail(file, format.label, error);
       return false;
