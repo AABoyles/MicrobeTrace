@@ -15,7 +15,12 @@
 // triangle, is a file of its own per metric, Float32 and row-major:
 //   <name>.<metric>.<rowStart>-<rowEnd>.f32
 // and, written once every run is complete, a manifest that says the entry is whole:
-//   <name>.<metric>.json   { format, version, metric, n, splits }
+//   <name>.<metric>.json   { format, version, metric, n, splits, encodings? }
+// A count metric (MT.distanceMetrics `count`: SNPs, allele differences) is kept as 16-bit
+// integers instead, in <rowStart>-<rowEnd>.u16 files, when its largest possible value fits: half
+// the bytes, exact, and still read by position. NaN and Infinity are the two highest codes.
+// `encodings` names each run's ('f32' | 'u16', one per interval of `splits`); a manifest without
+// it, as older ones are, has every run Float32 (#501).
 // <name> is the SHA-256 of what decides the distances (cacheText: the sequences in order,
 // the ambiguity mode and, for HIV-TRACE -g, its fraction); the metric is in the file name.
 // One file per run, rather than one per metric written by every worker at its own offset:
@@ -94,7 +99,7 @@ export function profileCacheBytes({ profile, missing, minShared }) {
 export const idsDigest = (ids, env = globalThis) => contentName(JSON.stringify(ids), env);
 
 export const isMetricName = metric => typeof metric === 'string' && METRIC.test(metric);
-export const sliceName = (name, metric, rowStart, rowEnd) => `${name}.${metric}.${rowStart}-${rowEnd}.f32`;
+export const sliceName = (name, metric, rowStart, rowEnd, encoding = 'f32') => `${name}.${metric}.${rowStart}-${rowEnd}.${encoding}`;
 export const manifestName = (name, metric) => `${name}.${metric}.json`;
 // The entry a file belongs to (<name>.<metric>), or null for a file that isn't ours
 export const entryOf = file => {
@@ -109,9 +114,41 @@ export const pairsIn = (n, rowStart, rowEnd) => {
   return pairs;
 };
 
-// (ids, the idsDigest of the rows, only for allele profiles)
-export const manifestText = ({ metric, n, splits, ids }) =>
-  JSON.stringify(Object.assign({ format: FORMAT, version: VERSION, metric, n, splits }, ids ? { ids } : {}));
+// How a file's values are stored (#501). A 16-bit code holds a count, with the top two codes
+// for NaN (no comparable sites) and Infinity (saturated), so the Float32 scan's results are kept.
+export const ENCODINGS = {
+  f32: { bytes: 4 },
+  u16: { bytes: 2, nan: 0xFFFF, infinity: 0xFFFE }
+};
+export const isEncoding = e => typeof e === 'string' && Object.hasOwn(ENCODINGS, e);
+// The most a 16-bit count can be
+export const U16_MAX_COUNT = ENCODINGS.u16.infinity - 1;
+// A manifest's encoding of the run of its `x`th interval of splits
+export const encodingOf = (manifest, x) => (manifest.encodings && manifest.encodings[x]) || 'f32';
+// The bytes a run of rows takes in that encoding
+export const runBytes = (n, rowStart, rowEnd, encoding) => ENCODINGS[encoding].bytes * pairsIn(n, rowStart, rowEnd);
+
+// The 16-bit codes of Float32 `values`, or null when one is not a count (negative, fractional or
+// too big), which the caller then keeps as Float32 instead.
+/** @param {Float32Array} values */
+export function encodeCounts(values) {
+  const { nan, infinity } = ENCODINGS.u16;
+  const out = new Uint16Array(values.length);
+  for (let k = 0; k < values.length; k++) {
+    const v = values[k];
+    if (v >= 0 && v < infinity && v === Math.floor(v)) out[k] = v;
+    else if (v !== v) out[k] = nan;
+    else if (v === Infinity) out[k] = infinity;
+    else return null;
+  }
+  return out;
+}
+
+// (ids, the idsDigest of the rows, only for allele profiles; encodings, one per interval of
+// splits, left out when all are Float32)
+export const manifestText = ({ metric, n, splits, ids, encodings }) =>
+  JSON.stringify(Object.assign({ format: FORMAT, version: VERSION, metric, n, splits },
+    ids ? { ids } : {}, encodings && encodings.some(e => e !== 'f32') ? { encodings } : {}));
 
 // A manifest's runs of rows, or null when it isn't one for this metric and n rows
 export function parseManifest(text, metric, n) {
@@ -121,7 +158,12 @@ export function parseManifest(text, metric, n) {
   const s = m.splits;
   if (!Array.isArray(s) || s.length < 2 || s[0] !== 0 || s[s.length - 1] !== n) return null;
   for (let x = 1; x < s.length; x++) if (!Number.isInteger(s[x]) || s[x] < s[x - 1]) return null;
-  return Object.assign({ metric, n, splits: s }, isContentName(m.ids) ? { ids: m.ids } : {});
+  let encodings = null;
+  if (m.encodings !== undefined) {
+    if (!Array.isArray(m.encodings) || m.encodings.length !== s.length - 1 || !m.encodings.every(isEncoding)) return null;
+    encodings = m.encodings;
+  }
+  return Object.assign({ metric, n, splits: s }, isContentName(m.ids) ? { ids: m.ids } : {}, encodings ? { encodings } : {});
 }
 
 // Adds to `out` the pairs of `values` (consecutive distances of the triangle, starting at the
@@ -154,50 +196,103 @@ export function scanChunk(values, cursor, n, low, high, out) {
   cursor.j = j;
 }
 
+// scanChunk for a file of 16-bit codes (#501): the same pairs, found without turning each code
+// back into a float. A count v is in [fround(low), high] when ceil(fround(low)) <= v <= floor(high);
+// the code of Infinity is above every count, so it is in only below an infinite high, or when the
+// low end is above every count (as an Infinity distance is >= any finite low).
+/**
+ * @param {Uint16Array} values
+ * @param {{ i: number, j: number }} cursor
+ * @param {number} n
+ * @param {number} low
+ * @param {number} high
+ * @param {{ source: number[], target: number[], distance: number[] }} out
+ */
+export function scanCounts(values, cursor, n, low, high, out) {
+  const { infinity } = ENCODINGS.u16;
+  const lo = Math.min(Math.max(Math.ceil(Math.fround(low)), 0), infinity);
+  const hi = high === Infinity ? infinity : Math.min(Math.floor(high), infinity - 1);
+  let { i, j } = cursor;
+  for (let k = 0; k < values.length; k++) {
+    const v = values[k];
+    if (v >= lo && v <= hi) {
+      out.source.push(i);
+      out.target.push(j);
+      out.distance.push(v === infinity ? Infinity : v);
+    }
+    if (++j >= n) { i++; j = i + 1; }
+  }
+  cursor.i = i;
+  cursor.j = j;
+}
+
 // Pairs computed and written at a time while storing (4 million: 32 MB as Float64, 16 MB
 // as Float32), so a worker's run of rows is never in memory whole
 const STORE_CHUNK = 1 << 22;
 
+// A file's name in another encoding (names end in the encoding)
+const withEncoding = (file, encoding) => file.replace(/\.f32$/, '.' + encoding);
+
 // A worker's side of writing (compute-links.js for sequences, compute-allele-links.js for
 // allele profiles): every distance of rows [rowStart, rowEnd) of an n-row triangle, each
-// metric to its own file of `files` in `directory`, row-major Float32. compute(a, b) gives the
+// metric to its own file of `files` in `directory`, row-major. compute(a, b) gives the
 // distances of rows [a, b), a Float32Array a file, and is called a chunk of rows at a time.
 // Each file is this worker's alone, so its sync access handle (exclusive in Chromium) is never
-// wanted by another. Resolves to { stored: true }, or { stored: false, reason: 'unsupported' |
-// 'quota' | 'error', message }.
+// wanted by another. `counts` (one per file) says which files hold counts, and `limit` the most
+// a count can be: such a file is written as 16-bit integers, unless the limit is above
+// U16_MAX_COUNT or a value turns out not to be a count, when it is written again as Float32 (the
+// distances are computed again). `files` are the Float32 names (ending .f32); a file written as
+// integers has the same name ending .u16 instead, and `encodings` says which each is (#501). Resolves to { stored: true, encodings } (each file's, 'f32' | 'u16'), or { stored: false, reason:
+// 'unsupported' | 'quota' | 'error', message }.
 /**
  * @param {any} directory
  * @param {string[]} files
- * @param {{ n: number, rowStart: number, rowEnd: number }} rows
+ * @param {{ n: number, rowStart: number, rowEnd: number, counts?: boolean[], limit?: number }} rows
  * @param {(a: number, b: number) => Float32Array[]} compute
  */
-export async function writeRows(directory, files, { n, rowStart, rowEnd }, compute) {
+export async function writeRows(directory, files, { n, rowStart, rowEnd, counts = [], limit = Infinity }, compute) {
+  // Which files are written as integers; a file that turns out to hold something else goes back to Float32
+  const encodings = files.map((_, f) => counts[f] && limit <= U16_MAX_COUNT ? 'u16' : 'f32');
+  for (;;) {
+    const result = await writeOnce(directory, files, { n, rowStart, rowEnd }, compute, encodings);
+    if (result.notCounts === undefined) return result;
+    // (Not left behind: the entry's size and the cache's trimming would count it)
+    await directory.removeEntry(withEncoding(files[result.notCounts], 'u16')).catch(() => {});
+    encodings[result.notCounts] = 'f32';
+  }
+}
+
+async function writeOnce(directory, files, { n, rowStart, rowEnd }, compute, encodings) {
   const handles = [];
   try {
-    for (const file of files) {
-      const handle = await directory.getFileHandle(file, { create: true });
+    for (let f = 0; f < files.length; f++) {
+      const handle = await directory.getFileHandle(withEncoding(files[f], encodings[f]), { create: true });
       if (typeof handle.createSyncAccessHandle !== 'function') return { stored: false, reason: 'unsupported', message: 'This browser cannot write files from a worker.' };
       const access = await handle.createSyncAccessHandle();
       handles.push(access);
       access.truncate(0);
     }
-    let at = 0;
+    const at = files.map(() => 0);
     for (let a = rowStart, b; a < rowEnd; a = b) {
       // At least one row, then as many as fit in a chunk
       b = a + 1;
       let pairs = n - 1 - a;
       while (b < rowEnd && pairs + (n - 1 - b) <= STORE_CHUNK) pairs += n - 1 - b++;
       const values = compute(a, b);
-      let written = 0;
-      handles.forEach((access, f) => {
-        written = access.write(values[f], { at });
-        if (written !== values[f].byteLength) throw Object.assign(new Error('The disk is full.'), { name: 'QuotaExceededError' });
-      });
-      at += written;
+      for (let f = 0; f < handles.length; f++) {
+        let data = values[f];
+        if (encodings[f] === 'u16') {
+          data = encodeCounts(values[f]);
+          if (!data) return { notCounts: f };
+        }
+        const written = handles[f].write(data, { at: at[f] });
+        if (written !== data.byteLength) throw Object.assign(new Error('The disk is full.'), { name: 'QuotaExceededError' });
+        at[f] += written;
+      }
     }
-    if (at !== 4 * pairsIn(n, rowStart, rowEnd)) throw new Error('Not every distance was written.');
+    if (at.some((x, f) => x !== runBytes(n, rowStart, rowEnd, encodings[f]))) throw new Error('Not every distance was written.');
     handles.forEach(access => access.flush());
-    return { stored: true };
+    return { stored: true, encodings: [...encodings] };
   } catch (error) {
     const quota = error && (error.name === 'QuotaExceededError' || error.name === 'QuotaExceeded');
     return { stored: false, reason: quota ? 'quota' : 'error', message: (error && error.message) || String(error) };
@@ -296,7 +391,8 @@ export function createDistanceStore({ MT, env }) {
     const s = manifest.splits;
     for (let x = 1; x < s.length; x++) {
       if (s[x] === s[x - 1]) continue;
-      if (listed.get(sliceName(name, metric, s[x - 1], s[x])) !== 4 * pairsIn(n, s[x - 1], s[x])) return null;
+      const encoding = encodingOf(manifest, x - 1);
+      if (listed.get(sliceName(name, metric, s[x - 1], s[x], encoding)) !== runBytes(n, s[x - 1], s[x], encoding)) return null;
     }
     return manifest;
   }
@@ -306,7 +402,8 @@ export function createDistanceStore({ MT, env }) {
     const s = manifest.splits, runs = [];
     for (let x = 1; x < s.length; x++) {
       if (s[x] === s[x - 1]) continue;
-      runs.push({ file: sliceName(name, manifest.metric, s[x - 1], s[x]), rowStart: s[x - 1], rowEnd: s[x] });
+      const encoding = encodingOf(manifest, x - 1);
+      runs.push({ file: sliceName(name, manifest.metric, s[x - 1], s[x], encoding), encoding, rowStart: s[x - 1], rowEnd: s[x] });
     }
     const parts = await Promise.all(runs.map(run => MT.runWorker('workers/distance-cache.js',
       Object.assign({ op: 'scan', n: manifest.n, low, high }, run), { name: 'Reading the stored distances' })));
@@ -382,7 +479,7 @@ export function createDistanceStore({ MT, env }) {
       };
       const removeAll = async () => {
         for (const metric of metrics) {
-          for (const r of runs) await files.remove(sliceName(name, metric, r.rowStart, r.rowEnd)).catch(() => {});
+          for (const r of runs) for (const e of Object.keys(ENCODINGS)) await files.remove(sliceName(name, metric, r.rowStart, r.rowEnd, e)).catch(() => {});
         }
       };
       try {
@@ -397,6 +494,8 @@ export function createDistanceStore({ MT, env }) {
         if (job.seqs && runs.length > 1) job.seqs = shareSequences(job.seqs, env);
         const results = await Promise.all(runs.map(r => MT.runWorker(kind.worker, Object.assign({}, job, {
           store: true, metrics, rowStart: r.rowStart, rowEnd: r.rowEnd,
+          // Count metrics are kept as integers where they fit (#501)
+          counts: metrics.map(metric => !!(MT.distanceMetrics[metric] && MT.distanceMetrics[metric].count)),
           files: metrics.map(metric => sliceName(name, metric, r.rowStart, r.rowEnd))
         }), { name: 'Storing the distances', scope })));
         const failed = results.find(r => !r.stored);
@@ -406,7 +505,18 @@ export function createDistanceStore({ MT, env }) {
           return done(failed.reason === 'unsupported' ? null : db.describeError(failed.reason === 'quota' ? Object.assign(new Error(failed.message), { name: 'QuotaExceededError' }) : new Error(failed.message), 'distances'));
         }
         const idsName = await idsOf(what, ids);
-        for (const metric of metrics) await files.write(manifestName(name, metric), manifestText({ metric, n, splits, ids: idsName }));
+        for (let m = 0; m < metrics.length; m++) {
+          const metric = metrics[m];
+          // Each interval of splits has its run's encoding ('f32' for an empty one)
+          let w = 0;
+          const encodings = splits.slice(1).map((rowEnd, x) => rowEnd > splits[x] ? results[w++].encodings[m] : 'f32');
+          // (Without the encoding a file from an earlier write has, which this one replaced)
+          for (let x = 0; x < encodings.length; x++) {
+            if (splits[x + 1] > splits[x] && encodings[x] !== 'f32') await files.remove(sliceName(name, metric, splits[x], splits[x + 1], 'f32')).catch(() => {});
+            if (splits[x + 1] > splits[x] && encodings[x] !== 'u16') await files.remove(sliceName(name, metric, splits[x], splits[x + 1], 'u16')).catch(() => {});
+          }
+          await files.write(manifestName(name, metric), manifestText({ metric, n, splits, ids: idsName, encodings }));
+        }
         if (current() && writing === run) {
           const reference = referenceTo(what, name, ids, metrics);
           verified.add(reference);

@@ -61,7 +61,10 @@ export async function storeDistances(data, directory) {
  const set = new SequenceSet(seqs, hivtrace ? 'resolve' : mode,
   hivtrace ? { maxAmbiguityFraction: fraction } : undefined);
  try {
-  return await writeRows(directory, files, { n: seqs.length, rowStart, rowEnd },
+  // A count of differing sites can't pass the longest sequence's length, which decides if it fits 16 bits (#501)
+  let limit = 0;
+  for (const seq of seqs) if (seq.length > limit) limit = seq.length;
+  return await writeRows(directory, files, { n: seqs.length, rowStart, rowEnd, counts: data.counts, limit },
    (a, b) => metrics.map(metric => Float32Array.from(set.distances(metric, a, b))));
  } finally {
   set.free();

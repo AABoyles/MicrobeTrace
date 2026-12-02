@@ -10,6 +10,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Views fit the width of their own panel, not the window: in a narrow panel (even in a wide window) toolbars wrap, legends and keys stay inside the view, and some labels shorten (Fixes #489)
 - A tree's zoom transition still running when the view closed no longer throws an SVGLength error (Fixes #498)
 - File > Save with Compress writes a gzip (`.microbetrace.gz`) with the browser's own compression, so it no longer loads the spreadsheet library and is about 4 times quicker; stashes are stored compressed too. Older .zip sessions, plain files and stashes still open, and a gzip that would inflate past 256 MB is refused (Fixes #483)
+- Count metrics (SNPs, transitions, transversions, allele differences) are kept on disk as 16-bit integers, half the size of Float32 and read back exactly; other metrics and stores written earlier are unchanged (Fixes #501)
 - The page is cross-origin isolated (server.js sends COEP; on GitHub Pages the service worker adds COOP, COEP and Permissions-Policy from the second visit), so the distance workers share the sequences instead of each getting a copy (Fixes #481)
 - Adding a large file no longer holds the page: its text is read in slices, its kind found in a worker, and the parsers' workers read the file itself rather than a copy of its text (Fixes #482)
 - The browser enforces that no HTML or script URL is made from a plain string (Trusted Types): the app's markup comes from one small policy that puts loaded values in as text (Fixes #486)
