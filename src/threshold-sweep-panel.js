@@ -6,6 +6,7 @@
 // the dialog. It is computed (in a worker, src/threshold-sweep.js) only while it is open,
 // and that module is loaded the first time it opens, so it isn't in the app shell (#356).
 import { debounce } from './debounce.js';
+import * as intl from './format.js';
 
 const WIDTH = 560, HEIGHT = 160, MARGIN = { top: 8, right: 8, bottom: 22, left: 44 };
 
@@ -20,7 +21,7 @@ export function installThresholdSweepPanel(MT) {
   const hasData = () => !!(session() && session().data.nodes.length);
   let last = null, x = null, run = 0;
 
-  const fmt = v => Number(v).toLocaleString(undefined, { maximumFractionDigits: 10 });
+  const fmt = v => intl.number(v, { maximumFractionDigits: 10 });
   const setThreshold = t => settings.set('link-threshold', t);
 
   // The empty boxes show the range they stand for

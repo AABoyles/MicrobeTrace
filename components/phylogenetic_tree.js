@@ -3,6 +3,7 @@
 // MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 export const libraries = ['tree'];
 
@@ -133,7 +134,7 @@ export function mount(root, ctx) {
     const round = settings.get('tree-round-true'), size = settings.get('tree-branch-distance-size') + 'px';
     tree.eachBranchDistance((text, d) => {
       const length = d.target.data.length || 0;
-      const label = round ? '' + Math.round(length) : length.toFixed(3);
+      const label = round ? '' + Math.round(length) : intl.number(length, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
       if (text.textContent != label) text.textContent = label; // eslint-disable-line eqeqeq -- the label may be a number, and the DOM keeps text
       if (text.style.fontSize != size) text.style.fontSize = size; // eslint-disable-line eqeqeq -- the size may be a number, and the DOM keeps text like "12px"
     });

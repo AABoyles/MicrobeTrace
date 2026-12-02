@@ -3,6 +3,7 @@
 // stash, read beside this session (src/cluster-compare.js), never into it.
 // Library globals (Tabulator, XLSX, JSZip) stay globals; MT and the session come from ctx.
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { db } from '../src/db.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { html } from '../src/trusted.js';
@@ -17,8 +18,8 @@ const stashOf = key => {
   const parts = /^stash-(\d+)-([\s\S]*)$/.exec(key);
   return parts && { key, time: +parts[1], name: parts[2] || 'Untitled' };
 };
-const when = time => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const plural = (n, word) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's');
+const when = time => intl.dateTime(time);
+const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -46,7 +47,7 @@ export function mount(root, ctx) {
   const built = new Promise(resolve => table.on('tableBuilt', resolve));
 
   // The thresholds each side was clustered at, in words
-  const at = ({ field, threshold }) => MT.titleize(field) + ' ≤ ' + threshold.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const at = ({ field, threshold }) => MT.titleize(field) + ' ≤ ' + intl.distance(threshold);
 
   async function show() {
     const chosen = getEarlier();
@@ -62,9 +63,9 @@ export function mount(root, ctx) {
       (latest.use === 'current' ? ' (this session\'s threshold)' : ' (its own saved threshold)') + '; this session\'s at ' + at(latest.after) + '.';
     const now = latest.rows.filter(r => r.cluster !== null).length, before = new Set(latest.rows.flatMap(r => r.earlier)).size;
     const parts = STATUSES.filter(s => latest.counts[s]).map(s => latest.counts[s] + ' ' + s.toLowerCase());
-    $('.cluster-changes-summary').textContent = plural(now, 'cluster') + ' now, ' + before.toLocaleString() + ' before' +
+    $('.cluster-changes-summary').textContent = plural(now, 'cluster') + ' now, ' + intl.count(before) + ' before' +
       (parts.length ? ': ' + parts.join(', ') : '') + '. ' +
-      plural(latest.added.length, 'node') + ' new to the data, ' + latest.removed.length.toLocaleString() + ' no longer in it.';
+      plural(latest.added.length, 'node') + ' new to the data, ' + intl.count(latest.removed.length) + ' no longer in it.';
     await built;
     table.replaceData(latest.rows);
   }

@@ -8,6 +8,7 @@
 // one pseudonym map and one key, which separate exports could not, and the warning that this is
 // not anonymisation has one place to be read.
 import { createSharer, keyRows } from './pseudonymise.js';
+import * as intl from './format.js';
 
 // Fields that always stay, as the data can't be read back without them
 const KEPT = new Set(['_id', 'index', 'source', 'target']);
@@ -141,7 +142,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
     modal('share-modal').hide();
     MT.shareWithoutIdentifiers(byId('share-file-name').value, options).then(result => {
       MT.toast.success('Saved ' + result.files.join(', ') + (options.transform.rename ? '. Keep the key file apart from what you share.' : '.'));
-      if (result.unreadableDates) MT.toast.warning(result.unreadableDates.toLocaleString() + ' date value' + (result.unreadableDates === 1 ? ' was' : 's were') + ' not readable as dates, so they were left out.');
+      if (result.unreadableDates) MT.toast.warning(intl.count(result.unreadableDates) + ' date value' + (result.unreadableDates === 1 ? ' was' : 's were') + ' not readable as dates, so they were left out.');
     }, error => {
       console.error(error);
       MT.toast.error(error && error.tooLarge ? error.message : 'The files couldn\'t be made.');

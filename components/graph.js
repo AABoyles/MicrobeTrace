@@ -3,6 +3,7 @@
 // src/charts.js. Library globals (d3) stay globals; MT, the session and temp
 // come from ctx.
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { readColumn, binColumn, countGroups, labelOf, natural } from '../src/charts.js';
 
 export const settingsPrefix = 'graph-';
@@ -17,7 +18,7 @@ const ROSES = 24;
 const TYPES = ['histogram', 'bar', 'line', 'scatter', 'rose'];
 const DATASETS = { nodes: 'Nodes', links: 'Links', clusters: 'Clusters' };
 
-const count = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
+const count = (n, one, many) => intl.count(n) + ' ' + (n === 1 ? one : many);
 const shorten = (text, most) => text.length > most ? text.slice(0, most - 1) + '…' : text;
 
 export function mount(root, ctx) {
@@ -201,7 +202,7 @@ export function mount(root, ctx) {
     } else {
       // Whole numbers have ticks at whole numbers only
       axis.ticks(ticks);
-      if (whole) axis.tickValues(scale.ticks(ticks).filter(Number.isInteger)).tickFormat(d3.format(','));
+      if (whole) axis.tickValues(scale.ticks(ticks).filter(Number.isInteger)).tickFormat(n => intl.count(n));
     }
     g.call(axis);
     if (kind === 'band' && x && turned(scale.domain(), length)) {
@@ -370,7 +371,7 @@ export function mount(root, ctx) {
       rings.forEach(n => {
         rose.append('text').attr('class', 'ring-label').attr('y', -r(n)).attr('dy', '0.35em').attr('text-anchor', 'middle')
           .attr('font-size', 10).attr('fill', 'currentColor')
-          .attr('stroke', settings.get('background-color')).attr('stroke-width', 3).attr('paint-order', 'stroke').text(n.toLocaleString());
+          .attr('stroke', settings.get('background-color')).attr('stroke-width', 3).attr('paint-order', 'stroke').text(intl.count(n));
       });
       if (named) {
         rose.selectAll('text.petal-label').data(bins.filter((b, i) => i % every === 0)).join('text').attr('class', 'petal-label')

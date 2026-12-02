@@ -8,6 +8,7 @@
 // choropleth and the globe. Everything it draws comes with MicrobeTrace, so it works offline
 // and asks nothing of any other server.
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
 import { html } from '../src/trusted.js';
 
@@ -82,9 +83,9 @@ export function mount(root, ctx) {
     const chosen = [...MT.locationKinds, 'lat'].some(kind => field(kind));
     unplaced.hidden = !chosen || missing === 0;
     if (unplaced.hidden) return;
-    const nodes = n => n.toLocaleString() + (n === 1 ? ' node' : ' nodes');
+    const nodes = n => intl.count(n) + (n === 1 ? ' node' : ' nodes');
     unplaced.textContent = missing === total && total > 1 ? `None of the ${nodes(total)} could be placed on the map. Check the location fields under Data.` :
-      `${missing.toLocaleString()} of ${nodes(total)} couldn't be placed on the map: their locations are missing or not ones the map knows.`;
+      `${intl.count(missing)} of ${nodes(total)} couldn't be placed on the map: their locations are missing or not ones the map knows.`;
   }
 
   // The shaded regions: each region of the kind chosen, with its count of

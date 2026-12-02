@@ -16,6 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { MTDates } from './dates.js';
+import * as intl from './format.js';
 import { decodeFiles } from './file-bytes.js';
 import { sourceFor } from './file-source.js';
 import { MTGraph } from './graph.js';
@@ -170,7 +171,7 @@ MT.recomputeDistances = async realigned => {
   const nodes = env.session.data.nodes;
   // As a fresh load does: the nodes that had a sequence, not the gap-only filler
   const subset = nodes.filter(d => typeof d.seq === 'string' && /[^-]/.test(d.seq));
-  const text = `This session was saved before aligned sequences were used for distances, so its distances are being computed again from the ${realigned.toLocaleString('en-US')} aligned sequence${realigned === 1 ? '' : 's'}.`;
+  const text = `This session was saved before aligned sequences were used for distances, so its distances are being computed again from the ${intl.count(realigned)} aligned sequence${realigned === 1 ? '' : 's'}.`;
   MT.toast.info(text, 10);
   MT.logAnalysis('recompute', text);
   try {
@@ -397,7 +398,7 @@ MT.fitToReference = (nodes, referenceLength, minPadding = 0, originals = []) => 
 // Plain-text warnings for what MT.fitToReference reports, or for sequences
 // of differing lengths when nothing aligned them (unaligned: array of lengths)
 MT.lengthWarnings = (fit, unaligned) => {
-  const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+  const plural = (n, w) => `${intl.count(n)} ${w}${n === 1 ? '' : 's'}`;
   const warnings = [];
   if (fit) {
     if (fit.truncated) warnings.push(`${plural(fit.truncated, 'sequence')} extended past the end of the reference and had the excess cut off before distances were computed.`);
@@ -410,7 +411,7 @@ MT.lengthWarnings = (fit, unaligned) => {
       if (length < min) min = length;
       if (length > max) max = length;
     }
-    if (min !== max) warnings.push(`Alignment is off but the sequences differ in length (${min.toLocaleString()} to ${max.toLocaleString()}). Positions will not correspond between sequences, so distances may be wrong. Turn on alignment or align them beforehand.`);
+    if (min !== max) warnings.push(`Alignment is off but the sequences differ in length (${intl.count(min)} to ${intl.count(max)}). Positions will not correspond between sequences, so distances may be wrong. Turn on alignment or align them beforehand.`);
   }
   return warnings;
 };
@@ -544,7 +545,7 @@ MT.reportDateColumns = (items, fields) => {
     if (status === 'inconsistent') notes.push('mixes day-first and month-first dates, so it is read month-first');
     if (status === 'ambiguous') notes.push('has dates that could be day-first or month-first (such as 03/04/2020), so it is read month-first');
     const unreadable = present - readable;
-    if (unreadable) notes.push(`${unreadable.toLocaleString()} value${unreadable === 1 ? ' could' : 's could'} not be read as ${unreadable === 1 ? 'a date' : 'dates'} and ${unreadable === 1 ? 'is' : 'are'} undated`);
+    if (unreadable) notes.push(`${intl.count(unreadable)} value${unreadable === 1 ? ' could' : 's could'} not be read as ${unreadable === 1 ? 'a date' : 'dates'} and ${unreadable === 1 ? 'is' : 'are'} undated`);
     if (!notes.length) return;
     if (lines.childNodes.length) lines.appendChild(document.createElement('br'));
     lines.appendChild(document.createElement('strong')).textContent = field;

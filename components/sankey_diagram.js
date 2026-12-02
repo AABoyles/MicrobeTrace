@@ -2,6 +2,7 @@
 // stay globals; MT and the session come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { html } from '../src/trusted.js';
 export const libraries = ['sankey'];
 
@@ -91,7 +92,7 @@ export function mount(root, ctx) {
     if (order.length < 2) graph.nodes.forEach(d => { d.x0 = (left + right) / 2 - 15; d.x1 = d.x0 + 30; });
 
     const noun = showNodes ? 'node' : 'link';
-    const count = n => `${n.toLocaleString()} ${n === 1 ? noun : noun + 's'}`;
+    const count = n => `${intl.count(n)} ${n === 1 ? noun : noun + 's'}`;
     svg.append('g').attr('class', 'sankey-links').attr('fill', 'none').attr('stroke', 'currentColor').attr('stroke-opacity', 0.2)
       .selectAll('path').data(graph.links).join('path')
       .attr('d', d3Sankey.sankeyLinkHorizontal()).attr('stroke-width', d => Math.max(1, d.width)).attr('data-value', d => d.value)

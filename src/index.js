@@ -5,6 +5,7 @@
 // from self.
 // mt.js makes MT; importing it here means MT exists whatever order the page lists the scripts in
 import './mt.js';
+import * as intl from './format.js';
 import { db } from './db.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
@@ -199,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     dialog.addEventListener("hidden.bs.modal", () => {
       choices.forEach(([id, handler]) => byId(id).removeEventListener("click", handler));
       if (answer === "replace") replace();
-      else if (answer === "stash") stashSession("Before replacing, " + new Date().toLocaleString()).then(replace, () => MT.toast.error("Couldn't stash the current session, so it was kept."));
+      else if (answer === "stash") stashSession("Before replacing, " + new intl.count(Date())).then(replace, () => MT.toast.error("Couldn't stash the current session, so it was kept."));
       else if (cancelled) cancelled();
     }, { once: true });
     // (Escape and the backdrop dismiss it: Cancel)
@@ -226,7 +227,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { title: "Name", field: "name", formatter: cell => cell.getValue() ? document.createTextNode(cell.getValue()) : html`<span class="text-muted">Untitled</span>`.firstChild },
       {
         title: "Stashed", field: "time", width: 190, hozAlign: "right", sorter: "number",
-        formatter: cell => document.createTextNode(new Date(cell.getValue()).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))
+        formatter: cell => document.createTextNode(intl.dateTime(cell.getValue()))
       }
     ]
   };
@@ -313,7 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const restore = choose("restore"), discard = choose("discard");
     byId("recover-restore").addEventListener("click", restore);
     byId("recover-discard").addEventListener("click", discard);
-    byId("recover-when").textContent = new Date(stashOf(newest).time).toLocaleString();
+    byId("recover-when").textContent = intl.dateTime(stashOf(newest).time);
     const dialog = byId("recover-modal");
     // The primary action has the focus, so Enter restores and Escape decides later
     dialog.addEventListener("shown.bs.modal", () => byId("recover-restore").focus(), { once: true });
@@ -666,7 +667,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!note) return;
     const n = session.data.graph.unmeasuredCount;
     note.hidden = !n || !!get("unmeasured-note-dismissed");
-    if (!note.hidden) byId("unmeasured-links-text").textContent = `${n.toLocaleString()} link${n === 1 ? ' has' : 's have'} no distance, because no distance column was chosen for ${n === 1 ? 'its' : 'their'} file, so ${n === 1 ? 'it shows' : 'they show'} at any link threshold.`;
+    if (!note.hidden) byId("unmeasured-links-text").textContent = `${intl.count(n)} link${n === 1 ? ' has' : 's have'} no distance, because no distance column was chosen for ${n === 1 ? 'its' : 'their'} file, so ${n === 1 ? 'it shows' : 'they show'} at any link threshold.`;
   };
   byId("unmeasured-links-dismiss")?.addEventListener("click", () => settings.set("unmeasured-note-dismissed", true));
   const showUnmeasuredSoon = debounce(showUnmeasured, 100);
@@ -815,10 +816,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let searchNote = "", announcedSelection = 0;
   events.on("node-selected", () => {
     const selected = session.data.nodes.filter(d => d.selected).length;
-    byId("numberOfSelectedNodes").textContent = selected.toLocaleString();
+    byId("numberOfSelectedNodes").textContent = intl.count(selected);
     const parts = [searchNote];
     if (selected !== announcedSelection || searchNote) {
-      parts.push(selected ? `${selected.toLocaleString()} node${selected === 1 ? "" : "s"} selected` : "No nodes selected");
+      parts.push(selected ? `${intl.count(selected)} node${selected === 1 ? "" : "s"} selected` : "No nodes selected");
     }
     announcedSelection = selected;
     searchNote = "";
@@ -971,7 +972,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const row = document.createElement("tr");
     row.append(html`<td data-value="${value}">${names[value] || MT.valueLabel(value)}</td>`);
     if (counts) row.append(html`<td>${aggregates[value]}</td>`);
-    if (frequencies) row.append(html`<td>${(aggregates[value] / total).toLocaleString()}</td>`);
+    if (frequencies) row.append(html`<td>${intl.count((aggregates[value] / total))}</td>`);
     row.append(html`<td><input type="color">${MT.transparencyButton()}</td>`);
     // (Set as a property: the color comes from the session, and could be markup)
     row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
@@ -1067,7 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
     shapeSuggested.add(variable);
     // (A toast is text, so the name needs no escaping, #398)
     const name = MT.titleize(variable);
-    MT.toast.info(`${values.toLocaleString()} values of ${name} are hard to tell apart by color alone. Show ${name} as shapes too?`,
+    MT.toast.info(`${intl.count(values)} values of ${name} are hard to tell apart by color alone. Show ${name} as shapes too?`,
       taken => { if (taken && get("node-color-variable") === variable) settings.set("node-symbol-variable", variable); },
       { action: "Show as shapes" });
   });
@@ -1516,7 +1517,7 @@ document.addEventListener("DOMContentLoaded", () => {
         results.append(li);
         showResults();
       }
-      searchNote = count ? `${count.toLocaleString()} suggestion${count === 1 ? "" : "s"}` : "No matches";
+      searchNote = count ? `${intl.count(count)} suggestion${count === 1 ? "" : "s"}` : "No matches";
     }
     events.emit("node-selected");
   }
