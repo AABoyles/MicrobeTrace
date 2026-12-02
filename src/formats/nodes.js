@@ -22,8 +22,8 @@ export function detect(text, fileName, table) {
 }
 
 // The nodes of a node list. options: field1 (the ID column), field2 (the sequence
-// column, or 'None'), delimiter, origin, and sheet (the contents are a spreadsheet,
-// not text). Returns { nodes, fields, ids, total, blanks, duplicates }: a node for
+// column, or 'None'), delimiter, origin, sheet (the contents are a spreadsheet,
+// not text) and sheetName (which of its sheets, #307). Returns { nodes, fields, ids, total, blanks, duplicates }: a node for
 // each row with an ID (a repeat is a node again, for the caller to merge), the
 // other columns in the order they were first met (the node fields to list), the IDs
 // the file gave, and how many rows it had.
@@ -31,7 +31,7 @@ export function detect(text, fileName, table) {
 // The old loader had the same hole; a column named so was copied over them (#337).
 const RESERVED = new Set(['_id', 'origin', 'seq']);
 
-export function parse(contents, { field1, field2, delimiter, origin, sheet }) {
+export function parse(contents, { field1, field2, delimiter, origin, sheet, sheetName }) {
   const result = { nodes: [], fields: [], ids: new Set(), total: 0, blanks: 0, duplicates: 0 };
   const known = new Set();
   const addRow = row => {
@@ -47,7 +47,7 @@ export function parse(contents, { field1, field2, delimiter, origin, sheet }) {
     result.nodes.push(node);
   };
   if (sheet) {
-    sheetRows(contents).forEach(addRow);
+    sheetRows(contents, sheetName).forEach(addRow);
   } else {
     Papa.parse(contents, {
       delimiter: delimiter || ',',

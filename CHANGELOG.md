@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Files view previews a file's first rows, and an Excel workbook with several sheets has a Sheet menu (hidden and empty sheets are skipped and named; the choice is saved with the session) instead of always reading the first (Fixes #292, #307)
 - With Keep Links: Within Link Threshold, every distance is stored in the browser's private file storage, so raising the threshold shows more links without reloading, and loading the same sequences again skips computing them (Fixes #468)
 - Stashes and autostash keep a dataset's sequences once, in the browser's private file storage, so stashes are smaller and autostash no longer copies the sequences each minute; saved files still hold everything (Fixes #469)
 - Tie Tolerance shows the value actually used (default 1e-8, not 0.001); its slider now spans 10^-10 to 10^2 (Fixes #463)

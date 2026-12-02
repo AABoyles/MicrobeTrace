@@ -31,13 +31,14 @@ export const formatByName = name => formats.find(format => format.name === name)
 // Source and Target. Returns { kind, delimiter }: the delimiter of a table (a comma, tab,
 // semicolon or bar) and the format's name, or no kind when the contents say none (the
 // name of the file then decides, see guessByName). The kind is a guess.
-// `contents` is text, or the bytes of a spreadsheet when the extension says so.
-export function detectFormat(contents, fileName = '') {
+// `contents` is text, or the bytes of a spreadsheet when the extension says so; `sheet` names
+// the sheet to read (the first with something in it, when it is not given, #307).
+export function detectFormat(contents, fileName = '', { sheet = undefined } = {}) {
   const extension = fileName.split('.').pop().toLowerCase();
   let text = contents;
   if (isSheet(extension)) {
     try {
-      text = sheetText(contents);
+      text = sheetText(contents, { sheet });
     } catch {
       return { delimiter: ',' };
     }

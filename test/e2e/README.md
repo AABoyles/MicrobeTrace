@@ -99,6 +99,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `gantt.spec.js` | The Gantt chart: adding, changing and removing dates, colors, redraws, restoring and export |
 | `alignment.spec.js` | Turning on alignment in the Files view computes the links from the aligned sequences, which the nodes keep as their sequences (#462) |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |
+| `file-preview.spec.js` | A file row's preview of its first rows (as text), an Excel workbook's sheet menu (hidden and empty sheets skipped, the choice saved with the session) (#292, #307) |
 | `bubbles.spec.js` | The bubbles: grouping, size, selection, colors, redraws, restoring and export |
 | `phylogenetic_tree.spec.js` | The tree: layout, type and branch settings, leaf sizes, colors, labels and tooltips, selection, the context menu, restoring (older sessions' size variable too), export, and links directed by it |
 | `view-computing.spec.js` | The views that compute when opened or redrawn (the tree, the heatmap's distance matrix, the sequences' alignment): the computing state with its progress in a live region, Cancel (by keyboard too) stopping that view's workers and no others, closing a view stopping its own, and Retry computing it normally |

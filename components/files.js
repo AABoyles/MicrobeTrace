@@ -9,7 +9,7 @@ import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
-import { textProblem } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 export function mount(root, app) {
@@ -206,26 +206,42 @@ export function mount(root, app) {
   // contents say nothing. The kind is a guess: the buttons in the file's row
   // change it.
 
-  // A file's row: its name, what kind of file it is, and the fields to read
-  function addToTable(file) {
+  // A file's row: its name, what kind of file it is, and the fields to read. `replacing` is
+  // the file's row to put the new one in place of (when another sheet is chosen).
+  function addToTable(file, replacing) {
     const extension = file.extension ? file.extension : MT.escape(file.name).split('.').pop().toLowerCase();
+    // A workbook's sheet is chosen before anything is read from it (#307): the one the file
+    // (or its saved session) names, or else the first that is shown and holds something
+    let workbook = null, sheets = null;
+    if (isSheet(extension) && isBytes(file.contents)) {
+      try {
+        workbook = XLSX.read(file.contents, { type: 'array' });
+        sheets = sheetChoices(workbook);
+        if (typeof file.sheet !== 'string' || !workbook.SheetNames.includes(file.sheet)) {
+          file.sheet = sheets.usable.length ? sheets.usable[0] : workbook.SheetNames[0];
+        }
+      } catch (error) {
+        console.error(error);
+        workbook = null;
+      }
+    }
     //#291 restore to previous filetype selection if available
-    const guess = detectFormat(file.contents, file.name);
+    const guess = detectFormat(file.contents, file.name, { sheet: file.sheet });
     if (!file.delimiter) file.delimiter = guess.delimiter;
     const kind = file.format || guess.kind || guessByName(file.name, extension);
     const detected = !file.format && guess.kind ? `Read as ${formatByName(guess.kind).label} from its contents` : '';
-    if ((extension === 'xlsx' || extension === 'xls') && !isBytes(file.contents)) {
+    if (isSheet(extension) && !workbook) {
       // A session saved before spreadsheets' bytes were kept has {} here: the
       // row says so (see fileProblem) rather than the page throwing
-      addRow(file, kind, [], detected);
-    } else if (extension === 'xlsx' || extension === 'xls') {
-      const workbook = XLSX.read(file.contents, { type: 'array' });
-      const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { raw: false, dateNF: 'yyyy-mm-dd' });
+      addRow(file, kind, [], detected, { replacing });
+    } else if (isSheet(extension)) {
+      const sheet = pickSheet(workbook, file.sheet);
+      const data = sheet ? XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' }) : [];
       const headers = [];
       data.forEach(row => Object.keys(row).forEach(key => {
         if (!headers.includes(key)) headers.push(key);
       }));
-      addRow(file, kind, headers, detected);
+      addRow(file, kind, headers, detected, { replacing, sheets });
     } else {
       // A table's rows have as many columns as its header: prose (notes, say)
       // doesn't, however its commas fall
@@ -239,13 +255,13 @@ export function mount(root, app) {
         delimiter: file.delimiter,
         header: true,
         preview: 1,
-        complete: output => addRow(file, kind, tabular ? output.meta.fields : [], detected)
+        complete: output => addRow(file, kind, tabular ? output.meta.fields : [], detected, { replacing })
       });
     }
   }
 
   const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['newick', 'Newick']];
-  let rowCount = 0;
+  let rowCount = 0, sheetCount = 0;
 
   // A file row's markup, with the kind buttons in the radio group named group.
   // Nothing loaded goes in it: the file's name is set as text afterwards.
@@ -273,7 +289,100 @@ export function mount(root, app) {
           <label></label>
           <select class="form-select form-select-sm"></select>
         </div>`).join('')}
-      </div>`;
+      </div>
+      <div class="file-sheet mt-1" hidden></div>
+      <p class="file-sheet-note small text-body-secondary mb-0 mt-1" hidden></p>
+      <details class="file-preview mt-1">
+        <summary class="small">Preview the first rows</summary>
+        <div class="file-preview-body overflow-auto" tabindex="0" role="region"></div>
+      </details>`;
+  }
+
+  // A workbook's sheets on its row (#307): a menu of those that are shown and hold something,
+  // when there are two or more, and a note naming the sheet read and the sheets skipped.
+  // Choosing another sheet reads the file again from that sheet, as though it had just been
+  // added: its kind, columns and preview are the new sheet's.
+  function showSheets(row, file, sheets) {
+    if (!sheets) return;
+    const box = row.querySelector('.file-sheet'), note = row.querySelector('.file-sheet-note');
+    if (sheets.usable.length > 1) {
+      // (Made only for a workbook, so a text file's row has just its three columns' menus)
+      const line = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
+      line.className = 'd-flex align-items-center gap-2';
+      label.className = 'small mb-0';
+      label.textContent = 'Sheet';
+      label.htmlFor = select.id = 'file-sheet-' + (sheetCount++);
+      select.className = 'form-select form-select-sm file-sheet-select w-auto';
+      line.append(label, select);
+      box.append(line);
+      MT.fillSelect(select, sheets.usable);
+      select.value = file.sheet;
+      box.hidden = false;
+      select.addEventListener('change', () => {
+        file.sheet = select.value;
+        // What was chosen for the old sheet says nothing about this one
+        ['format', 'field1', 'field2', 'field3', 'delimiter'].forEach(key => { delete file[key]; });
+        addToTable(file, row);
+        const fresh = rowOf.get(file);
+        if (fresh) fresh.querySelector('.file-sheet-select').focus();
+      });
+    }
+    const quoted = names => names.map(n => '“' + n + '”').join(', ');
+    const parts = [];
+    if (sheets.hidden.length) parts.push(`${sheets.hidden.length} hidden (${quoted(sheets.hidden)})`);
+    if (sheets.empty.length) parts.push(`${sheets.empty.length} empty (${quoted(sheets.empty)})`);
+    if (!parts.length && sheets.usable.length < 2) return;
+    note.textContent = `Reading the sheet ${quoted([file.sheet])}.` + (parts.length ? ` Skipped ${parts.join(' and ')} sheet${sheets.hidden.length + sheets.empty.length === 1 ? '' : 's'}.` : '');
+    note.hidden = false;
+  }
+
+  // The file's first rows, shown when its preview is opened (#292), so that the kind, the
+  // delimiter and the columns can be checked before Launch. A table is shown as a table (the
+  // first row as its header), anything else as its first lines; cells are text, never markup.
+  function fillPreview(row, file, kind, headers) {
+    const body = row.querySelector('.file-preview-body');
+    body.replaceChildren();
+    body.setAttribute('aria-label', 'The first rows of ' + (file.rawName ?? file.name));
+    let shown;
+    try {
+      const sheet = isSheet(file.extension);
+      if (sheet && !isBytes(file.contents)) shown = { rows: [] };
+      else {
+        const table = sheet || (!['fasta', 'newick'].includes(kind) && headers.length > 0);
+        shown = previewRows(file.contents, { delimiter: file.delimiter, table, sheet: file.sheet });
+      }
+    } catch (error) {
+      console.error(error);
+      shown = { rows: [] };
+    }
+    if (shown.lines) {
+      const pre = document.createElement('pre');
+      pre.className = 'small mb-1';
+      pre.textContent = shown.lines.join('\n');
+      body.append(pre);
+    } else if (shown.rows.length) {
+      const preview = document.createElement('table');
+      preview.className = 'table table-sm table-bordered small mb-1';
+      const width = Math.max(...shown.rows.map(r => r.length));
+      shown.rows.forEach((cells, i) => {
+        const tr = preview.insertRow();
+        for (let c = 0; c < width; c++) {
+          // (A blank heading, such as a matrix's corner, is a plain cell: a header names something)
+          const header = i === 0 && String(cells[c] ?? '').trim() !== '';
+          const cell = document.createElement(header ? 'th' : 'td');
+          if (header) cell.scope = 'col';
+          cell.textContent = cells[c] ?? '';
+          tr.append(cell);
+        }
+      });
+      body.append(preview);
+    }
+    if (!body.childNodes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'small text-body-secondary mb-1';
+      empty.textContent = 'Nothing to preview.';
+      body.append(empty);
+    }
   }
 
   // Says how the kind was chosen, so it can be checked (and changed with the buttons)
@@ -346,13 +455,17 @@ export function mount(root, app) {
     return '';
   }
 
-  function addRow(file, kind, headers, detected) {
+  function addRow(file, kind, headers, detected, { replacing = null, sheets = null } = {}) {
     const row = document.createElement('div');
     row.className = 'file-table-row';
     const group = 'file-kind-' + (rowCount++);
     row.innerHTML = fileRowMarkup(kind, group);
     row.querySelector('.file-title').textContent = file.name;
     showDetected(row, file, kind, detected);
+    showSheets(row, file, sheets);
+    const previewBox = row.querySelector('.file-preview');
+    // (Filled when opened, and again when it is reopened, after the kind may have changed)
+    previewBox.addEventListener('toggle', () => { if (previewBox.open) fillPreview(row, file, kindOf(), headers); });
     rowOf.set(file, row);
     headersOf.set(file, headers);
     const fields = Array.from(row.querySelectorAll('.file-field'));
@@ -381,7 +494,7 @@ export function mount(root, app) {
 
     // What keeps this file from being read as what it's marked, if anything
     problems.set(row, () => fileProblem(file, headers, kindOf(), selects[0].value, selects[1].value));
-    table.append(row);
+    if (replacing && replacing.isConnected) replacing.replaceWith(row); else table.append(row);
     fileOf.set(row, file);
     MT.sortable(table, 'reload');
     showOrderHint();
@@ -400,7 +513,7 @@ export function mount(root, app) {
 
   if (app.session.files.length > 0) {
     dropZone.hidden = true;
-    app.session.files.forEach(addToTable);
+    app.session.files.forEach(file => addToTable(file));
   }
 
   // The sequence controls ---------------------------------------------------
@@ -827,7 +940,7 @@ export function mount(root, app) {
     const metric = get('default-distance-metric');
     MT.session.addLinkField(metric);
     const sheet = file.extension === 'xls' || file.extension === 'xlsx';
-    const options = { field1: file.field1, field2: file.field2, field3: file.field3, metric, origin, delimiter: file.delimiter, sheet };
+    const options = { field1: file.field1, field2: file.field2, field3: file.field3, metric, origin, delimiter: file.delimiter, sheet, sheetName: file.sheet };
     const linkFormat = formatByName('link');
 
     const mergeLinks = parsed => {
@@ -876,7 +989,7 @@ export function mount(root, app) {
   async function parseNodeFile(file, ctx, origin, source, start) {
     message(`Parsing ${shownName(file)} as Node List...`);
     const sheet = file.extension === 'xls' || file.extension === 'xlsx';
-    const parsed = formatByName('node').parse(file.contents, { field1: file.field1, field2: file.field2, delimiter: file.delimiter, origin, sheet });
+    const parsed = formatByName('node').parse(file.contents, { field1: file.field1, field2: file.field2, delimiter: file.delimiter, origin, sheet, sheetName: file.sheet });
     // A CSV used to be read through a promise, so the other files' parsers got to
     // start before this one went on; their messages stay in the order of the list
     if (!sheet) await null;
@@ -898,7 +1011,7 @@ export function mount(root, app) {
     let matrixFile = file, nodeOrigin;
     if (file.extension === 'xls' || file.extension === 'xlsx') {
       try {
-        matrixFile = Object.assign({}, file, { contents: formatByName('matrix').toText(file.contents) });
+        matrixFile = Object.assign({}, file, { contents: formatByName('matrix').toText(file.contents, file.sheet) });
         nodeOrigin = origin;
       } catch (error) {
         fail(file, 'a distance matrix', error);
@@ -1277,6 +1390,9 @@ export function mount(root, app) {
       format: file.format,
       field1: file.field1, field2: file.field2, field3: file.field3,
       headers: (headersOf.get(file) || []).slice(),
+      // A workbook's sheet, and the sheets it can be changed to (#307)
+      sheet: file.sheet,
+      sheets: row ? Array.from(row.querySelectorAll('.file-sheet-select option'), o => o.value) : [],
       problem: problem || null
     };
   };
@@ -1299,10 +1415,21 @@ export function mount(root, app) {
       row.querySelector('a[title="Remove this file"]').click();
       return true;
     },
-    // Changes how a pending file is read: {format, field1, field2, field3}
+    // Changes how a pending file is read: {sheet, format, field1, field2, field3}. A new
+    // sheet is chosen first, since it reads the file again (#307).
     update(name, changes) {
-      const file = named(name), row = file && rowOf.get(file);
+      const file = named(name);
+      let row = file && rowOf.get(file);
       if (!row) return null;
+      const sheetSelect = row.querySelector('.file-sheet-select');
+      if (changes.sheet !== undefined && changes.sheet !== file.sheet) {
+        if (!sheetSelect || !Array.from(sheetSelect.options).some(o => o.value === changes.sheet)) {
+          throw new Error('This file has no sheet named ' + JSON.stringify(changes.sheet) + '. Sheets: ' + JSON.stringify(describe(file).sheets));
+        }
+        sheetSelect.value = changes.sheet;
+        sheetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        row = rowOf.get(file);
+      }
       if (changes.format && changes.format !== file.format) {
         const radio = row.querySelector(`input[type="radio"][value="${changes.format}"]`);
         if (radio) {
