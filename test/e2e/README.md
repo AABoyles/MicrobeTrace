@@ -37,6 +37,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 
 | File | Covers |
 |---|---|
+| `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |

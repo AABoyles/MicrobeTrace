@@ -66,3 +66,14 @@ A new view touches more than this directory:
 
 Views must draw correctly in light and dark (`dark.spec.js`) and pass axe with their pane open
 (`a11y.spec.js`).
+
+## Fitting a narrow panel
+
+A panel can be narrow in a wide window, so a view's layout follows its panel's width, not the
+window's: every `.lm_content` is a size container named `view` (`container-type: inline-size`, in
+`src/main.css`, #489). Use `@container view (max-width: ...)` there, not `@media`, for anything that
+depends on room: the toolbar wraps below 30rem, and below 40rem a `.label-wide` span is hidden, so
+wrap the part of a label that can go and leave enough in the rest to name the control. A new
+view's toolbar is a `.view-controls`, which wraps already; overlays inside the view (keys, notes)
+take `max-width: calc(100% - 10px)`. A view that sizes a canvas or SVG from its element's size is
+unaffected: the container only contains the inline size, and Golden Layout sets the width.

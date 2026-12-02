@@ -1830,6 +1830,21 @@ body.timeline-open #main-panel {
   }
 }
 @media (max-width: 640px) {
+  #search {
+    width: 100%;
+    max-width: 13rem;
+  }
+}
+
+/* A view fits its panel, not the window (#489): each panel's content is a size
+   container, so these rules follow the width a view has to draw in, which in a
+   split layout is far less than the window's. Containing only the inline size
+   leaves the panel's height to Golden Layout, and fixed-position dialogs still
+   use the window. A new view's controls go in here too (components/AGENTS.md). */
+.lm_content {
+  container: view / inline-size;
+}
+@container view (max-width: 40rem) {
   .left-pane {
     width: 100%;
     border-right: none;
@@ -1837,14 +1852,54 @@ body.timeline-open #main-panel {
   .floater {
     max-width: 100%;
   }
-  #search {
-    width: 100%;
-    max-width: 13rem;
-  }
   /* The legends are as wide as the view here, so they start below the view's
      toolbar (one row of buttons, 10px down) instead of under it (#428) */
   .panel-dock {
     top: 56px;
+  }
+  /* The short form of a label, for when there is no room for the long one:
+     the part of the name that stays still names the control */
+  .label-wide {
+    display: none;
+  }
+}
+@container view (max-width: 30rem) {
+  /* The toolbar wraps to a second row inside the view instead of running past
+     its edge, and its groups of buttons wrap with it */
+  .view-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    right: 10px;
+  }
+  .view-controls > .btn-group {
+    flex-wrap: wrap;
+  }
+  /* Notes and keys that sit over the view stay inside it, at its bottom, clear
+     of the toolbar (the map's note is no longer in the middle of its top) */
+  .map-unplaced {
+    top: auto;
+    bottom: 5px;
+    left: 5px;
+    width: calc(100% - 10px);
+    max-width: none;
+    transform: none;
+  }
+  .map-legend {
+    width: 10rem;
+    bottom: 3rem;
+    left: 5px;
+  }
+  .sequences-key {
+    flex-wrap: wrap;
+    right: 5px;
+    bottom: 5px;
+    max-width: calc(100% - 10px);
+  }
+  .conflicts-controls .form-select,
+  .cluster-changes-controls .form-select {
+    width: 100%;
+    max-width: none;
   }
 }
 
