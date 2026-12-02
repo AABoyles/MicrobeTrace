@@ -214,28 +214,55 @@ test('a composite format can give profiles, which are checked', () => {
   assert.throws(() => readParts({ profiles: 3 }), /allele profiles are not a record/);
 });
 
-test('2,000 profiles of 3,000 loci are compared within seconds', () => {
+// Profiles from twenty lineages, each isolate a few dozen changes and missing calls from its own
+function lineageProfiles(n, L) {
   let seed = 1;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const n = 2000, L = 3000;
-  // Twenty lineages, each isolate a few dozen changes and missing calls from its own
   const lineages = Array.from({ length: 20 }, () => Array.from({ length: L }, () => String(1 + Math.floor(rnd() * 30))));
-  const rows = Array.from({ length: n }, (_, i) => {
+  return Array.from({ length: n }, (_, i) => {
     const calls = lineages[i % 20].slice();
     for (let c = 0; c < 30; c++) calls[Math.floor(rnd() * L)] = rnd() < 0.3 ? 'LNF' : String(1 + Math.floor(rnd() * 200));
     return { id: 'i' + i, calls };
   });
-  const start = Date.now();
+}
+
+test('profiles of 3,000 loci give the plain distances, and a threshold keeps those within it', () => {
+  const n = 300, L = 3000;
+  const rows = lineageProfiles(n, L);
   const p = encodeProfiles(rows, L);
+  const [{ distances }] = alleleDistances(p, {});
+  assert.strictEqual(distances.length, n * (n - 1) / 2);
+  // Spot-check pairs, within a lineage and across, against the plain distance
+  assert.strictEqual(distances[0], plain(rows[0].calls, rows[1].calls));
+  assert.strictEqual(distances[19], plain(rows[0].calls, rows[20].calls));
+  // Giving up on a pair once past the threshold changes nothing within it
+  const [within] = alleleDistances(p, { thresholds: [80] });
+  const kept = new Map();
+  for (let k = 0; k < within.distance.length; k++) kept.set(within.source[k] + ',' + within.target[k], within.distance[k]);
+  let k = 0, inside = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++, k++) {
+    const d = distances[k];
+    if (d <= 80) {
+      inside++;
+      const got = kept.has(j + ',' + i) ? kept.get(j + ',' + i) : kept.get(i + ',' + j);
+      assert.strictEqual(got, d, `pair ${i},${j}`);
+    }
+  }
+  assert.ok(inside > 0);
+});
+
+// A timing check, not a correctness one: shared CI runners are an order of magnitude slower
+// than a laptop and run the test files side by side, so it runs only with BENCH=1, as the
+// E2E benchmarks' time budgets do with BENCH_STRICT=1.
+test('2,000 profiles of 3,000 loci are compared within seconds', { skip: !process.env.BENCH && 'set BENCH=1 to time it' }, () => {
+  const n = 2000, L = 3000;
+  const p = encodeProfiles(lineageProfiles(n, L), L);
+  const start = Date.now();
   const [{ distances }] = alleleDistances(p, {});
   const took = Date.now() - start;
   assert.strictEqual(distances.length, n * (n - 1) / 2);
-  // One thread here; the page splits the rows across up to eight workers. About 3 s on a
-  // laptop; the bound leaves room for a slow CI machine.
-  assert.ok(took < 30000, `took ${took} ms`);
-  // Spot-check a pair against the plain distance
-  assert.strictEqual(distances[0], plain(rows[0].calls, rows[1].calls));
-  // Within a threshold it is far quicker, giving up on pairs once past it
+  // One thread here; the page splits the rows across up to eight workers. About 3 s on a laptop.
+  assert.ok(took < 10000, `took ${took} ms`);
   const t0 = Date.now();
   alleleDistances(p, { thresholds: [10] });
   assert.ok(Date.now() - t0 < took);
