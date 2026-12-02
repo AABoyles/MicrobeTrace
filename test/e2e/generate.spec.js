@@ -1,0 +1,65 @@
+// The Generate button's sequences: they evolve from one another and record their
+// true genealogy (#472), and are made in a worker, so tens of thousands of them leave
+// the page responsive (#473).
+const { test, expect } = require('@playwright/test');
+const { watchErrors, open } = require('./helpers');
+
+let page, errors;
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  errors = watchErrors(page);
+  await open(page);
+});
+test.afterAll(() => page.close());
+
+test('50,000 sequences generate without blocking the page (#473)', async () => {
+  test.setTimeout(120000);
+  await page.evaluate(() => {
+    self.longTasks = [];
+    new PerformanceObserver(list => list.getEntries().forEach(e => self.longTasks.push(Math.round(e.duration)))).observe({ type: 'longtask' });
+    // What the button says as it goes
+    const button = document.querySelector('.generate-sequences');
+    self.buttonTexts = [];
+    new MutationObserver(() => self.buttonTexts.push(button.textContent)).observe(button, { childList: true, characterData: true, subtree: true });
+    document.querySelector('.generate-number').value = 50000;
+    button.click();
+  });
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1, { timeout: 60000 });
+  await expect(page.locator('.generate-sequences')).toHaveText('Sequences');
+  await expect(page.locator('.generate-sequences')).toBeEnabled();
+  // Let any task still running finish and be reported
+  await page.waitForTimeout(300);
+  const { longTasks, buttonTexts, file } = await page.evaluate(() => ({
+    longTasks: self.longTasks,
+    buttonTexts: self.buttonTexts,
+    file: { name: session.files[0].name, head: session.files[0].contents.slice(0, 29), rows: session.files[0].contents.split('\n').length - 2 }
+  }));
+  // Made on the page, they held it for 1.3 seconds at once; in the worker, what is
+  // left (reading the file) takes about 120 ms here
+  expect(Math.max(0, ...longTasks), 'the longest main-thread task, ms: ' + longTasks.join(', ')).toBeLessThan(300);
+  expect(buttonTexts).toContain('Generating (50%)');
+  expect(file).toEqual({ name: 'generatedNodes.csv', head: 'id,seq,parent,generation\ngen-', rows: 50000 });
+  await page.locator('#file-table .file-table-row a[title="Remove this file"]').click();
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('generated sequences name their true parent and generation (#472)', async () => {
+  await page.evaluate(() => { document.querySelector('.generate-number').value = 40; document.querySelector('.generate-sequences').click(); });
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  const nodes = await page.evaluate(() => session.data.nodes.map(d => ({ id: d._id, parent: d.parent, generation: Number(d.generation), seq: d.seq })));
+  const byId = new Map(nodes.map(d => [d.id, d]));
+  const roots = nodes.filter(d => !d.parent);
+  expect(roots).toHaveLength(1);
+  expect(roots[0].generation).toBe(0);
+  for (const d of nodes) {
+    if (d === roots[0]) continue;
+    const parent = byId.get(d.parent);
+    expect(parent, d.id + "'s parent").toBeTruthy();
+    expect(d.generation).toBe(parent.generation + 1);
+    expect(d.seq).not.toBe(parent.seq);
+  }
+  expect(errors).toEqual([]);
+});
