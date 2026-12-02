@@ -6,6 +6,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { zipProblem } from '../src/zip-limits.js';
+import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
@@ -139,7 +140,9 @@ export function mount(root, app) {
   });
 
   // Session files (and zips, which hold them) replace the current session
-  const isSession = file => ['zip', 'microbetrace', 'hivtrace'].includes(file.name.split('.').pop().toLowerCase());
+  // (A compressed session is name.microbetrace.gz, #483)
+  const isGzipSession = file => /\.(microbetrace|hivtrace)\.gz$/i.test(file.name);
+  const isSession = file => ['zip', 'microbetrace', 'hivtrace'].includes(file.name.split('.').pop().toLowerCase()) || isGzipSession(file);
 
   function processFiles(files) {
     files = Array.from(files);
@@ -166,6 +169,15 @@ export function mount(root, app) {
 
   async function processFile(rawfile) {
     const extension = rawfile.name.split('.').pop().toLowerCase();
+    if (isGzipSession(rawfile)) {
+      try {
+        const { text, extension: inner } = await readGzipSession(rawfile);
+        MT.processJSON(text, inner);
+      } catch (error) {
+        MT.toast.error(error.message);
+      }
+      return;
+    }
     // The spreadsheet and zip reader is fetched the first time one is added (#324)
     if (extension === 'zip' || extension === 'xlsx' || extension === 'xls') {
       try {

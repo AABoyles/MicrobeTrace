@@ -23,10 +23,16 @@
 //   by tabs), so a cleanup can't remove a file between its write and its stash's.
 // - A stash whose file is gone (site data cleared, or Safari's eviction) is kept, and
 //   recalling it says why it can't be: it is never dropped silently.
+// - Text worth compressing is stored as gzip (#483): the stash's value in IndexedDB is then
+//   { format: 'microbetrace-stash-gzip', stored: <the sequences file or null>, gzip: bytes },
+//   not a string. Only what is written is compressed, and only when it comes out clearly
+//   smaller; strings written by earlier versions are still read. "stored" stays outside the
+//   bytes so a stash's file can be found without inflating it.
 // - The reference is loaded data: it is used as a file name only in the strict
 //   sha256-<64 hex> form, and the file read back must hash to it.
 
 import { db as pageDb } from './db.js';
+import { gzip, gunzipText } from './gzip.js';
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 
 export const STASH_KEY = /^stash-(\d+)-([\s\S]*)$/;
@@ -144,9 +150,44 @@ export function joinSession(saved, parts) {
   return saved;
 }
 
+const GZIP_FORMAT = 'microbetrace-stash-gzip';
+// Under this many characters compressing saves nothing worth the time
+const MIN_PACK_CHARS = 4096;
+// Stashes are our own writing, so they may inflate to as much as a string can hold
+const MAX_STASH_BYTES = 512 * 1024 * 1024;
+
+const isPacked = value => isObject(value) && value.format === GZIP_FORMAT && ArrayBuffer.isView(value.gzip);
+
+// What to store for a stash's text: the text itself, or its gzip when that is clearly smaller
+// (and the browser can). Never fails; the text is the fallback.
+export async function packStash(text) {
+  if (typeof text !== 'string' || text.length < MIN_PACK_CHARS) return text;
+  try {
+    const bytes = await gzip(text);
+    if (bytes.length > text.length * 0.8) return text;
+    return { format: GZIP_FORMAT, stored: storedName(text), gzip: bytes };
+  } catch {
+    return text;
+  }
+}
+
+// The text of a stored stash value, packed or not. Rejects with an error for the user
+// when it is neither.
+export async function stashTextOf(value) {
+  if (typeof value === 'string') return value;
+  if (!isPacked(value)) throw userError('This stash is damaged, so it can\'t be read.');
+  try {
+    return await gunzipText(value.gzip, MAX_STASH_BYTES);
+  } catch {
+    throw userError('This stash is damaged, so it can\'t be read.');
+  }
+}
+
 // The file a stash's text refers to, or null (an inline stash, or not one at all).
 // Only the start is read: a stash that keeps its sequences apart begins with the reference.
+// (A packed stash value carries the name beside its bytes.)
 export function storedName(text) {
+  if (isPacked(text)) return isContentName(text.stored) ? text.stored : null;
   if (typeof text !== 'string' || !text.startsWith(PREFIX)) return null;
   const name = text.slice(PREFIX.length, PREFIX.length + 71);
   return isContentName(name) && text[PREFIX.length + 71] === '"' ? name : null;
@@ -208,14 +249,17 @@ export function createStashes({ db = pageDb, env = globalThis, subdirectory = SU
     // Stashes `target` under `key`. Resolves to { text, stored } once it has been written.
     save: (key, target, stringify) => withLock(async () => {
       const result = await stashText(target, stringify);
-      await db.setItem(key, result.text);
+      await db.setItem(key, await packStash(result.text));
       return result;
     }),
 
     // A stash's text as a session, with its sequences put back. Rejects with an error
     // (marked forUser when its message is for the user) when that can't be done.
-    async parse(text) {
-      const saved = JSON.parse(text);
+    pack: packStash,
+    text: stashTextOf,
+
+    async parse(value) {
+      const saved = JSON.parse(await stashTextOf(value));
       if (!isObject(saved) || saved.stored === undefined) return saved;
       const name = isObject(saved.stored) ? saved.stored.sequences : undefined;
       if (!isContentName(name)) throw userError('This stash\'s reference to its sequences is malformed, so it can\'t be recalled.');

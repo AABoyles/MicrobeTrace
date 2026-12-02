@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- File > Save with Compress writes a gzip (`.microbetrace.gz`) with the browser's own compression, so it no longer loads the spreadsheet library and is about 4 times quicker; stashes are stored compressed too. Older .zip sessions, plain files and stashes still open, and a gzip that would inflate past 256 MB is refused (Fixes #483)
 - The browser enforces that no HTML or script URL is made from a plain string (Trusted Types): the app's markup comes from one small policy that puts loaded values in as text (Fixes #486)
 - The date-column warning is built from elements, with field names as text; toasts no longer take HTML (Fixes #495)
 - server.js sends Cross-Origin-Opener-Policy, a Permissions-Policy that turns off unused browser features, and frame-ancestors and worker-src in the CSP (Fixes #487)

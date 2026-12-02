@@ -11,6 +11,8 @@ import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
+import { gzip } from './gzip.js';
+import { isGzipFile, readGzipSession } from './session-file.js';
 import { installShare } from './share.js';
 import { PALETTE_MAX_CHARS } from './palette.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
@@ -364,19 +366,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return MT.sessionJSON();
   };
 
-  // Saves data (by default the session in format) as name.format, or name.zip
-  // when compress is on. An empty or hidden-file name, or a typed extension, is
-  // put right; with no name, the Save dialog's file name is used. Resolves to the
-  // file's name. (WebMCP's save_session saves through this too.)
+  // Saves data (by default the session in format) as name.format, or name.format.gz
+  // when compress is on (the browser's own gzip, so nothing is loaded for it, #483). An
+  // empty or hidden-file name, or a typed extension, is put right; with no name, the Save
+  // dialog's file name is used. Resolves to the file's name. (WebMCP's save_session saves
+  // through this too.)
   MT.saveSession = async ({ format = "microbetrace", name, compress = false, data = MT.sessionText(format) } = {}) => {
-    const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["zip", "microbetrace", "hivtrace", "json"]);
+    const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
     if (compress) {
-      await MT.loadLibrary("xlsx");
-      const zip = new JSZip();
-      zip.file(file + "." + format, data);
-      const content = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 } });
-      MT.saveAs(content, file + ".zip");
-      return file + ".zip";
+      const content = new Blob([await gzip(data)], { type: "application/gzip" });
+      MT.saveAs(content, file + "." + format + ".gz");
+      return file + "." + format + ".gz";
     }
     MT.exportBlob(data, 'application/json', file + "." + format);
     return file + "." + format;
@@ -418,7 +418,15 @@ document.addEventListener("DOMContentLoaded", () => {
     e.target.value = "";
     if (!file) return;
     const extension = file.name.split(".").pop().toLowerCase();
-    MT.confirmReplace(() => {
+    MT.confirmReplace(async () => {
+      // A gzip (File > Save's compressed file) is told by its first bytes, not its name (#483)
+      if (await isGzipFile(file).catch(() => false)) {
+        return readGzipSession(file).then(({ text, extension: inner }) => MT.processJSON(text, inner), error => {
+          // (A refusal with a reason, not a fault: it is told to the user and warned about)
+          console.warn(error);
+          MT.toast.error(error.message);
+        });
+      }
       if (extension === "zip") {
         MT.loadLibrary("xlsx").then(() => new JSZip().loadAsync(file)).then(zip => {
           const entries = [];
