@@ -5,6 +5,7 @@
 import { MTBind } from '../src/binder.js';
 import { db } from '../src/db.js';
 import { zipProblem } from '../src/zip-limits.js';
+import { html } from '../src/trusted.js';
 import {
   CHANGE_FIELD, STATUSES, readEarlierSession, exportRows, getEarlier, setEarlier, onEarlier, compareWithEarlier
 } from '../src/cluster-compare.js';
@@ -22,7 +23,8 @@ const plural = (n, word) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
   const $ = selector => root.querySelector(selector);
-  const text = MT.escape;
+  // Cells are given as Nodes, the text as text (#486)
+  const text = value => document.createTextNode(String(value));
   const fileInput = $('.cluster-changes-file'), stashMenu = $('.cluster-changes-stash'), compareStash = $('.cluster-changes-compare-stash');
   const result = $('.cluster-changes-result'), note = $('.cluster-changes-note');
   let latest = null;
@@ -33,7 +35,7 @@ export function mount(root, ctx) {
     placeholder: 'No clusters to compare yet.',
     columns: [
       { title: 'Change', field: 'status', sorter: (a, b) => STATUSES.indexOf(a) - STATUSES.indexOf(b), formatter: cell => text(cell.getValue()) },
-      { title: 'Cluster', field: 'cluster', hozAlign: 'right', sorter: 'number', formatter: cell => cell.getValue() === null ? '<span class="text-muted">gone</span>' : text(cell.getValue()) },
+      { title: 'Cluster', field: 'cluster', hozAlign: 'right', sorter: 'number', formatter: cell => cell.getValue() === null ? html`<span class="text-muted">gone</span>` : text(cell.getValue()) },
       { title: 'Earlier Clusters', field: 'earlier', formatter: cell => text(cell.getValue().join(', ')), headerSort: false },
       { title: 'Members', field: 'size', hozAlign: 'right', sorter: 'number' },
       { title: 'Members Before', field: 'earlierSize', hozAlign: 'right', sorter: 'number' },

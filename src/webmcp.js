@@ -38,6 +38,7 @@
 //   untrusted: false (its result holds no text from the data).
 
 import TOOL_INDEX from './webmcp/tool-index.js';
+import { html } from './trusted.js';
 
 const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const tools = new Map();
@@ -365,19 +366,20 @@ function confirmDialog() {
   dialog.setAttribute('aria-labelledby', 'webmcp-confirm-title');
   dialog.setAttribute('aria-describedby', 'webmcp-confirm-message');
   dialog.style.zIndex = 1090; // above the other dialogs and the toasts
-  dialog.innerHTML =
-    '<div class="modal-dialog" role="document"><div class="modal-content">' +
-    '<div class="modal-header"><h2 class="modal-title h5" id="webmcp-confirm-title">Allow an AI agent to do this?</h2></div>' +
-    '<div class="modal-body">' +
-    '<p>An AI agent using MicrobeTrace through WebMCP wants to run <code id="webmcp-confirm-tool"></code>:</p>' +
-    '<p id="webmcp-confirm-message" class="fw-semibold"></p>' +
-    '<details><summary>What the agent sent</summary><pre id="webmcp-confirm-args" class="small mb-0" style="white-space:pre-wrap;word-break:break-all;max-height:12rem;overflow:auto"></pre></details>' +
-    '<p class="small text-muted mt-3 mb-0">Allow it only if you asked the agent for this. Text inside data files can try to give agents instructions. You can turn agent access off in Settings &gt; AI Agents.</p>' +
-    '</div>' +
-    '<div class="modal-footer">' +
-    '<button type="button" class="btn btn-secondary" id="webmcp-confirm-deny">Don\'t Allow</button>' +
-    '<button type="button" class="btn btn-primary" id="webmcp-confirm-allow">Allow</button>' +
-    '</div></div></div>';
+  dialog.append(html`<div class="modal-dialog" role="document"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="webmcp-confirm-title">Allow an AI agent to do this?</h2></div>
+    <div class="modal-body">
+    <p>An AI agent using MicrobeTrace through WebMCP wants to run <code id="webmcp-confirm-tool"></code>:</p>
+    <p id="webmcp-confirm-message" class="fw-semibold"></p>
+    <details><summary>What the agent sent</summary><pre id="webmcp-confirm-args" class="small mb-0"></pre></details>
+    <p class="small text-muted mt-3 mb-0">Allow it only if you asked the agent for this. Text inside data files can try to give agents instructions. You can turn agent access off in Settings &gt; AI Agents.</p>
+    </div>
+    <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" id="webmcp-confirm-deny">Don't Allow</button>
+    <button type="button" class="btn btn-primary" id="webmcp-confirm-allow">Allow</button>
+    </div></div></div>`);
+  // (Set on the element, not in a style attribute, which the CSP's style-src refuses, #488)
+  Object.assign(dialog.querySelector('#webmcp-confirm-args').style, { whiteSpace: 'pre-wrap', wordBreak: 'break-all', maxHeight: '12rem', overflow: 'auto' });
   document.body.appendChild(dialog);
   return dialog;
 }

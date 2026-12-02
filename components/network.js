@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
+import { html, scriptURL } from '../src/trusted.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -26,7 +27,7 @@ function loadCosmos() {
   self.cosmosLoading = self.cosmosLoading || new Promise((resolve, reject) => {
     if (self.Cosmos) return resolve();
     const script = document.createElement('script');
-    script.src = 'vendor/cosmos.min.js';
+    script.src = scriptURL('vendor/cosmos.min.js');
     script.onload = resolve;
     script.onerror = reject;
     document.head.appendChild(script);
@@ -595,9 +596,8 @@ function bindContextMenu(view) {
     const modal = view.$('.network-attribute-modal');
     if (fromKeys) modal.addEventListener('hidden.bs.modal', () => view.container.focus(), { once: true });
     // Its ID first (_id), then the attributes that aren't MicrobeTrace's own
-    modal.querySelector('tbody').innerHTML = ['_id'].concat(Object.keys(node).filter(attribute => attribute[0] !== '_'))
-      .map(attribute => `<tr><td><strong>${app.MT.escape(app.MT.titleize(attribute))}</strong></td><td>${app.MT.escape(node[attribute])}</td></tr>`)
-      .join('');
+    modal.querySelector('tbody').replaceChildren(...['_id'].concat(Object.keys(node).filter(attribute => attribute[0] !== '_'))
+      .map(attribute => html`<tr><td><strong>${app.MT.titleize(attribute)}</strong></td><td>${node[attribute]}</td></tr>`));
     bootstrap.Modal.getOrCreateInstance(modal).show();
   });
   [['.copy-id', '_id'], ['.copy-sequence', 'seq']].forEach(([selector, key]) => view.menu.querySelector(selector).addEventListener('click', e => {
@@ -705,9 +705,9 @@ function showNodeTooltip(view, index, position, event) {
   let variables = tooltipVariables(view);
   if (!variables.length && view.get('node-color-variable') && view.get('node-color-variable') !== 'None') variables = [view.get('node-color-variable')];
   if (!variables.length) return;
-  const html = variables.length === 1 ? app.MT.escape(d[variables[0]] == null ? '' : d[variables[0]]) :
-    '<table><tbody>' + variables.map(v => `<tr><td>${app.MT.escape(app.MT.titleize(v))}</td><td>${app.MT.escape(d[v] == null ? '' : d[v])}</td></tr>`).join('') + '</tbody></table>';
-  app.MT.tooltip(html, event || view.mouse);
+  const content = variables.length === 1 ? String(d[variables[0]] ?? '') :
+    html`<table><tbody>${variables.map(v => html`<tr><td>${app.MT.titleize(v)}</td><td>${d[v] ?? ''}</td></tr>`)}</tbody></table>`;
+  app.MT.tooltip(content, event || view.mouse);
 }
 
 function highlightNeighbors(view, index) {
@@ -721,7 +721,7 @@ function showLinkTooltip(view, index) {
   let v = view.get('link-tooltip-variable'); const d = view.links[index];
   if ((!v || v === 'None') && view.get('link-color-variable') && view.get('link-color-variable') !== 'None') v = view.get('link-color-variable');
   if (!v || v === 'None' || !d) return;
-  app.MT.tooltip(app.MT.escape(d[v] == null ? '' : d[v]), view.mouse);
+  app.MT.tooltip(String(d[v] ?? ''), view.mouse);
 }
 
 function hideTooltip(view) {
@@ -782,7 +782,7 @@ function showSymbolTable(view) {
   if (!variable || variable === 'None') {
     app.temp.style.nodeSymbolMap = () => view.get('node-symbol');
     view.symbolWrapper.hidden = true;
-    view.symbolTable.innerHTML = '';
+    view.symbolTable.replaceChildren();
     redrawNodes(view);
     return;
   }
@@ -831,20 +831,21 @@ function showSymbolTable(view) {
   app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
   const title = app.session.style.overwrite && app.session.style.overwrite.nodeSymbolHeaderTitle ? app.session.style.overwrite.nodeSymbolHeaderTitle : 'Node ' + app.MT.titleize(variable);
   const counts = view.get('node-symbol-table-counts'), frequencies = view.get('node-symbol-table-frequencies');
-  view.symbolTable.innerHTML = '<tr>' +
-    `<th class="p-1" contenteditable title="Edit to rename the heading">${app.MT.escape(title)}</th>` +
-    (counts ? '<th>Count</th>' : '') +
-    (frequencies ? '<th>Frequency</th>' : '') +
-    '<th>Shape</th></tr>';
-  const options = view.$('[data-setting="node-symbol"]').innerHTML;
+  view.symbolTable.replaceChildren(html`<tbody><tr><th class="p-1" contenteditable title="Edit to rename the heading">${title}</th></tr></tbody>`);
+  const symbolHeader = view.symbolTable.querySelector('tr');
+  if (counts) symbolHeader.append(html`<th>Count</th>`);
+  if (frequencies) symbolHeader.append(html`<th>Frequency</th>`);
+  symbolHeader.append(html`<th>Shape</th>`);
+  const shapes = view.$('[data-setting="node-symbol"]');
   values.forEach((v, i) => {
     const row = document.createElement('tr');
-    row.innerHTML = `<td contenteditable title="Edit to rename the value">${app.MT.escape(app.MT.valueLabel(v))}</td>` +
-      (counts ? `<td>${aggregates[v]}</td>` : '') +
-      (frequencies ? `<td>${(aggregates[v] / count).toLocaleString()}</td>` : '') +
-      `<td><select>${options}</select></td>`;
+    row.append(html`<td contenteditable title="Edit to rename the value">${app.MT.valueLabel(v)}</td>`);
+    if (counts) row.append(html`<td>${aggregates[v]}</td>`);
+    if (frequencies) row.append(html`<td>${(aggregates[v] / count).toLocaleString()}</td>`);
+    // (Each row's menu has the shapes of the Shape setting's)
+    const select = row.appendChild(document.createElement('td')).appendChild(document.createElement('select'));
+    select.append(...Array.from(shapes.childNodes, option => option.cloneNode(true)));
     app.MT.nameRow(row, app.MT.valueLabel(v));
-    const select = row.querySelector('select');
     select.value = app.temp.style.nodeSymbolMap(v);
     select.addEventListener('change', () => {
       nodeSymbols.splice(i, 1, select.value);
@@ -943,15 +944,16 @@ function showDashTable(view) {
   const dash = dashStyles(view);
   view.dashWrapper.hidden = !dash || !view.get('link-dash-table-show');
   if (!dash) {
-    view.dashTable.innerHTML = '';
+    view.dashTable.replaceChildren();
     return;
   }
-  view.dashTable.innerHTML = `<tr><th class="p-1">${app.MT.escape('Link ' + app.MT.titleize(dash.variable))}</th><th>Line</th></tr>` +
-    dash.values.map(v => {
-      const attributes = Object.entries(DASH_ATTRIBUTES[dash.patterns.get(v)] || {}).map(([name, value]) => ` ${name}="${value}"`).join('');
-      return `<tr><td>${app.MT.escape(app.MT.valueLabel(v))}</td><td><svg width="48" height="10" aria-hidden="true">` +
-        `<line x1="0" y1="5" x2="48" y2="5" stroke="currentColor" stroke-width="2"${attributes}/></svg></td></tr>`;
-    }).join('');
+  view.dashTable.replaceChildren(html`<tbody><tr><th class="p-1">${'Link ' + app.MT.titleize(dash.variable)}</th><th>Line</th></tr></tbody>`);
+  view.dashTable.querySelector('tbody').append(...dash.values.map(v => {
+    const row = html`<tr><td>${app.MT.valueLabel(v)}</td><td><svg width="48" height="10" aria-hidden="true"><line x1="0" y1="5" x2="48" y2="5" stroke="currentColor" stroke-width="2"/></svg></td></tr>`;
+    const line = row.querySelector('line');
+    Object.entries(DASH_ATTRIBUTES[dash.patterns.get(v)] || {}).forEach(([name, value]) => line.setAttribute(name, value));
+    return row;
+  }));
 }
 
 function setLinkOpacity(view) {
@@ -1050,8 +1052,8 @@ function polygonTableHeader(view, header, counts, frequencies) {
     countHeader.append(countSort);
     header.append(countHeader);
   }
-  if (frequencies) header.insertAdjacentHTML('beforeend', '<th>Frequency</th>');
-  header.insertAdjacentHTML('beforeend', '<th>Color</th>');
+  if (frequencies) header.append(html`<th>Frequency</th>`);
+  header.append(html`<th>Color</th>`);
   nameHeader.addEventListener('focusout', () => {
     app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
     app.session.style.overwrite.polygonColorHeaderTitle = nameHeader.firstChild.textContent;
@@ -1091,10 +1093,10 @@ function polygonTableRow(view, values, i, { aggregates, total, counts, frequenci
   app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
   app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
   const row = document.createElement('tr');
-  row.innerHTML = `<td data-value="${app.MT.escape(value)}">${app.MT.escape(app.session.style.polygonValueNames[value] || app.MT.valueLabel(value))}</td>` +
-    (counts ? `<td>${aggregates[value]}</td>` : '') +
-    (frequencies ? `<td>${(aggregates[value] / total).toLocaleString()}</td>` : '') +
-    `<td><input type="color">${app.MT.transparencyButton}</td>`;
+  row.append(html`<td data-value="${value}">${app.session.style.polygonValueNames[value] || app.MT.valueLabel(value)}</td>`);
+  if (counts) row.append(html`<td>${aggregates[value]}</td>`);
+  if (frequencies) row.append(html`<td>${(aggregates[value] / total).toLocaleString()}</td>`);
+  row.append(html`<td><input type="color">${app.MT.transparencyButton()}</td>`);
   // (Set as a property: the color comes from the session, and could be markup)
   row.querySelector('input').value = app.temp.style.polygonColorMap(value);
   app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
@@ -1119,12 +1121,12 @@ function polygonTableRow(view, values, i, { aggregates, total, counts, frequenci
 // Polygon colors by group, listed in a table where each can be changed
 function showPolygonTable(view) {
   if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
-    view.polygonTable.innerHTML = '';
+    view.polygonTable.replaceChildren();
     view.polygonWrapper.hidden = true;
     return;
   }
   const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
-  view.polygonTable.innerHTML = '<tr></tr>';
+  view.polygonTable.replaceChildren(html`<tbody><tr></tr></tbody>`);
   polygonTableHeader(view, view.polygonTable.querySelector('tr'), counts, frequencies);
 
   if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};

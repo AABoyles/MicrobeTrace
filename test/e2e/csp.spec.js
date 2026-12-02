@@ -7,7 +7,7 @@ const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./h
 const views = ['network', 'table', 'heatmap', 'graph', 'sankey_diagram', 'crosstab', 'aggregation',
   'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'sequences', 'conflicts', 'files'];
 
-test('the policy has no unsafe-inline in script-src, in the header or the meta tag', async ({ request }) => {
+test('the policy has no unsafe-inline in script-src or style-src, in the header or the meta tag', async ({ request }) => {
   const response = await request.get('/index.html');
   const header = response.headers()['content-security-policy'];
   const meta = (await response.text()).match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)[1];
@@ -16,6 +16,9 @@ test('the policy has no unsafe-inline in script-src, in the header or the meta t
     expect(script).toBeTruthy();
     expect(script).not.toContain("'unsafe-inline'");
     expect(script).not.toContain("'unsafe-eval'");
+    // Nor in styles (#488): markup can't bring a <style> block or a style attribute
+    const style = policy.split(';').map(d => d.trim()).find(d => d.startsWith('style-src'));
+    expect(style).toBe("style-src 'self'");
   }
 });
 

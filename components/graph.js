@@ -453,7 +453,7 @@ export function mount(root, ctx) {
       if (!p) return null;
       const d = list[p.i], name = dataset() === 'links' ? `${d.source} to ${d.target}` : dataset() === 'nodes' ? d._id : 'Cluster ' + d.id;
       return [name, `${MT.titleize(xVar)}: ${value(x, p.i)}`, `${MT.titleize(yVar)}: ${value(y, p.i)}`, by ? `${MT.titleize(by)}: ${labelOf(p.group)}` : '']
-        .filter(Boolean).map(line => MT.escape(line)).join('<br>');
+        .filter(Boolean);
     };
     showNote([missingNote(lost.x, x.kind, xVar), missingNote(lost.y, y.kind, yVar), lost.log ? `${counted(lost.log)} at 0 or less not shown` : '']);
     return true;

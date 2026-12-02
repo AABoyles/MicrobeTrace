@@ -301,7 +301,7 @@ export function timelineState() {
     state.end = drawn ? iso(self.session.state.timeEnd) : null;
     state.target = drawn ? iso(self.session.state.timeTarget) : null;
     state.playing = (document.getElementById('timeline-play-button') || {}).textContent === 'Pause';
-    state.barVisible = document.getElementById('global-timeline-wrapper').style.display !== 'none';
+    state.barVisible = getComputedStyle(document.getElementById('global-timeline-wrapper')).display !== 'none';
   }
   state.counts = counts();
   return state;

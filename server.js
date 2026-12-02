@@ -33,6 +33,16 @@ const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "no-referrer",
+  // Cuts the page off from windows that opened it or that it opens (#487). Nothing in the app
+  // uses window.opener or opens a window it talks to (the framed-page notice link is noopener).
+  "Cross-Origin-Opener-Policy": "same-origin",
+  // Turns off every feature the app never uses (#487), checked by grepping the code: no camera,
+  // location, payment, device or fullscreen API is called. clipboard-write stays on for the
+  // network view's "copy" menu item (navigator.clipboard.writeText in components/network.js).
+  "Permissions-Policy":
+    "accelerometer=(), bluetooth=(), camera=(), display-capture=(), fullscreen=(), " +
+    "geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
+    "payment=(), serial=(), usb=(), clipboard-write=(self)",
   "Strict-Transport-Security":
     "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy":
@@ -40,9 +50,18 @@ const securityHeaders = {
     "script-src 'self' 'wasm-unsafe-eval'; " +
     "connect-src 'self'; " +
     "img-src 'self' data:; " +
-    "style-src 'self' 'unsafe-inline'; " +
+    // No 'unsafe-inline' for styles (#488): injected markup can't carry a <style> block or a
+    // style attribute. Script still sets styles through element.style, which CSP allows.
+    "style-src 'self'; " +
     "manifest-src 'self'; font-src 'self'; " +
-    "base-uri 'none'; form-action 'none'; object-src 'none';",
+    "worker-src 'self'; " +
+    // frame-ancestors is only honoured in a header: a <meta> CSP ignores it, so index.html's copy
+    // leaves it out and test/unit/server.test.js allows that one difference (#487).
+    "frame-ancestors 'self'; " +
+    "base-uri 'none'; form-action 'none'; object-src 'none'; " +
+    // Trusted Types (#486): no HTML or script URL from a plain string, only from
+    // the policies in src/trusted.js
+    "require-trusted-types-for 'script'; trusted-types microbetrace default;",
 };
 
 for (const [key, value] of Object.entries(securityHeaders)) {

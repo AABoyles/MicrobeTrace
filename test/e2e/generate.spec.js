@@ -34,9 +34,12 @@ test('50,000 sequences generate without blocking the page (#473)', async () => {
     buttonTexts: self.buttonTexts,
     file: { name: session.files[0].name, head: session.files[0].contents.slice(0, 29), rows: session.files[0].contents.split('\n').length - 2 }
   }));
-  // Made on the page, they held it for 1.3 seconds at once; in the worker, what is
-  // left (reading the file) takes about 120 ms here
-  expect(Math.max(0, ...longTasks), 'the longest main-thread task, ms: ' + longTasks.join(', ')).toBeLessThan(300);
+  // Made on the page, they held it for 1.3 seconds at once on a laptop (about 3.6 s on a CI
+  // runner, which is some 2.8 times slower). In the worker, what is left is reading the
+  // 105 MB file on the page: about 160 ms on a laptop and 420 to 480 ms on CI. The bound
+  // sits between the two, so moving generation back onto the page still fails here; #482,
+  // reading files in a worker, should let it come down.
+  expect(Math.max(0, ...longTasks), 'the longest main-thread task, ms: ' + longTasks.join(', ')).toBeLessThan(800);
   expect(buttonTexts).toContain('Generating (50%)');
   expect(file).toEqual({ name: 'generatedNodes.csv', head: 'id,seq,parent,generation\ngen-', rows: 50000 });
   await page.locator('#file-table .file-table-row a[title="Remove this file"]').click();

@@ -42,12 +42,14 @@ const parentPage = async (page, origin, src) => {
 
 test('a page on another origin sees a link, not the app', async ({ page, baseURL }) => {
   const framed = `http://127.0.0.1:${new URL(baseURL).port}/index.html`;
-  // The server's own X-Frame-Options would block the frame before the page's check runs,
+  // The server's own X-Frame-Options and frame-ancestors would block the frame before the page's check runs,
   // and GitHub Pages sends none, so take it off here
   await page.route(framed, async route => {
     const response = await route.fetch();
     const headers = { ...response.headers() };
     delete headers['x-frame-options'];
+    // frame-ancestors 'self' in the CSP header blocks the frame too (#487)
+    headers['content-security-policy'] = headers['content-security-policy'].replace(/ frame-ancestors [^;]*;/, '');
     await route.fulfill({ response, headers });
   });
   const inner = await parentPage(page, baseURL, framed);
