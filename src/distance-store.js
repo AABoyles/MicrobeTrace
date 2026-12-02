@@ -121,6 +121,9 @@ export const ENCODINGS = {
   u16: { bytes: 2, nan: 0xFFFF, infinity: 0xFFFE }
 };
 export const isEncoding = e => typeof e === 'string' && Object.hasOwn(ENCODINGS, e);
+// Ambiguity modes whose counts can be fractional: an ambiguous base counts as part of a difference
+const fractionalCounts = mode => mode === 'average' || mode === 'hivtrace-g';
+
 // The most a 16-bit count can be
 export const U16_MAX_COUNT = ENCODINGS.u16.infinity - 1;
 // A manifest's encoding of the run of its `x`th interval of splits
@@ -494,8 +497,10 @@ export function createDistanceStore({ MT, env }) {
         if (job.seqs && runs.length > 1) job.seqs = shareSequences(job.seqs, env);
         const results = await Promise.all(runs.map(r => MT.runWorker(kind.worker, Object.assign({}, job, {
           store: true, metrics, rowStart: r.rowStart, rowEnd: r.rowEnd,
-          // Count metrics are kept as integers where they fit (#501)
-          counts: metrics.map(metric => !!(MT.distanceMetrics[metric] && MT.distanceMetrics[metric].count)),
+          // Count metrics are kept as integers where they fit (#501). Averaging ambiguous bases
+          // (average, and HIV-TRACE -g) makes fractional counts, so those go straight to Float32
+          // rather than being written as integers, refused and written again.
+          counts: metrics.map(metric => !!(MT.distanceMetrics[metric] && MT.distanceMetrics[metric].count) && !fractionalCounts(job.mode)),
           files: metrics.map(metric => sliceName(name, metric, r.rowStart, r.rowEnd))
         }), { name: 'Storing the distances', scope })));
         const failed = results.find(r => !r.stored);
