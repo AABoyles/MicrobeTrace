@@ -416,16 +416,14 @@ MT.unparseSVG = svgNode => {
   }
   if (declarations.length) extractedCSSText = `svg { ${declarations.join(' ')} }\n` + extractedCSSText;
 
-  let styleElement = document.createElement("style");
+  // The style goes into a copy: a <style> inserted into the live SVG would be applied by
+  // the page, which the CSP forbids (#488)
+  const copy = svgNode.cloneNode(true);
+  const styleElement = document.createElement("style");
   styleElement.setAttribute("type", "text/css");
   styleElement.textContent = extractedCSSText;
-  let refNode = svgNode.hasChildNodes() ? svgNode.children[0] : null;
-  svgNode.insertBefore(styleElement, refNode);
-  try {
-    return new XMLSerializer().serializeToString(svgNode);
-  } finally {
-    styleElement.remove();
-  }
+  copy.insertBefore(styleElement, copy.hasChildNodes() ? copy.children[0] : null);
+  return new XMLSerializer().serializeToString(copy);
 };
 
 MT.exportHIVTRACE = () => {

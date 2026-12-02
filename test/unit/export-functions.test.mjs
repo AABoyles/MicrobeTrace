@@ -314,7 +314,14 @@ function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', 
     setAttribute() {},
     getElementsByTagName: () => descendants(children),
     insertBefore(el, ref) { inserted.push({ el, ref }); },
-    inserted
+    inserted,
+    // The copy unparseSVG puts its <style> in, so the one on screen is left alone (#488)
+    copies: [],
+    cloneNode() {
+      const copy = fakeSVG({ id, classes, children, localName, matches });
+      this.copies.push(copy);
+      return copy;
+    }
   };
 }
 
@@ -344,7 +351,7 @@ function withSheets(t, svg, sheets, computed = {}) {
   };
   // The markup says whether the <style> was in the SVG when it was serialised
   globalThis.XMLSerializer = class {
-    serializeToString(node) { return node.inserted.some(({ el }) => !el.removed) ? '<svg><style/></svg>' : '<svg/>'; }
+    serializeToString(node) { return node.inserted.length ? '<svg><style/></svg>' : '<svg/>'; }
   };
   globalThis.getComputedStyle = el => {
     const values = el === svg ? computed.svg : el === root ? computed.root : computed.body;
@@ -357,7 +364,7 @@ function withSheets(t, svg, sheets, computed = {}) {
 const BODY = { fontFamily: '"Open Sans", sans-serif', fontSize: '16px', fontWeight: '400', fontStyle: 'normal' };
 
 // The CSS unparseSVG inserted into the SVG
-const cssOf = svg => svg.inserted[0].el.textContent;
+const cssOf = svg => svg.copies[0].inserted[0].el.textContent;
 
 test('unparseSVG copies the rules that name the SVG, and the two rules it always adds', t => {
   const { MT } = loadApp();
@@ -376,7 +383,7 @@ test('unparseSVG copies the rules that name the SVG, and the two rules it always
   assert.doesNotMatch(css, /display|padding/, 'the page body\'s layout is not copied');
   assert.match(css, /text \{ font-family: "Open Sans", sans-serif; font-size: 16px; font-weight: 400; font-style: normal; \}/, 'text takes the page\'s font (#110)');
   assert.match(css, /\.nodes path\.selected \{ stroke: rgb\(255, 131, 0\); stroke-width: 4px; \}/, 'the selection rule is always there (#201)');
-  assert.strictEqual(svg.inserted[0].ref, null, 'the style goes first, and an element with no children has no reference node');
+  assert.strictEqual(svg.copies[0].inserted[0].ref, null, 'the style goes first, and an element with no children has no reference node');
 });
 
 test('unparseSVG text rule sets only font properties', t => {
@@ -629,6 +636,6 @@ test('unparseSVG serialises the SVG with its styles, and leaves the SVG as it wa
   const { MT } = loadApp();
   const svg = withSheets(t, fakeSVG({ id: 'plot' }), [], { body: BODY });
   assert.strictEqual(MT.unparseSVG(svg), '<svg><style/></svg>', 'the styles are in the file');
-  assert.strictEqual(svg.inserted.length, 1);
-  assert.strictEqual(svg.inserted[0].el.removed, true, 'the <style> is taken out of the SVG again');
+  assert.strictEqual(svg.inserted.length, 0, 'nothing is put into the SVG on screen, where the CSP would block the <style> (#488)');
+  assert.strictEqual(svg.copies[0].inserted.length, 1);
 });
