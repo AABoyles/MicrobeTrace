@@ -65,7 +65,9 @@ for (const [filetype, filename] of [['fasta', 'seqs-test.fasta'], ['mega', 'seqs
     expect(download.suggestedFilename()).toBe(filename);
     if (filetype !== 'png') {
       const text = fs.readFileSync(await download.path(), 'utf8');
-      expect(text.split(filetype === 'fasta' ? '>' : '#').length - 1).toBe(await sequences());
+      // (a MEGA file also has its "#mega" header, #303)
+      expect(text.split(filetype === 'fasta' ? '>' : '#').length - 1).toBe(await sequences() + (filetype === 'mega' ? 1 : 0));
+      if (filetype === 'mega') expect(text).toMatch(/^#mega\r\n!Title seqs-test;/);
     }
     expect(errors).toEqual([]);
   });

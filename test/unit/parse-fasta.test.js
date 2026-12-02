@@ -1,10 +1,9 @@
-// FASTA / MEGA parser edge cases (#222, #223), directly and through the worker.
+// FASTA parser edge cases (#222, #223; MEGA is in mega.test.mjs), directly and through the worker.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseFasta } = require('../../workers/parse-fasta.js');
-const { parseMega } = require('../../workers/parse-mega.js');
 const { runWorker } = require('../golden/harness.js');
 
 const A = [{ id: 'a', seq: 'ACGT' }];
@@ -36,8 +35,6 @@ test('empty / blank input yields no records', () => {
 test('worker answers an empty file with an empty result (#222)', async () => {
   const out = await runWorker('workers/parse-fasta.js', '');
   assert.deepStrictEqual(out.nodes, []);
-  const m = await runWorker('workers/parse-mega.js', '');
-  assert.deepStrictEqual(m.nodes, []);
 });
 test('worker parses a file with a BOM and leading comment', async () => {
   const out = await runWorker('workers/parse-fasta.js', '﻿; c\r\n\r\n>a\r\nACGT\r\n');
@@ -74,11 +71,6 @@ test('a file cut mid-sequence keeps its records, the last one short, with no err
 });
 test('a file cut mid-header keeps the record, with no sequence', () => {
   assert.deepStrictEqual(parseFasta('>a\nACGT\n>b'), [{ id: 'a', seq: 'ACGT' }, { id: 'b', seq: '' }]);
-});
-
-test('MEGA: leading blank/comment/BOM, CRLF, multi-record, empty', () => {
-  assert.deepStrictEqual(parseMega('﻿\r\n;c\r\n#a\r\nac\r\ngt\r\n#b\r\nTT\r\n'), [{ id: 'a', seq: '#ACGT' }, { id: 'b', seq: '#TT' }]);
-  assert.deepStrictEqual(parseMega(''), []);
 });
 
 // A header's first word is its ID and the rest its description, so that an
