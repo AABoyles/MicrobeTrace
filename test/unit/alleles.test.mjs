@@ -240,3 +240,36 @@ test('2,000 profiles of 3,000 loci are compared within seconds', () => {
   alleleDistances(p, { thresholds: [10] });
   assert.ok(Date.now() - t0 < took);
 });
+
+// PHYLOViZ's profile and auxiliary files (#311): a tab-separated table keyed by its first column
+// (usually ST), too short (seven loci) for the cgMLST detection, so it has its own test.
+const phyloviz = fs.readFileSync(new URL('../e2e/fixtures/phyloviz_profile.tsv', import.meta.url), 'utf8');
+const phylovizAux = fs.readFileSync(new URL('../e2e/fixtures/phyloviz_aux.tsv', import.meta.url), 'utf8');
+
+test('a PHYLOViZ profile file with an ST key and seven loci is read as profiles, with 0 and - missing', () => {
+  assert.strictEqual(detectFormat(phyloviz, 'profile.tsv').kind, 'profile');
+  const table = globalThis.Papa.parse(phyloviz, { delimiter: '\t', skipEmptyLines: 'greedy' }).data;
+  const read = profile.readTable(table, { idColumn: 'ST' });
+  assert.deepStrictEqual(read.loci, ['adk', 'fumC', 'gyrB', 'icd', 'mdh', 'purA', 'recA']);
+  assert.deepStrictEqual(read.nodes.map(n => n._id), ['1', '2', '3', '4', '5', '6']);
+  assert.strictEqual(read.nodes[3].loci_called, 6);
+  assert.strictEqual(read.nodes[5].loci_called, 6);
+});
+
+test('short tables that are not PHYLOViZ profiles are not stolen from the node list', () => {
+  assert.notStrictEqual(detectFormat('ST,a,b,c,d\n1,2,3,4,5\n2,3,4,5,6\n', 'nodes.csv').kind, 'profile');
+  assert.notStrictEqual(detectFormat('ST\tcountry\tyear\tn\tm\n1\tUSA\t2019\t3\t4\n2\tCA\t2020\t5\t6\n', 'x.tsv').kind, 'profile');
+  assert.notStrictEqual(detectFormat('ST\ta\tb\tc\td\n1\t2\t3\t4\tx5\n2\t3\t4\t5\t6\n', 'x.tsv').kind, 'profile');
+  // The auxiliary file is a node list
+  assert.notStrictEqual(detectFormat(phylovizAux, 'aux.tsv').kind, 'profile');
+});
+
+test('a malformed PHYLOViZ file does not throw', () => {
+  assert.doesNotThrow(() => detectFormat('ST\ta\tb\tc\td\n1\t2\n', 'phyloviz.tsv'));
+  assert.doesNotThrow(() => detectFormat('ST\ta\tb\tc\td\n', 'phyloviz.tsv'));
+});
+
+test("an auxiliary file keyed by ST is read as a node list, and a link list is not", () => {
+  assert.strictEqual(detectFormat(phylovizAux, "aux.tsv").kind, "node");
+  assert.notStrictEqual(detectFormat("ST\tsource\ttarget\n1\ta\tb\n", "x.tsv").kind, "node");
+});

@@ -18,7 +18,9 @@ export function detect(text, fileName, table) {
   if (!usable) return false;
   const names = rows[0].map(c => cleanCell(c).toLowerCase());
   const has = list => list.some(n => names.includes(n));
-  return has(['id', '_id']) && !(has(['source']) && has(['target']));
+  if (has(['source']) && has(['target'])) return false;
+  // PHYLOViZ's auxiliary data (#311) is keyed by its first column, the profile file's: often ST
+  return has(['id', '_id']) || (names[0] === 'st' && names.length > 1);
 }
 
 // The nodes of a node list. options: field1 (the ID column), field2 (the sequence
