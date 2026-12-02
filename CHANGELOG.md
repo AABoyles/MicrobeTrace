@@ -6,6 +6,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - A Recall list left open in one tab now updates when another tab stashes or deletes a stash (Fixes #494)
 - Numbers and dates on screen are written in the browser's language (1.234 in German) by one shared formatter, `src/format.js`; saved files and tool results are unchanged (Fixes #492)
+- Changing the interface theme crossfades (a view transition) where the browser supports it, and not when the system asks for reduced motion (Fixes #491)
 - A tree's zoom transition still running when the view closed no longer throws an SVGLength error (Fixes #498)
 - File > Save with Compress writes a gzip (`.microbetrace.gz`) with the browser's own compression, so it no longer loads the spreadsheet library and is about 4 times quicker; stashes are stored compressed too. Older .zip sessions, plain files and stashes still open, and a gzip that would inflate past 256 MB is refused (Fixes #483)
 - The page is cross-origin isolated (server.js sends COEP; on GitHub Pages the service worker adds COOP, COEP and Permissions-Policy from the second visit), so the distance workers share the sequences instead of each getting a copy (Fixes #481)

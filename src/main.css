@@ -1966,3 +1966,9 @@ a[data-mt-name].icon-action {
 .network-brush-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair; }
 .network-brush-box { position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
 .network-no-links-pos { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5; }
+
+/* A view transition (src/view-transition.js, #491) crossfades the whole page
+   in a short moment, so a change such as the theme doesn't flash */
+::view-transition-group(root) {
+  animation-duration: 0.25s;
+}
