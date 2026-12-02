@@ -26,6 +26,8 @@ export const TRACKED_SETTINGS = {
   'distance-metrics-also': 'Other metrics computed',
   'ambiguity-resolution-strategy': 'Ambiguity strategy',
   'ambiguity-threshold': 'Ambiguity threshold',
+  'allele-missing': 'Missing alleles',
+  'allele-min-shared': 'Minimum shared loci',
   'align-sw': 'Alignment',
   'link-sort-variable': 'Link filter variable',
   'link-threshold': 'Link threshold',
@@ -45,6 +47,7 @@ export const aligns = value => value === true || value === 'true';
 export function describeValue(key, value) {
   if (key === 'link-prune') return PRUNING[value] || String(value);
   if (key === 'ambiguity-resolution-strategy') return STRATEGIES[String(value).toUpperCase()] || String(value);
+  if (key === 'allele-missing') return value === 'absolute' ? 'Count as differences' : 'Skip pairwise';
   if (key === 'align-sw') return aligns(value) ? 'Smith-Waterman' : 'None';
   if (key === 'filtering-epsilon') return '10^' + value;
   if (Array.isArray(value)) return value.length ? value.join(', ') : 'none';

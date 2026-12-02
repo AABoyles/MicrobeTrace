@@ -161,7 +161,11 @@ MT.distanceMetrics = {
   tn92: { label: 'TN92', threshold: 0.015 },
   transitions: { label: 'Transitions', threshold: 16, count: true },
   transversions: { label: 'Transversions', threshold: 16, count: true },
-  ts_tv_ratio: { label: 'Ts/Tv Ratio', threshold: 2 }
+  ts_tv_ratio: { label: 'Ts/Tv Ratio', threshold: 2 },
+  // Computed from allele profiles, not sequences (`from`; src/alleles.js, #305). A metric
+  // computed from other per-node data names what it is computed from here too.
+  alleles: { label: 'Allele Differences', threshold: 7, count: true, from: 'profiles' },
+  allele_fraction: { label: 'Allele Fraction', threshold: 0.005, from: 'profiles' }
 };
 
 // What a distance metric measures, in plain words, and the unit its link
@@ -176,8 +180,13 @@ MT.metricHelp = {
   p_distance: ['The fraction of compared sites that differ.', 'fraction of sites that differ (0.015 = 1.5%)'],
   transitions: ['The number of purine-purine or pyrimidine-pyrimidine changes (A/G, C/T).', 'transition sites (a count)'],
   transversions: ['The number of purine-pyrimidine changes.', 'transversion sites (a count)'],
-  ts_tv_ratio: ['Transitions divided by transversions. A diagnostic, not a distance.', 'a ratio']
+  ts_tv_ratio: ['Transitions divided by transversions. A diagnostic, not a distance.', 'a ratio'],
+  alleles: ['The number of loci at which two allele profiles (cgMLST or wgMLST) differ, over the loci compared.', 'differing loci (a count)'],
+  allele_fraction: ['The fraction of the loci compared at which two allele profiles differ.', 'fraction of loci that differ (0.005 = 0.5%)']
 };
+
+// What a metric is computed from: 'sequences', or what its `from` names ('profiles')
+MT.metricSource = metric => Object.hasOwn(MT.distanceMetrics, metric) && MT.distanceMetrics[metric].from || 'sequences';
 
 // The step of a threshold for a metric's values
 MT.thresholdStep = metric => metric.count ? 1 : metric.threshold < 1 ? 0.001 : 0.1;
@@ -206,10 +215,22 @@ MT.computedMetrics = (widgets = env.session.style.widgets) => {
   // The distance metric comes from the session too, so a name that isn't one of ours (such as
   // "constructor") falls back to the default rather than being computed (#386)
   const named = widgets['default-distance-metric'];
-  const metric = Object.hasOwn(MT.distanceMetrics, named) ? named : MT.defaultWidgets['default-distance-metric'];
+  // Only those computed from sequences: an allele metric is computed from profiles (#305)
+  const metric = Object.hasOwn(MT.distanceMetrics, named) && MT.metricSource(named) === 'sequences' ? named : MT.defaultWidgets['default-distance-metric'];
   // Own properties only: a name like "constructor" is inherited from Object.prototype, not a metric (#386)
-  const also = (widgets['distance-metrics-also'] || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m));
+  const also = (widgets['distance-metrics-also'] || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m) && MT.metricSource(m) === 'sequences');
   return [metric, ...new Set(also)];
+};
+
+// The metrics computed from another kind of data than sequences (`from`, such as 'profiles'):
+// the distance metric when it is one of them, or else the first of them, then any others of
+// them chosen to compute too (#305)
+MT.metricsFrom = (from, widgets = env.session.style.widgets) => {
+  const own = Object.keys(MT.distanceMetrics).filter(m => MT.metricSource(m) === from);
+  const named = widgets['default-distance-metric'];
+  const metric = own.includes(named) ? named : own[0];
+  const also = (widgets['distance-metrics-also'] || []).filter(m => m !== metric && own.includes(m));
+  return metric ? [metric, ...new Set(also)] : [];
 };
 
 // The metric a link field holds, if it holds a computed one. Each is kept
@@ -403,6 +424,85 @@ MT.computeLinks = async subset => {
     }
   }
   return g.edgeCount - before;
+};
+
+// The distances between every pair of `ids` for `metrics`, computed in workers from some data
+// other than sequences (#305): what the allele profiles use, and any other per-node data can.
+// `worker` is the worker's script, given `message` and { metrics, thresholds, rowStart, rowEnd }
+// and replying { results } as workers/compute-links.js does (a result a metric: { distances },
+// every pair's in the rows, or with thresholds { source, target, distance }, the pairs within
+// them, source and target the rows' indexes). The distances are kept as the sequences' are:
+// every pair's in the graph's distance triangle (dense), or, past MT.maxDenseLinks pairs (or as
+// the link storage setting says), only the links within the thresholds, whose stored thresholds
+// are remembered (sparse). The distance metric's threshold is the link threshold, and another's
+// its default. `origin` is the links' origin. Resolves to the number of links added.
+MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name = 'The distance computation', progress = 'Computing distances' }) => {
+  const widgets = env.session.style.widgets;
+  const n = ids.length, pairs = n * (n - 1) / 2;
+  const g = env.session.data.graph;
+  const storage = widgets['link-storage'];
+  // The graph keeps one dense triangle, of one set of rows: another set's distances (sequences
+  // loaded beside the profiles, of other nodes) are kept as links
+  const clash = !!g.dense && (g.dense.n !== n || ids.some((id, r) => g.index.get('' + id) !== g.dense.rows[r]));
+  const sparse = storage === 'threshold' || clash || (storage !== 'all' && pairs * metrics.length > MT.maxDenseLinks);
+  const thresholds = sparse ? metrics.map(m => m === widgets['default-distance-metric'] ? parseFloat(widgets['link-threshold']) : MT.distanceMetrics[m].threshold) : null;
+  const stored = Object.assign({}, widgets['link-stored-thresholds']);
+  metrics.forEach((m, i) => { if (sparse) stored[m] = thresholds[i]; else delete stored[m]; });
+  MT.settings.set('link-stored-thresholds', stored);
+  if (n < 2) return 0;
+
+  const cores = Math.min(navigator.hardwareConcurrency || 4, 8);
+  const workers = Math.max(1, Math.min(cores, Math.ceil(pairs / 1e5)));
+  const splits = MT.rowSplits(n, workers);
+  const done = splits.slice(1).map(() => 0);
+  const report = () => MT.progress(progress, done.reduce((a, b) => a + b, 0), done.length);
+  report();
+  const parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
+    MT.runWorker(worker, Object.assign({}, message, { metrics, thresholds, rowStart: splits[w], rowEnd }), { name })
+      .then(data => { done[w] = 1; report(); return data; })));
+
+  const start = Date.now(), before = g.edgeCount;
+  metrics.forEach((field, i) => {
+    MT.session.addLinkField(field);
+    if (sparse) {
+      parts.forEach(({ results }) => {
+        const { source, target, distance } = results[i];
+        for (let l = 0; l < distance.length; l++) {
+          g.addLink({ source: ids[source[l]], target: ids[target[l]], [field]: distance[l], origin: [origin] });
+        }
+      });
+    } else {
+      const tri = new Float32Array(pairs);
+      let offset = 0;
+      parts.forEach(({ results }) => {
+        tri.set(results[i].distances, offset);
+        offset += results[i].distances.length;
+      });
+      g.setDistances(ids, tri, field, origin);
+    }
+  });
+  MT.time('Pairwise Merge', start);
+  return g.edgeCount - before;
+};
+
+// The links between allele profiles (#305): `profile` is what encodeProfiles (src/alleles.js)
+// gives for the nodes `ids`, in its rows' order. The missing calls are treated as the
+// allele-missing setting says, and pairs comparing fewer loci than allele-min-shared have none.
+MT.computeProfileLinks = (ids, profile) => {
+  const widgets = env.session.style.widgets;
+  return MT.computePairwise({
+    ids,
+    metrics: MT.metricsFrom('profiles', widgets),
+    worker: 'workers/compute-allele-links.js',
+    message: {
+      profile,
+      missing: widgets['allele-missing'] === 'absolute' ? 'absolute' : 'pairwise',
+      minShared: Math.max(1, parseInt(widgets['allele-min-shared'], 10) || 1)
+    },
+    origin: 'Allele Distance',
+    name: 'The allele distance computation',
+    progress: 'Comparing allele profiles'
+  });
 };
 
 // Distances between every pair of nodes, for the given link field, as a

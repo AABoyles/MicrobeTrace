@@ -4,7 +4,7 @@
       <label for="data-files" class="drop-zone">
         <span class="bi bi-cloud-arrow-up" aria-hidden="true"></span>
         <span class="drop-zone-title">Drop files here, or <span class="link-primary">add files</span></span>
-        <span class="drop-zone-hint">Link or node lists (CSV or Excel), distance matrices, FASTA, Newick, or a saved MicrobeTrace session</span>
+        <span class="drop-zone-hint">Link or node lists (CSV or Excel), distance matrices, FASTA, Newick, allele profiles, or a saved MicrobeTrace session</span>
       </label>
       <p class="drop-zone-demo">No data to hand? <button type="button" class="btn btn-outline-primary btn-sm demo-button">Try the demo data</button></p>
     </div>
@@ -68,6 +68,10 @@
               <option value="transitions">Transitions</option>
               <option value="transversions">Transversions</option>
               <option value="ts_tv_ratio">Ts/Tv Ratio</option>
+            </optgroup>
+            <optgroup label="Allele Profiles">
+              <option value="alleles" title="The number of loci that differ">Allele Differences</option>
+              <option value="allele_fraction" title="The fraction of the loci compared that differ">Allele Fraction</option>
             </optgroup>
           </select>
           <div id="distance-metric-help" class="form-text small"></div>
@@ -134,6 +138,27 @@
             <option value="threshold">Within Link Threshold</option>
           </select>
           <div class="form-text small">Automatic keeps every pair unless there are too many. Within Link Threshold uses less memory.</div>
+        </div>
+      </div>
+      <div class="form-group row">
+        <div class="col-5">
+          <label for="allele-missing" class="me-2">Missing Alleles</label>
+        </div>
+        <div class="col-7">
+          <select id="allele-missing" data-setting="allele-missing" class="form-select form-select-sm" aria-describedby="allele-missing-help">
+            <option value="pairwise" selected>Skip Pairwise</option>
+            <option value="absolute">Count as Differences</option>
+          </select>
+          <div id="allele-missing-help" class="form-text small">For allele profiles: a locus with no call (0, -, LNF, PLOT3...) in either isolate is left out of their comparison, or counts as a difference when the other has a call.</div>
+        </div>
+      </div>
+      <div class="form-group row">
+        <div class="col-5">
+          <label for="allele-min-shared" class="me-2">Minimum Shared Loci</label>
+        </div>
+        <div class="col-7">
+          <input type="number" id="allele-min-shared" data-setting="allele-min-shared" class="form-control form-control-sm" min="1" step="1" value="1" aria-describedby="allele-min-shared-help">
+          <div id="allele-min-shared-help" class="form-text small">For allele profiles: two isolates compared over fewer loci than this get no distance, and so no link.</div>
         </div>
       </div>
       <div class="form-group row">

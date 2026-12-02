@@ -7,6 +7,7 @@ import * as auspice from './auspice.js';
 import * as nexus from './nexus.js';
 import * as newick from './newick.js';
 import * as matrix from './matrix.js';
+import * as profile from './profile.js';
 import * as nodes from './nodes.js';
 import * as links from './links.js';
 import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
@@ -29,10 +30,10 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 // A composite format holds more than one kind of data in one file: sequences and their
 // metadata (GenBank, EMBL), a tree and its nodes' values (Auspice JSON), trees, alignments and
 // distances (Nexus) (#308, #309, #310, #316). Such a module also exports
-//   carries     the kinds it can hold, of 'newick', 'matrix', 'link', 'node' and 'fasta'.
+//   carries     the kinds it can hold, of 'newick', 'matrix', 'link', 'node', 'fasta' and 'profile'.
 //               Exporting it is what makes a format composite. The file is loaded among the
 //               others at the place of the first of these in the load order (newick, matrix,
-//               link, node, fasta).
+//               link, node, fasta, profile).
 //   button      (optional) the short name on the file row's kind button ('GenBank'); the
 //               label is used when there is none
 // and its parse(contents, { origin, metric, fileName }) returns, or resolves to, an object
@@ -44,6 +45,10 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 //               distance stored under the distance metric
 //   nodes       [{ _id, seq?, ...fields }]: read as a node list's rows, _id the ID
 //   sequences   [{ id, seq, description? }]: read as a FASTA file's records are
+//   profiles    { loci: [name], rows: [{ id, calls: [call] }] }: allele profiles, read as an
+//               allele profile table's are (src/formats/profile.js, #305): each row a node, and
+//               the distances between them computed from the calls (src/alleles.js). A call
+//               is text or a number; the missing-call codes are those of src/alleles.js.
 //   warnings    [text]: told to the user, as a tree's warnings are
 // It throws an Error whose message says what is wrong when the file cannot be read. A field's
 // value is text, a number or true/false (a list of those is joined with "; ", anything else is
@@ -53,13 +58,13 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 // files disagree about a node, the top file's values win as usual. A composite file has no
 // columns to choose, so its row shows none.
 /** @type {{ name: string, matchName?: (extension: string, fileName?: string) => boolean, detect?: (text: string, fileName: string, table: () => any) => boolean }[]} */
-export const formats = [fasta, nexus, mega, genbank, auspice, microreact, newick, matrix, nodes, links];
+export const formats = [fasta, nexus, mega, genbank, auspice, microreact, newick, matrix, profile, nodes, links];
 
 export const formatByName = name => formats.find(format => format.name === name);
 
 // The order the Files view loads the kinds of file in, and where a file of a format falls in
 // it: a composite one at the first kind it carries (see above)
-export const LOAD_ORDER = ['newick', 'matrix', 'link', 'node', 'fasta'];
+export const LOAD_ORDER = ['newick', 'matrix', 'link', 'node', 'fasta', 'profile'];
 export function loadRank(name) {
   const format = /** @type {any} */ (formatByName(name));
   const kinds = format && Array.isArray(format.carries) ? format.carries : [name];

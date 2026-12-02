@@ -108,6 +108,11 @@ MT.defaultWidgets = {
   "cluster-changes-threshold": "saved",
   "default-distance-metric": "tn93",
   "distance-metrics-also": [],
+  // Allele profiles (#305): a call missing from either profile is not compared ("pairwise"), or
+  // a locus called in one and missing from the other is a difference ("absolute"); pairs that
+  // compare fewer loci than the minimum have no distance
+  "allele-missing": "pairwise",
+  "allele-min-shared": 1,
   "default-view": "network",
   "filtering-epsilon": -8,
   "graph-type": "histogram", // or "bar", "line", "scatter" or "rose"
