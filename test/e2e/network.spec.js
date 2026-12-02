@@ -388,3 +388,24 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
     expect(errors).toEqual([]);
   });
 }
+
+// GraphML (#314): the visible nodes and links, one element each, and the fields as keys
+test('exports GraphML with the visible nodes and links', async () => {
+  const modal = await openExport(page, view(), 'Export Network');
+  await modal.getByPlaceholder('Filename').fill('network-test');
+  await modal.locator('select').selectOption('graphml');
+  // The data formats have no image settings
+  await expect(modal.locator('.export-advanced-button')).toBeHidden();
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  expect(download.suggestedFilename()).toBe('network-test.graphml');
+  const xml = fs.readFileSync(await download.path(), 'utf8');
+  const counts = await page.evaluate(() => ({
+    nodes: session.data.nodes.filter(d => d.visible).length,
+    links: MT.getVisibleLinks().length
+  }));
+  expect((xml.match(/<node /g) || []).length).toBe(counts.nodes);
+  expect((xml.match(/<edge /g) || []).length).toBe(counts.links);
+  expect(xml).toMatch(/<key id="nk\d+" for="node" attr\.name="_id" attr\.type="string"\/>/);
+  expect(xml).toMatch(/<key id="ek\d+" for="edge" attr\.name="\w+" attr\.type="double"\/>/);
+  expect(errors).toEqual([]);
+});

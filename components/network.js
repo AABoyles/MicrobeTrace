@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
+import { toGraphML } from '../src/formats/graphml.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -1824,7 +1825,13 @@ function bindControls(view) {
   view.$('.pin-button').addEventListener('click', () => pinAll(view));
   view.$('.fit-button').addEventListener('click', () => fit(view));
   app.MT.paneToggle(view.$('.settings-toggle'), view.pane);
-  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {}, () => {
+  // GraphML (#314) is the visible network as data, for other graph tools: the nodes' fields
+  // and the links' fields, without the index and visible flags, which only the view uses
+  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {
+    graphml: name => app.MT.exportBlob(toGraphML(app.MT.getVisibleNodes(), app.MT.getVisibleLinks(),
+      app.session.data.nodeFields.filter(field => field !== 'index' && field !== 'visible'),
+      app.session.data.linkFields, !!view.get('link-directed')), 'application/xml', name + '.graphml')
+  }, () => {
     view.exportExtras.forEach(element => element.remove());
     view.exportExtras = [];
   });
