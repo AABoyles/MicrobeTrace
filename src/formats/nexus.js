@@ -456,7 +456,10 @@ function readDistances(tokens, format, n, taxa) {
 // warnings }. Throws an Error that says what is wrong when the file cannot be read. Only the
 // first tree is read; the others are counted and skipped. The work is in proportion to the
 // file's size.
-export function parse(contents) {
+export function parse(contents, options = {}) {
+  // Which tree to read, counting from 0: the first by default (#316, #310). In a BEAST or MrBayes
+  // posterior the first is the starting state, so the Files view lets the user choose.
+  const want = Number.isInteger(options.tree) && options.tree > 0 ? options.tree : 0;
   const text = String(contents).replace(/^﻿/, '');
   const header = /^\s*#nexus/i.exec(text);
   if (!header) throw new Error('it does not start with #NEXUS');
@@ -502,8 +505,7 @@ export function parse(contents) {
       const command = word(c);
       if (command === 'end' || command === 'endblock') { s.rest(); break; }
       if (readTreesHere && (command === 'tree' || command === 'utree')) {
-        trees++;
-        if (tree) { s.skip(); continue; }
+        if (trees++ !== want) { s.skip(); continue; }
         let nameTok = s.token();
         if (nameTok && nameTok.value === '*') nameTok = s.token();
         const eq = s.token();
@@ -581,7 +583,9 @@ export function parse(contents) {
     } else {
       throw new Error(`its tree ${shown(treeName)} has no branch lengths, so it gives no distances, and the file has no sequences or distances either`);
     }
-    if (trees > 1) warnings.push(`It holds ${trees.toLocaleString()} trees; only the first, ${shown(treeName)}, was read.`);
+    if (trees > 1) warnings.push(`It holds ${trees.toLocaleString()} trees; only ${want === 0 ? 'the first' : 'tree ' + (want + 1).toLocaleString()}, ${shown(treeName)}, was read.`);
+  } else if (want > 0) {
+    throw new Error(`it has ${plural(trees, 'tree')}, so there is no tree ${(want + 1).toLocaleString()}`);
   }
   if (!parts.tree && !parts.sequences && !parts.matrix && taxa && taxa.length) {
     // Only names: they are nodes, with nothing to link them
@@ -592,6 +596,44 @@ export function parse(contents) {
     throw new Error('it has no TREES, DATA, CHARACTERS, DISTANCES or TAXA block that MicrobeTrace reads');
   }
   return parts;
+}
+
+// The trees a file holds, for the Files view's Tree menu (#316, #310): { count, shown }, where
+// `shown` is [{ index, name }] (index from 0) for the first few and the last few. It scans the
+// file once, skipping each tree's text without reading it, and keeps no more than a few names,
+// so a posterior of thousands of trees is cheap. Text it cannot read lists the trees found so far.
+const LIST_EDGE = 5;
+export function listTrees(contents) {
+  const text = String(contents).replace(/^﻿/, '');
+  const header = /^\s*#nexus/i.exec(text);
+  if (!header) return { count: 0, shown: [] };
+  const first = [], last = [];
+  let count = 0;
+  try {
+    const s = new Scanner(text, header[0].length);
+    for (let tok; (tok = s.token());) {
+      if (word(tok) !== 'begin') { if (tok.type !== ';') s.skip(); continue; }
+      const block = s.token();
+      s.rest();
+      const inTrees = word(block) === 'trees';
+      for (let c; (c = s.token());) {
+        if (c.type === ';') continue;
+        const command = word(c);
+        if (command === 'end' || command === 'endblock') { s.rest(); break; }
+        if (inTrees && (command === 'tree' || command === 'utree')) {
+          let nameTok = s.token();
+          if (nameTok && nameTok.value === '*') nameTok = s.token();
+          const entry = { index: count++, name: nameTok && isValue(nameTok) ? nameTok.value : '' };
+          if (first.length < LIST_EDGE) first.push(entry);
+          else { last.push(entry); if (last.length > LIST_EDGE) last.shift(); }
+        }
+        s.skip();
+      }
+    }
+  } catch {
+    // A file that stops making sense lists what was found; reading it says what is wrong
+  }
+  return { count, shown: first.concat(last) };
 }
 
 // ---- writing ----
