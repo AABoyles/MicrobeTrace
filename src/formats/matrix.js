@@ -1,5 +1,5 @@
 // @ts-check
-import { blankCell, cleanCell, isNumber, sheetText } from './shared.js';
+import { blankCell, cleanCell, countLines, isNumber, sheetText } from './shared.js';
 import { sniff } from './phylip.js';
 
 // A distance matrix: a square or triangular table, a row and a column for each node (#337).
@@ -26,7 +26,8 @@ export function detect(text, fileName, table) {
   if (sniff(text) === 'matrix') return true;
   const { rows, usable } = table();
   if (!usable) return false;
-  const lines = text.split(/\r\n|\r|\n/).filter(l => l.trim() !== '').length;
+  // (Only compared with the header's length, so the lines of a long file aren't all counted (#482))
+  const lines = countLines(text, rows[0].length + 1);
   const header = rows[0].slice();
   while (header.length && blankCell(header[header.length - 1])) header.pop();
   const values = rows.slice(1).reduce((all, r) => all.concat(r.slice(1)), []).filter(c => !blankCell(c));

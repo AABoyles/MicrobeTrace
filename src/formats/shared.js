@@ -38,11 +38,41 @@ export function textProblem(contents) {
   return sample.includes('\u0000') || odd > 0.05 * sample.length ? 'This isn\u2019t a text file.' : '';
 }
 
+// The start of a text up to the end of its nth line (all of it when it has no more). Papa
+// Parse splits the whole of a text into lines even when asked for only its first few rows,
+// which held the page for over a second on a 40 MB link list, so what reads a file's first
+// rows reads this instead (#482). Rows are fewer than lines only where a quoted cell holds
+// a line break, so callers ask for a few times the rows they want.
+export function firstLines(text, n) {
+  let at = -1;
+  for (let i = 0; i < n; i++) {
+    const next = text.indexOf('\n', at + 1);
+    if (next < 0) return text;
+    at = next;
+  }
+  return text.slice(0, at + 1);
+}
+
+// How many lines of a text hold something besides spaces, counting no further than
+// `most` + 1: a caller that compares the count with a small number needn't count the
+// lines of a huge file (#482). (Lines end at \r\n, \r or \n.)
+export function countLines(text, most = Infinity) {
+  const ends = /\r\n|\r|\n/g;
+  let count = 0, from = 0;
+  for (;;) {
+    const match = ends.exec(text);
+    const end = match ? match.index : text.length;
+    if (text.slice(from, end).trim() !== '' && ++count > most) return count;
+    if (!match) return count;
+    from = ends.lastIndex;
+  }
+}
+
 // The first rows of a delimited text, and the delimiter they were read with (a comma
 // unless the rows say it is a tab, semicolon or bar). `usable` is false for what
 // cannot be a table of columns: fewer than two rows, or one column.
 export function tableSample(text) {
-  const sample = Papa.parse(text, { preview: 60, skipEmptyLines: 'greedy', delimitersToGuess: [',', '\t', ';', '|'] });
+  const sample = Papa.parse(firstLines(text, 240), { preview: 60, skipEmptyLines: 'greedy', delimitersToGuess: [',', '\t', ';', '|'] });
   const delimiter = sample.meta.delimiter && delimiterNames[sample.meta.delimiter] ? sample.meta.delimiter : ',';
   const rows = sample.data;
   return { delimiter, rows, usable: rows.length >= 2 && rows[0].length >= 2 };

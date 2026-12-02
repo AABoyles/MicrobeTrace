@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Adding a large file no longer holds the page: its text is read in slices, its kind found in a worker, and the parsers' workers read the file itself rather than a copy of its text (Fixes #482)
 - The browser enforces that no HTML or script URL is made from a plain string (Trusted Types): the app's markup comes from one small policy that puts loaded values in as text (Fixes #486)
 - The date-column warning is built from elements, with field names as text; toasts no longer take HTML (Fixes #495)
 - server.js sends Cross-Origin-Opener-Policy, a Permissions-Policy that turns off unused browser features, and frame-ancestors and worker-src in the CSP (Fixes #487)

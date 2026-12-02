@@ -17,6 +17,7 @@
 // stays small.
 import { MTDates } from './dates.js';
 import { decodeFiles } from './file-bytes.js';
+import { sourceFor } from './file-source.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
 import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
@@ -292,6 +293,7 @@ MT.applyGHOST = ghost => {
   MT.runHamsters();
 }; 
 
+// The records of FASTA text, or of a File or Blob, which the worker reads as a stream (#482)
 MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "The FASTA parser" }).then(data => {
   MT.time('FASTA Transit', data.start);
   return data.nodes;
@@ -304,7 +306,8 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
     const origin = [file.name];
     let nn = 0,
         nl = 0;
-    MT.runWorker("workers/parse-csv-matrix.js", file.contents, { name: "The matrix parser" }).then(response => {
+    // (The worker is sent the File the text was read from, where there is one (#482))
+    MT.runWorker("workers/parse-csv-matrix.js", sourceFor(file), { name: "The matrix parser" }).then(response => {
       const data = response.data;
       MT.time('CSV Matrix Transit', response.start);
       const start = Date.now();

@@ -26,3 +26,9 @@ export function serve(handle) {
     self.close();
   };
 }
+
+// What a parse worker is sent as a file is its text, or the File (or Blob) it was read from,
+// which costs the page nothing to send (#482): this resolves to the text either way. A File's
+// text is read as the page reads it (UTF-8, its byte order mark dropped).
+export const isBlob = data => typeof Blob !== 'undefined' && data instanceof Blob;
+export const textOf = async data => isBlob(data) ? data.text() : data;
