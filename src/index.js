@@ -6,6 +6,7 @@
 // mt.js makes MT; importing it here means MT exists whatever order the page lists the scripts in
 import './mt.js';
 import { db } from './db.js';
+import { transition } from './view-transition.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
@@ -1111,7 +1112,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (theme.value === "system") localStorage.removeItem("microbetrace-theme");
         else localStorage.setItem("microbetrace-theme", theme.value);
       } catch { /* storage unavailable: it applies for this visit only */ }
-      window.dispatchEvent(new CustomEvent("microbetrace-theme", { detail: theme.value }));
+      // The look of the whole page changes at once, with nothing to measure,
+      // so it crossfades (#491)
+      transition(() => window.dispatchEvent(new CustomEvent("microbetrace-theme", { detail: theme.value })));
     });
   }
 
