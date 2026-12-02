@@ -1,0 +1,4 @@
+FILE	<img src=x onerror="MT.toast.error('pwned profile locus')">	l2	l3	l4	l5	l6	l7	l8	l9	<script src="pwn.js"></script>
+<img src=x onerror="MT.toast.error('pwned profile id')">.fasta	1	1	1	LNF	1	1	1	1	1	<img src=x onerror="MT.toast.error('pwned profile value')">
+<script src="pwn.js"></script>	1	2	1	1	1	1	1	1	1	<b>bold</b>
+__proto__	1	1	1	1	1	1	INF-3	1	1	constructor
