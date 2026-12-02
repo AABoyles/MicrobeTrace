@@ -1,0 +1,76 @@
+name: Package Build
+
+# A ready-made build for people who deploy MicrobeTrace on their own static host and don't want to run
+# npm (#394). dist/, vendor/, fonts/ and sw.js are not committed (#325), so a copy of the repository
+# can't be served as it is. Every push to master uploads the built site as a workflow artifact; a
+# published release gets microbetrace-<version>.zip and .tar.gz attached.
+
+on:
+  push:
+    branches: [ master ]
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run bundle
+      - run: npm run cache
+      # The same site the Pages deploy publishes (pages.yml). No .br/.gz copies: a static host
+      # compresses on its own, and they would make the download almost half as big again.
+      - run: node scripts/build-site.js _site --no-compress
+      - id: name
+        run: echo "name=microbetrace-$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # One top-level folder, so unpacking doesn't scatter files into the current directory
+      - name: Archive the site
+        env:
+          NAME: ${{ steps.name.outputs.name }}
+        run: |
+          mkdir -p package
+          cp -r _site "package/$NAME"
+          (cd package && zip -qr "../$NAME.zip" "$NAME" && tar -czf "../$NAME.tar.gz" "$NAME")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'release'
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: _site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'release'
+        with:
+          name: release-archives
+          path: |
+            ${{ steps.name.outputs.name }}.zip
+            ${{ steps.name.outputs.name }}.tar.gz
+
+  # Only this job can write to the repository, and it runs no repository code: it downloads
+  # the archives the job above built and attaches them to the release.
+  attach:
+    if: github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-archives
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" microbetrace-*.zip microbetrace-*.tar.gz --clobber
