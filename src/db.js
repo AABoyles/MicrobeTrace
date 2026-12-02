@@ -50,15 +50,49 @@ function tx(mode, fn) {
   });
 }
 
+// Other tabs are told when a stash is written or removed, so a Recall list left open there
+// stays current (#494). The message is just "changed": it carries no session data and the
+// receiver reads the list from IndexedDB itself. The name is namespaced because the origin
+// (aaboyles.github.io) hosts other apps (#396).
+export var STASH_CHANNEL = 'microbetrace:stashes';
+var STASH_KEY_RE = /^stash-\d+-/;
+var STASH_MESSAGE = 'changed';
+var channel;
+function stashChannel() {
+  if (channel === undefined) {
+    try { channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(STASH_CHANNEL) : null; } catch { channel = null; }
+  }
+  return channel;
+}
+function announce(key) {
+  if (typeof key !== 'string' || !STASH_KEY_RE.test(key)) return;
+  var c = stashChannel();
+  try { if (c) c.postMessage(STASH_MESSAGE); } catch { /* closed; the list refreshes when reopened */ }
+}
+// Calls `fn` (debounced, so a burst is one refresh) when another tab changes the stashes.
+// Anything but the exact message is ignored: messages from other tabs are untrusted.
+export function onStashesChanged(fn, delay) {
+  var c = stashChannel();
+  if (!c) return function () {};
+  var timer;
+  var listener = function (event) {
+    if (event.data !== STASH_MESSAGE) return;
+    clearTimeout(timer);
+    timer = setTimeout(fn, delay === undefined ? 250 : delay);
+  };
+  c.addEventListener('message', listener);
+  return function () { clearTimeout(timer); c.removeEventListener('message', listener); };
+}
+
 export var db = {
   getItem: function (key) {
     return tx('readonly', function (store) { return store.get(key); });
   },
   setItem: function (key, value) {
-    return tx('readwrite', function (store) { return store.put(value, key); });
+    return tx('readwrite', function (store) { return store.put(value, key); }).then(function (r) { announce(key); return r; });
   },
   removeItem: function (key) {
-    return tx('readwrite', function (store) { return store.delete(key); });
+    return tx('readwrite', function (store) { return store.delete(key); }).then(function (r) { announce(key); return r; });
   },
   keys: function () {
     return tx('readonly', function (store) {
@@ -75,7 +109,7 @@ db.deleteAll = function () {
   return (open ? open.then(function (d) { d.close(); }, function () {}) : Promise.resolve()).then(function () {
     return new Promise(function (resolve, reject) {
       var req = indexedDB.deleteDatabase(DB_NAME);
-      req.onsuccess = function () { resolve(); };
+      req.onsuccess = function () { announce('stash-0-'); resolve(); };
       req.onerror = function () { reject(req.error); };
       req.onblocked = function () { reject(new Error('Another MicrobeTrace tab is open; close it and try again.')); };
     });
