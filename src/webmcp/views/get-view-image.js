@@ -18,7 +18,7 @@ async function rasterize(root, scale) {
     const cs = getComputedStyle(s);
     let css = '';
     for (let k = 0; k < cs.length; k++) css += cs[k] + ':' + cs.getPropertyValue(cs[k]) + ';';
-    d.setAttribute('style', css);
+    d.style.cssText = css;
     d.removeAttribute('class');
     if (s.tagName === 'CANVAS') {
       let url = null;
@@ -26,7 +26,7 @@ async function rasterize(root, scale) {
       if (url) {
         const img = document.createElement('img');
         img.setAttribute('src', url);
-        img.setAttribute('style', css);
+        img.style.cssText = css;
         d.replaceWith(img);
       }
     }

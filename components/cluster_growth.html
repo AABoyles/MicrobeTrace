@@ -1,4 +1,4 @@
-<div class="cluster-growth" style="display: flex; flex-direction: column; height: 100%; padding: 8px">
+<div class="cluster-growth-root cluster-growth">
   <div class="cluster-growth-controls d-flex flex-wrap align-items-end gap-2 mb-2">
     <div>
       <label for="cluster-growth-field" class="form-label small mb-0">Date field</label>
@@ -18,11 +18,11 @@
     </div>
     <div>
       <label for="cluster-growth-short" class="form-label small mb-0">Short window (months)</label>
-      <input type="number" id="cluster-growth-short" class="form-control form-control-sm" data-setting="cluster-growth-short" min="1" max="600" step="1" style="width: 6em">
+      <input type="number" id="cluster-growth-short" class="mt-w-6em form-control form-control-sm" data-setting="cluster-growth-short" min="1" max="600" step="1">
     </div>
     <div>
       <label for="cluster-growth-long" class="form-label small mb-0">Long window (months)</label>
-      <input type="number" id="cluster-growth-long" class="form-control form-control-sm" data-setting="cluster-growth-long" min="1" max="600" step="1" style="width: 6em">
+      <input type="number" id="cluster-growth-long" class="mt-w-6em form-control form-control-sm" data-setting="cluster-growth-long" min="1" max="600" step="1">
     </div>
     <div>
       <label for="cluster-growth-flag-window" class="form-label small mb-0">Flag by members in the</label>
@@ -33,11 +33,11 @@
     </div>
     <div>
       <label for="cluster-growth-min-recent" class="form-label small mb-0">Flag at least this many members</label>
-      <input type="number" id="cluster-growth-min-recent" class="form-control form-control-sm" data-setting="cluster-growth-min-recent" min="1" step="1" style="width: 6em">
+      <input type="number" id="cluster-growth-min-recent" class="mt-w-6em form-control form-control-sm" data-setting="cluster-growth-min-recent" min="1" step="1">
     </div>
     <div>
       <label for="cluster-growth-min-growth" class="form-label small mb-0">and growth per year of at least</label>
-      <input type="number" id="cluster-growth-min-growth" class="form-control form-control-sm" data-setting="cluster-growth-min-growth" min="0" step="0.5" style="width: 6em">
+      <input type="number" id="cluster-growth-min-growth" class="mt-w-6em form-control form-control-sm" data-setting="cluster-growth-min-growth" min="0" step="0.5">
     </div>
     <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#cluster-growth-export-modal" title="Export the cluster growth table">
       <span class="bi bi-download"></span><span class="visually-hidden">Export</span>
@@ -50,7 +50,7 @@
   </p>
   <p class="small mb-1 cluster-growth-summary" role="status"></p>
   <p class="view-message cluster-growth-message" hidden></p>
-  <div class="table-sm cluster-growth-grid" style="flex: 1 1 auto; min-height: 0; overflow: auto"></div>
+  <div class="cluster-growth-scroll table-sm cluster-growth-grid"></div>
 </div>
 
 <div id="cluster-growth-export-modal" class="modal fade" tabindex="-1" role="dialog" data-bs-backdrop="false" aria-labelledby="cluster-growth-export-modal-title">
