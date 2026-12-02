@@ -8,6 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("node:vm");
 const { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
 const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
@@ -134,4 +135,62 @@ test("the install revalidates the shell rather than downloading it again, after 
   assert.match(template, /cache\.addAll\([^\n]*new Request\(url, \{ cache: "no-cache" \}\)/);
   const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
   assert.match(index, /addEventListener\("load", register, \{ once: true \}\)/);
+});
+
+// GitHub Pages can't send the headers that make the page cross-origin isolated, so the worker
+// adds them to the page and to the workers' scripts it serves (#481). Its helper is run here on
+// its own, taken from the template.
+const isolation = () => {
+  const start = template.indexOf("const ADDED_HEADERS = {");
+  const end = template.indexOf("// Navigations: app shell.");
+  assert.ok(start > 0 && end > start, "the template defines ADDED_HEADERS and withAddedHeaders before the fetch handler");
+  const context = vm.createContext({ Response, Headers, Set, Object });
+  vm.runInContext(template.slice(start, end) + "\nthis.ADDED_HEADERS = ADDED_HEADERS; this.withAddedHeaders = withAddedHeaders;", context);
+  return context;
+};
+
+test("the worker adds the server's COOP, COEP and Permissions-Policy (#481)", { skip }, () => {
+  const { ADDED_HEADERS } = isolation();
+  const server = require("../../server.js").securityHeaders;
+  assert.deepStrictEqual(Object.keys(ADDED_HEADERS).sort(), ["Cross-Origin-Embedder-Policy", "Cross-Origin-Opener-Policy", "Permissions-Policy"]);
+  for (const [name, value] of Object.entries(ADDED_HEADERS)) assert.strictEqual(value, server[name], name + " differs from server.js's");
+});
+
+test("the worker adds only the headers a response lacks, and keeps its body and status (#481)", async () => {
+  const { withAddedHeaders } = isolation();
+  // None, as on GitHub Pages: all three are added, and the body, status and other headers kept
+  const plain = new Response("<!DOCTYPE html><title>page</title>", { status: 200, statusText: "OK", headers: { "content-type": "text/html", "x-other": "1" } });
+  const added = withAddedHeaders(plain);
+  assert.strictEqual(added.status, 200);
+  assert.strictEqual(added.statusText, "OK");
+  assert.strictEqual(added.headers.get("content-type"), "text/html");
+  assert.strictEqual(added.headers.get("x-other"), "1");
+  assert.strictEqual(added.headers.get("cross-origin-opener-policy"), "same-origin");
+  assert.strictEqual(added.headers.get("cross-origin-embedder-policy"), "require-corp");
+  assert.match(added.headers.get("permissions-policy"), /camera=\(\)/);
+  assert.strictEqual(await added.text(), "<!DOCTYPE html><title>page</title>");
+  // One the server sent is left as it is
+  const some = withAddedHeaders(new Response("x", { headers: { "Cross-Origin-Embedder-Policy": "credentialless" } }));
+  assert.strictEqual(some.headers.get("cross-origin-embedder-policy"), "credentialless");
+  assert.strictEqual(some.headers.get("cross-origin-opener-policy"), "same-origin");
+  // Every one there already: the response itself, not a copy
+  const all = new Response("x", { headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Permissions-Policy": "camera=()" } });
+  assert.strictEqual(withAddedHeaders(all), all);
+  // A 404 keeps its status; a status with no body gets none
+  assert.strictEqual(withAddedHeaders(new Response("missing", { status: 404 })).status, 404);
+  const notModified = withAddedHeaders(new Response(null, { status: 304 }));
+  assert.strictEqual(notModified.status, 304);
+  assert.strictEqual(notModified.body, null);
+  // An error (a failed fetch) or nothing is passed on
+  const error = Response.error();
+  assert.strictEqual(withAddedHeaders(error), error);
+  assert.strictEqual(withAddedHeaders(undefined), undefined);
+});
+
+test("the worker adds the headers to the page and to workers' scripts, not to what is cached (#481)", () => {
+  assert.match(template, /\.then\(hit => hit \|\| fetch\(request\)\)\s*\.then\(withAddedHeaders\)/);
+  assert.match(template, /const isWorker = request\.destination === "worker";/);
+  assert.match(template, /isWorker \? withAddedHeaders\(response\) : response/);
+  // What is stored is the response as it came
+  assert.doesNotMatch(template, /cache\.put\([^)]*withAddedHeaders/);
 });

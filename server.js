@@ -36,6 +36,12 @@ const securityHeaders = {
   // Cuts the page off from windows that opened it or that it opens (#487). Nothing in the app
   // uses window.opener or opens a window it talks to (the framed-page notice link is noopener).
   "Cross-Origin-Opener-Policy": "same-origin",
+  // With COOP, makes the page cross-origin isolated (#481), so the distance workers can share
+  // the sequences in a SharedArrayBuffer rather than each get a copy. require-corp would block
+  // a resource from another origin that doesn't opt in, but the CSP already allows none: every
+  // script, worker, WebAssembly module, font, style and data file is this server's. The service
+  // worker (scripts/sw.template.js) adds the same headers where a host can't send them (Pages).
+  "Cross-Origin-Embedder-Policy": "require-corp",
   // Turns off every feature the app never uses (#487), checked by grepping the code: no camera,
   // location, payment, device or fullscreen API is called. clipboard-write stays on for the
   // network view's "copy" menu item (navigator.clipboard.writeText in components/network.js).
@@ -346,3 +352,5 @@ if (require.main === module) {
 module.exports = app;
 module.exports.httpsRedirect = httpsRedirect;
 module.exports.parseTrustProxy = parseTrustProxy;
+// (The service worker adds some of these where the host can't; test/unit/sw.test.js compares them, #481)
+module.exports.securityHeaders = securityHeaders;
