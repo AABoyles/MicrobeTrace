@@ -7,7 +7,6 @@
 import './mt.js';
 import { db, onStashesChanged } from './db.js';
 import * as intl from './format.js';
-import { db } from './db.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
@@ -201,7 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
     dialog.addEventListener("hidden.bs.modal", () => {
       choices.forEach(([id, handler]) => byId(id).removeEventListener("click", handler));
       if (answer === "replace") replace();
-      else if (answer === "stash") stashSession("Before replacing, " + new intl.count(Date())).then(replace, () => MT.toast.error("Couldn't stash the current session, so it was kept."));
+      else if (answer === "stash") stashSession("Before replacing, " + intl.dateTime(Date.now())).then(replace, () => MT.toast.error("Couldn't stash the current session, so it was kept."));
       else if (cancelled) cancelled();
     }, { once: true });
     // (Escape and the backdrop dismiss it: Cancel)
