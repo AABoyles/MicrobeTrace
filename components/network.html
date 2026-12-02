@@ -1,14 +1,14 @@
 <!-- The network takes the keyboard itself (see "Keyboard and screen readers"
      below): the graph has no element per node, so a node's description is
      spoken through the status region after it -->
-<div class="network-view" style="position: relative; overflow: hidden;" tabindex="0" role="application" aria-label="Network" aria-describedby="network-keys-summary">
-  <canvas class="network-underlay" style="position: absolute; top: 0; left: 0; pointer-events: none;"></canvas>
-  <div class="network-cosmos" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></div>
-  <canvas class="network-overlay" style="position: absolute; top: 0; left: 0; pointer-events: none;"></canvas>
-  <div class="network-brush" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair;">
-    <div class="network-brush-rect" style="position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1);"></div>
+<div class="network-view-box network-view" tabindex="0" role="application" aria-label="Network" aria-describedby="network-keys-summary">
+  <canvas class="network-layer-passive network-underlay"></canvas>
+  <div class="network-layer-fill network-cosmos"></div>
+  <canvas class="network-layer-passive network-overlay"></canvas>
+  <div class="network-brush-layer network-brush">
+    <div class="network-brush-box network-brush-rect"></div>
   </div>
-  <div class="network-no-links alert alert-warning small py-2 px-3 mb-0" role="status" hidden style="position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5;">
+  <div class="network-no-links-pos network-no-links alert alert-warning small py-2 px-3 mb-0" role="status" hidden>
     <span class="network-no-links-text"></span>
     <button type="button" class="btn btn-light btn-sm ms-2 network-no-links-tree" hidden>Open the Phylogenetic Tree view</button>
   </div>
@@ -69,9 +69,9 @@
   <div class="tab-content">
     <div class="tab-pane fade show active" id="network-node-settings" role="tabpanel" aria-labelledby="nodes-tab">
       <div class="accordion" id="node-controls-accordion">
-        <div class="card" style="overflow:visible">
+        <div class="mt-overflow-visible card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#node-controls-labels" aria-expanded="true" aria-controls="node-controls-labels" style="color:var(--mt-muted-strong)">Labels and Tooltips</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#node-controls-labels" aria-expanded="true" aria-controls="node-controls-labels">Labels and Tooltips</button>
           </div>
           <div id="node-controls-labels" class="collapse show" data-bs-parent="#node-controls-accordion">
             <div class="card-body">
@@ -112,7 +112,7 @@
         </div>
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100 collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#node-controls-shapes" aria-expanded="false" aria-controls="node-controls-shapes" style="color:var(--mt-muted-strong)">Shapes and Sizes</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100 collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#node-controls-shapes" aria-expanded="false" aria-controls="node-controls-shapes">Shapes and Sizes</button>
           </div>
           <div id="node-controls-shapes" class="collapse" data-bs-parent="#node-controls-accordion">
             <div class="card-body">
@@ -203,7 +203,7 @@
       <div class="accordion" id="link-controls-accordion">
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#link-controls-labels" aria-expanded="true" aria-controls="link-controls-labels" style="color:var(--mt-muted-strong)">Labels and Tooltips</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#link-controls-labels" aria-expanded="true" aria-controls="link-controls-labels">Labels and Tooltips</button>
           </div>
           <div id="link-controls-labels" class="collapse show" data-bs-parent="#link-controls-accordion">
             <div class="card-body">
@@ -228,7 +228,7 @@
         </div>
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#link-controls-shapes" aria-expanded="false" aria-controls="link-controls-shapes" style="color:var(--mt-muted-strong)">Shapes and Sizes</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#link-controls-shapes" aria-expanded="false" aria-controls="link-controls-shapes">Shapes and Sizes</button>
           </div>
           <div id="link-controls-shapes" class="collapse" data-bs-parent="#link-controls-accordion">
             <div class="card-body">
@@ -297,7 +297,7 @@
       <div class="accordion" id="network-controls-accordion">
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#network-controls-labels" aria-expanded="true" aria-controls="network-controls-labels" style="color:var(--mt-muted-strong)">Display</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#network-controls-labels" aria-expanded="true" aria-controls="network-controls-labels">Display</button>
           </div>
           <div id="network-controls-labels" class="collapse show" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
@@ -339,7 +339,7 @@ Note that this may cause slow performance on larger networks.">
         </div>
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#network-controls-physics" aria-expanded="false" aria-controls="network-controls-physics" style="color:var(--mt-muted-strong)">Physics</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#network-controls-physics" aria-expanded="false" aria-controls="network-controls-physics">Physics</button>
           </div>
           <div id="network-controls-physics" class="collapse" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
@@ -381,7 +381,7 @@ Note that this may cause slow performance on larger networks.">
       <div class="accordion" id="polygons-controls-accordion">
         <div class="card">
           <div class="card-header p-0">
-            <button class="bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#polygons-controls-labels" aria-expanded="true" aria-controls="polygons-controls-labels" style="color:var(--mt-muted-strong)">Polygon controls</button>
+            <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#polygons-controls-labels" aria-expanded="true" aria-controls="polygons-controls-labels">Polygon controls</button>
           </div>
           <div id="polygons-controls-labels" class="collapse show" data-bs-parent="#polygons-controls-accordion">
             <div class="card-body">
@@ -512,7 +512,7 @@ Note that this may cause slow performance on larger networks.">
         <h2 id="network-attribute-modal-title" class="modal-title h5">Node Attributes</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body" style="overflow: auto">
+      <div class="mt-overflow-auto modal-body">
         <table class="table table-striped">
           <tbody></tbody>
         </table>
@@ -564,7 +564,7 @@ Note that this may cause slow performance on larger networks.">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#network-export-advanced" aria-expanded="false" aria-controls="network-export-advanced">Advanced</button>
           </div>
         </div>
-        <div class="collapse" id="network-export-advanced" style="margin-top: 10px;">
+        <div class="mt-top-gap collapse" id="network-export-advanced">
           <div class="card card-body">
             <div class="form-group row">
               <div class="col-3">

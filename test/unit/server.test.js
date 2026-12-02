@@ -163,5 +163,19 @@ test("the CSP header and the page's meta tag are the same policy (#406)", async 
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(__dirname, "../../index.html"), "utf8"));
   assert.ok(meta, "index.html has a CSP meta tag");
   const header = (await get("/health")).headers.get("content-security-policy");
-  assert.strictEqual(meta[1].trim(), header.trim());
+  // frame-ancestors is ignored in a meta tag, so only the header has it (#487)
+  assert.strictEqual(meta[1].trim(), header.replace(/ frame-ancestors [^;]*;/, "").trim());
+});
+
+test("the header carries COOP, Permissions-Policy, frame-ancestors and worker-src (#487)", async () => {
+  const { headers } = await get("/health");
+  assert.strictEqual(headers.get("cross-origin-opener-policy"), "same-origin");
+  const permissions = headers.get("permissions-policy");
+  for (const feature of ["camera", "microphone", "geolocation", "payment", "usb", "serial", "hid", "bluetooth"]) {
+    assert.ok(permissions.includes(feature + "=()"), feature + " is off");
+  }
+  assert.ok(permissions.includes("clipboard-write=(self)"), "the network view's copy still works");
+  const csp = headers.get("content-security-policy");
+  assert.match(csp, /frame-ancestors 'self';/);
+  assert.match(csp, /worker-src 'self';/);
 });

@@ -1054,6 +1054,7 @@ button.btn.btn-light,
 }
 /* The timeline's bar, along the bottom of the page; the views end above it */
 #global-timeline-wrapper {
+  display: none; /* showTimelineBar sets it from script, which the CSP allows (#488) */
   background: var(--mt-page);
   border-top: 1px solid var(--mt-rule);
   position: fixed;
@@ -1943,3 +1944,25 @@ a[data-mt-name].icon-action {
 .node-filter-chip .btn-close {
   font-size: 0.6rem;
 }
+
+/* Layout and spacing the markup used to carry as style="" attributes, which the CSP
+   forbids (#488). Each class is the one declaration it is named for. */
+.mt-muted-strong { color: var(--mt-muted-strong); }
+.mt-top-gap { margin-top: 10px; }
+.mt-w-6em { width: 6em; }
+.mt-w-0 { width: 0%; }
+.mt-overflow-auto { overflow: auto; }
+.mt-overflow-hidden { overflow: hidden; }
+.mt-overflow-visible { overflow: visible; }
+.mt-pad-15 { padding: 15px; }
+.mt-pad-right-21 { padding-right: 21px; }
+.mt-caption-top { caption-side: top; }
+.cluster-growth-root { display: flex; flex-direction: column; height: 100%; padding: 8px; }
+.cluster-growth-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.gantt-config-pane { max-height: 900px; overflow-y: auto; }
+.network-view-box { position: relative; overflow: hidden; }
+.network-layer-passive { position: absolute; top: 0; left: 0; pointer-events: none; }
+.network-layer-fill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.network-brush-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair; }
+.network-brush-box { position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
+.network-no-links-pos { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5; }

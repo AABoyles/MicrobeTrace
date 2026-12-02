@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1d20" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="MicrobeTrace">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types microbetrace default;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types microbetrace default;">
   <title>MicrobeTrace</title>
   <link rel="manifest" href="manifest.json">
   <link rel="canonical" href="https://aaboyles.github.io/MicrobeTrace/">
@@ -202,7 +202,7 @@
           <div id="loading-progress" class="mb-3" hidden>
             <p id="loading-progress-text" class="mb-1" role="status" aria-live="polite"></p>
             <div class="progress" aria-hidden="true">
-              <div id="loading-progress-bar" class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="width: 0%"></div>
+              <div id="loading-progress-bar" class="mt-w-0 progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
           </div>
           <div id="too-many-links" class="mb-3" role="group" aria-labelledby="too-many-links-text" hidden>
@@ -235,7 +235,7 @@
     </noscript>
   </main>
 
-  <div id="global-timeline-wrapper" style="display: none;">
+  <div id="global-timeline-wrapper">
     <div id="global-timeline" align="center">
       <div><button type="button" id="timeline-play-button" class="btn btn-light btn-sm">Play</button>
       <span id="global-timeline-field" contenteditable></span></div>
@@ -280,7 +280,7 @@
   <div id="network-statistics-wrapper" class="floater">
     <div class="draghandle" hidden><span class="bi bi-arrows-move"></span></div>
     <table id="network-statistics-table">
-      <caption class="small fw-bold text-body" style="caption-side: top">Network summary</caption>
+      <caption class="mt-caption-top small fw-bold text-body">Network summary</caption>
       <tr>
         <td class="text-end"><span id="numberOfNodes"></span></td>
         <td>nodes, <span id="numberOfSelectedNodes"></span> selected</td>
