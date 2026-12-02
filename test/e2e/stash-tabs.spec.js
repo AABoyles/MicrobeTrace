@@ -23,4 +23,23 @@ test('a stash made or deleted in one tab shows up or goes in the Recall list of 
   // Anything but the message we send is ignored
   await a.evaluate(() => { const c = new BroadcastChannel('microbetrace:stashes'); c.postMessage({ evil: '<img>' }); c.close(); });
   await expect.poll(names).toEqual([]);
+
+  // A stash chosen here stays chosen when another tab changes the list; if it is the one
+  // deleted, nothing is chosen and the buttons are off
+  const keep = 'stash-' + (Date.now() + 1) + '-Keep';
+  const other = 'stash-' + (Date.now() + 2) + '-Other';
+  const write = (k) => a.evaluate(async k => (await import('/src/db.js')).db.setItem(k, JSON.stringify(session)), k);
+  await write(keep);
+  await expect.poll(names).toEqual(['Keep']);
+  await b.locator('#session-recall-modal .tabulator-row', { hasText: 'Keep' }).click();
+  await expect(b.locator('#recall-load-stash')).toBeEnabled();
+  await write(other);
+  await expect.poll(async () => (await names()).length).toBe(2);
+  await expect(b.locator('#session-recall-modal .tabulator-row.tabulator-selected')).toHaveText(/Keep/);
+  await expect(b.locator('#recall-delete-stash')).toBeEnabled();
+  await a.evaluate(async k => (await import('/src/db.js')).db.removeItem(k), keep);
+  await expect.poll(names).toEqual(['Other']);
+  await expect(b.locator('#session-recall-modal .tabulator-selected')).toHaveCount(0);
+  await expect(b.locator('#recall-load-stash')).toBeDisabled();
+  await expect(b.locator('#recall-delete-stash')).toBeDisabled();
 });

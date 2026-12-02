@@ -240,14 +240,27 @@ document.addEventListener("DOMContentLoaded", () => {
     stashes.on("rowSelectionChanged", showChoice);
     stashes.on("rowDblClick", (e, row) => recall(row.getData()));
   });
-  function updateStashes() {
+  // `keepChoice`: the stash chosen stays chosen (and the list where it was scrolled) when it is
+  // still there, for a refresh the user didn't ask for (#494)
+  function updateStashes(keepChoice) {
     return buildStashes().then(() => db.keys())
-      .then(keys => stashes.setData(keys.map(stashOf).filter(Boolean)))
+      .then(keys => {
+        const chosen = keepChoice && selectedStash();
+        const holder = keepChoice && stashes.rowManager && stashes.rowManager.element;
+        const top = holder ? holder.scrollTop : 0;
+        return stashes.setData(keys.map(stashOf).filter(Boolean)).then(() => {
+          if (chosen) {
+            const row = stashes.getRows().find(r => r.getData().key === chosen.key);
+            if (row) row.select();
+            if (holder) holder.scrollTop = top;
+          }
+        });
+      })
       .then(showChoice);
   }
 
   // Another tab stashed or deleted something: bring the list up to date, if it has been built (#494)
-  onStashesChanged(() => { if (stashes) updateStashes().catch(error => console.warn("Couldn't refresh the stash list:", error)); });
+  onStashesChanged(() => { if (stashes) updateStashes(true).catch(error => console.warn("Couldn't refresh the stash list:", error)); });
 
   function recall(stash) {
     db.getItem(stash.key).then(json => stashStore().then(store => store.parse(json))).then(data => {
