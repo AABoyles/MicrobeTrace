@@ -2,6 +2,7 @@
 import { fail, requireData } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { findStash, stashRef } from './helpers.js';
+import { stashes } from '../../stashes.js';
 import { db } from '../../db.js';
 import { readEarlierSession, setEarlier, compareWithEarlier, CHANGE_FIELD } from '../../cluster-compare.js';
 
@@ -25,7 +26,7 @@ export default {
     if (!args.key && !args.name && args.name !== '') fail('Give the stash\'s key or name (list_stashes shows them)');
     const stash = await findStash(args);
     let saved;
-    try { saved = JSON.parse(await db.getItem(stash.key)); } catch (error) { fail('That stash could not be read: ' + error.message); }
+    try { saved = JSON.parse(await stashes.text(await db.getItem(stash.key))); } catch (error) { fail('That stash could not be read: ' + error.message); }
     const MT = self.MT;
     let result;
     // The view (if open) compares at the setting, so it shows the same comparison

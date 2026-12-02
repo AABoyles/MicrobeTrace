@@ -3,6 +3,7 @@ import { obj, str, bool } from '../schema.js';
 import { db } from '../../db.js';
 import { MTSessionFormat } from '../../session-format.js';
 import { sheetRows } from '../../formats/shared.js';
+import { gunzipText } from '../../gzip.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
@@ -161,6 +162,18 @@ export function openJSON(text, extension) {
   if (extension === 'microbetrace') checkSession(data);
   if (extension !== 'microbetrace' && !(data && (data.trace_results || data.samples))) fail('That JSON is not HIV-TRACE (trace_results) or GHOST (samples) output.');
   self.MT.processJSON(text, extension);
+}
+
+// The session JSON in a gzip (File > Save's compressed file), as {text, extension}. The gzip
+// does not say what it holds, so openJSON tells which kind it is (#483).
+export async function sessionInGzip(bytes) {
+  let text;
+  try {
+    text = await gunzipText(bytes);
+  } catch (error) {
+    fail('Could not read that as a gzip file: ' + error.message);
+  }
+  return { text, extension: 'auto' };
 }
 
 // The session JSON inside a zip, as {text, extension}

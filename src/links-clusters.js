@@ -847,7 +847,7 @@ MT.finishUp = async (oldSession) => {
           stored = result.stored;
           // Nothing has changed since the last copy: it stays, and isn't written again
           if (state.key && result.text === state.text) return;
-          await db.setItem(newKey, result.text);
+          await db.setItem(newKey, await stashes.pack(result.text));
           state.text = result.text;
           const oldKey = state.key;
           state.key = newKey;
