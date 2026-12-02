@@ -46,7 +46,7 @@
 
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 import { db } from './db.js';
-import { shareSequences } from './shared-sequences.js';
+import { shareSequences, shareProfile } from './shared-sequences.js';
 
 export const SUBDIRECTORY = 'distances';
 // The most the cache keeps on disk, in all. 20,000 sequences make 200 million pairs, 800 MB a
@@ -395,6 +395,8 @@ export function createDistanceStore({ MT, env }) {
         // is cross-origin isolated, rather than copied to each (#481). Packed here, not kept
         // from the links' computation, so the buffer isn't held while the network is drawn.
         if (job.seqs && runs.length > 1) job.seqs = shareSequences(job.seqs, env);
+        // The allele profiles likewise (#500)
+        if (job.profile && runs.length > 1) job.profile = shareProfile(job.profile, env);
         const results = await Promise.all(runs.map(r => MT.runWorker(kind.worker, Object.assign({}, job, {
           store: true, metrics, rowStart: r.rowStart, rowEnd: r.rowEnd,
           files: metrics.map(metric => sliceName(name, metric, r.rowStart, r.rowEnd))
