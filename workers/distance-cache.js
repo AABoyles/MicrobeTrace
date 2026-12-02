@@ -4,7 +4,8 @@ import { SUBDIRECTORY, cacheKey, scanChunk, pairsIn } from '../src/distance-stor
 
 // The distances kept on disk (#468; see src/distance-store.js). One job per message:
 // - { op: 'key', seqs, mode, fraction }: the name the files of those distances have, as
-//   { name }. Hashing every sequence is done here, off the page's thread.
+//   { name }. Hashing every sequence is done here, off the page's thread. Allele profiles'
+//   are { op: 'key', kind: 'profiles', profile, missing, minShared } (#305).
 // - { op: 'scan', file, n, rowStart, rowEnd, low, high }: the pairs of the file (rows
 //   [rowStart, rowEnd) of an n-row triangle) with a distance in [fround(low), high], as
 //   { source, target, distance } (rows i < j), or { missing: true } when the file is gone
