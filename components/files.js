@@ -848,19 +848,26 @@ export function mount(root, app) {
   const generateCountError = count => Number.isInteger(count) && count >= 1 && count <= MT.maxGeneratedSequences ? null :
     `Generate makes from 1 to ${MT.maxGeneratedSequences.toLocaleString()} sequences. Enter a whole number in that range.`;
   const isGenerated = name => /^generatedNodes(-\d+)?\.csv$/.test(name);
-  // [{name, contents}]: the generated sequences, a node file of CSV each
-  const generatedFiles = count => {
-    const nodes = MT.generateSeqs('gen-' + app.session.meta.readyTime + '-', count, 20);
-    const perFile = Math.max(1, Math.floor(MT.generatedFileChars / ((nodes[0] ? nodes[0].seq.length : 0) + 50)));
-    const files = Math.ceil(nodes.length / perFile);
-    return Array.from({ length: files }, (_, i) => ({
-      name: files === 1 ? 'generatedNodes.csv' : `generatedNodes-${i + 1}.csv`,
-      contents: Papa.unparse(nodes.slice(i * perFile, (i + 1) * perFile))
-    }));
+  // Resolves [{name, blob}]: the generated sequences, a node file of CSV each.
+  // They are made in a worker (#473), and the Generate button shows how far it
+  // has got and can't be pressed again until they are done.
+  const generateButton = $('.generate-sequences');
+  const generatedFiles = async count => {
+    generateButton.disabled = true;
+    generateButton.setAttribute('aria-busy', 'true');
+    const progress = fraction => { generateButton.textContent = `Generating (${Math.round(100 * fraction)}%)`; };
+    progress(0);
+    try {
+      return await MT.generateSeqs('gen-' + app.session.meta.readyTime + '-', count, { onProgress: progress });
+    } finally {
+      generateButton.disabled = false;
+      generateButton.removeAttribute('aria-busy');
+      generateButton.textContent = 'Sequences';
+    }
   };
 
   $('.generate-number').max = MT.maxGeneratedSequences;
-  $('.generate-sequences').addEventListener('click', () => {
+  generateButton.addEventListener('click', async () => {
     const count = number('.generate-number'), error = generateCountError(count);
     if (error) {
       MT.toast.error(error);
@@ -868,7 +875,14 @@ export function mount(root, app) {
       return;
     }
     ready();
-    generatedFiles(count).forEach(f => processFile(new File([f.contents], f.name)));
+    let files;
+    try {
+      files = await generatedFiles(count);
+    } catch (error) {
+      MT.toast.error('The sequences could not be generated: ' + (error && error.message || error));
+      return;
+    }
+    files.forEach(f => processFile(new File([f.blob], f.name, { type: 'text/csv' })));
     launchButton.focus();
   });
 
@@ -1798,12 +1812,14 @@ export function mount(root, app) {
     },
     // Adds generated random sequences as the Generate button does (in several
     // files if there are many), replacing those generated before; throws a
-    // count the button refuses
-    generate(count) {
+    // count the button refuses. Resolves the files' descriptions.
+    async generate(count) {
       const error = generateCountError(count);
       if (error) throw new Error(error);
+      const files = await generatedFiles(count);
+      const contents = await Promise.all(files.map(f => f.blob.text()));
       app.session.files.filter(f => isGenerated(f.rawName || f.name)).forEach(f => api.remove(f.name));
-      return generatedFiles(count).map(f => api.add({ name: f.name, extension: 'csv', contents: f.contents }));
+      return files.map((f, i) => api.add({ name: f.name, extension: 'csv', contents: contents[i] }));
     },
     // The audit's findings for [{id, seq}], given {empty, gaps, RNA, 'amino-acids', CIGAR, malformed} (each on unless false)
     auditSequences: (data, checks) => auditSequences(data, name => checks[name] !== false),

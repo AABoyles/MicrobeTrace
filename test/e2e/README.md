@@ -89,7 +89,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `report.spec.js` | The analysis report (#453): File > Save as Analysis report downloads one page with the files' sizes and SHA-256 hashes, the parameters, versions, counts, a figure of the network and the analysis log, with a hostile file name shown as text and no script; the log is saved with the session and comes back on opening it; `get_analysis_report` gives the same facts |
 | `binder.spec.js` | `src/binder.js` on every control type |
 | `history.spec.js` | Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Edit menu) of a color, the link threshold and a selection; text boxes keep their own undo; a reload clears the history |
-| `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
+| `heatmap.spec.js` | The heatmap's settings (Variable and Order too, with exports following them), drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |
@@ -112,6 +112,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `phylip.spec.js` | PHYLIP files (#304, #313): an alignment and a distance matrix detected from their contents and loaded; the Heatmap's and Sequences' PHYLIP exports loading again as the same matrix and alignment |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |
 | `tree-choice.spec.js` | The Tree menu on a Nexus file of several trees, a number box for a long posterior, the choice saved with the session, and update_pending_file choosing a tree (#316, #310) |
+| `generate.spec.js` | Generate's sequences: 50,000 made in a worker with no main-thread task over 300 ms and the button showing progress (#473), and each sequence's true parent and generation loaded as node fields (#472) |
 | `file-preview.spec.js` | A file row's preview of its first rows (as text), an Excel workbook's sheet menu (hidden and empty sheets skipped, the choice saved with the session), and a composite format's parts merging with the top file winning (#292, #307) |
 | `bubbles.spec.js` | The bubbles: grouping, size, selection, colors, redraws, restoring and export |
 | `phylogenetic_tree.spec.js` | The tree: layout, type and branch settings, leaf sizes, colors, labels and tooltips, selection, the context menu, restoring (older sessions' size variable too), export, and links directed by it |

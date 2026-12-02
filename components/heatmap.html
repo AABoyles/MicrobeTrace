@@ -17,6 +17,25 @@
   </ul>
   <div class="tab-content">
     <div class="tab-pane fade show active" id="heatmap-configurations" role="tabpanel" aria-labelledby="heatmap-tab">
+      <div class="form-group row" title="Which number on each link would you like the heatmap to show?">
+        <label class="col-3 col-form-label" for="heatmap-variable">Variable</label>
+        <div class="col-9">
+          <select id="heatmap-variable" class="form-select form-select-sm" data-setting="heatmap-variable"></select>
+          <div class="form-text small">The colors and the color scale follow it. Pairs with no value stay grey.</div>
+        </div>
+      </div>
+      <div class="form-group row" title="In what order would you like the nodes to run along the axes?">
+        <label class="col-3 col-form-label" for="heatmap-order">Order</label>
+        <div class="col-9">
+          <select id="heatmap-order" class="form-select form-select-sm" data-setting="heatmap-order">
+            <option value="loaded" selected>As loaded</option>
+            <option value="cluster">By cluster</option>
+            <option value="tree">By tree</option>
+            <option value="similarity">By similarity</option>
+          </select>
+          <div class="form-text small">By cluster groups each cluster, nearest its central node first. By tree follows the tree view's leaves (building it if need be). By similarity puts close nodes side by side. Exports follow the order shown.</div>
+        </div>
+      </div>
       <div class="form-group row" title="Would you like to invert the axes?">
         <div class="col-3">Invert</div>
         <div class="col-9">
@@ -113,7 +132,7 @@
               <option value="strict">Strict (10 characters)</option>
             </select>
           </div>
-          <div class="col-12 form-text">Spaces and ( ) [ ] : ; , in names become “_” and repeated names are numbered. Strict names are also cut to 10 characters, for older readers. A message lists any names that changed. Distances are those of the distance metric in the Files settings. A pair with no comparable sites is written as nan and a saturated distance as inf: R and most newer tools read both, PHYLIP’s own programs do not.</div>
+          <div class="col-12 form-text">Spaces and ( ) [ ] : ; , in names become “_” and repeated names are numbered. Strict names are also cut to 10 characters, for older readers. A message lists any names that changed. Values and order are those shown in the heatmap (its Variable and Order settings). A pair with no comparable sites is written as nan and a saturated distance as inf: R and most newer tools read both, PHYLIP’s own programs do not.</div>
         </div>
         <div class="form-group row mb-0">
           <div class="col-3 offset-9">
