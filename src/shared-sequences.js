@@ -100,3 +100,33 @@ export function shareSequences(seqs, env = globalThis) {
     return seqs;
   }
 }
+
+// Allele profiles in shared memory (#500). encodeProfiles (src/alleles.js) gives typed arrays
+// that alleleDistances reads as they are, so unlike sequences nothing is decoded in the worker:
+// each array is copied once into a SharedArrayBuffer and every worker reads those views.
+const PROFILE_ARRAYS = ['words', 'called', 'missing', 'missingStart'];
+
+/**
+ * What to post to each of several workers for an encoded `profile`: its arrays in shared memory
+ * where `env` is cross-origin isolated, and otherwise the profile itself (each worker gets a copy)
+ * @param {any} profile
+ * @param {any} [env]
+ * @returns {any}
+ */
+export function shareProfile(profile, env = globalThis) {
+  if (!profile || !canShare(env)) return profile;
+  try {
+    const shared = Object.assign({}, profile);
+    for (const key of PROFILE_ARRAYS) {
+      const from = profile[key];
+      if (!from || from.buffer instanceof SharedArrayBuffer) continue;
+      const to = new from.constructor(new SharedArrayBuffer(from.byteLength));
+      to.set(from);
+      shared[key] = to;
+    }
+    return shared;
+  } catch {
+    // (A SharedArrayBuffer that can't be had, out of memory: post the profile, as before)
+    return profile;
+  }
+}

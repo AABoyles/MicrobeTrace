@@ -25,6 +25,21 @@ const fasta = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-isolation-')),
   fs.writeFileSync(fasta, seqs.map((s, i) => `>s${i}\n${s}\n`).join(''));
 })();
 
+// 700 allele profiles of 40 loci, with some missing calls (#500): 244,650 pairs, so three workers
+const PROFILES = 700;
+const profileTable = path.join(path.dirname(fasta), 'isolation-profiles.tsv');
+(() => {
+  let seed = 9;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const loci = 40;
+  const base = Array.from({ length: loci }, () => 1 + Math.floor(random() * 4));
+  const lines = ['FILE\t' + Array.from({ length: loci }, (_, k) => 'locus' + (k + 1)).join('\t')];
+  for (let i = 0; i < PROFILES; i++) {
+    lines.push('iso' + i + '.fasta\t' + base.map(b => random() < 0.03 ? '' : random() < 0.1 ? 1 + Math.floor(random() * 5) : b).join('\t'));
+  }
+  fs.writeFileSync(profileTable, lines.join('\n') + '\n');
+})();
+
 // The headers GitHub Pages can't send
 const STRIPPED = ['cross-origin-opener-policy', 'cross-origin-embedder-policy', 'permissions-policy'];
 let proxy, proxyBase;
@@ -56,6 +71,31 @@ const watchSharing = page => page.evaluate(() => {
     return run(script, message, options);
   };
 });
+
+// Loads the profile table and gives every pair's allele distance, and how the workers got the profiles
+async function alleleDistancesOf(page) {
+  await page.evaluate(() => {
+    const run = MT.runWorker;
+    self.sharing = [];
+    MT.runWorker = (script, message, options) => {
+      if (script === 'workers/compute-allele-links.js' && !message.store) {
+        self.sharing.push(typeof SharedArrayBuffer === 'function' && message.profile.words.buffer instanceof SharedArrayBuffer ? 'shared' : 'copied');
+      }
+      return run(script, message, options);
+    };
+  });
+  await page.setInputFiles('#data-files', profileTable);
+  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
+  await expect.poll(() => page.evaluate(() => MT.settings.get('default-distance-metric'))).toBe('alleles');
+  // (A threshold the profiles' distances fall under, so there are links and clusters to wait for)
+  await page.evaluate(() => MT.settings.set('link-threshold', 3));
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 80000 });
+  return page.evaluate(() => {
+    const { labels, tri } = MT.getCondensedDM('alleles', session.data.nodes.map(d => d._id));
+    return { labels, tri: Array.from(tri, v => Number.isNaN(v) ? 'NaN' : v), sharing: self.sharing };
+  });
+}
 
 // Loads the FASTA and gives every pair's distance, as a condensed triangle
 async function distances(page) {
@@ -107,6 +147,28 @@ test('under server.js the page is isolated, and shared sequences give the distan
   expect(new Set(copied.sharing)).toEqual(new Set(['copied']));
   expect(copied.labels).toEqual(shared.labels);
   expect(copied.tri).toEqual(shared.tri);
+  await context.close();
+});
+
+test('an isolated page shares the allele profiles, and the links equal a page that copies them (#500)', async ({ page, browser }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true);
+  const shared = await alleleDistancesOf(page);
+  expect(shared.sharing.length).toBeGreaterThan(1);
+  expect(new Set(shared.sharing)).toEqual(new Set(['shared']));
+  expect(shared.labels).toHaveLength(PROFILES);
+  expect(errors).toEqual([]);
+
+  const context = await browser.newContext();
+  const plain = await context.newPage();
+  await openProxied(plain);
+  expect(await plain.evaluate(() => self.crossOriginIsolated)).toBe(false);
+  const copied = await alleleDistancesOf(plain);
+  expect(new Set(copied.sharing)).toEqual(new Set(['copied']));
+  expect(copied.labels).toEqual(shared.labels);
+  expect(copied.tri).toEqual(shared.tri);
+  expect(copied.tri.some(v => typeof v === 'number' && v > 0)).toBe(true);
   await context.close();
 });
 
