@@ -359,8 +359,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   MT.defaultFilename(byId("save-file-name"));
 
-  // The text a save writes, in one of the Save dialog's formats
-  MT.sessionText = format => {
+  // The text a save writes, in one of the Save dialog's formats. It resolves to it: a large
+  // added file's text is read again from its File (#502).
+  MT.sessionText = async format => {
     if (format === "hivtrace") return MT.exportHIVTRACE();
     MT.syncLayout();
     return MT.sessionJSON();
@@ -371,7 +372,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // empty or hidden-file name, or a typed extension, is put right; with no name, the Save
   // dialog's file name is used. Resolves to the file's name. (WebMCP's save_session saves
   // through this too.)
-  MT.saveSession = async ({ format = "microbetrace", name, compress = false, data = MT.sessionText(format) } = {}) => {
+  MT.saveSession = async ({ format = "microbetrace", name, compress = false, data } = {}) => {
+    if (data === undefined) data = await MT.sessionText(format);
     const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
     if (compress) {
       const content = new Blob([await gzip(data)], { type: "application/gzip" });
@@ -400,7 +402,8 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
       console.error(error);
       // (A session too large to save says so, and why, #414)
-      MT.toast.error(error && error.tooLarge ? error.message : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
+      // (and so does a file that can't be read again from the computer, #502)
+      MT.toast.error(error && (error.tooLarge || error.forUser) ? error.message : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
     });
   });
 

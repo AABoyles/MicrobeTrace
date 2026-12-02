@@ -13,9 +13,9 @@ import { createSharer, keyRows } from './pseudonymise.js';
 const KEPT = new Set(['_id', 'index', 'source', 'target']);
 
 // The text of the files for the options chosen: { files: [{ name, content, type }], key, stats }.
-// content is text; a sheet is made by the caller (see makeFiles), so this stays testable.
-export function shareData(MT, options) {
-  const saved = JSON.parse(MT.sessionJSON());
+// Resolves to it (the session's text is, #502). content is text; a sheet is made by the caller (see makeFiles), so this stays testable.
+export async function shareData(MT, options) {
+  const saved = JSON.parse(await MT.sessionJSON());
   const nodes = saved.data.nodes;
   const links = MT.getVisibleLinks();
   const sharer = createSharer(options.transform, { nodes, links });
@@ -93,7 +93,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
   // of its own, to be kept apart from what is shared.
   MT.shareWithoutIdentifiers = async (name, options = read()) => {
     const clean = MT.cleanFilename(name, ['zip', 'csv', 'xlsx', 'microbetrace']);
-    const made = shareData(MT, options);
+    const made = await shareData(MT, options);
     const files = [];
     if (options.session) { MT.syncLayout(); files.push([clean + '.microbetrace', made.session]); }
     for (const kind of ['nodes', 'links']) {

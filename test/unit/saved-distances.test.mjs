@@ -100,9 +100,9 @@ function bigSession(n) {
   return a;
 }
 
-test('a session saves its links from files and the computed distances compactly, and reopens the same', () => {
+test('a session saves its links from files and the computed distances compactly, and reopens the same', async () => {
   const a = bigSession(300);
-  const text = a.MT.sessionJSON();
+  const text = await a.MT.sessionJSON();
   const saved = JSON.parse(text);
   // 44,850 computed pairs, but only the two links from files are link objects
   assert.strictEqual(saved.data.links.length, 2);
@@ -120,8 +120,8 @@ test('a session saves its links from files and the computed distances compactly,
   assert.deepStrictEqual(edges(h, ['tn93']), edges(g, ['tn93']));
   for (const t of [0.001, 0.02, 0.05, 0.5]) assert.deepStrictEqual(visible(h, 'tn93', t), visible(g, 'tn93', t));
   // Saving it again gives the same data (visibility as the threshold left it in both)
-  const again = JSON.parse(b.MT.sessionJSON()).data;
-  const first = JSON.parse(a.MT.sessionJSON()).data;
+  const again = JSON.parse(await b.MT.sessionJSON()).data;
+  const first = JSON.parse(await a.MT.sessionJSON()).data;
   Object.keys(first).forEach(key => assert.deepStrictEqual(again[key], first[key], key));
 });
 
@@ -176,13 +176,13 @@ test('sessions saved before the compact distances still open, with every link th
   assert.deepStrictEqual(visible(b.session.data.graph, 'tn93', 0.05), ['b-a', 'c-b']);
 });
 
-test('a session too large to save says so, rather than failing obscurely', () => {
+test('a session too large to save says so, rather than failing obscurely', async () => {
   const a = app();
   a.ctx.session.toJSON = () => { throw new RangeError('Invalid string length'); };
-  assert.throws(() => a.MT.sessionJSON(), error => error.tooLarge === true && /too large/.test(error.message));
+  await assert.rejects(() => a.MT.sessionJSON(), error => error.tooLarge === true && /too large/.test(error.message));
   // Other errors are left as they are
   a.ctx.session.toJSON = () => { throw new TypeError('something else'); };
-  assert.throws(() => a.MT.sessionJSON(), TypeError);
+  await assert.rejects(() => a.MT.sessionJSON(), TypeError);
 });
 
 test('browsers without Uint8Array base64 encode and decode the same text', () => {

@@ -4,7 +4,7 @@ import { db } from '../../db.js';
 import { MTSessionFormat } from '../../session-format.js';
 import { sheetRows } from '../../formats/shared.js';
 import { gunzipText } from '../../gzip.js';
-import { sourceFor } from '../../file-source.js';
+import { sourceFor, textOf } from '../../file-source.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
@@ -226,6 +226,7 @@ export function readOptions() {
   };
 }
 
+// Resolves to the session's text (#502)
 export function sessionText(format) {
   const MT = self.MT;
   if (!dataLoaded()) fail('No data is loaded, so there is nothing to save. Load data first.');
@@ -266,7 +267,8 @@ export async function pendingSequences() {
         await MT.loadLibrary('xlsx');
         rows = sheetRows(file.contents, file.sheet); // the sheet the Files view chose (#307)
       } else {
-        rows = self.Papa.parse(file.contents, { delimiter: ',', header: true, skipEmptyLines: true }).data;
+        // (A large file's text, let go after a launch, is read again from its File, #502)
+        rows = self.Papa.parse(await textOf(file), { delimiter: ',', header: true, skipEmptyLines: true }).data;
       }
       rows.forEach(r => data.push({ id: String(r[file.field1]), seq: r[file.field2] == null ? '' : String(r[file.field2]) }));
     }

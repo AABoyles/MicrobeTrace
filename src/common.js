@@ -18,6 +18,7 @@
 // diff of the change that wrapped it stays small.
 import { db } from './db.js';
 import { encodeFiles } from './file-bytes.js';
+import { withTexts } from './file-source.js';
 import { MTDates } from './dates.js';
 import { MTEvents } from './events.js';
 import { MTGraph } from './graph.js';
@@ -384,10 +385,13 @@ MT.attachGraph = data => {
 // fails with an Error that says so, marked tooLarge, rather than the browser's
 // "Invalid string length" (#414). A stash passes the session without its sequences
 // (src/stashes.js, #469); a saved file is always the whole session.
-MT.sessionJSON = (target = env.session) => {
+// It resolves, rather than returns, the text: a large added file's text is not kept on
+// the page once launched, and is read back from its File here (src/file-source.js, #502).
+MT.sessionJSON = async (target = env.session) => {
+  const texts = await withTexts(target.files);
   try {
     // (A spreadsheet's bytes are saved as base64, since JSON has none)
-    const files = encodeFiles(target.files);
+    const files = encodeFiles(texts);
     return JSON.stringify(files === target.files ? target : Object.assign({}, target, { files }));
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;

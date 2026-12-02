@@ -6,6 +6,7 @@ import { createStashes, splitSession, joinSession, storedName, parseParts, parts
 import { openStore, contentName, isContentName, hasRoom, deleteAppDirectory, APP_DIRECTORY } from '../../src/opfs-store.js';
 import { deleteOwnedStorage } from '../../src/owned-storage.js';
 import { MTSessionFormat } from '../../src/session-format.js';
+import { keepSource, releaseTexts, releasedBlob } from '../../src/file-source.js';
 
 // A fake FileSystemDirectoryHandle: a tree of Maps, with files as { bytes, lastModified }
 let clock = 1;
@@ -185,6 +186,34 @@ test('an unchanged session is not hashed or written again', async () => {
   const again = await stashes.stashText(live, stringify);
   assert.strictEqual(again.text, first.text);
   assert.strictEqual(file.lastModified, written);
+});
+
+test('a file whose text the page let go is stashed from its File, and compared without reading it (#502)', async () => {
+  const env = fakeEnv(), db = fakeDb();
+  const stashes = createStashes({ db, env });
+  const text = '>a\nACGT\n'.repeat(10);
+  const live = liveSession();
+  live.files[0] = { name: 'a.fasta', contents: text };
+  keepSource(live.files[0], new Blob([text]));
+  const held = await stashes.save('stash-1-held', live, stringify);
+  // Let go (with no minimum, as the file is small): the stash refers to the same sequences
+  assert.strictEqual(releaseTexts(live.files, 0), 1);
+  assert.strictEqual(live.files[0].contents, undefined);
+  let reads = 0;
+  const blob = releasedBlob(live.files[0]);
+  const slice = blob.slice.bind(blob);
+  blob.slice = (...args) => { reads++; return slice(...args); };
+  const first = await stashes.save('stash-2-released', live, stringify);
+  assert.strictEqual(first.stored, held.stored);
+  assert.strictEqual(first.text.includes('ACGT\\n>a'), false, 'the text is kept apart');
+  assert.strictEqual(reads, 1);
+  // Unchanged: compared by its File, not read again
+  const again = await stashes.stashText(live, stringify);
+  assert.strictEqual(again.text, first.text);
+  assert.strictEqual(reads, 1);
+  // And recalled with the file's text
+  const recalled = await stashes.parse(db.m.get('stash-2-released'));
+  assert.strictEqual(recalled.files[0].contents, text);
 });
 
 test('a stash whose sequences are gone is not recalled, and says why', async () => {
