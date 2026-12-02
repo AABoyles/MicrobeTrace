@@ -11,7 +11,7 @@ globalThis.Papa = createRequire(import.meta.url)('papaparse');
 const kind = (text, name = 'file.csv') => detectFormat(text, name).kind;
 
 test('the registry lists each format once, by name', () => {
-  assert.deepStrictEqual(formats.map(f => f.name), ['fasta', 'mega', 'newick', 'matrix', 'node', 'link']);
+  assert.deepStrictEqual(formats.map(f => f.name), ['fasta', 'mega', 'microreact', 'newick', 'matrix', 'node', 'link']);
   for (const f of formats) {
     assert.strictEqual(formatByName(f.name), f);
     assert.strictEqual(typeof f.label, 'string');

@@ -808,6 +808,7 @@
             <li><strong>PHYLIP</strong> (<code>.phy</code>): an alignment is read as sequences (sequential or interleaved, with names up to the first space or in the first 10 characters), and a distance matrix (a count line, then one row per taxon, square or lower triangle) as a distance matrix. Both are recognised from their contents. The Heatmap and Sequences export dialogs can save PHYLIP too.</li>
             <li><strong>FASTA</strong>: sequences. MicrobeTrace computes the distances between them (the distance metric is in the Files settings), and can align them first.</li>
             <li><strong>MEGA</strong> (<code>.meg</code>, <code>.mega</code>, <code>.mas</code>): sequences, or a distance matrix, in MEGA's own format. The Sequences view exports it too.</li>
+            <li><strong>Microreact</strong> (<code>.microreact</code>): a Microreact project. Its data tables become nodes (by the table's ID column) and its first tree the Newick tree. Tables and trees that the project only names by a URL are skipped, with a message, because MicrobeTrace cannot fetch them; panels, colours and styling are not read.</li>
             <li><strong>Newick</strong>: a phylogenetic tree.</li>
             <li><strong>A saved MicrobeTrace session</strong> (<code>.microbetrace</code>): opens the whole session as it was saved.</li>
           </ul>
