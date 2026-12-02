@@ -8,7 +8,8 @@ import { MTBind } from '../src/binder.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
-import { formatByName, detectFormat, guessByName, delimiterNames } from '../src/formats/index.js';
+import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
+import { readParts } from '../src/formats/composite.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
@@ -266,6 +267,10 @@ export function mount(root, app) {
   // A file row's markup, with the kind buttons in the radio group named group.
   // Nothing loaded goes in it: the file's name is set as text afterwards.
   function fileRowMarkup(kind, group) {
+    // A composite format (one file, several kinds of data) has its own button, shown on the
+    // rows of its files (see src/formats/index.js)
+    const format = formatByName(kind);
+    const rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
     return `
       <div class="row w-100">
         <div class="file-name col">
@@ -274,7 +279,7 @@ export function mount(root, app) {
           <button type="button" class="btn btn-light btn-sm file-move-down" title="Move this file down" aria-label="Move this file down"><span class="bi bi-arrow-down" aria-hidden="true"></span></button>
           <span class="file-title p-1"></span>
           <div class="btn-group btn-group-toggle btn-group-sm">
-            ${kinds.map(([value, label]) => `<label class="btn btn-light">
+            ${rowKinds.map(([value, label]) => `<label class="btn btn-light">
               <input type="radio" name="${group}" value="${value}" autocomplete="off"${value === kind ? ' checked' : ''}>${label}
             </label>`).join('')}
           </div>
@@ -348,7 +353,7 @@ export function mount(root, app) {
       const sheet = isSheet(file.extension);
       if (sheet && !isBytes(file.contents)) shown = { rows: [] };
       else {
-        const table = sheet || (!['fasta', 'newick'].includes(kind) && headers.length > 0);
+        const table = sheet || (!['fasta', 'newick'].includes(kind) && !isComposite(kind) && headers.length > 0);
         shown = previewRows(file.contents, { delimiter: file.delimiter, table, sheet: file.sheet });
       }
     } catch (error) {
@@ -874,9 +879,9 @@ export function mount(root, app) {
     checkLaunch();
   }
 
-  // Files are read in the order their kinds need, but where they disagree
-  // about a node, the values of the file nearest the top of the list win
-  const hierarchy = ['newick', 'matrix', 'link', 'node', 'fasta'];
+  // Files are read in the order their kinds need (LOAD_ORDER in src/formats/index.js: newick,
+  // matrix, link, node, fasta), but where they disagree about a node, the values of the file
+  // nearest the top of the list win
 
   // ctx is what the files of one load share: whether to check for repeats, what
   // was merged, dropped or overwritten without a word (#219), the IDs from node
@@ -897,7 +902,45 @@ export function mount(root, app) {
     if (file.format === 'link') return parseLinkFile(file, ctx, origin, source, start);
     if (file.format === 'node') return parseNodeFile(file, ctx, origin, source, start);
     if (file.format === 'matrix') return parseMatrixFile(file, ctx, origin, source);
+    if (isComposite(file.format)) return parseCompositeFile(file, ctx, origin, source, start);
     return parseNewickFile(file, ctx, origin, source, start);
+  }
+
+  // A file of a composite format holds several kinds of data (see src/formats/index.js): its
+  // format reads it into parts, and each part is merged as a file of its kind would be, in the
+  // load order. Every part is merged under the file's own source, so the file's place in the
+  // list ranks all the values it gives (#308, #309, #310, #316).
+  async function parseCompositeFile(file, ctx, origin, source, start) {
+    const format = formatByName(file.format);
+    message(`Parsing ${shownName(file)} as ${format.label}...`);
+    let parts;
+    try {
+      const metric = get('default-distance-metric');
+      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file) }));
+    } catch (error) {
+      fail(file, format.label, error);
+      return false;
+    }
+    parts.warnings.forEach(text => {
+      message(` - ${shownName(file)}: ${text}`);
+      MT.toast.warning(`${shownName(file)}: ${text}`);
+    });
+    // (The sequences are aligned and compared after the load, as a FASTA file's are)
+    if (parts.sequences && parts.sequences.length || parts.nodes && parts.nodes.seq) app.session.meta.anySequences = true;
+    // The parts as files of their kinds: text for the tree and matrix, rows for the others
+    const as = changes => Object.assign({}, file, { extension: 'csv', delimiter: ',' }, changes);
+    for (const kind of parts.kinds) {
+      let done;
+      if (kind === 'newick') done = await parseNewickFile(as({ contents: parts.tree, format: 'newick' }), ctx, origin, source, start);
+      else if (kind === 'matrix') done = await parseMatrixFile(as({ contents: parts.matrix, format: 'matrix' }), ctx, origin, source);
+      else if (kind === 'link') {
+        done = await parseLinkFile(as({ format: 'link', field1: 'source', field2: 'target', field3: parts.links.distance ? 'distance' : 'None' }), ctx, origin, source, start, parts.links.rows);
+      } else if (kind === 'node') {
+        done = await parseNodeFile(as({ format: 'node', field1: '_id', field2: parts.nodes.seq ? 'seq' : 'None' }), ctx, origin, source, start, parts.nodes.rows);
+      } else done = await parseFastaFile(file, ctx, origin, source, start, parts.sequences);
+      if (!done) return false;
+    }
+    return true;
   }
 
   // The parsers below read a file with its format module (src/formats), which gives
@@ -912,12 +955,13 @@ export function mount(root, app) {
     parsed.ids.forEach(id => ctx.taken.add(id));
   }
 
-  async function parseFastaFile(file, ctx, origin, source, start) {
-    message(`Parsing ${shownName(file)} as FASTA...`);
+  // `records` are the sequences when a composite file's format has read them already
+  async function parseFastaFile(file, ctx, origin, source, start, records) {
+    if (!records) message(`Parsing ${shownName(file)} as FASTA...`);
     let newNodes = 0;
     try {
       // The sequences are read in a worker; what to make of them is the format's
-      const sequences = await MT.parseFASTA(file.contents);
+      const sequences = records || await MT.parseFASTA(file.contents);
       const parsed = formatByName('fasta').parse(file.contents, { sequences, origin });
       if (parsed.problem) {
         fail(file, 'FASTA', parsed.problem);
@@ -927,7 +971,7 @@ export function mount(root, app) {
       newNodes += MT.session.addNodes(parsed.nodes, source);
       tallyIds(ctx, parsed);
       MT.time('FASTA Merge', start);
-      message(` - Parsed ${newNodes} New, ${parsed.total} Total Nodes from FASTA.`);
+      message(` - Parsed ${newNodes} New, ${parsed.total} Total Nodes from ${records ? 'its sequences' : 'FASTA'}.`);
       return true;
     } catch (error) {
       fail(file, 'FASTA', error);
@@ -935,8 +979,9 @@ export function mount(root, app) {
     }
   }
 
-  async function parseLinkFile(file, ctx, origin, source, start) {
-    message(`Parsing ${shownName(file)} as Link List...`);
+  // `rows` are the links when a composite file's format has read them already
+  async function parseLinkFile(file, ctx, origin, source, start, rows) {
+    if (!rows) message(`Parsing ${shownName(file)} as Link List...`);
     const metric = get('default-distance-metric');
     MT.session.addLinkField(metric);
     const sheet = file.extension === 'xls' || file.extension === 'xlsx';
@@ -958,14 +1003,15 @@ export function mount(root, app) {
     };
     const mergeNodes = parsed => MT.session.addNodes(parsed.nodes, source);
 
-    if (sheet) {
-      const parsed = linkFormat.parse(file.contents, options);
+    if (sheet || rows) {
+      const parsed = linkFormat.parse(file.contents, rows ? Object.assign(options, { rows }) : options);
+      const what = rows ? 'its links' : 'Link Excel Table';
       const l = mergeLinks(parsed);
-      message(` - Parsed ${l} New, ${parsed.total} Total Links from Link Excel Table.`);
+      message(` - Parsed ${l} New, ${parsed.total} Total Links from ${what}.`);
       reportDistances(file, parsed.noColumn, parsed.missing, parsed.bad, parsed.badExample);
       const n = mergeNodes(parsed);
-      MT.time('Link Excel Parse', start);
-      message(` - Parsed ${n} New, ${parsed.nodes.length} Total Nodes from Link Excel Table.`);
+      MT.time(rows ? 'Link Parse' : 'Link Excel Parse', start);
+      message(` - Parsed ${n} New, ${parsed.nodes.length} Total Nodes from ${what}.`);
       return true;
     }
 
@@ -986,20 +1032,21 @@ export function mount(root, app) {
     }
   }
 
-  async function parseNodeFile(file, ctx, origin, source, start) {
-    message(`Parsing ${shownName(file)} as Node List...`);
+  // `rows` are the nodes when a composite file's format has read them already
+  async function parseNodeFile(file, ctx, origin, source, start, rows) {
+    if (!rows) message(`Parsing ${shownName(file)} as Node List...`);
     const sheet = file.extension === 'xls' || file.extension === 'xlsx';
-    const parsed = formatByName('node').parse(file.contents, { field1: file.field1, field2: file.field2, delimiter: file.delimiter, origin, sheet, sheetName: file.sheet });
+    const parsed = formatByName('node').parse(file.contents, { field1: file.field1, field2: file.field2, delimiter: file.delimiter, origin, sheet, sheetName: file.sheet, rows });
     // A CSV used to be read through a promise, so the other files' parsers got to
     // start before this one went on; their messages stay in the order of the list
-    if (!sheet) await null;
+    if (!sheet && !rows) await null;
     let m = 0;
     // (The columns chosen as the ID and sequence are not among the fields)
     MT.addNodeField(...parsed.fields);
     m += MT.session.addNodes(parsed.nodes, source);
     tallyIds(ctx, parsed);
     MT.time(sheet ? 'Node Excel Parse' : 'Node CSV Parse', start);
-    message(` - Parsed ${m} New, ${parsed.total} Total Nodes from Node ${sheet ? 'Excel Table' : 'CSV'}.`);
+    message(` - Parsed ${m} New, ${parsed.total} Total Nodes from ${rows ? 'its nodes' : 'Node ' + (sheet ? 'Excel Table' : 'CSV')}.`);
     return true;
   }
 
@@ -1082,7 +1129,7 @@ export function mount(root, app) {
       MT.toast.info('Still working. Large sets of sequences can take several minutes to align and compare. Cancel in the loading dialog stops the work and keeps your files listed.', 15);
     }, STILL_WORKING_MS);
 
-    const files = app.session.files.slice().sort((a, b) => hierarchy.indexOf(a.format) - hierarchy.indexOf(b.format));
+    const files = app.session.files.slice().sort((a, b) => loadRank(a.format) - loadRank(b.format));
     MT.session.resetSources();
 
     app.session.meta.anySequences = app.session.files.some(file => (file.format === "fasta") || (file.format === "node" && file.field2 !== "None"));

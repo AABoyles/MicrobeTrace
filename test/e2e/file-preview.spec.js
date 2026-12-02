@@ -1,6 +1,7 @@
 // A file's row in the Files view (#292, #307): a preview of its first rows, a menu of an Excel
 // workbook's sheets (hidden and empty ones skipped and named), and the chosen sheet kept with the
-// session.
+// session. And composite formats, one file holding several kinds of data (#308, #309, #310,
+// #316): their parts merge as files of those kinds, and the top file's values still win.
 const XLSX = require('@e965/xlsx');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, launchView } = require('./helpers');
@@ -94,5 +95,51 @@ test('a workbook\'s sheet is chosen from a menu, read from, and kept with the se
   await launchView(page, 'files');
   await expect(row('report.xlsx').locator('.file-sheet-select')).toHaveValue('Distances');
   await expect(row('report.xlsx').locator('input[value="matrix"]')).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('a composite file\'s parts merge as files of their kinds, and the top file wins', async () => {
+  // A format for this test only, never in the app's menu: a "#MIX" file holding a tree,
+  // nodes with values and a sequence
+  await page.evaluate(async () => {
+    const { formats } = await import('/src/formats/index.js');
+    formats.unshift({
+      name: 'test-mix', label: 'a test mix', button: 'Mix', extensions: ['mix'],
+      carries: ['newick', 'node', 'fasta'],
+      matchName: extension => extension === 'mix',
+      detect: text => text.startsWith('#MIX'),
+      parse: async text => ({
+        tree: text.split('\n')[1],
+        nodes: [{ _id: 'A', county: 'Mix county' }, { _id: 'B', county: 'Bee county' }],
+        sequences: [{ id: 'A', seq: 'ACGTACGTAC' }, { id: 'B', seq: 'ACGTACGTAA' }],
+        warnings: ['a test warning']
+      })
+    });
+  });
+  await page.setInputFiles('#data-files', [file('top-nodes.csv', 'id,county\nA,Top county\n')]);
+  await page.setInputFiles('#data-files', [file('data.mix', '#MIX\n(A:0.01,B:0.02);\n')]);
+  await expect(rows()).toHaveCount(2);
+  const mix = row('data.mix');
+  await expect(mix.locator('input[value="test-mix"]')).toBeChecked();
+  await expect(mix.locator('label:has(input[value="test-mix"])')).toHaveText('Mix');
+  await expect(mix.locator('.file-detected')).toContainText('Read as a test mix from its contents');
+  // No columns to choose
+  await expect(mix.locator('.file-field').first()).toBeHidden();
+  await expect(page.locator('#launch')).toBeEnabled();
+
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length === 2 && session.data.clusters.length > 0, null, { timeout: 60000 });
+  const result = await page.evaluate(() => ({
+    county: Object.fromEntries(session.data.nodes.map(n => [n._id, n.county])),
+    seqs: session.data.nodes.every(n => /^[ACGT-]+$/.test(n.seq)),
+    tree: !!temp.tree,
+    messages: session.messages.join('\n')
+  }));
+  // The node file above it gives A's county; the mix fills in B's
+  expect(result.county).toEqual({ A: 'Top county', B: 'Bee county' });
+  expect(result.seqs).toBe(true);
+  expect(result.tree).toBe(true);
+  expect(result.messages).toContain('Parsing data.mix as a test mix...');
+  expect(result.messages).toContain('data.mix: a test warning');
   expect(errors).toEqual([]);
 });
