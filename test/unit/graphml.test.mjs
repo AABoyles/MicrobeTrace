@@ -26,7 +26,13 @@ function wellFormed(xml) {
     }
   }
   assert.deepStrictEqual(stack, [], 'every element is closed');
-  const text = body.replace(/<[^>]*>/g, '');
+  // The text between the tags has no stray < or > (collected by position, not by a replace)
+  let text = '', from = 0;
+  for (const m of body.matchAll(/<[^>]*>/g)) {
+    text += body.slice(from, m.index);
+    from = m.index + m[0].length;
+  }
+  text += body.slice(from);
   assert.doesNotMatch(text, /[<>]/);
   assert.doesNotMatch(body, /&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/);
   assert.doesNotMatch(body, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
