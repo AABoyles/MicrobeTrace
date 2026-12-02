@@ -19,7 +19,8 @@ test('Auspice is a composite format that carries a tree and nodes, listed before
   assert.ok(isComposite('auspice'));
   assert.deepStrictEqual(auspice.carries, ['newick', 'node']);
   assert.strictEqual(loadRank('auspice'), loadRank('newick'));
-  assert.ok(formats.indexOf(auspice) < formats.indexOf(formats.find(f => f.name === 'newick')));
+  const at = name => formats.findIndex(f => f.name === name);
+  assert.ok(at('auspice') > -1 && at('auspice') < at('newick'));
 });
 
 test('it is detected from its contents, and not other JSON', () => {

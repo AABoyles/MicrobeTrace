@@ -15,40 +15,10 @@
 //   maps      { id: { latitudeField, longitudeField } }  name the columns that hold coordinates
 import { cleanID } from './shared.js';
 
-export const name = 'microreact';
-export const label = 'a Microreact project';
-export const button = 'Microreact';
-export const extensions = ['microreact'];
-export const carries = ['newick', 'node'];
-
-export const matchName = extension => extensions.includes(extension);
-
-const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
-const entries = value => Array.isArray(value) ? value : isObject(value) ? Object.values(value) : [];
-
-// A project is JSON with datasets or trees and the files they read. Another JSON format (a session,
-// HIV-TRACE output, Auspice) has neither, so it is left to its own reader; the check is on the
-// object's shape, not only the extension.
-function looksLikeProject(data) {
-  if (!isObject(data)) return false;
-  const holds = key => isObject(data[key]) || Array.isArray(data[key]);
-  const schema = typeof data.schema === 'string' && /microreact/i.test(data.schema);
-  return (holds('datasets') || holds('trees')) && (holds('files') || schema || (holds('datasets') && holds('trees')));
-}
-
-function readJSON(text) {
-  const start = text.replace(/^﻿/, '').trimStart();
-  if (!start.startsWith('{')) return undefined;
-  try { return JSON.parse(start); } catch { return undefined; }
-}
-
-export const detect = text => {
-  const start = text.trimStart();
-  if (!start.startsWith('{')) return false;
-  // Parsing a big file only to find it is not ours is wasteful: the keys have to be in its text
-  if (!/"(datasets|trees)"\s*:/.test(start)) return false;
-  return looksLikeProject(readJSON(start));
-};
+// What the Files view knows of the format before it reads a file is in microreact-file.js, so
+// that this module loads only when a file is read (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './microreact-file.js';
+import { isObject, entries, looksLikeProject, readJSON } from './microreact-file.js';
 
 // The text of a data file, or null when the project does not embed it
 function embeddedText(file) {

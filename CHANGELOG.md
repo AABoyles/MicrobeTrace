@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The first visit downloads 36 KB less (gzipped): the readers of the newer file formats, their exports, the allele distances and the stash store load when first used, and are then kept for offline use (Refs #421)
 - GrapeTree MSTree Newick files (`.mstree`, a name with "mstree" or "grapetree", or the GrapeTree MSTree kind) load as a network: each branch is a link with its length as the distance, not a patristic path sum; GrapeTree profile files (header starting with `#`) are read as allele profiles (Fixes #312)
 - PHYLOViZ profile files (tab-separated, keyed by ST, even with only seven loci) are read as allele profiles, and a PHYLOViZ auxiliary file keyed by the same ST adds columns to the nodes (Fixes #311)
 - The Files view reads VCF files (`.vcf`, `.vcf.gz`): each sample becomes a node with a pseudo-sequence over the SNP sites, compared with the SNPs metric; indels and filtered sites are skipped and counted (Refs #306)

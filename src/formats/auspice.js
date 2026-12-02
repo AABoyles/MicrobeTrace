@@ -22,46 +22,13 @@
 //    grows with the square of the tips (their links) is the Newick path's, which it already does
 //    in chunks. Revisit if a real build is slow.
 //  - Version 1 (a `*_tree.json` and `*_meta.json` pair), narratives and mutations are not read.
-export const name = 'auspice';
-export const label = 'Auspice JSON';
-export const button = 'Auspice';
-export const extensions = ['json'];
-export const carries = ['newick', 'node'];
+// What the Files view knows of the format before it reads a file is in auspice-file.js, so that
+// this module loads only when a file is read (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './auspice-file.js';
+import { json, isObject } from './auspice-file.js';
 
 // A tree this large is not read, so a hostile file cannot make the page build text without end
 const MAX_TREE_NODES = 2000000;
-
-// Nextstrain's own files are often called auspice.json or something_auspice.json, but a bare
-// .json is not enough to call a file this kind (and the contents decide first, see detect)
-export const matchName = (extension, fileName = '') => extension === 'json' && /auspice/i.test(fileName);
-
-// The text last parsed, so detecting a file and reading it do not parse it twice
-let lastText = null, lastValue = null;
-function json(text) {
-  if (text === lastText) return lastValue;
-  const value = JSON.parse(text);
-  lastText = text;
-  lastValue = value;
-  return value;
-}
-
-const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
-
-// A version 2 Auspice file has `version` "v2", a `meta` object and a `tree` object that is a
-// node (with a name or children). Sessions, HIV-TRACE and GHOST output, and Microreact projects
-// have no such version and tree, so none of them is taken for one. The text is checked for the
-// three keys before it is parsed, so other files are not parsed for this.
-export const detect = text => {
-  const start = text.trimStart();
-  if (!start.startsWith('{')) return false;
-  if (!/"version"\s*:\s*"v2"/.test(start) || !/"meta"\s*:\s*\{/.test(start) || !/"tree"\s*:\s*\{/.test(start)) return false;
-  try {
-    const data = json(start);
-    return isObject(data) && data.version === 'v2' && isObject(data.meta) && isObject(data.tree) && ('name' in data.tree || Array.isArray(data.tree.children));
-  } catch {
-    return false;
-  }
-};
 
 // A decimal year as an ISO date, or undefined when it is not a year this can name
 export function isoDate(year) {

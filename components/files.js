@@ -9,14 +9,12 @@ import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
-import { readParts } from '../src/formats/composite.js';
 import { gunzipText } from '../src/formats/vcf.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { encodeProfiles } from '../src/alleles.js';
-import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile.js';
+import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -930,12 +928,13 @@ export function mount(root, app) {
     if (file.format === 'mega') {
       // A MEGA file holds sequences or a distance matrix, which the FASTA and matrix paths
       // read once it is turned into their text (#303)
-      const mega = formatByName('mega');
-      let parsed;
+      // (The reader loads now, not with the page (Refs #421))
+      let mega, parsed;
       try {
+        mega = await formatByName('mega').load();
         parsed = mega.parse(contents);
       } catch (error) {
-        fail(file, mega.label, error);
+        fail(file, formatByName('mega').label, error);
         return false;
       }
       if (parsed.problem) {
@@ -966,6 +965,8 @@ export function mount(root, app) {
       const metric = get('default-distance-metric');
       // `run` lets a format do its parsing in a worker (VCF does, #306)
       const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
+      // (readParts and the format's reader load now, not with the page (Refs #421))
+      const { readParts } = await loadModule(import('../src/formats/composite.js'));
       parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run }));
       // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
       if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
@@ -1008,7 +1009,7 @@ export function mount(root, app) {
     let parsed;
     try {
       parsed = isSheet(file.extension) ?
-        profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
+        await profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
         await MT.runWorker('workers/parse-profiles.js', { text: file.contents, delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
     } catch (error) {
       fail(file, profileFormat.label, error);
@@ -1068,6 +1069,7 @@ export function mount(root, app) {
     });
     message('Comparing Allele Profiles...');
     step = 'comparing the allele profiles';
+    const { encodeProfiles } = await loadModule(import('../src/alleles.js'));
     const profile = encodeProfiles(rows, loci.length);
     const ids = rows.map(r => r.id);
     const k = await MT.computeProfileLinks(ids, profile);

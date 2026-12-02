@@ -16,8 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { db } from './db.js';
-import { stashes } from './stashes.js';
-import { isSupported as isOpfsSupported } from './opfs-store.js';
+import { isSupported as isOpfsSupported } from './opfs-support.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
@@ -800,6 +799,8 @@ MT.finishUp = async (oldSession) => {
         // compared each minute is the rest of the session. The lock keeps a cleanup from
         // removing new sequences before the copy that refers to them is written.
         let wrote = false, stored = null;
+        // (The stash store loads on the first copy, not with the page, Refs #421)
+        const { stashes } = await import('./stashes.js');
         await stashes.withLock(async () => {
           const result = await stashes.stashText(env.session, MT.sessionJSON);
           stored = result.stored;

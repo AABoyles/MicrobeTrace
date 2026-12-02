@@ -11,17 +11,9 @@
 // may be quoted in ' ', with '' for a quote inside it. An "_" in an unquoted label stands for a
 // space in the standard, but it is kept as "_" here, as the Newick reader keeps it, so that the
 // names match those of the other files (a metadata table names "A_2019" as the tree does).
-export const name = 'nexus';
-export const label = 'a Nexus file';
-export const button = 'Nexus';
-export const extensions = ['nex', 'nexus', 'nxs'];
-export const carries = ['newick', 'matrix', 'node', 'fasta'];
-
-export const matchName = extension => extensions.includes(extension);
-
-// The first thing in the file is "#NEXUS", in any case, whatever the file is called (#316).
-// (MEGA's header, "#mega", is told apart by the word.)
-export const detect = text => /^\s*#nexus(?![^\s;[])/i.test(text.slice(0, 4096).replace(/^﻿/, ''));
+// What the Files view knows of the format before it reads a file is in nexus-file.js, so that
+// this module loads only when a file is read or written (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './nexus-file.js';
 
 // More taxa than this are not read as a matrix, which would have their square in cells
 // (as for MEGA)

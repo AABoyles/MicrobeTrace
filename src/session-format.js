@@ -25,7 +25,7 @@
 // src/distance-store.js); that needed no new version either, as without the files (another
 // browser, or an older version) it opens as it would have before.
 
-import { isContentName } from './opfs-store.js';
+import { isContentName } from './opfs-support.js';
 
 const CURRENT_VERSION = 2;
 

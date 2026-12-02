@@ -5,18 +5,9 @@
 // interleaved layout), or, with "DataType=Distance", the names and then a triangle of
 // distances. Both are what the Files view already loads, so this module turns a file into
 // sequences or a square CSV matrix and the FASTA and matrix paths do the rest.
-export const name = 'mega';
-export const label = 'MEGA';
-export const extensions = ['meg', 'mega', 'mas'];
-
-export const matchName = extension => extensions.includes(extension);
-
-// The "#mega" header, in any case, or "#name" lines in a file with a MEGA extension
-export const detect = (text, fileName = '') => {
-  const start = text.trimStart();
-  if (/^#mega(?![^\s;!])/i.test(start)) return true;
-  return start.startsWith('#') && extensions.includes(fileName.split('.').pop().toLowerCase());
-};
+// What the Files view knows of the format before it reads a file is in mega-file.js, so that
+// this module loads only when a file is read (Refs #421)
+export { name, label, extensions, matchName, detect } from './mega-file.js';
 
 // More names than this are not read as a matrix, which would have their square in cells
 const MAX_MATRIX_NAMES = 5000;

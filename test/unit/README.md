@@ -8,6 +8,9 @@ This is where we're developing MicrobeTrace's unit tests.
 `charts.test.mjs` checks `src/charts.js`: reading and binning the values the Graph view draws, and upgrading sessions from before it (#366).
 `nodes.test.mjs` checks `src/nodes.js`, the values each file gives its nodes: which file wins where they disagree, provenance and conflicts.
 `formats-detect.test.mjs` and `formats-parse.test.mjs` check the format modules in `src/formats/` (#337): which format a file's contents are, and the plain data each parses to (repeated and blank IDs, tab-separated, triangular and labelled matrices, cut-off and empty files, spreadsheets). They set the bundles' `Papa`, `patristic` and `XLSX` on `globalThis` first.
+
+`formats-lazy.test.mjs` checks that each format descriptor (`src/formats/NAME-file.js`) agrees with the reader it loads, and that the readers, writers, allele distances and stash store are not in the app shell (Refs #421).
+
 `menus.test.js` checks `MT.fillSelect`, which builds the variable menus as elements so a field name from a loaded session or HIV-TRACE file can't be markup (#204), with the files in `test/security/`.
 `workers.test.js` checks that every worker is a module worker: no `importScripts`, an exported `handle`, and nothing started on import.
 `webmcp.test.js` checks the shared helpers of `src/webmcp.js` for WebMCP tools: the filter, sort and paging language, the bounds on regexes, `define` and `call`, turning WebMCP on and off, and asking the user.

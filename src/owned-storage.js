@@ -4,8 +4,6 @@
 // project of an account from one), so "delete everything" must not clear
 // storage it didn't write. Its IndexedDB is named in db.js; the rest is here.
 
-import { deleteAppDirectory } from './opfs-store.js';
-
 // Caches the service worker makes are named with this prefix (scripts/sw.template.js)
 export const CACHE_PREFIX = 'microbetrace-';
 // The localStorage keys the app uses (src/common.js debug switch, and the
@@ -22,7 +20,8 @@ export async function deleteOwnedStorage(env) {
   for (const key of LOCAL_KEYS) { try { env.localStorage.removeItem(key); } catch { /* unavailable */ } }
   for (const key of SESSION_KEYS) { try { env.sessionStorage.removeItem(key); } catch { /* unavailable */ } }
   // The origin-private file system's microbetrace directory: stashed sequences (#469)
-  // and anything else src/opfs-store.js keeps
+  // and anything else src/opfs-store.js keeps (loaded here, not with the page, Refs #421)
+  const { deleteAppDirectory } = await import('./opfs-store.js');
   await deleteAppDirectory(env);
   if (env.caches) {
     const names = ownedCacheNames(await env.caches.keys());
