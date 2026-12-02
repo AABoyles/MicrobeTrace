@@ -119,3 +119,10 @@ export function previewRows(contents, { delimiter = ',', table = true, sheet = u
 
 // Whether a file's extension says it is a spreadsheet
 export const isSheet = extension => extension === 'xlsx' || extension === 'xls';
+
+// A module loaded on first use (Refs #421), with a message a person can act on when it can't be:
+// offline, a reader never used online isn't in the service worker's cache
+export const loadModule = promise => promise.catch(error => {
+  console.error(error);
+  throw new Error("the part of MicrobeTrace that reads it couldn't be loaded; check your connection and try again");
+});

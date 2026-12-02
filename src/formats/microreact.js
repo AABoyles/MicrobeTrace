@@ -15,40 +15,10 @@
 //   maps      { id: { latitudeField, longitudeField } }  name the columns that hold coordinates
 import { cleanID } from './shared.js';
 
-export const name = 'microreact';
-export const label = 'a Microreact project';
-export const button = 'Microreact';
-export const extensions = ['microreact'];
-export const carries = ['newick', 'node'];
-
-export const matchName = extension => extensions.includes(extension);
-
-const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
-const entries = value => Array.isArray(value) ? value : isObject(value) ? Object.values(value) : [];
-
-// A project is JSON with datasets or trees and the files they read. Another JSON format (a session,
-// HIV-TRACE output, Auspice) has neither, so it is left to its own reader; the check is on the
-// object's shape, not only the extension.
-function looksLikeProject(data) {
-  if (!isObject(data)) return false;
-  const holds = key => isObject(data[key]) || Array.isArray(data[key]);
-  const schema = typeof data.schema === 'string' && /microreact/i.test(data.schema);
-  return (holds('datasets') || holds('trees')) && (holds('files') || schema || (holds('datasets') && holds('trees')));
-}
-
-function readJSON(text) {
-  const start = text.replace(/^﻿/, '').trimStart();
-  if (!start.startsWith('{')) return undefined;
-  try { return JSON.parse(start); } catch { return undefined; }
-}
-
-export const detect = text => {
-  const start = text.trimStart();
-  if (!start.startsWith('{')) return false;
-  // Parsing a big file only to find it is not ours is wasteful: the keys have to be in its text
-  if (!/"(datasets|trees)"\s*:/.test(start)) return false;
-  return looksLikeProject(readJSON(start));
-};
+// What the Files view knows of the format before it reads a file is in microreact-file.js, so
+// that this module loads only when a file is read (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './microreact-file.js';
+import { isObject, entries, looksLikeProject, readJSON } from './microreact-file.js';
 
 // The text of a data file, or null when the project does not embed it
 function embeddedText(file) {
@@ -84,7 +54,37 @@ const RESERVED = new Set(['_id', 'origin', 'seq', '__proto__']);
 
 const urlOnly = file => isObject(file) && typeof file.url === 'string' && embeddedText(file) === null;
 
-export function parse(contents, { fileName = '' } = {}) {
+const nameOfItem = (item, fallback) => String(item && (item.name || item.title || item.id) || fallback).slice(0, 60);
+
+// The trees of a project that have text to read (one it only names by a URL is not one): the
+// user may choose which, the first being the default (#316, #310). `skipped` gets the others.
+function treeCandidates(project, skipped = []) {
+  const files = project.files;
+  const fileOf = ref => typeof ref === 'string' ? (isObject(files) ? files[ref] : undefined) : ref;
+  const candidates = [];
+  entries(project.trees).forEach((item, i) => {
+    if (!isObject(item)) return;
+    const title = nameOfItem(item, `tree ${i + 1}`);
+    const text = typeof item.newickString === 'string' ? item.newickString : typeof item.newick === 'string' ? item.newick : embeddedText(fileOf(item.file));
+    if (text === null) { skipped.push(title + ' (a tree)'); return; }
+    candidates.push({ item, title, text });
+  });
+  return { candidates };
+}
+
+// The trees a project holds, for the Files view's Tree menu: { count, shown }, with
+// [{ index, name }] (index from 0) for the first few and the last few
+export function listTrees(contents) {
+  const project = readJSON(String(contents));
+  if (project === undefined || !looksLikeProject(project)) return { count: 0, shown: [] };
+  const { candidates } = treeCandidates(project);
+  const all = candidates.map((c, index) => ({ index, name: c.title }));
+  return { count: all.length, shown: all.length <= 10 ? all : all.slice(0, 5).concat(all.slice(-5)) };
+}
+
+/** @param {string} contents @param {{ fileName?: string, tree?: number }} [params] */
+export function parse(contents, { fileName = '', tree: treeIndex } = {}) {
+  const options = { tree: treeIndex };
   const project = readJSON(String(contents));
   if (project === undefined) throw new Error('This is not JSON, so it is not a Microreact project.');
   if (!looksLikeProject(project)) throw new Error('This JSON has no datasets or trees, so it is not a Microreact project.');
@@ -148,24 +148,26 @@ export function parse(contents, { fileName = '' } = {}) {
     if (dropped.size) warnings.push(`The dataset "${title}" has columns MicrobeTrace keeps for itself (${[...dropped].join(', ')}), which were left out.`);
   });
 
+  const { candidates } = treeCandidates(project, skipped);
+  const want = Number.isInteger(options.tree) && options.tree > 0 ? options.tree : 0;
+  if (want > 0 && want >= candidates.length) throw new Error(`The project has ${candidates.length} tree${candidates.length === 1 ? '' : 's'} to read, so there is no tree ${want + 1}.`);
   /** @type {string | null} */
   let tree = null;
-  entries(project.trees).forEach((item, i) => {
-    if (!isObject(item)) return;
-    const title = nameOf(item, `tree ${i + 1}`);
-    const file = fileOf(item.file);
-    const text = typeof item.newickString === 'string' ? item.newickString : typeof item.newick === 'string' ? item.newick : embeddedText(file);
-    if (text === null) { skipped.push(title + ' (a tree)'); return; }
-    if (tree !== null) { warnings.push(`Only the first tree was read; "${title}" was left out.`); return; }
-    const clean = text.trim();
-    if (!clean.startsWith('(') || !/;\s*$/.test(clean)) { warnings.push(`The tree "${title}" is not Newick text, so it was left out.`); return; }
+  const chosen = candidates[want];
+  if (candidates.length > 1) warnings.push(`The project holds ${candidates.length} trees; only ${want === 0 ? 'the first' : 'tree ' + (want + 1)}, "${chosen.title}", was read.`);
+  if (chosen) {
+    const { item, title } = chosen;
+    const clean = chosen.text.trim();
+    if (!clean.startsWith('(') || !/;\s*$/.test(clean)) warnings.push(`The tree "${title}" is not Newick text, so it was left out.`);
     // A tree with no lengths would fail the whole file, and every distance in it would be 0
-    if (!clean.includes(':')) { warnings.push(`The tree "${title}" has no branch lengths, so it gives no distances and was left out.`); return; }
-    if (typeof item.labelField === 'string' && item.labelField !== idColumn) {
-      warnings.push(`The tree "${title}" labels its leaves with the column "${item.labelField}", not the ID column, so its leaves may not match the nodes.`);
+    else if (!clean.includes(':')) warnings.push(`The tree "${title}" has no branch lengths, so it gives no distances and was left out.`);
+    else {
+      if (typeof item.labelField === 'string' && item.labelField !== idColumn) {
+        warnings.push(`The tree "${title}" labels its leaves with the column "${item.labelField}", not the ID column, so its leaves may not match the nodes.`);
+      }
+      tree = clean;
     }
-    tree = clean;
-  });
+  }
 
   const notRead = skipped.length ? `Not read, because the project only names ${skipped.length === 1 ? 'it' : 'them'} by a URL and MicrobeTrace cannot fetch other sites: ${skipped.join(', ')}. Download ${skipped.length === 1 ? 'it' : 'them'} and add ${skipped.length === 1 ? 'it' : 'them'} as files.` : '';
   if (notRead) warnings.push(notRead);

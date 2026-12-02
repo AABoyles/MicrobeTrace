@@ -16,8 +16,7 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { db } from './db.js';
-import { stashes } from './stashes.js';
-import { isSupported as isOpfsSupported } from './opfs-store.js';
+import { isSupported as isOpfsSupported } from './opfs-support.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
@@ -303,6 +302,42 @@ MT.loadStoredLinks = async (field, threshold) => {
 };
 
 let computeGeneration = 0;
+// Before distances are computed: the session's distances on disk are its no longer, until new
+// ones are found or written (#468). Keeping only the links within the threshold (sparse), every
+// distance may be on disk already, from loading the same data before: lookup says (null when it
+// can't). `what` is the distance store's (src/distance-store.js), with metrics and thresholds.
+const findStored = async (what, n, sparse) => {
+  computeGeneration++;
+  delete env.session.distanceCache;
+  if (loadedStore) loadedStore.stop();
+  return sparse && n > 1 && isOpfsSupported(env) ? MT.distanceStore().then(ds => ds.lookup(what)).catch(() => null) : null;
+};
+// The links findStored read, as the computing workers give them: parts[w].results[m]
+const storedParts = (found, metrics) => {
+  const parts = [];
+  found.parts.forEach((metricParts, m) => metricParts.forEach((part, w) => {
+    if (!parts[w]) parts[w] = { results: [], start: Date.now() };
+    parts[w].results[m] = part;
+  }));
+  // (A metric's runs may be fewer than another's; those it lacks are empty)
+  const none = { source: new Uint32Array(0), target: new Uint32Array(0), distance: new Float32Array(0) };
+  parts.forEach(p => metrics.forEach((m, i) => { if (!p.results[i]) p.results[i] = none; }));
+  return parts;
+};
+// Once the links are added: refers the session to the distances found, or writes them all.
+// `what` is the store's, with name, ids, metrics and splits.
+const keepStored = async (found, what) => {
+  const ds = await MT.distanceStore();
+  if (found.parts) return ds.use(what);
+  // In the background, once the network is shown: it computes every pair in full, which
+  // takes longer than finding those within the threshold, and would slow the loading
+  const generation = computeGeneration, session = env.session, data = session.data;
+  const off = MT.events.on('session-loaded', () => {
+    off();
+    if (generation === computeGeneration && env.session === session && session.data === data) ds.write(what);
+  });
+};
+
 MT.computeLinks = async subset => {
   const widgets = env.session.style.widgets;
   const metrics = MT.computedMetrics(widgets), metric = metrics[0];
@@ -341,13 +376,8 @@ MT.computeLinks = async subset => {
     thresholds
   };
 
-  computeGeneration++;
-  // The distances on disk are this session's no longer, until new ones are found or written (#468)
-  delete env.session.distanceCache;
-  if (loadedStore) loadedStore.stop();
-  // Keeping only the links within the threshold, every distance may be on disk already, from
-  // loading these sequences before: then the links are read from there, and none computed
-  const found = sparse && n > 1 && isOpfsSupported(env) ? await MT.distanceStore().then(ds => ds.lookup(message)).catch(() => null) : null;
+  // Keeping only the links within the threshold, the links may be read from disk, and none computed
+  const found = await findStored(message, n, sparse);
 
   // Each worker's results, a part per metric
   // Progress is the share of the distance workers done: a worker counts as
@@ -355,15 +385,7 @@ MT.computeLinks = async subset => {
   let parts;
   if (found && found.parts) {
     MT.debug('Read every link within the threshold from the stored distances');
-    // As the workers give them: parts[w].results[m]
-    parts = [];
-    found.parts.forEach((metricParts, m) => metricParts.forEach((part, w) => {
-      if (!parts[w]) parts[w] = { results: [], start: Date.now() };
-      parts[w].results[m] = part;
-    }));
-    // (A metric's runs may be fewer than another's; those it lacks are empty)
-    const none = { source: new Uint32Array(0), target: new Uint32Array(0), distance: new Float32Array(0) };
-    parts.forEach(p => metrics.forEach((m, i) => { if (!p.results[i]) p.results[i] = none; }));
+    parts = storedParts(found, metrics);
   } else {
     const done = splits.slice(1).map(() => 0);
     const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
@@ -407,22 +429,7 @@ MT.computeLinks = async subset => {
     }
   });
   MT.time('Links Merge', start);
-  if (found) {
-    const ids = order.map(d => d._id);
-    const ds = await MT.distanceStore();
-    if (found.parts) ds.use({ name: found.name, ids, mode: message.mode, fraction: message.fraction, metrics });
-    else {
-      // In the background, once the network is shown: it computes every pair in full, which
-      // takes longer than finding those within the threshold, and would slow the loading
-      const generation = computeGeneration, session = env.session, data = session.data;
-      const off = MT.events.on('session-loaded', () => {
-        off();
-        if (generation === computeGeneration && env.session === session && session.data === data) {
-          ds.write({ name: found.name, ids, seqs, mode: message.mode, fraction: message.fraction, metrics, splits });
-        }
-      });
-    }
-  }
+  if (found) await keepStored(found, { name: found.name, ids: order.map(d => d._id), seqs, mode: message.mode, fraction: message.fraction, metrics, splits });
   return g.edgeCount - before;
 };
 
@@ -436,7 +443,10 @@ MT.computeLinks = async subset => {
 // the link storage setting says), only the links within the thresholds, whose stored thresholds
 // are remembered (sparse). The distance metric's threshold is the link threshold, and another's
 // its default. `origin` is the links' origin. Resolves to the number of links added.
-MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name = 'The distance computation', progress = 'Computing distances' }) => {
+// With `stored` (the distance store's `what` for this data, src/distance-store.js), kept sparse,
+// every distance is kept on disk as the sequences' are (#468): read from there when this data
+// was loaded before, and otherwise written in the background once the network is shown.
+MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name = 'The distance computation', progress = 'Computing distances', stored: storedWhat = null }) => {
   const widgets = env.session.style.widgets;
   const n = ids.length, pairs = n * (n - 1) / 2;
   const g = env.session.data.graph;
@@ -454,12 +464,19 @@ MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name =
   const cores = Math.min(navigator.hardwareConcurrency || 4, 8);
   const workers = Math.max(1, Math.min(cores, Math.ceil(pairs / 1e5)));
   const splits = MT.rowSplits(n, workers);
-  const done = splits.slice(1).map(() => 0);
-  const report = () => MT.progress(progress, done.reduce((a, b) => a + b, 0), done.length);
-  report();
-  const parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
-    MT.runWorker(worker, Object.assign({}, message, { metrics, thresholds, rowStart: splits[w], rowEnd }), { name })
-      .then(data => { done[w] = 1; report(); return data; })));
+  const found = storedWhat ? await findStored(Object.assign({}, storedWhat, { ids, metrics, thresholds }), n, sparse) : null;
+  let parts;
+  if (found && found.parts) {
+    MT.debug('Read every link within the threshold from the stored distances');
+    parts = storedParts(found, metrics);
+  } else {
+    const done = splits.slice(1).map(() => 0);
+    const report = () => MT.progress(progress, done.reduce((a, b) => a + b, 0), done.length);
+    report();
+    parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
+      MT.runWorker(worker, Object.assign({}, message, { metrics, thresholds, rowStart: splits[w], rowEnd }), { name })
+        .then(data => { done[w] = 1; report(); return data; })));
+  }
 
   const start = Date.now(), before = g.edgeCount;
   metrics.forEach((field, i) => {
@@ -482,6 +499,7 @@ MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name =
     }
   });
   MT.time('Pairwise Merge', start);
+  if (found) await keepStored(found, Object.assign({}, storedWhat, { name: found.name, ids, metrics, splits }));
   return g.edgeCount - before;
 };
 
@@ -490,15 +508,16 @@ MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name =
 // allele-missing setting says, and pairs comparing fewer loci than allele-min-shared have none.
 MT.computeProfileLinks = (ids, profile) => {
   const widgets = env.session.style.widgets;
+  const missing = widgets['allele-missing'] === 'absolute' ? 'absolute' : 'pairwise';
+  const minShared = Math.max(1, parseInt(widgets['allele-min-shared'], 10) || 1);
   return MT.computePairwise({
     ids,
     metrics: MT.metricsFrom('profiles', widgets),
     worker: 'workers/compute-allele-links.js',
-    message: {
-      profile,
-      missing: widgets['allele-missing'] === 'absolute' ? 'absolute' : 'pairwise',
-      minShared: Math.max(1, parseInt(widgets['allele-min-shared'], 10) || 1)
-    },
+    message: { profile, missing, minShared },
+    // Every distance kept on disk (#468), unless sequences were loaded too: the session refers
+    // to one set of stored distances, and the sequences' keep theirs
+    stored: env.session.meta && env.session.meta.anySequences ? null : { kind: 'profiles', profile, missing, minShared },
     origin: 'Allele Distance',
     name: 'The allele distance computation',
     progress: 'Comparing allele profiles'
@@ -821,6 +840,8 @@ MT.finishUp = async (oldSession) => {
         // compared each minute is the rest of the session. The lock keeps a cleanup from
         // removing new sequences before the copy that refers to them is written.
         let wrote = false, stored = null;
+        // (The stash store loads on the first copy, not with the page, Refs #421)
+        const { stashes } = await import('./stashes.js');
         await stashes.withLock(async () => {
           const result = await stashes.stashText(env.session, MT.sessionJSON);
           stored = result.stored;

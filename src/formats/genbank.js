@@ -14,25 +14,10 @@
 //    "13-Mar-2019") and the app's date reading applies to it. country "USA: Georgia" gives
 //    country "USA" and region "Georgia"; lat_lon "38.98 N 77.11 W" also gives numeric latitude
 //    and longitude (south and west negative); the lat_lon text is kept.
-export const name = 'genbank';
-export const label = 'GenBank or EMBL';
-export const button = 'GenBank/EMBL';
-export const extensions = ['gb', 'gbk', 'gbff', 'genbank', 'embl'];
-export const carries = ['node', 'fasta'];
-
-export const matchName = extension => extensions.includes(extension);
-
-const GENBANK_START = /^LOCUS {2,}\S/;
-// "ID   X56734; SV 1; linear; ..." (a CSV header "ID,..." or "ID   x" without a ";" is not)
-const EMBL_START = /^ID {2,}[^\s;,]+;/;
-
-const firstLine = text => /^[\s﻿]*([^\r\n]*)/.exec(text.slice(0, 2000))?.[1] || '';
-
-export const detect = (text, fileName = '') => {
-  const first = firstLine(text);
-  if (GENBANK_START.test(first) || EMBL_START.test(first)) return true;
-  return extensions.includes(fileName.split('.').pop().toLowerCase()) && /^(LOCUS|ID)\s/.test(first);
-};
+// What the Files view knows of the format before it reads a file is in genbank-file.js, so that
+// this module loads only when a file is read (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './genbank-file.js';
+import { GENBANK_START, EMBL_START } from './genbank-file.js';
 
 // Bounds, so a hostile file costs time in proportion to its size and no more
 const MAX_RECORDS = 1000000;

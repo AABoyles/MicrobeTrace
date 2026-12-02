@@ -4,6 +4,9 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- A Nexus or Microreact file that holds several trees has a Tree menu in the Files view (the first and last few of a long posterior, with a box for any tree's number); the choice is saved with the session and set by update_pending_file (Refs #316, #310)
+- Allele profiles' distances are stored in the browser too: with Keep Links: Within Link Threshold, raising the threshold shows more allele links without reloading, and loading the same profiles again skips comparing them (Refs #468, #305)
+- The first visit downloads 36 KB less (gzipped): the readers of the newer file formats, their exports, the allele distances and the stash store load when first used, and are then kept for offline use (Refs #421)
 - Each release has a ready-made `microbetrace-<version>.zip` and `.tar.gz` build attached, and master builds are workflow artifacts, so a static host needs no npm (Fixes #394)
 - The Heatmap has an Order setting (as loaded, by cluster, by tree, by similarity) so close nodes sit together, and a Variable setting to colour any numeric link field, not only the network's distance; exports follow both (Fixes #375, Fixes #376)
 - Generated sequences evolve from one another, each descending from an earlier one, and record their true `parent` and `generation`, to compare with the inferred tree (Fixes #472)

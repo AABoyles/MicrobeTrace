@@ -71,6 +71,51 @@ test('adding an Excel file fetches the spreadsheet bundle', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+// The format readers load when a file of their kind is read, not with the page (Refs #421): the
+// formats list holds small descriptors, and detection needs no reader
+const READER = /\/src\/(formats\/[a-z-]+|alleles)\.js$/;
+const LAZY = ['nexus', 'mega', 'genbank', 'auspice', 'microreact', 'mstree', 'profile', 'composite', 'graph-read', 'graphml', 'phylip-write']
+  .map(name => 'formats/' + name).concat(['alleles']);
+const readers = page => {
+  const requested = [];
+  page.on('request', request => {
+    const match = READER.exec(new URL(request.url()).pathname);
+    if (match && LAZY.includes(match[1])) requested.push(match[1]);
+  });
+  return requested;
+};
+
+test('a fresh page fetches no format reader, and reading a file fetches only its own', async ({ page }) => {
+  const errors = watchErrors(page);
+  const requested = readers(page);
+  await open(page);
+  await page.waitForLoadState('networkidle');
+  expect(requested).toEqual([]);
+  // Adding the file detects its kind, which needs no reader
+  await page.setInputFiles('#data-files', [path.join(__dirname, 'fixtures', 'ncbi.gb')]);
+  await expect(page.locator('#file-table input[type=radio][value=genbank]')).toBeChecked();
+  expect(requested).toEqual([]);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  expect(requested.sort()).toEqual(['formats/composite', 'formats/genbank']);
+  expect(errors).toEqual([]);
+});
+
+test('an allele profile table fetches its reader and the allele distances when it is read', async ({ page }) => {
+  const errors = watchErrors(page);
+  const requested = readers(page);
+  await open(page);
+  await page.setInputFiles('#data-files', [path.join(__dirname, 'fixtures', 'listeria_cgmlst.tsv')]);
+  await expect(page.locator('#file-table input[type=radio][value=profile]')).toBeChecked();
+  expect(requested).toEqual([]);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.links.length > 0, null, { timeout: 60000 });
+  // (The table is read in a worker, which imports the reader itself; the page needs the distances)
+  expect(requested).toContain('alleles');
+  expect(requested).not.toContain('formats/nexus');
+  expect(errors).toEqual([]);
+});
+
 test('every library MT.loadLibrary names has a bundle entry', () => {
   const source = fs.readFileSync(path.join(root, 'src', 'export.js'), 'utf8');
   const names = Object.keys(JSON.parse(/const LIBRARY_GLOBALS = (\{[^}]*\})/.exec(source)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"')));

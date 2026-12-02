@@ -9,14 +9,12 @@ import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
-import { readParts } from '../src/formats/composite.js';
 import { gunzipText } from '../src/formats/vcf.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { encodeProfiles } from '../src/alleles.js';
-import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile.js';
+import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -213,6 +211,7 @@ export function mount(root, app) {
     file.name = MT.escape(file.name);
     file.extension = file.name.split('.').pop().toLowerCase();
     app.session.files.push(file);
+    await readyTrees(file);
     addToTable(file);
   }
 
@@ -245,10 +244,13 @@ export function mount(root, app) {
     if (!file.delimiter) file.delimiter = guess.delimiter;
     const kind = file.format || guess.kind || guessByName(file.name, extension);
     const detected = !file.format && guess.kind ? `Read as ${formatByName(guess.kind).label} from its contents` : '';
+    // A file of more than one tree offers a menu to choose which is read (#316, #310). The
+    // format lists them; the choice is file.tree (from 0), kept with the session.
+    const trees = treesOf(file, kind, extension);
     if (isSheet(extension) && !workbook) {
       // A session saved before spreadsheets' bytes were kept has {} here: the
       // row says so (see fileProblem) rather than the page throwing
-      addRow(file, kind, [], detected, { replacing });
+      addRow(file, kind, [], detected, { replacing, trees });
     } else if (isSheet(extension)) {
       const sheet = pickSheet(workbook, file.sheet);
       const data = sheet ? XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' }) : [];
@@ -256,7 +258,7 @@ export function mount(root, app) {
       data.forEach(row => Object.keys(row).forEach(key => {
         if (!headers.includes(key)) headers.push(key);
       }));
-      addRow(file, kind, headers, detected, { replacing, sheets });
+      addRow(file, kind, headers, detected, { replacing, sheets, trees });
     } else {
       // A table's rows have as many columns as its header: prose (notes, say)
       // doesn't, however its commas fall
@@ -270,13 +272,14 @@ export function mount(root, app) {
         delimiter: file.delimiter,
         header: true,
         preview: 1,
-        complete: output => addRow(file, kind, tabular ? output.meta.fields : [], detected, { replacing })
+        complete: output => addRow(file, kind, tabular ? output.meta.fields : [], detected, { replacing, trees })
       });
     }
   }
 
   const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick'], ['profile', 'Allele Profile']];
-  let rowCount = 0, sheetCount = 0;
+  let rowCount = 0, sheetCount = 0, treeCount = 0;
+  const treesFor = new WeakMap();
 
   // A file row's markup, with the kind buttons in the radio group named group.
   // Nothing loaded goes in it: the file's name is set as text afterwards.
@@ -313,6 +316,7 @@ export function mount(root, app) {
       </div>
       <div class="file-sheet mt-1" hidden></div>
       <p class="file-sheet-note small text-body-secondary mb-0 mt-1" hidden></p>
+      <div class="file-tree mt-1" hidden></div>
       <details class="file-preview mt-1">
         <summary class="small">Preview the first rows</summary>
         <div class="file-preview-body overflow-auto" tabindex="0" role="region"></div>
@@ -355,6 +359,108 @@ export function mount(root, app) {
     if (!parts.length && sheets.usable.length < 2) return;
     note.textContent = `Reading the sheet ${quoted([file.sheet])}.` + (parts.length ? ` Skipped ${parts.join(' and ')} sheet${sheets.hidden.length + sheets.empty.length === 1 ? '' : 's'}.` : '');
     note.hidden = false;
+  }
+
+  // The trees a file holds, when its format lists them (listTrees, see src/formats/index.js) and
+  // there are two or more: { count, shown: [{ index, name }] }. A saved choice that no longer
+  // fits the file is dropped, so the first tree is read.
+  function treesOf(file, kind, extension) {
+    const format = /** @type {any} */ (formatByName(kind));
+    if (!format || isSheet(extension) || typeof file.contents !== 'string') return null;
+    // (A format's own listTrees, or that of its reader once it has loaded: #476)
+    const reader = typeof format.listTrees === 'function' ? format : treeReaders.get(kind);
+    if (!reader || typeof reader.listTrees !== 'function') return null;
+    let trees;
+    try { trees = reader.listTrees(file.contents); } catch { return null; }
+    return fitTrees(file, trees);
+  }
+
+  // The trees as listed, or null when there are fewer than two; a saved choice the file no
+  // longer has is dropped, so the first tree is read
+  function fitTrees(file, trees) {
+    if (!trees || trees.count < 2) { delete file.tree; return null; }
+    if (!Number.isInteger(file.tree) || file.tree < 0 || file.tree >= trees.count) delete file.tree;
+    return trees;
+  }
+
+  // A format whose reader loads when it is first needed (Nexus, Microreact: #476) says it can
+  // list trees (listsTrees) but lists them with its reader. The readers loaded are kept here, so
+  // a row drawn again (choosing a tree) lists its trees at once.
+  const treeReaders = new Map();
+  const loadTreeReader = kind => {
+    const format = /** @type {any} */ (formatByName(kind));
+    if (!format || !format.listsTrees || typeof format.load !== 'function') return Promise.resolve(null);
+    if (treeReaders.has(kind)) return Promise.resolve(treeReaders.get(kind));
+    return format.load().then(reader => { treeReaders.set(kind, reader); return reader; });
+  };
+  // A file added from disk loads its kind's reader first, so its row has its Tree menu when drawn
+  const readyTrees = file => {
+    if (typeof file.contents !== 'string') return Promise.resolve(null);
+    const kind = file.format || detectFormat(file.contents, file.name).kind;
+    return kind ? loadTreeReader(kind).catch(() => null) : Promise.resolve(null);
+  };
+  // Otherwise (a session's files, reopened) the menu is added once the reader is here
+  function listTreesLater(file, kind) {
+    const format = /** @type {any} */ (formatByName(kind));
+    if (!format || !format.listsTrees || treeReaders.has(kind) || isSheet(file.name.split('.').pop().toLowerCase())) return;
+    loadTreeReader(kind).then(() => {
+      const row = rowOf.get(file);
+      if (!row || !row.isConnected || treesFor.get(file)) return;
+      const trees = treesOf(file, kind, file.name.split('.').pop().toLowerCase());
+      if (!trees) return;
+      treesFor.set(file, trees);
+      showTrees(row, file, trees);
+    }).catch(() => { /* reading the file says what is wrong */ });
+  }
+
+  // A file's trees on its row (#316, #310): a menu of the first and last few (a posterior may hold
+  // thousands, which is no menu), and for a long list a number to choose any other by. Choosing
+  // one reads the file again, as the sheet menu does.
+  function showTrees(row, file, trees) {
+    if (!trees) return;
+    const box = row.querySelector('.file-tree');
+    const current = Number.isInteger(file.tree) ? file.tree : 0;
+    const line = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
+    line.className = 'd-flex align-items-center flex-wrap gap-2';
+    label.className = 'small mb-0';
+    label.textContent = 'Tree';
+    label.htmlFor = select.id = 'file-tree-' + (treeCount++);
+    select.className = 'form-select form-select-sm file-tree-select w-auto mw-100';
+    line.append(label, select);
+    const entries = trees.shown.slice();
+    if (!entries.some(t => t.index === current)) entries.push({ index: current, name: '' });
+    entries.sort((a, b) => a.index - b.index);
+    entries.forEach(t => select.append(new Option(`${(t.index + 1).toLocaleString()}${t.name ? '. ' + t.name : ''}`, String(t.index))));
+    select.value = String(current);
+    const choose = (index, from) => {
+      if (index === current) return;
+      file.tree = index;
+      addToTable(file, row);
+      const fresh = rowOf.get(file);
+      if (fresh) fresh.querySelector(from).focus();
+    };
+    select.addEventListener('change', () => choose(Number(select.value), '.file-tree-select'));
+    if (trees.shown.length < trees.count) {
+      const number = document.createElement('input'), numberLabel = document.createElement('label');
+      numberLabel.className = 'small mb-0';
+      numberLabel.textContent = `or tree number (1 to ${trees.count.toLocaleString()})`;
+      numberLabel.htmlFor = number.id = 'file-tree-' + (treeCount++);
+      number.type = 'number';
+      number.min = '1';
+      number.max = String(trees.count);
+      number.step = '1';
+      number.className = 'form-control form-control-sm file-tree-number';
+      number.style.width = '7rem';
+      number.value = String(current + 1);
+      number.addEventListener('change', () => {
+        const n = Math.round(Number(number.value));
+        if (!Number.isFinite(n) || n < 1 || n > trees.count) { number.value = String(current + 1); return; }
+        choose(n - 1, '.file-tree-number');
+      });
+      line.append(numberLabel, number);
+    }
+    box.append(line);
+    box.hidden = false;
   }
 
   // The file's first rows, shown when its preview is opened (#292), so that the kind, the
@@ -480,7 +586,7 @@ export function mount(root, app) {
     return '';
   }
 
-  function addRow(file, kind, headers, detected, { replacing = null, sheets = null } = {}) {
+  function addRow(file, kind, headers, detected, { replacing = null, sheets = null, trees = null } = {}) {
     const row = document.createElement('div');
     row.className = 'file-table-row';
     const group = 'file-kind-' + (rowCount++);
@@ -488,6 +594,9 @@ export function mount(root, app) {
     row.querySelector('.file-title').textContent = file.name;
     showDetected(row, file, kind, detected);
     showSheets(row, file, sheets);
+    treesFor.set(file, trees);
+    showTrees(row, file, trees);
+    if (!trees) listTreesLater(file, kind);
     const previewBox = row.querySelector('.file-preview');
     // (Filled when opened, and again when it is reopened, after the kind may have changed)
     previewBox.addEventListener('toggle', () => { if (previewBox.open) fillPreview(row, file, kindOf(), headers); });
@@ -944,12 +1053,13 @@ export function mount(root, app) {
     if (file.format === 'mega') {
       // A MEGA file holds sequences or a distance matrix, which the FASTA and matrix paths
       // read once it is turned into their text (#303)
-      const mega = formatByName('mega');
-      let parsed;
+      // (The reader loads now, not with the page (Refs #421))
+      let mega, parsed;
       try {
+        mega = await formatByName('mega').load();
         parsed = mega.parse(contents);
       } catch (error) {
-        fail(file, mega.label, error);
+        fail(file, formatByName('mega').label, error);
         return false;
       }
       if (parsed.problem) {
@@ -980,7 +1090,9 @@ export function mount(root, app) {
       const metric = get('default-distance-metric');
       // `run` lets a format do its parsing in a worker (VCF does, #306)
       const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
-      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run }));
+      // (readParts and the format's reader load now, not with the page (Refs #421))
+      const { readParts } = await loadModule(import('../src/formats/composite.js'));
+      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run, tree: file.tree }));
       // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
       if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
         settings.set('default-distance-metric', format.suggestedMetric);
@@ -1022,7 +1134,7 @@ export function mount(root, app) {
     let parsed;
     try {
       parsed = isSheet(file.extension) ?
-        profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
+        await profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
         await MT.runWorker('workers/parse-profiles.js', { text: file.contents, delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
     } catch (error) {
       fail(file, profileFormat.label, error);
@@ -1082,6 +1194,7 @@ export function mount(root, app) {
     });
     message('Comparing Allele Profiles...');
     step = 'comparing the allele profiles';
+    const { encodeProfiles } = await loadModule(import('../src/alleles.js'));
     const profile = encodeProfiles(rows, loci.length);
     const ids = rows.map(r => r.id);
     const k = await MT.computeProfileLinks(ids, profile);
@@ -1609,6 +1722,13 @@ export function mount(root, app) {
       // A workbook's sheet, and the sheets it can be changed to (#307)
       sheet: file.sheet,
       sheets: row ? Array.from(row.querySelectorAll('.file-sheet-select option'), o => o.value) : [],
+      // A file of several trees: how many, the one read (numbered from 1) and the first and last
+      // few by number and name (#316, #310)
+      ...(treesFor.get(file) ? {
+        treeCount: treesFor.get(file).count,
+        tree: (Number.isInteger(file.tree) ? file.tree : 0) + 1,
+        trees: treesFor.get(file).shown.map(t => ({ number: t.index + 1, name: t.name }))
+      } : {}),
       problem: problem || null
     };
   };
@@ -1644,6 +1764,15 @@ export function mount(root, app) {
         }
         sheetSelect.value = changes.sheet;
         sheetSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        row = rowOf.get(file);
+      }
+      // Another tree: the file is read again, and the row is a new one (#316, #310)
+      if (changes.tree !== undefined && changes.tree !== describe(file).tree) {
+        const count = describe(file).treeCount;
+        if (!count) throw new Error('This file has no choice of trees.');
+        if (!Number.isInteger(changes.tree) || changes.tree < 1 || changes.tree > count) throw new Error(`This file has ${count} trees, numbered from 1; there is no tree ${changes.tree}.`);
+        file.tree = changes.tree - 1;
+        addToTable(file, row);
         row = rowOf.get(file);
       }
       if (changes.format && changes.format !== file.format) {

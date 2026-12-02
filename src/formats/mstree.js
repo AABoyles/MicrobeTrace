@@ -20,17 +20,11 @@
 // An MSTree cannot be told from an ordinary tree by its contents, so the file is taken as one when its
 // name says so (a ".mstree" extension, or "mstree" or "grapetree" in the name), and otherwise by the
 // user's choice of the GrapeTree MSTree kind on the file's row. An ordinary .nwk file loads as before.
-import { detect as looksLikeNewick, branchLengths } from './newick.js';
+import { branchLengths } from './newick.js';
 
-export const name = 'mstree';
-export const label = 'a GrapeTree MSTree (Newick)';
-export const button = 'GrapeTree MSTree';
-export const extensions = ['mstree'];
-export const carries = ['link', 'node'];
-
-export const matchName = extension => extension === 'mstree';
-
-export const detect = (text, fileName = '') => /ms_?tree|grapetree/i.test(fileName) && looksLikeNewick(text);
+// What the Files view knows of the format before it reads a file is in mstree-file.js, so that
+// this module loads only when a file is read (Refs #421)
+export { name, label, button, extensions, carries, matchName, detect } from './mstree-file.js';
 
 // The most links a file may give: a tree has about as many links as nodes, so only a node with
 // very many unnamed neighbours (which joins all of them in pairs) could reach this

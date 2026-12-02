@@ -2,8 +2,9 @@
 // PHYLIP: alignments and distance matrices (#304, #313). Not a format of its own in the
 // Files view: an alignment is read as FASTA and a matrix as a distance matrix, so this
 // module recognises the two forms and turns them into the text those formats read
-// (asFasta, asMatrixCsv); fasta.detect and matrix.detect call `sniff`. It also writes
-// both forms (writeMatrix, writeAlignment). Nothing here touches the session or the page.
+// (asFasta, asMatrixCsv); fasta.detect and matrix.detect call `sniff`. The writers of both
+// forms are in phylip-write.js, which the exports load when they run (Refs #421). Nothing here
+// touches the session or the page.
 //
 // An alignment starts with "taxa sites" (PHYLIP options such as "I" may follow), then a
 // name and sequence for each taxon: sequential (a taxon's whole sequence, wrapped or not,
@@ -17,7 +18,7 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 const MISSING = /^[+-]?(nan|na)$/i;
 const INFINITE = /^([+-]?)(inf|infinity)$/i;
 const lines = text => text.split(/\r\n|\r|\n/).map(l => l.trim()).filter(l => l !== '');
-const STRICT = 10;
+export const STRICT = 10;
 // How many rows detection reads: enough to tell the forms from tables, bounded for huge files
 const SAMPLE = 30;
 
@@ -26,7 +27,7 @@ const splitName = (line, strict) => {
   const m = /^(\S+)\s+(.*)$/.exec(line);
   return m ? { name: m[1], rest: m[2] } : { name: line, rest: '' };
 };
-const residues = s => s.replace(/\s+/g, '');
+export const residues = s => s.replace(/\s+/g, '');
 const validResidues = s => s === '' || RESIDUES.test(s);
 
 // The taxa of an alignment's lines (after the header) as [{ id, seq }], or null when they
@@ -184,82 +185,4 @@ export function asMatrixCsv(text) {
     rows[r].forEach((v, c) => { if (v !== null) cells[c] = String(v); });
     return quote(name) + ',' + cells.join(',');
   }).join('\n') + '\n';
-}
-
-// ---- writing ----
-
-// Names every reader takes: whitespace and the characters tree and PHYLIP readers end a
-// name at become "_"; strict names are cut to 10 characters; a repeat after either gets a
-// number. Returns { names, changed }, `changed` being [{ from, to }] for each name that is
-// not as it was, so that the export can say so.
-export function safeNames(ids, { strict = false } = {}) {
-  const used = new Set();
-  const names = [], changed = [];
-  for (const id of ids) {
-    const from = String(id);
-    let name = from.replace(/[\s()[\]:;,'"<>]/g, '_') || 'x';
-    if (strict) name = name.slice(0, STRICT);
-    if (used.has(name)) {
-      for (let k = 2; ; k++) {
-        const suffix = strict ? String(k) : '_' + k;
-        const candidate = (strict ? name.slice(0, STRICT - suffix.length) : name) + suffix;
-        if (!used.has(candidate)) { name = candidate; break; }
-      }
-    }
-    used.add(name);
-    names.push(name);
-    if (name !== from) changed.push({ from, to: name });
-  }
-  return { names, changed };
-}
-
-const label = (name, strict) => (strict ? name.padEnd(STRICT) : name) + ' ';
-
-// One distance as PHYLIP readers take it: nan for no comparable sites and inf for a
-// saturated distance (C's scanf and R's as.numeric read both; PHYLIP's own programs do not,
-// so a file holding them is flagged, see `special`)
-const number = v => v !== v ? 'nan' : v === Infinity ? 'inf' : v === -Infinity ? '-inf' : String(v);
-
-// A distance matrix (`matrix` is n*n, row by row) as PHYLIP text.
-// options.layout: 'square' (default) or 'lower' (the lower triangle without the diagonal);
-// options.strict: names of 10 characters. Returns { text, changed, special }, `special` being
-// how many written distances are nan or inf.
-export function writeMatrix(labels, matrix, { layout = 'square', strict = false } = {}) {
-  const n = labels.length;
-  const { names, changed } = safeNames(labels, { strict });
-  const out = [String(n)];
-  let special = 0;
-  for (let r = 0; r < n; r++) {
-    const cells = [];
-    const end = layout === 'lower' ? r : n;
-    for (let c = 0; c < end; c++) {
-      const v = r === c ? 0 : matrix[r * n + c];
-      if (!Number.isFinite(v)) special++;
-      cells.push(number(v));
-    }
-    out.push((label(names[r], strict) + cells.join(' ')).trimEnd());
-  }
-  return { text: out.join('\n') + '\n', changed, special };
-}
-
-// An alignment ([{ id, seq }]) as sequential PHYLIP text. Sequences shorter than the longest
-// are padded with "-" (PHYLIP needs one length); `padded` counts them.
-export function writeAlignment(records, { strict = false } = {}) {
-  const { names, changed } = safeNames(records.map(r => r.id), { strict });
-  const seqs = records.map(r => residues(String(r.seq)));
-  const sites = seqs.reduce((most, s) => Math.max(most, s.length), 0);
-  let padded = 0;
-  const out = [`${records.length} ${sites}`];
-  seqs.forEach((s, i) => {
-    if (s.length < sites) { padded++; s = s + '-'.repeat(sites - s.length); }
-    out.push(label(names[i], strict) + s);
-  });
-  return { text: out.join('\n') + '\n', changed, padded };
-}
-
-// What an export tells the user about the names it changed, as one sentence (or '')
-export function describeChanges(changed, strict) {
-  if (!changed.length) return '';
-  const shown = changed.slice(0, 3).map(c => `"${c.from}" is "${c.to}"`).join(', ');
-  return `${changed.length.toLocaleString()} name${changed.length === 1 ? ' was' : 's were'} changed so that PHYLIP readers accept ${changed.length === 1 ? 'it' : 'them'} (${strict ? 'cut to 10 characters, ' : ''}spaces and ( ) [ ] : ; , replaced with "_", repeats numbered): ${shown}${changed.length > 3 ? ', ...' : ''}.`;
 }

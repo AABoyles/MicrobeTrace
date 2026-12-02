@@ -23,11 +23,20 @@
 // "readwrite-unsafe" mode that would let several workers share one is not everywhere, so
 // each worker writes only files no other worker opens. Reading needs no lock (File.slice).
 //
+// Allele-profile distances (#305) are kept the same way, by workers/compute-allele-links.js.
+// Their <name> is the SHA-256 of profileCacheBytes: the number of loci, every row's encoded
+// calls in row order (src/alleles.js encodeProfiles), the missing-data policy and the fewest
+// shared loci. Their manifests also name the IDs the rows were (idsDigest), as below.
+//
 // The session refers to the files (session.distanceCache, written here and validated as
-// loaded data in MTSessionFormat.validate):
+// loaded data in MTSessionFormat.validate), for sequences:
 //   { name: 'sha256-<64 hex>', ids: [the node IDs in row order], mode, fraction, metrics }
+// and for allele profiles:
+//   { name, kind: 'profiles', ids, missing: 'pairwise' | 'absolute', minShared, metrics }
 // A reference this page didn't write (a stash, a saved file) is used only once the nodes'
 // sequences, in that order, hash to its name, so it can't attach another dataset's distances.
+// A session keeps no allele calls to hash, so a profile reference is used only when its
+// entry's manifest was written for the same IDs in the same order.
 //
 // The files are a cache, never the only copy: the browser may clear them (Safari after
 // seven days without a visit), so every read handles a missing or short file by falling
@@ -54,10 +63,34 @@ export const cacheText = ({ seqs, mode, fraction }) =>
   JSON.stringify({ format: FORMAT, version: VERSION, mode, fraction: mode === 'hivtrace-g' ? fraction : null, seqs });
 
 /**
- * @param {{ seqs: string[], mode: string, fraction: number }} what
+ * @param {any} what { seqs, mode, fraction } (sequences) or { kind: 'profiles', profile, missing, minShared }
  * @param {any} [env]
  */
-export const cacheKey = (what, env = globalThis) => contentName(cacheText(what), env);
+export const cacheKey = (what, env = globalThis) =>
+  contentName(what && what.kind === 'profiles' ? profileCacheBytes(what) : cacheText(what), env);
+
+const bytesOf = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+
+// What decides allele-profile distances (#305), as the bytes whose hash names the files: a line
+// of JSON with the settings and the shape of the encoding, then its packed calls and missing
+// loci, in row order. Locus names don't change a distance, so they aren't in it. The metric
+// is in the file name, as for sequences.
+/** @param {{ profile: any, missing: string, minShared: number }} what */
+export function profileCacheBytes({ profile, missing, minShared }) {
+  const head = new TextEncoder().encode(JSON.stringify({
+    format: FORMAT, version: VERSION, kind: 'profiles', missing, minShared,
+    n: profile.n, loci: profile.loci, lane: profile.lane, stride: profile.stride, missingCount: profile.missing.length
+  }) + '\n');
+  const parts = [head, bytesOf(profile.words), bytesOf(profile.missing), bytesOf(profile.missingStart)];
+  const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+// The name of a list of IDs in row order, which an allele-profile manifest records
+/** @param {string[]} ids @param {any} [env] */
+export const idsDigest = (ids, env = globalThis) => contentName(JSON.stringify(ids), env);
 
 export const isMetricName = metric => typeof metric === 'string' && METRIC.test(metric);
 export const sliceName = (name, metric, rowStart, rowEnd) => `${name}.${metric}.${rowStart}-${rowEnd}.f32`;
@@ -75,7 +108,9 @@ export const pairsIn = (n, rowStart, rowEnd) => {
   return pairs;
 };
 
-export const manifestText = ({ metric, n, splits }) => JSON.stringify({ format: FORMAT, version: VERSION, metric, n, splits });
+// (ids, the idsDigest of the rows, only for allele profiles)
+export const manifestText = ({ metric, n, splits, ids }) =>
+  JSON.stringify(Object.assign({ format: FORMAT, version: VERSION, metric, n, splits }, ids ? { ids } : {}));
 
 // A manifest's runs of rows, or null when it isn't one for this metric and n rows
 export function parseManifest(text, metric, n) {
@@ -85,7 +120,7 @@ export function parseManifest(text, metric, n) {
   const s = m.splits;
   if (!Array.isArray(s) || s.length < 2 || s[0] !== 0 || s[s.length - 1] !== n) return null;
   for (let x = 1; x < s.length; x++) if (!Number.isInteger(s[x]) || s[x] < s[x - 1]) return null;
-  return { metric, n, splits: s };
+  return Object.assign({ metric, n, splits: s }, isContentName(m.ids) ? { ids: m.ids } : {});
 }
 
 // Adds to `out` the pairs of `values` (consecutive distances of the triangle, starting at the
@@ -118,7 +153,83 @@ export function scanChunk(values, cursor, n, low, high, out) {
   cursor.j = j;
 }
 
+// Pairs computed and written at a time while storing (4 million: 32 MB as Float64, 16 MB
+// as Float32), so a worker's run of rows is never in memory whole
+const STORE_CHUNK = 1 << 22;
+
+// A worker's side of writing (compute-links.js for sequences, compute-allele-links.js for
+// allele profiles): every distance of rows [rowStart, rowEnd) of an n-row triangle, each
+// metric to its own file of `files` in `directory`, row-major Float32. compute(a, b) gives the
+// distances of rows [a, b), a Float32Array a file, and is called a chunk of rows at a time.
+// Each file is this worker's alone, so its sync access handle (exclusive in Chromium) is never
+// wanted by another. Resolves to { stored: true }, or { stored: false, reason: 'unsupported' |
+// 'quota' | 'error', message }.
+/**
+ * @param {any} directory
+ * @param {string[]} files
+ * @param {{ n: number, rowStart: number, rowEnd: number }} rows
+ * @param {(a: number, b: number) => Float32Array[]} compute
+ */
+export async function writeRows(directory, files, { n, rowStart, rowEnd }, compute) {
+  const handles = [];
+  try {
+    for (const file of files) {
+      const handle = await directory.getFileHandle(file, { create: true });
+      if (typeof handle.createSyncAccessHandle !== 'function') return { stored: false, reason: 'unsupported', message: 'This browser cannot write files from a worker.' };
+      const access = await handle.createSyncAccessHandle();
+      handles.push(access);
+      access.truncate(0);
+    }
+    let at = 0;
+    for (let a = rowStart, b; a < rowEnd; a = b) {
+      // At least one row, then as many as fit in a chunk
+      b = a + 1;
+      let pairs = n - 1 - a;
+      while (b < rowEnd && pairs + (n - 1 - b) <= STORE_CHUNK) pairs += n - 1 - b++;
+      const values = compute(a, b);
+      let written = 0;
+      handles.forEach((access, f) => {
+        written = access.write(values[f], { at });
+        if (written !== values[f].byteLength) throw Object.assign(new Error('The disk is full.'), { name: 'QuotaExceededError' });
+      });
+      at += written;
+    }
+    if (at !== 4 * pairsIn(n, rowStart, rowEnd)) throw new Error('Not every distance was written.');
+    handles.forEach(access => access.flush());
+    return { stored: true };
+  } catch (error) {
+    const quota = error && (error.name === 'QuotaExceededError' || error.name === 'QuotaExceeded');
+    return { stored: false, reason: quota ? 'quota' : 'error', message: (error && error.message) || String(error) };
+  } finally {
+    handles.forEach(access => access.close());
+  }
+}
+
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// What differs between the kinds of data whose distances are kept: the worker that writes
+// them, what it and the key are given, the reference's own fields, and the links' origin and
+// direction (each as the links computed at load have them)
+const KINDS = {
+  sequences: {
+    worker: 'workers/compute-links.js',
+    origin: 'Genetic Distance',
+    rows: what => what.seqs.length,
+    job: ({ seqs, mode, fraction }) => ({ seqs, mode, fraction }),
+    reference: ({ mode, fraction }) => ({ mode, fraction }),
+    // computeLinks's links run from the later row to the earlier
+    link: (ids, i, j) => [ids[j], ids[i]]
+  },
+  profiles: {
+    worker: 'workers/compute-allele-links.js',
+    origin: 'Allele Distance',
+    rows: what => what.profile.n,
+    job: ({ profile, missing, minShared }) => ({ kind: 'profiles', profile, missing, minShared }),
+    reference: ({ missing, minShared }) => ({ kind: 'profiles', missing, minShared }),
+    link: (ids, i, j) => [ids[i], ids[j]]
+  }
+};
+const kindOf = what => KINDS[what && what.kind === 'profiles' ? 'profiles' : 'sequences'];
 
 // Removes the entries least recently used (by their newest file: a manifest is written again
 // when it is used) until the rest total at most maxBytes, and any entry without a manifest
@@ -151,6 +262,8 @@ export async function trimEntries(store, maxBytes, keep = new Set()) {
 
 // The page's side: finding, writing and reading the files. `MT` is the page's (or a test's)
 // and `env` its global scope. Made once, on first use (MT.distanceStore in links-clusters.js).
+// `what` says whose distances: { seqs, mode, fraction } for sequences, or { kind: 'profiles',
+// profile, missing, minShared } for allele profiles (#305).
 /** @param {{ MT: any, env: any }} options */
 export function createDistanceStore({ MT, env }) {
   let storePromise = null;
@@ -164,7 +277,14 @@ export function createDistanceStore({ MT, env }) {
   /** @type {Promise<any>} */
   let queue = Promise.resolve();
 
-  const key = what => MT.runWorker('workers/distance-cache.js', Object.assign({ op: 'key' }, what), { name: 'Storing the distances' }).then(r => r.name);
+  const key = what => MT.runWorker('workers/distance-cache.js', Object.assign({ op: 'key' }, kindOf(what).job(what)), { name: 'Storing the distances' }).then(r => r.name);
+  // The manifest's record of the rows' IDs, for allele profiles
+  const idsOf = (what, ids) => what.kind === 'profiles' ? idsDigest(ids, env) : Promise.resolve(undefined);
+  const referenceTo = (what, name, ids, metrics) => {
+    const own = kindOf(what).reference(what);
+    // (The sequences' reference keeps the fields, and their order, it had before #305 used it too)
+    return own.kind ? Object.assign({ name, kind: own.kind, ids }, own, { metrics: [...metrics] }) : Object.assign({ name, ids }, own, { metrics: [...metrics] });
+  };
 
   // The manifest of an entry whose every file is there, or null
   async function whole(files, name, metric, n) {
@@ -197,16 +317,18 @@ export function createDistanceStore({ MT, env }) {
   const touch = (files, name, metric, manifest) => files.write(manifestName(name, metric), manifestText(manifest)).catch(() => {});
 
   const ds = {
-    // The cache's name for these sequences and settings, and the links of each metric within
-    // its threshold when every metric is stored: { name, parts } (parts[m] as computeLinks's
+    // The cache's name for this data and settings, and the links of each metric within its
+    // threshold when every metric is stored: { name, parts } (parts[m] as the computing
     // workers give them), { name, parts: null } when they aren't, or null when the cache
-    // can't be used here.
-    async lookup({ seqs, mode, fraction, metrics, thresholds }) {
+    // can't be used here. Allele profiles' `what` has the rows' `ids` too: the manifests are
+    // written again for them, as the same calls may come with other IDs.
+    async lookup(what) {
       if (!isSupported(env)) return null;
+      const { metrics, thresholds } = what;
       try {
-        const name = await key({ seqs, mode, fraction });
+        const name = await key(what);
         const files = await store();
-        const n = seqs.length, manifests = [];
+        const n = kindOf(what).rows(what), manifests = [];
         for (const metric of metrics) {
           const manifest = await whole(files, name, metric, n);
           if (!manifest) return { name, parts: null };
@@ -214,7 +336,8 @@ export function createDistanceStore({ MT, env }) {
         }
         const parts = [];
         for (let m = 0; m < metrics.length; m++) parts.push(await scan(name, manifests[m], -Infinity, thresholds[m]));
-        for (let m = 0; m < metrics.length; m++) await touch(files, name, metrics[m], manifests[m]);
+        const ids = await idsOf(what, what.ids);
+        for (let m = 0; m < metrics.length; m++) await touch(files, name, metrics[m], ids ? Object.assign({}, manifests[m], { ids }) : manifests[m]);
         return { name, parts };
       } catch (error) {
         console.warn('Couldn\'t look for stored distances:', error);
@@ -234,16 +357,18 @@ export function createDistanceStore({ MT, env }) {
       problem = null;
     },
 
-    // Writes every distance of `ids` (the node IDs in row order, with their sequences seqs)
-    // for each metric, in the background, and refers the session to them when that is
+    // Writes every distance of `ids` (the node IDs in row order, whose data `what` gives) for
+    // each metric, in the background, and refers the session to them when that is
     // done. Resolves to null once written, or to the message for the user when it couldn't be.
-    async write({ name, ids, seqs, mode, fraction, metrics, splits }) {
+    async write(what) {
+      const { name, ids, metrics, splits } = what;
+      const kind = kindOf(what);
       ds.stop();
       const target = env.session, data = target.data;
       const current = () => env.session === target && target.data === data;
       const scope = MT.workScope();
       const run = writing = { scope };
-      const n = seqs.length, pairs = n * (n - 1) / 2;
+      const n = kind.rows(what), pairs = n * (n - 1) / 2;
       const entries = new Set(metrics.map(metric => name + '.' + metric));
       const runs = splits.slice(1).map((rowEnd, w) => ({ rowStart: splits[w], rowEnd })).filter(r => r.rowEnd > r.rowStart);
       const files = await store();
@@ -264,19 +389,21 @@ export function createDistanceStore({ MT, env }) {
         await trimEntries(files, MAX_BYTES - bytes, entries);
         if (!(await hasRoom(bytes, env))) return done(db.describeError(Object.assign(new Error('no room'), { name: 'QuotaExceededError' }), 'distances'));
         MT.events.emit('stored-distances-change');
-        const results = await Promise.all(runs.map(r => MT.runWorker('workers/compute-links.js', {
-          store: true, seqs, metrics, mode, fraction, rowStart: r.rowStart, rowEnd: r.rowEnd,
+        const job = kind.job(what);
+        const results = await Promise.all(runs.map(r => MT.runWorker(kind.worker, Object.assign({}, job, {
+          store: true, metrics, rowStart: r.rowStart, rowEnd: r.rowEnd,
           files: metrics.map(metric => sliceName(name, metric, r.rowStart, r.rowEnd))
-        }, { name: 'Storing the distances', scope })));
+        }), { name: 'Storing the distances', scope })));
         const failed = results.find(r => !r.stored);
         if (failed) {
           if (writing === run) await removeAll();
           // Without sync access handles (no OPFS writes in a worker) it is as before #468, silently
           return done(failed.reason === 'unsupported' ? null : db.describeError(failed.reason === 'quota' ? Object.assign(new Error(failed.message), { name: 'QuotaExceededError' }) : new Error(failed.message), 'distances'));
         }
-        for (const metric of metrics) await files.write(manifestName(name, metric), manifestText({ metric, n, splits }));
+        const idsName = await idsOf(what, ids);
+        for (const metric of metrics) await files.write(manifestName(name, metric), manifestText({ metric, n, splits, ids: idsName }));
         if (current() && writing === run) {
-          const reference = { name, ids, mode, fraction, metrics: [...metrics] };
+          const reference = referenceTo(what, name, ids, metrics);
           verified.add(reference);
           target.distanceCache = reference;
         }
@@ -290,10 +417,11 @@ export function createDistanceStore({ MT, env }) {
       }
     },
 
-    // Refers the session to an entry found whole (lookup), with no writing
-    use({ name, ids, mode, fraction, metrics }) {
+    // Refers the session to an entry found whole (lookup), with no writing. `what` is as
+    // write's, without the splits.
+    use(what) {
       ds.stop();
-      const reference = { name, ids, mode, fraction, metrics: [...metrics] };
+      const reference = referenceTo(what, what.name, what.ids, what.metrics);
       verified.add(reference);
       env.session.distanceCache = reference;
       MT.events.emit('stored-distances-change');
@@ -316,9 +444,10 @@ export function createDistanceStore({ MT, env }) {
     const low = Object.hasOwn(storedAll, field) ? Number(storedAll[field]) : null;
     // (An earlier load in the queue has gone past it already)
     if (low === null || !(threshold > low)) return true;
+    const kind = kindOf(reference);
     const n = reference.ids.length;
-    if (!verified.has(reference)) {
-      const byId = new Map(data.nodes.map(d => [d._id, d]));
+    const byId = new Map(data.nodes.map(d => [d._id, d]));
+    if (!verified.has(reference) && reference.kind !== 'profiles') {
       const seqs = reference.ids.map(id => byId.has(id) ? byId.get(id).seq : undefined);
       if (!seqs.every(s => typeof s === 'string') || await key({ seqs, mode: reference.mode, fraction: reference.fraction }) !== reference.name) {
         throw new Error('The stored distances are for other sequences.');
@@ -328,13 +457,22 @@ export function createDistanceStore({ MT, env }) {
     const files = await store();
     const manifest = await whole(files, reference.name, field, n);
     if (!manifest) throw new Error('The stored distances are no longer in this browser.');
+    // Allele profiles: a session keeps no calls to hash, so the entry must have been written
+    // (or found) for these very IDs, in this order
+    if (!verified.has(reference)) {
+      if (!reference.ids.every(id => byId.has(id)) || manifest.ids !== await idsDigest(reference.ids, env)) {
+        throw new Error('The stored distances are for other allele profiles.');
+      }
+      verified.add(reference);
+    }
     const parts = await scan(reference.name, manifest, low, threshold);
     if (env.session !== target || target.data !== data) return false;
-    const ids = reference.ids;
+    const ids = reference.ids, origin = kind.origin;
     MT.session.addLinks((function* () {
       for (const { source, target: to, distance } of parts) {
         for (let l = 0; l < distance.length; l++) {
-          yield { source: ids[to[l]], target: ids[source[l]], [field]: distance[l], origin: ['Genetic Distance'] };
+          const [a, b] = kind.link(ids, source[l], to[l]);
+          yield { source: a, target: b, [field]: distance[l], origin: [origin] };
         }
       }
     })());

@@ -3,9 +3,7 @@
 // stay globals; MT comes from ctx.
 
 import { MTBind } from '../src/binder.js';
-import { writeMatrix, describeChanges } from '../src/formats/phylip.js';
 import { clusterOrder, treeOrder, similarityOrder } from '../workers/heatmap-order.js';
-import { writeDistances, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'heatmap-';
@@ -238,11 +236,13 @@ export function mount(root, ctx) {
   MT.svgExport(root, () => svg.node(), settings, {
     // The distances as the view has them, for the nodes shown, under the distance metric the
     // Files settings name. Names that had to change, and distances written as nan or inf, are said.
-    phylip: filename => {
+    // (The writers load when an export runs, not with the view (Refs #421))
+    phylip: async filename => {
       if (!labels.length) {
         MT.toast.error('There is no distance matrix to export yet.');
         return;
       }
+      const { writeMatrix, describeChanges } = await import('../src/formats/phylip-write.js');
       const strict = phylipChoice('phylip-names') === 'strict';
       const out = writeMatrix(labels, matrix, { layout: phylipChoice('phylip-layout'), strict });
       MT.exportBlob(out.text, 'text/plain', filename + '.phy');
@@ -253,11 +253,12 @@ export function mount(root, ctx) {
     // TAXA and DISTANCES blocks (the lower triangle), as SplitsTree reads them (#315). Nexus
     // has no word for a distance that is not a number or infinite, so those are written as
     // missing, and said to be.
-    nexus: filename => {
+    nexus: async filename => {
       if (!labels.length) {
         MT.toast.error('There is no distance matrix to export yet.');
         return;
       }
+      const { writeDistances, describeChanges: nexusChanges } = await import('../src/formats/nexus.js');
       const out = writeDistances(labels, matrix);
       MT.exportBlob(out.text, 'text/plain', filename + '.nex');
       const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.titleize(shown)} values.`, nexusChanges(out.changed)];

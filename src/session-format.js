@@ -25,7 +25,7 @@
 // src/distance-store.js); that needed no new version either, as without the files (another
 // browser, or an older version) it opens as it would have before.
 
-import { isContentName } from './opfs-store.js';
+import { isContentName } from './opfs-support.js';
 
 const CURRENT_VERSION = 2;
 
@@ -67,8 +67,15 @@ const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const CACHE_KEYS = ['name', 'ids', 'mode', 'fraction', 'metrics'];
 const MODES = new Set(['skip', 'resolve', 'average', 'gapmm', 'hivtrace-g']);
 const METRIC = /^[a-z0-9_]{1,24}$/;
-const isDistanceCache = c => isObject(c) && Object.keys(c).length === CACHE_KEYS.length && CACHE_KEYS.every(k => Object.hasOwn(c, k)) &&
-  isContentName(c.name) && MODES.has(c.mode) && (c.fraction === null || typeof c.fraction === 'number') &&
+// Allele profiles' distances (#305) are referred to with their own settings instead
+const PROFILE_CACHE_KEYS = ['name', 'kind', 'ids', 'missing', 'minShared', 'metrics'];
+const hasKeys = (c, keys) => Object.keys(c).length === keys.length && keys.every(k => Object.hasOwn(c, k));
+const isDistanceCache = c => isObject(c) &&
+  (hasKeys(c, CACHE_KEYS)
+    ? MODES.has(c.mode) && (c.fraction === null || typeof c.fraction === 'number')
+    : hasKeys(c, PROFILE_CACHE_KEYS) && c.kind === 'profiles' && (c.missing === 'pairwise' || c.missing === 'absolute') &&
+      Number.isInteger(c.minShared) && c.minShared >= 1) &&
+  isContentName(c.name) &&
   Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.every(id => typeof id === 'string') &&
   Array.isArray(c.metrics) && c.metrics.length > 0 && c.metrics.every(m => typeof m === 'string' && METRIC.test(m));
 
