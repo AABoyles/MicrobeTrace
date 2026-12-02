@@ -16,7 +16,8 @@ import { SUBDIRECTORY, writeRows } from '../src/distance-store.js';
 // `directory` (src/distance-store.js writeRows), as alleleDistances gives them
 export function storeAlleleDistances(data, directory) {
   const { profile, metrics, missing, minShared, rowStart, rowEnd, files } = data;
-  return writeRows(directory, files, { n: profile.n, rowStart, rowEnd },
+  // (A count of differing loci can't pass the number of loci, which decides if it fits 16 bits, #501)
+  return writeRows(directory, files, { n: profile.n, rowStart, rowEnd, counts: data.counts, limit: profile.loci },
     (a, b) => alleleDistances(profile, { rowStart: a, rowEnd: b, metrics, missing, minShared }).map(r => r.distances));
 }
 

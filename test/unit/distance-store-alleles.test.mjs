@@ -49,7 +49,7 @@ test('an allele worker writes its run of rows, per metric, as alleleDistances gi
   const metrics = ['alleles', 'allele_fraction'];
   for (const missing of ['pairwise', 'absolute']) {
     const message = { profile, metrics, missing, minShared: 2, rowStart: 1, rowEnd: 4, files: ['a', 'b'] };
-    assert.deepStrictEqual(await storeAlleleDistances(message, directory), { stored: true });
+    assert.deepStrictEqual(await storeAlleleDistances(message, directory), { stored: true, encodings: ['f32', 'f32'] });
     const expected = alleleDistances(profile, { metrics, missing, minShared: 2, rowStart: 1, rowEnd: 4 });
     ['a', 'b'].forEach((f, m) => {
       const file = directory.files.get(f);

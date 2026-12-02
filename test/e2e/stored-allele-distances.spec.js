@@ -66,7 +66,9 @@ test('raising the threshold shows the allele links stored on disk, with no warni
     return (await store.list()).map(f => f.name);
   });
   expect(files.some(f => /^sha256-[0-9a-f]{64}\.alleles\.json$/.test(f))).toBe(true);
-  expect(files.some(f => /^sha256-[0-9a-f]{64}\.alleles\.0-8\.f32$/.test(f))).toBe(true);
+  // Allele differences are counts, so they are kept as 16-bit integers (#501)
+  expect(files.some(f => /^sha256-[0-9a-f]{64}\.alleles\.0-8\.u16$/.test(f))).toBe(true);
+  expect(files.some(f => f.endsWith('.f32'))).toBe(false);
 
   saved = await page.evaluate(() => MT.sessionJSON());
   const reference = JSON.parse(saved).distanceCache;
