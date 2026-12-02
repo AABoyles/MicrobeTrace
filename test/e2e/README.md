@@ -88,7 +88,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `report.spec.js` | The analysis report (#453): File > Save as Analysis report downloads one page with the files' sizes and SHA-256 hashes, the parameters, versions, counts, a figure of the network and the analysis log, with a hostile file name shown as text and no script; the log is saved with the session and comes back on opening it; `get_analysis_report` gives the same facts |
 | `binder.spec.js` | `src/binder.js` on every control type |
 | `history.spec.js` | Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Edit menu) of a color, the link threshold and a selection; text boxes keep their own undo; a reload clears the history |
-| `heatmap.spec.js` | The heatmap's settings, drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
+| `heatmap.spec.js` | The heatmap's settings (Variable and Order too, with exports following them), drawing, restoring, and PNG and CSV export; opening it without building an object for every link (#460) |
 | `sankey_diagram.spec.js` | The Sankey diagram's variables, datasets, redraws, restoring and export |
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table's datasets, column picker, row selection, text size and export |

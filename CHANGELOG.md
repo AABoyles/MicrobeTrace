@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Heatmap has an Order setting (as loaded, by cluster, by tree, by similarity) so close nodes sit together, and a Variable setting to colour any numeric link field, not only the network's distance; exports follow both (Fixes #375, Fixes #376)
 - GrapeTree MSTree Newick files (`.mstree`, a name with "mstree" or "grapetree", or the GrapeTree MSTree kind) load as a network: each branch is a link with its length as the distance, not a patristic path sum; GrapeTree profile files (header starting with `#`) are read as allele profiles (Fixes #312)
 - PHYLOViZ profile files (tab-separated, keyed by ST, even with only seven loci) are read as allele profiles, and a PHYLOViZ auxiliary file keyed by the same ST adds columns to the nodes (Fixes #311)
 - The Files view reads VCF files (`.vcf`, `.vcf.gz`): each sample becomes a node with a pseudo-sequence over the SNP sites, compared with the SNPs metric; indels and filtered sites are skipped and counted (Refs #306)
