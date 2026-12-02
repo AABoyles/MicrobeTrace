@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { writeMatrix, describeChanges } from '../src/formats/phylip.js';
+import { writeDistances, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'heatmap-';
@@ -195,6 +196,20 @@ export function mount(root, ctx) {
       MT.exportBlob(out.text, 'text/plain', filename + '.phy');
       const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.settings.get('default-distance-metric')} distances.`, describeChanges(out.changed, strict)];
       if (out.special) notes.push(`${out.special.toLocaleString()} distance${out.special === 1 ? ' is' : 's are'} written as nan (no comparable sites) or inf (saturated); PHYLIP's own programs do not read those.`);
+      (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
+    },
+    // TAXA and DISTANCES blocks (the lower triangle), as SplitsTree reads them (#315). Nexus
+    // has no word for a distance that is not a number or infinite, so those are written as
+    // missing, and said to be.
+    nexus: filename => {
+      if (!labels.length) {
+        MT.toast.error('There is no distance matrix to export yet.');
+        return;
+      }
+      const out = writeDistances(labels, matrix);
+      MT.exportBlob(out.text, 'text/plain', filename + '.nex');
+      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.settings.get('default-distance-metric')} distances.`, nexusChanges(out.changed)];
+      if (out.special) notes.push(`${out.special.toLocaleString()} distance${out.special === 1 ? ' has' : 's have'} no comparable sites or ${out.special === 1 ? 'is' : 'are'} saturated, and ${out.special === 1 ? 'is' : 'are'} written as missing ("?").`);
       (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
     },
     csv: filename => MT.exportBlob(MT.toCSV(table()), 'text/csv', filename + '.csv'),

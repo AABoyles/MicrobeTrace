@@ -4,7 +4,7 @@ import { idOf, viewSchema, openSchema, settle, need, blobToDataURL, finish, runE
 export default {
   name: 'export_view',
   title: 'Export view',
-  description: 'Runs a view\'s own Export dialog: image formats (png, jpeg, webp, svg), data formats (csv, xlsx, json for tables and crosstab; Newick nwk for the tree; geojson for maps; fasta/mega/phylip for sequences; csv/phylip for the heatmap; graphml for the network; PHYLIP is written with relaxed names and, for the heatmap, a square layout), as that view offers (call with no format to learn them: the result lists formats). With download true (default) the file is saved by the browser as filename + extension. With download false nothing is saved and the content is returned instead: text formats (svg, csv, json, nwk, geojson, fasta, phylip) as text, images as an image; XLSX cannot be returned. The view is brought to the front first.',
+  description: 'Runs a view\'s own Export dialog: image formats (png, jpeg, webp, svg), data formats (csv, xlsx, json for tables and crosstab; Newick nwk and nexus for the tree; geojson for maps; fasta/mega/phylip/nexus for sequences; csv/phylip/nexus for the heatmap; graphml for the network; PHYLIP is written with relaxed names and, for the heatmap, a square layout), as that view offers (call with no format to learn them: the result lists formats). With download true (default) the file is saved by the browser as filename + extension. With download false nothing is saved and the content is returned instead: text formats (svg, csv, json, nwk, geojson, fasta, phylip, nexus) as text, images as an image; XLSX cannot be returned. The view is brought to the front first.',
   inputSchema: {
     type: 'object',
     properties: {

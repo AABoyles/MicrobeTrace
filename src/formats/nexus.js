@@ -4,7 +4,7 @@
 // (an alignment), DISTANCES (a matrix) and TREES. This module reads such a file into the parts
 // of a composite format (see index.js): the first tree as Newick text, the alignment as
 // sequences, the distances as CSV text, and the values BEAST and MrBayes put on a tree's tips
-// ([&height=...]) as node fields.
+// ([&height=...]) as node fields. It also writes the three kinds as Nexus, for the exports.
 // Nothing here touches the session or the page.
 //
 // Nexus is case-insensitive; a command ends at ";"; comments are in [ ] and may nest; a label
@@ -592,4 +592,106 @@ export function parse(contents) {
     throw new Error('it has no TREES, DATA, CHARACTERS, DISTANCES or TAXA block that MicrobeTrace reads');
   }
   return parts;
+}
+
+// ---- writing ----
+
+// Characters a Nexus label needs quotes for: whitespace, punctuation, and "_", which Nexus
+// readers may turn into a space when it is not quoted (#315)
+const PUNCTUATION = /[\s()[\]{}/\\,;:=*'"`+<>_-]/;
+
+// A label as Nexus writes it: as it is, or in single quotes with '' for a quote
+export const quoteLabel = label => (label !== '' && !PUNCTUATION.test(label) ? label : "'" + label.replace(/'/g, "''") + "'");
+
+// Names for the taxa: their IDs as they are, but with line breaks and other control
+// characters as spaces, and repeats numbered, since Nexus tools match taxa by name. Returns
+// { names, changed }, `changed` being [{ from, to }].
+export function taxonNames(ids) {
+  const used = new Set();
+  const names = [], changed = [];
+  for (const id of ids) {
+    const from = String(id);
+    let name = from.replace(/[\x00-\x1f\x7f]/g, ' ') || 'unnamed';
+    if (used.has(name)) {
+      for (let k = 2; ; k++) if (!used.has(name + '_' + k)) { name = name + '_' + k; break; }
+    }
+    used.add(name);
+    names.push(name);
+    if (name !== from) changed.push({ from, to: name });
+  }
+  return { names, changed };
+}
+
+const taxaBlock = names => ['BEGIN TAXA;', `  DIMENSIONS NTAX=${names.length};`, '  TAXLABELS']
+  .concat(names.map(n => '    ' + quoteLabel(n)), ['  ;', 'END;']);
+
+const header = ['#NEXUS', '[Written by MicrobeTrace]', ''];
+
+// A tree (Newick text, as patristic writes it) as a Nexus file with a TAXA block and a TREES
+// block, the tips numbered through a TRANSLATE table (what FigTree opens). Returns
+// { text, changed }.
+export function writeTree(newick, { title = 'tree1' } = {}) {
+  const labels = [];
+  const read = readTree(newick, 0, label => { labels.push(label); return String(labels.length); });
+  const { names, changed } = taxonNames(labels);
+  const translate = names.map((n, i) => `    ${i + 1} ${quoteLabel(n)}`).join(',\n');
+  const text = header.concat(taxaBlock(names), ['', 'BEGIN TREES;', '  TRANSLATE', translate, '  ;',
+    `  TREE ${quoteLabel(String(title))} = [&R] ${read.newick}`, 'END;']).join('\n') + '\n';
+  return { text, changed };
+}
+
+const NUCLEOTIDES = /^[ACGTURYKMSWBDHVN?-]*$/i;
+
+// An alignment ([{ id, seq }]) as a Nexus file with a TAXA block and a DATA block, one sequence
+// to a line. Sequences shorter than the longest are padded with "-" (one length is needed),
+// and characters Nexus would misread ([ ; and the like) become "?". Returns
+// { text, changed, padded, replaced }.
+export function writeAlignment(records) {
+  const { names, changed } = taxonNames(records.map(r => r.id));
+  let replaced = 0;
+  const seqs = records.map(r => String(r.seq == null ? '' : r.seq).replace(/\s+/g, '').replace(/[^A-Za-z?*-]/g, () => { replaced++; return '?'; }));
+  const sites = seqs.reduce((most, s) => Math.max(most, s.length), 0);
+  let padded = 0;
+  const dna = seqs.every(s => NUCLEOTIDES.test(s));
+  const labels = names.map(quoteLabel);
+  const width = labels.reduce((most, l) => Math.max(most, l.length), 0);
+  const rows = seqs.map((s, i) => {
+    if (s.length < sites) { padded++; s = s + '-'.repeat(sites - s.length); }
+    return '    ' + labels[i].padEnd(width) + '  ' + s;
+  });
+  const text = header.concat(taxaBlock(names), ['', 'BEGIN DATA;', `  DIMENSIONS NTAX=${names.length} NCHAR=${sites};`,
+    `  FORMAT DATATYPE=${dna ? 'DNA' : 'PROTEIN'} MISSING=? GAP=-;`, '  MATRIX'], rows, ['  ;', 'END;']).join('\n') + '\n';
+  return { text, changed, padded, replaced };
+}
+
+// A distance matrix (`matrix` is n*n, row by row) as a Nexus file with a TAXA block and a
+// DISTANCES block: the lower triangle with its diagonal, as SplitsTree reads it. Nexus has no
+// way to write a distance that is not a number (no comparable sites) or infinite (saturated),
+// so those are written as missing ("?") and counted. Returns { text, changed, special }.
+export function writeDistances(ids, matrix) {
+  const n = ids.length;
+  const { names, changed } = taxonNames(ids);
+  const labels = names.map(quoteLabel);
+  const width = labels.reduce((most, l) => Math.max(most, l.length), 0);
+  let special = 0;
+  const rows = [];
+  for (let r = 0; r < n; r++) {
+    const cells = [];
+    for (let c = 0; c <= r; c++) {
+      const v = r === c ? 0 : matrix[r * n + c];
+      if (Number.isFinite(v)) cells.push(String(v));
+      else { special++; cells.push('?'); }
+    }
+    rows.push('    ' + labels[r].padEnd(width) + '  ' + cells.join(' '));
+  }
+  const text = header.concat(taxaBlock(names), ['', 'BEGIN DISTANCES;', `  DIMENSIONS NTAX=${n};`,
+    '  FORMAT TRIANGLE=LOWER DIAGONAL LABELS MISSING=?;', '  MATRIX'], rows, ['  ;', 'END;']).join('\n') + '\n';
+  return { text, changed, special };
+}
+
+// What an export tells the user about the names it changed, as one sentence (or '')
+export function describeChanges(changed) {
+  if (!changed.length) return '';
+  const list = changed.slice(0, 3).map(c => `${shown(c.from)} is ${shown(c.to)}`).join(', ');
+  return `${plural(changed.length, 'name')} ${changed.length === 1 ? 'was' : 'were'} changed so that Nexus readers can tell the taxa apart (repeats numbered, line breaks made spaces): ${list}${changed.length > 3 ? ', ...' : ''}.`;
 }

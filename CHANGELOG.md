@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Phylogenetic Tree, Sequences and Heatmap views export Nexus (TAXA with TREES, DATA or DISTANCES blocks, names quoted as Nexus needs; missing or saturated distances written as "?" and flagged) (Fixes #315)
 - The Files view reads Nexus files: the first tree (with its TRANSLATE table, and BEAST or MrBayes tip values as node columns), the alignment and the distances, in one file (Fixes #316)
 - MEGA files (`.meg`, `.mega`, `.mas`: sequences or a distance matrix) load in the Files view, and the Sequences view's MEGA export now writes the `#mega` header and a title, so it reads back (Fixes #303)
 - The network exports as GraphML from its Export dialog: the visible nodes and links, with their fields typed for Cytoscape, Gephi, yEd and NetworkX, named by their IDs, with the distance, and optionally the layout (x, y, color, size) and sequences (Fixes #314)

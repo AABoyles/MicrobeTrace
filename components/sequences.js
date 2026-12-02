@@ -6,6 +6,7 @@ import { MTBind } from '../src/binder.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
 import { write as writeMega } from '../src/formats/mega.js';
 import { writeAlignment, describeChanges } from '../src/formats/phylip.js';
+import { writeAlignment as nexusAlignment, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -136,6 +137,17 @@ export function mount(root, ctx) {
     if (text) MT.toast.warning(text);
   };
 
+  // TAXA and DATA blocks; like PHYLIP, Nexus needs one length, so short sequences are padded (#315)
+  const nexus = filename => {
+    const out = nexusAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })));
+    MT.exportBlob(out.text, 'text/plain', filename + '.nex');
+    const notes = [nexusChanges(out.changed)];
+    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    if (out.replaced) notes.push(`${out.replaced.toLocaleString()} character${out.replaced === 1 ? '' : 's'} Nexus would misread became "?".`);
+    const text = notes.filter(Boolean).join(' ');
+    if (text) MT.toast.warning(text);
+  };
+
   MT.paneToggle($('.settings-toggle'), pane);
   MT.tableExport(root, {
     png: filename => canvas && image().toBlob(blob => MT.saveImage(blob, filename + '.png')),
@@ -145,7 +157,8 @@ export function mount(root, ctx) {
       new Blob([writeMega(sequences().map(d => ({ id: d._id, seq: d.seq })), filename)]),
       filename + '.mega'
     ),
-    phylip
+    phylip,
+    nexus
   });
 
   const stop = [

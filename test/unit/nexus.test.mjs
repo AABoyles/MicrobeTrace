@@ -1,5 +1,6 @@
 // Nexus files (#316, #315): src/formats/nexus.js. Detection, the blocks it reads (TAXA, DATA and
-// CHARACTERS, DISTANCES, TREES), BEAST- and MrBayes-shaped trees, and malformed and hostile files.
+// CHARACTERS, DISTANCES, TREES), BEAST- and MrBayes-shaped trees, malformed and hostile files,
+// and the round trip of the exports through the reader.
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -177,4 +178,60 @@ test('a deep tree and a posterior of many trees are read in bounded time', () =>
 test('annotation fields: BEAST ranges, NHX and quoted values', () => {
   assert.deepStrictEqual({ ...nexus.annotationFields('&height=1.5,height_95%_HPD={1.0,2.0},state="a,b"') }, { height: 1.5, 'height_95%_HPD': [1, 2], state: 'a,b' });
   assert.deepStrictEqual({ ...nexus.annotationFields('&&NHX:S=human:E=1.1') }, { S: 'human', E: 1.1 });
+});
+
+// ---- writing (#315) ----
+
+test('labels are quoted when Nexus needs it, with quotes doubled', () => {
+  assert.strictEqual(nexus.quoteLabel('A1'), 'A1');
+  for (const [label, quoted] of [['a b', "'a b'"], ["it's", "'it''s'"], ['x[1]', "'x[1]'"], ['a_b', "'a_b'"], ['a-b', "'a-b'"], ['a;b', "'a;b'"], ['', "''"]]) {
+    assert.strictEqual(nexus.quoteLabel(label), quoted);
+  }
+});
+
+test('names stay unique and in order; line breaks become spaces', () => {
+  const { names, changed } = nexus.taxonNames(['a', 'a', 'b\nc', 'a_2']);
+  assert.deepStrictEqual(names, ['a', 'a_2', 'b c', 'a_2_2']);
+  assert.strictEqual(changed.length, 3);
+  assert.match(nexus.describeChanges(changed), /^3 names were changed/);
+  assert.strictEqual(nexus.describeChanges([]), '');
+});
+
+const awkward = ['Plain', 'with space', "it's", 'x[1];(y)', 'a_b', '<b>bold</b>'];
+
+test('an exported tree reads back as the same tree', () => {
+  const newick = '((' + awkward.map((id, i) => `'${id.replace(/'/g, "''")}':0.${i + 1}`).slice(0, 3).join(',') + '):0.2,(' +
+    awkward.slice(3).map((id, i) => `'${id.replace(/'/g, "''")}':1.${i}`).join(',') + '):0.4)root;';
+  const out = nexus.writeTree(newick);
+  assert.match(out.text, /^#NEXUS\n/);
+  assert.match(out.text, /TRANSLATE\n {4}1 Plain,\n {4}2 'with space',/);
+  assert.match(out.text, /TREE tree1 = \[&R\] \(\(1:0\.1,2:0\.2,3:0\.3\):0\.2,\(4:1\.0,5:1\.1,6:1\.2\):0\.4\)root;/);
+  assert.deepStrictEqual(out.changed, []);
+  const back = nexus.parse(out.text);
+  assert.deepStrictEqual(back.warnings, []);
+  assert.deepStrictEqual(distances(back.tree), distances(newick));
+});
+
+test('an exported alignment reads back as the same sequences, short ones padded', () => {
+  const records = awkward.map((id, i) => ({ id, seq: 'ACGTRYN-?'.slice(0, i === 2 ? 7 : 9) }));
+  const out = nexus.writeAlignment(records);
+  assert.strictEqual(out.padded, 1);
+  assert.match(out.text, /DIMENSIONS NTAX=6 NCHAR=9;\n {2}FORMAT DATATYPE=DNA MISSING=\? GAP=-;/);
+  const back = nexus.parse(out.text);
+  assert.deepStrictEqual(back.sequences.map(s => s.id), awkward);
+  assert.strictEqual(back.sequences[0].seq, 'ACGTRYN-N');
+  assert.strictEqual(back.sequences[2].seq, 'ACGTRYN--');
+  assert.deepStrictEqual(back.warnings, []);
+  assert.match(nexus.writeAlignment([{ id: 'p', seq: 'MKLVEF' }]).text, /DATATYPE=PROTEIN/);
+  assert.strictEqual(nexus.writeAlignment([{ id: 'p', seq: 'AC;G' }]).replaced, 1);
+});
+
+test('exported distances read back as the same matrix; NaN and Infinity are written as missing', () => {
+  const n = 3;
+  const matrix = new Float64Array([0, 0.5, NaN, 0.5, 0, Infinity, NaN, Infinity, 0]);
+  const out = nexus.writeDistances(['a b', "c'd", 'e'], matrix);
+  assert.strictEqual(out.special, 2);
+  const back = nexus.parse(out.text);
+  assert.deepStrictEqual(csvRows(back.matrix), [['', 'a b', "c'd", 'e'], ['a b', '0', '0.5', ''], ["c'd", '0.5', '0', ''], ['e', '', '', '0']]);
+  assert.strictEqual(matrix.length, n * n);
 });

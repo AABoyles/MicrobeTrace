@@ -3,7 +3,7 @@
 // MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
-import { parse as readNexus } from '../src/formats/nexus.js';
+import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -322,7 +322,13 @@ export function mount(root, ctx) {
 
   MT.paneToggle($('.settings-toggle'), pane);
   MT.svgExport(root, () => container.querySelector('svg'), settings, {
-    nwk: filename => MT.exportBlob(data.toNewick(), 'application/newick', filename + '.nwk')
+    nwk: filename => MT.exportBlob(data.toNewick(), 'application/newick', filename + '.nwk'),
+    // TAXA and TREES blocks, the tips numbered through a TRANSLATE table, as FigTree opens (#315)
+    nexus: filename => {
+      const out = nexusTree(data.toNewick());
+      MT.exportBlob(out.text, 'text/plain', filename + '.nex');
+      if (out.changed.length) MT.toast.warning(nexusChanges(out.changed));
+    }
   });
 
   const stop = [
