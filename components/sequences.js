@@ -3,6 +3,7 @@
 // globals; MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { html } from '../src/trusted.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
 
 export function mount(root, ctx) {
@@ -21,8 +22,13 @@ export function mount(root, ctx) {
   // A color for each base, distinct from the others and light enough for
   // its letter; anything else (gaps, ambiguity codes) is pale grey
   const colors = { A: '#8dd38d', C: '#7fb3e6', G: '#ffd54f', T: '#f28482', ambig: '#ececec' };
-  $('.sequences-key').innerHTML = Object.entries(colors).map(([base, color]) =>
-    `<span><i style="background:${color}"></i>${base === 'ambig' ? 'Other' : base}</span>`).join('');
+  // (Each swatch's color is set on the element, not in a style attribute, which
+  // the CSP's style-src refuses, #488)
+  $('.sequences-key').replaceChildren(...Object.entries(colors).map(([base, color]) => {
+    const key = html`<span><i></i>${base === 'ambig' ? 'Other' : base}</span>`;
+    /** @type {HTMLElement} */ (key.querySelector('i')).style.background = color;
+    return key;
+  }));
   // Letters only where they fit; smaller cells would turn them to hatching
   const lettersFit = (width, height) => width >= 7 && height >= 8;
 

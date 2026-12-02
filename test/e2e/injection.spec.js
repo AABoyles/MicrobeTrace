@@ -64,10 +64,11 @@ for (const name of files) {
     await frames(page, 15);
 
     // Neither the markup nor its effects: no dialog, request, element or toast
-    // (The payloads' text may well be shown: as text)
+    // (The payloads' text may well be shown: as text. The date-column warning
+    // builds its own bold field names and line breaks, #495)
     const found = await page.evaluate(() => ({
       elements: document.querySelectorAll('script[src*="pwn"], img[src="x"], [onerror]').length,
-      toastMarkup: document.querySelectorAll('.toast-body *').length,
+      toastMarkup: document.querySelectorAll('.toast-body :not(strong, br)').length,
       pwned: window.pwned
     }));
     expect(found).toEqual({ elements: 0, toastMarkup: 0, pwned: [] });
@@ -120,6 +121,26 @@ test('a toast shows a file name with markup as text', async ({ browser }) => {
   await expect(body).toBeVisible({ timeout: 30000 });
   expect(await body.textContent()).toContain('<img src=x onerror=alert(1)>.zip');
   expect(await body.locator('*').count()).toBe(0);
+  expect(requests).toEqual([]);
+  await page.close();
+});
+
+// The date-column warning names each field in bold, built as an element whose
+// text is the field name, not as markup (#495)
+test('the date-column warning shows a field name with markup as text', async ({ browser }) => {
+  const page = await browser.newPage();
+  const requests = [];
+  page.on('request', request => { if (/\/x$/.test(request.url())) requests.push(request.url()); });
+  await open(page);
+  const field = '<img src=x onerror=alert(1)>';
+  await page.evaluate(field => {
+    const items = [{ [field]: '03/04/2020' }, { [field]: '05/06/2020' }, { [field]: 'unknown' }];
+    MT.reportDateColumns(items, [field]);
+  }, field);
+  const body = page.locator('.toast-body', { hasText: 'could not be read' });
+  await expect(body).toBeVisible();
+  expect(await body.locator('strong').allTextContents()).toEqual([field]);
+  expect(await body.locator(':not(strong, br)').count()).toBe(0);
   expect(requests).toEqual([]);
   await page.close();
 });

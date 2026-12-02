@@ -155,8 +155,9 @@ test('no menu of fields is built as markup any more', () => {
   const files = ['common', 'loading', 'links-clusters', 'colors', 'export', 'views', 'ui', 'index'].map(f => `src/${f}.js`)
     .concat(fs.readdirSync(path.join(root, 'components')).filter(f => /\.(html|js)$/.test(f)).map(f => 'components/' + f));
   const found = [];
+  // (trusted.js's html tag puts values in as text, #486)
   files.forEach(file => fs.readFileSync(path.join(root, file), 'utf8').split('\n').forEach((line, i) => {
-    if (unsafe.test(line)) found.push(file + ':' + (i + 1) + ': ' + line.trim());
+    if (unsafe.test(line) && !/\bhtml`<option/.test(line)) found.push(file + ':' + (i + 1) + ': ' + line.trim());
   }));
   assert.deepStrictEqual(found, []);
 });

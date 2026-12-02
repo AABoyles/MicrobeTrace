@@ -9,7 +9,7 @@
 // Sequence Settings and an export dialog from every view), a view with no data,
 // a toast with an action, and the narrow window with the menus open.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, loadNetwork, launchView, waitForModal } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, waitForModal, loadAxe } = require('./helpers');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -21,15 +21,11 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => page.close());
 
-const AXE = require.resolve('axe-core/axe.min.js');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 // What axe finds against those tags, as "rule: element" lines
 async function axe(page, context = null, rules) {
   if (!(await page.evaluate(() => !!window.axe))) {
-    // Served from the page's own origin: the content security policy allows
-    // no inline script, which is what addScriptTag({ path }) would add
-    await page.route('**/__axe.js', route => route.fulfill({ path: AXE, contentType: 'text/javascript' }));
-    await page.addScriptTag({ url: '/__axe.js' });
+    await loadAxe(page);
   }
   return page.evaluate(async ([context, rules, tags]) => {
     const options = rules ? { runOnly: { type: 'rule', values: rules } } : { runOnly: { type: 'tag', values: tags } };

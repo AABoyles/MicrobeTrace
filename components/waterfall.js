@@ -2,6 +2,8 @@
 // The waterfall view, loaded as an ES module by src/views.js (#339). Library globals (d3)
 // stay globals; MT, the session and temp come from ctx.
 
+import { html } from '../src/trusted.js';
+
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
@@ -9,7 +11,9 @@ export function mount(root, ctx) {
   const lists = { clusters: $('.waterfall-clusters'), nodes: $('.waterfall-nodes'), links: $('.waterfall-links') };
   const meta = ['index', 'id', 'visible', 'degree', '_diff', 'seq', 'cluster', 'directed', 'source', 'target'];
   const format = value => typeof value === 'number' ? value.toLocaleString() : value;
-  const details = item => Object.keys(item).filter(k => !meta.includes(k)).map(k => MT.escape(MT.titleize(k) + ': ' + format(item[k]))).join('<br>');
+  // Lines of text, with a line break between each
+  const lines = texts => texts.flatMap((text, i) => i ? [document.createElement('br'), text] : [text]);
+  const details = item => lines(Object.keys(item).filter(k => !meta.includes(k)).map(k => MT.titleize(k) + ': ' + format(item[k])));
 
   root.style.overflowY = 'scroll';
 
@@ -19,11 +23,11 @@ export function mount(root, ctx) {
     const a = document.createElement('a');
     a.href = '#';
     a.className = 'list-group-item list-group-item-action';
-    a.innerHTML = `<div class="d-flex w-100 justify-content-between">
-        <span class="ellipsisToFit">${MT.escape(name)}</span>
-        <small>${MT.escape(format(number))}</small>
+    a.append(html`<div class="d-flex w-100 justify-content-between">
+        <span class="ellipsisToFit">${name}</span>
+        <small>${format(number)}</small>
       </div>
-      <div class="hideIfNotActive">${detail}</div>`;
+      <div class="hideIfNotActive">${detail}</div>`);
     a.addEventListener('click', e => {
       e.preventDefault();
       const chosen = !a.classList.contains('active');
@@ -38,7 +42,7 @@ export function mount(root, ctx) {
   let cluster, node;
 
   function showClusters() {
-    lists.clusters.innerHTML = '';
+    lists.clusters.replaceChildren();
     const clusters = ctx.session.data.clusters.filter(c => c.visible && c.nodes > 1);
     // Single nodes aren't listed (they've no links to show): say how many
     const singles = ctx.session.data.clusters.filter(c => c.visible && c.nodes === 1).length;
@@ -46,9 +50,9 @@ export function mount(root, ctx) {
     $('.waterfall-skipped').textContent = singles === 1 ? '1 cluster of a single node isn’t listed.' : `${singles.toLocaleString()} clusters of a single node aren’t listed.`;
     if (!clusters.some(c => c.id === cluster)) cluster = undefined;
     clusters.forEach(c => {
-      item(lists.clusters, c.id, c.nodes, `Links: ${c.links}<br>
-        Links per Node: ${c.links_per_node.toLocaleString()}<br>
-        Average Distance: ${c.mean_genetic_distance.toLocaleString()}`, chosen => {
+      item(lists.clusters, c.id, c.nodes, lines([`Links: ${c.links}`,
+        `Links per Node: ${c.links_per_node.toLocaleString()}`,
+        `Average Distance: ${c.mean_genetic_distance.toLocaleString()}`]), chosen => {
         cluster = chosen ? c.id : undefined;
         node = undefined;
         showNodes();
@@ -59,7 +63,7 @@ export function mount(root, ctx) {
   }
 
   function showNodes() {
-    lists.nodes.innerHTML = '';
+    lists.nodes.replaceChildren();
     const nodes = cluster === undefined ? [] : ctx.session.data.nodes.filter(d => d.cluster === cluster);
     $('.waterfall-nodes-hint').hidden = cluster !== undefined;
     if (!nodes.some(d => d._id === node)) node = undefined;
@@ -74,7 +78,7 @@ export function mount(root, ctx) {
   }
 
   function showLinks() {
-    lists.links.innerHTML = '';
+    lists.links.replaceChildren();
     $('.waterfall-links-hint').hidden = node !== undefined;
     if (node === undefined) return;
     const metric = settings.get('link-sort-variable');

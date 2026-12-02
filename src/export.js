@@ -14,6 +14,8 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 
+import { scriptURL } from './trusted.js';
+
 // A file name as typed, made safe to save: characters no file system takes
 // are dropped, and an extension that will be added anyway (or one of
 // `extensions` that was typed) is stripped, so figure.png does not become
@@ -80,7 +82,7 @@ MT.tableExport = (root, formats) => {
 const scripts = {};
 MT.loadScript = src => scripts[src] || (scripts[src] = new Promise((resolve, reject) => {
   const script = document.createElement('script');
-  script.src = src;
+  script.src = scriptURL(src);
   script.onload = resolve;
   script.onerror = () => {
     delete scripts[src];

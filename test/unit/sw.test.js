@@ -25,7 +25,7 @@ test("the template has one generated block, and the rest of the worker uses what
 
 test("the page registers the worker at the site root, where build-sw.js writes it", () => {
   assert.strictEqual(path.relative(root, swPath), "sw.js");
-  assert.match(fs.readFileSync(path.join(root, "src", "index.js"), "utf8"), /serviceWorker\.register\("sw\.js"\)/);
+  assert.match(fs.readFileSync(path.join(root, "src", "index.js"), "utf8"), /serviceWorker\.register\(scriptURL\("sw\.js"\)\)/);
 });
 
 test("every precached path exists, and the shell is rendered into the worker with a name for the whole app", { skip }, () => {

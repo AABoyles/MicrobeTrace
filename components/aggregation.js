@@ -1,6 +1,7 @@
 // @ts-check
 // The aggregation view, loaded as an ES module by src/views.js (#339). Library globals (JSZip, XLSX) stay globals; MT and the session come from ctx.
 export const libraries = ['table'];
+import { html } from '../src/trusted.js';
 
 export function mount(root, ctx) {
   const { MT, events } = ctx;
@@ -17,9 +18,9 @@ export function mount(root, ctx) {
   function addVariable(value) {
     const item = document.createElement('li');
     item.className = 'd-inline-flex aggregation-items';
-    item.innerHTML = `<span class="bi bi-x pt-2 aggregation-remove" title="Remove this table"></span>
+    item.append(html`<span class="bi bi-x pt-2 aggregation-remove" title="Remove this table"></span>
       <select class="flex-grow-1 form-select form-select-sm aggregation-variable" aria-label="Table variable"></select>
-      <span class="pt-2 bi bi-grip-vertical" title="Drag to reorder"></span>`;
+      <span class="pt-2 bi bi-grip-vertical" title="Drag to reorder"></span>`);
     fill(item.querySelector('select'), value);
     list.appendChild(item);
     MT.sortable(list, 'reload');
@@ -41,7 +42,7 @@ export function mount(root, ctx) {
 
   function update() {
     tables.forEach(table => table.destroy());
-    grid.innerHTML = '';
+    grid.replaceChildren();
     tables = [];
     data = Array.from(list.querySelectorAll('select'), select => {
       const [dataset, ...rest] = select.value.split(' ');

@@ -16,6 +16,7 @@
 // stays small.
 
 import { MTViewSettings } from './settings.js';
+import { fetchViewHTML, html } from './trusted.js';
 
 export function installViews(MT, env) {
 let peek = ra => ra[ra.length - 1];
@@ -69,22 +70,17 @@ const fetchView = view => {
   const fail = () => {
     throw new Error("Could not load the " + MT.titleize(view) + " view. Check your connection and try again.");
   };
-  // server.js answers unknown paths with the app shell (index.html)
-  const get = url => fetch(url).then(response => {
-    if (!response.ok) fail();
-    return response.text();
-  }, fail).then(text => {
-    if (/^\s*<!doctype/i.test(text)) fail();
-    return text;
-  });
   // Importing fetches and checks the view's file as well as fetching does. Its mount is also
   // listed in MT.views, which WebMCP reads for the view names.
   const code = import("../components/" + view + ".js").then(module => {
     modules[view] = module;
     MT.views[view] = module.mount;
   }, fail);
-  return Promise.all([get("components/" + view + ".html"), code])
-    .then(([html]) => { env.temp.componentCache[view] = html; });
+  // (fetchViewHTML fetches it as the one kind of HTML the CSP's Trusted Types
+  // accept from a fetch: a view's own, #486; and turns away the app shell, which
+  // a server may answer an unknown path with)
+  return Promise.all([fetchViewHTML(view).catch(fail), code])
+    .then(([markup]) => { env.temp.componentCache[view] = markup; });
 };
 const viewFailed = error => MT.toast.error(error.message);
 
@@ -92,6 +88,7 @@ const viewFailed = error => MT.toast.error(error.message);
 // its module, imported by fetchView, so the HTML holds no scripts.
 const renderView = contentItem => {
   const template = document.createElement("template");
+  // (TrustedHTML, from fetchViewHTML, #486)
   template.innerHTML = env.temp.componentCache[contentItem.componentType];
   // (Before it joins the page, where its radio buttons would join the first copy's groups)
   if (contentItem.instance > 1) renumber(template.content, "-" + contentItem.instance);
@@ -571,9 +568,9 @@ MT.updateViewNeeds = contentItem => {
     note = document.createElement("div");
     note.className = "view-needs";
     note.setAttribute("role", "status");
-    note.innerHTML = '<div class="view-needs-title"></div><p class="view-needs-text"></p>' +
-      '<div class="view-needs-actions"><button type="button" class="btn btn-primary btn-sm view-needs-files">Open Files</button> ' +
-      '<button type="button" class="btn btn-light btn-sm view-needs-demo">Try the demo data</button></div>';
+    note.append(html`<div class="view-needs-title"></div><p class="view-needs-text"></p>
+      <div class="view-needs-actions"><button type="button" class="btn btn-primary btn-sm view-needs-files">Open Files</button>
+      <button type="button" class="btn btn-light btn-sm view-needs-demo">Try the demo data</button></div>`);
     note.querySelector(".view-needs-files").addEventListener("click", () => MT.launchView("files"));
     note.querySelector(".view-needs-demo").addEventListener("click", () => MT.loadDemo());
     element.appendChild(note);

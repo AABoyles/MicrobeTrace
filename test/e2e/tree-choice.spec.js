@@ -3,7 +3,7 @@
 // and the WebMCP update_pending_file reaching it.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, launchView } = require('./helpers');
+const { watchErrors, open, launchView, loadAxe } = require('./helpers');
 
 let page, errors;
 test.beforeEach(async ({ browser }) => {
@@ -17,8 +17,7 @@ const rows = () => page.locator('#file-table .file-table-row');
 const beast = path.join(__dirname, 'fixtures', 'beast.trees.nex');
 
 async function axe() {
-  await page.route('**/__axe.js', route => route.fulfill({ path: require.resolve('axe-core/axe.min.js'), contentType: 'text/javascript' }));
-  await page.addScriptTag({ url: '/__axe.js' });
+  await loadAxe(page);
   return page.evaluate(async () => {
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
     const { violations } = await window.axe.run('#file-table', { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });

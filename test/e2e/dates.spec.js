@@ -248,5 +248,10 @@ test('a column of mostly dates is a date field, and the values that are not date
   await expect(toast).toContainText('when');
   await expect(toast).toContainText('1 value could not be read as a date and is undated');
   await expect(toast).toContainText('could be day-first or month-first');
+  // Each field in bold, one line per field (#495)
+  const body = toast.locator('.toast-body');
+  expect(await body.locator('strong').allTextContents()).toEqual(['when', 'amb']);
+  expect(await body.locator('br').count()).toBe(1);
+  expect(await body.evaluate(b => b.innerText.split('\n').map(line => line.split(':')[0]))).toEqual(['when', 'amb']);
   expect(errors).toEqual([]);
 });

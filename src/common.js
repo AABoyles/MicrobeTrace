@@ -27,6 +27,7 @@ import { MTSessionFormat } from './session-format.js';
 import { MTSettings } from './settings.js';
 import { cleanID } from './formats/shared.js';
 import { makeSession } from './session.js';
+import { html, scriptURL } from './trusted.js';
 
 import { installLoading } from './loading.js';
 import { installLinksClusters } from './links-clusters.js';
@@ -598,7 +599,7 @@ MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (
 MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = /** @type {any} */ ({})) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
-    const computer = worker || new Worker(script, { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
+    const computer = worker || new Worker(scriptURL(script), { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
     const owners = scope ? scope.stops : running;
     let settled = false;
     const settle = (fn, value) => {
@@ -670,22 +671,24 @@ MT.progressDone = () => {
 MT.viewComputing = (root, what) => {
   const box = document.createElement("div");
   box.className = "view-computing";
-  box.innerHTML = `<p class="visually-hidden" role="status" aria-live="polite"></p>
+  box.append(html`<p class="visually-hidden" role="status" aria-live="polite"></p>
     <div class="view-computing-card" hidden>
       <p class="view-computing-text" aria-hidden="true"></p>
       <div class="progress view-computing-progress">
-        <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" style="width: 100%"></div>
+        <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"></div>
       </div>
       <div class="view-computing-actions">
         <button type="button" class="btn btn-secondary btn-sm view-computing-cancel">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm view-computing-retry" hidden>Retry</button>
       </div>
-    </div>`;
+    </div>`);
   root.append(box);
   const status = box.querySelector('[role="status"]');
   const card = /** @type {HTMLElement} */ (box.querySelector(".view-computing-card"));
   const text = box.querySelector(".view-computing-text");
   const bar = /** @type {HTMLElement} */ (box.querySelector(".progress-bar"));
+  // (Set here, not in a style attribute, which the CSP's style-src refuses, #488)
+  bar.style.width = "100%";
   const cancelButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-cancel"));
   const retryButton = /** @type {HTMLElement} */ (box.querySelector(".view-computing-retry"));
   let current = null, last = null, destroyed = false, announced = -1;

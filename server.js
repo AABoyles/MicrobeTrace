@@ -56,7 +56,10 @@ const securityHeaders = {
     // frame-ancestors is only honoured in a header: a <meta> CSP ignores it, so index.html's copy
     // leaves it out and test/unit/server.test.js allows that one difference (#487).
     "frame-ancestors 'self'; " +
-    "base-uri 'none'; form-action 'none'; object-src 'none';",
+    "base-uri 'none'; form-action 'none'; object-src 'none'; " +
+    // Trusted Types (#486): no HTML or script URL from a plain string, only from
+    // the policies in src/trusted.js
+    "require-trusted-types-for 'script'; trusted-types microbetrace default;",
 };
 
 for (const [key, value] of Object.entries(securityHeaders)) {
