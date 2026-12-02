@@ -5,7 +5,7 @@
 // the text. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import { toGraphML, xmlText } from '../../src/formats/graphml.js';
+import { toGraphML, buildGraphML, prepareGraphML, xmlText } from '../../src/formats/graphml.js';
 
 // Checks that a document is well formed: the tags nest and close, every & starts a
 // reference, and no < or > is left in the text. Returns the names of the elements opened.
@@ -145,9 +145,63 @@ test('the edge default follows directed, and a link to a node that is not writte
   assert.strictEqual((xml.match(/<edge /g) || []).length, 1);
 });
 
-test('the node and edge elements take the first node with an ID, and no field name becomes an XML ID', () => {
-  const xml = toGraphML([{ _id: '1' }, { _id: '1' }, { _id: '2' }], [{ source: '1', target: '2' }], ['_id'], []);
+
+test('a node is named by its real ID, escaped, and links name the same IDs', () => {
+  const nodes = [{ _id: 'a&b' }, { _id: '<x "q">' }, { _id: 'Zürich 🙂' }];
+  const xml = toGraphML(nodes, [{ source: 'a&b', target: '<x "q">' }, { source: '<x "q">', target: 'Zürich 🙂' }], [], []);
   wellFormed(xml);
-  assert.ok(xml.includes('<edge id="e0" source="n0" target="n2"/>'));
-  assert.ok(xml.includes('<key id="nk0" for="node" attr.name="_id" attr.type="string"/>'));
+  assert.ok(xml.includes('<node id="a&amp;b"/>'));
+  assert.ok(xml.includes('<node id="&lt;x &quot;q&quot;&gt;"/>'));
+  assert.ok(xml.includes('<node id="Zürich 🙂"/>'));
+  assert.ok(xml.includes('<edge id="e0" source="a&amp;b" target="&lt;x &quot;q&quot;&gt;"/>'));
+});
+
+test('an empty ID gets a name, and a duplicate ID is written once, with links to the first', () => {
+  const result = buildGraphML([{ _id: '1' }, { _id: '1' }, { _id: '' }, { _id: '2' }], [{ source: '1', target: '2' }], [], []);
+  wellFormed(result.text);
+  assert.strictEqual(result.nodes, 3);
+  assert.strictEqual(result.links, 1);
+  assert.ok(result.text.includes('<node id="node2"/>'));
+  assert.ok(result.text.includes('<edge id="e0" source="1" target="2"/>'));
+  assert.ok(!result.text.includes('nk0'), 'no field keys when none are asked for');
+});
+
+test('prepareGraphML writes the metric as distance beside its own field, and not _id or sequences', () => {
+  const nodes = [{ _id: 'a', seq: 'ACGT', cluster: 1 }, { _id: 'b', seq: 'ACGA', cluster: 1 }];
+  const links = [{ source: 'a', target: 'b', tn93: 0.25, snps: 1 }];
+  const p = prepareGraphML({ nodes, links, nodeFields: ['_id', 'seq', 'cluster'], linkFields: ['tn93', 'snps'], metric: 'tn93' });
+  assert.deepStrictEqual(p.nodeFields, ['cluster']);
+  assert.deepStrictEqual(p.linkFields, ['distance', 'tn93', 'snps']);
+  assert.strictEqual(p.links[0].distance, 0.25);
+  assert.strictEqual(links[0].distance, undefined, 'the session link is not changed');
+  const xml = toGraphML(p.nodes, p.links, p.nodeFields, p.linkFields);
+  assert.match(xml, /attr\.name="distance" attr\.type="double"/);
+  assert.match(xml, /attr\.name="tn93" attr\.type="double"/);
+  assert.doesNotMatch(xml, /ACGT/);
+  const withSeq = prepareGraphML({ nodes, links, nodeFields: ['seq'], linkFields: [], sequences: true });
+  assert.deepStrictEqual(withSeq.nodeFields, ['seq']);
+});
+
+test("prepareGraphML uses a link list's own distance when the metric has no value", () => {
+  const links = [{ source: 'a', target: 'b', distance: 3 }, { source: 'b', target: 'a', tn93: NaN, distance: 9 }];
+  const p = prepareGraphML({ nodes: [], links, nodeFields: [], linkFields: ['distance'], metric: 'tn93' });
+  assert.deepStrictEqual(p.linkFields, ['distance']);
+  assert.strictEqual(p.links[0].distance, 3);
+  assert.strictEqual(p.links[1].distance, 9);
+});
+
+test('prepareGraphML adds x, y, color and size as the view shows them, replacing fields of those names', () => {
+  const nodes = [{ _id: 'a', size: 'big' }, { _id: 'b' }];
+  const layout = new Map([['a', { x: 1.5, y: -2, color: '#ff0000', size: 10 }]]);
+  const p = prepareGraphML({ nodes, links: [], nodeFields: ['size', 'group'], linkFields: [], layout });
+  assert.deepStrictEqual(p.nodeFields, ['group', 'x', 'y', 'color', 'size']);
+  const xml = toGraphML(p.nodes, p.links, p.nodeFields, p.linkFields);
+  wellFormed(xml);
+  const type = name => new RegExp(`attr\\.name="${name}" attr\\.type="(\\w+)"`).exec(xml)[1];
+  assert.strictEqual(type('x'), 'double');
+  assert.strictEqual(type('size'), 'int');
+  assert.strictEqual(type('color'), 'string');
+  assert.ok(xml.includes('>#ff0000</data>'));
+  assert.strictEqual((xml.match(/>1\.5</g) || []).length, 1, 'a node the view does not show has no position');
+  assert.doesNotMatch(xml, /big/);
 });
