@@ -1,5 +1,5 @@
 import Papa from '../vendor/papaparse.mjs';
-import { serve } from './serve.js';
+import { serve, textOf } from './serve.js';
 import { readTable } from '../src/formats/profile.js';
 
 // Reads an allele profile table's text off the main thread (#305): a table of 2,000 isolates
@@ -11,8 +11,9 @@ export function parseProfiles({ text, delimiter, idColumn }) {
   return readTable(table.data, { idColumn: idColumn === 'None' ? undefined : idColumn });
 }
 
-export function handle(data, post) {
-  post(parseProfiles(data));
+// The text may be sent as the File it was read from (#482)
+export async function handle(data, post) {
+  post(parseProfiles({ ...data, text: await textOf(data.text) }));
 }
 
 serve(handle);

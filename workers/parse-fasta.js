@@ -1,4 +1,4 @@
-import { debugTime, serve } from './serve.js';
+import { debugTime, isBlob, serve } from './serve.js';
 
 const isblank = /^\s*$/;
 
@@ -19,21 +19,56 @@ export function headerOf(header) {
 // (>Sample 1 and >Sample 2), the file names its sequences by whole headers, and
 // they are kept whole, with no descriptions, rather than merged into one node.
 export function parseFasta(text){
- let seqs = [], currentSeq = null;
  if(text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
- let lines = text.split(/[\r\n]+/g);
- let n = lines.length;
- for(let i = 0; i < n; i++){
-  let line = lines[i].trim();  // issue 189, 190
-  if(isblank.test(line) || line[0] === ';') continue;
-  if(line[0] === '>'){
-   if(currentSeq) seqs.push(currentSeq);
-   currentSeq = { header: line.slice(1).trim(), seq: '' };
-  } else if(currentSeq){
-   currentSeq.seq += line.toUpperCase();
-  }
+ const reader = fastaReader();
+ const lines = text.split(/[\r\n]+/g);
+ for(let i = 0; i < lines.length; i++) reader.line(lines[i]);
+ return reader.end();
+}
+
+// parseFasta of a File or Blob, read as a stream a line at a time (#482), so that the
+// file's text is never held whole, only its sequences. A line split between two chunks
+// is joined up; a \r\n split between them makes a blank line, skipped as all blank
+// lines are. (The decoder drops a byte order mark.)
+export async function parseFastaBlob(blob){
+ const chunks = blob.stream().pipeThrough(new TextDecoderStream()).getReader();
+ const reader = fastaReader();
+ let rest = '';
+ for(;;){
+  const { done, value } = await chunks.read();
+  if(done) break;
+  const lines = (rest + value).split(/[\r\n]+/g);
+  rest = lines.pop();
+  for(let i = 0; i < lines.length; i++) reader.line(lines[i]);
  }
- if(currentSeq) seqs.push(currentSeq);
+ reader.line(rest);
+ return reader.end();
+}
+
+// What parseFasta does with each line: line(text) for each, then end() for the records
+function fastaReader(){
+ const seqs = [];
+ let currentSeq = null;
+ return {
+  line(text){
+   const line = text.trim();  // issue 189, 190
+   if(isblank.test(line) || line[0] === ';') return;
+   if(line[0] === '>'){
+    if(currentSeq) seqs.push(currentSeq);
+    currentSeq = { header: line.slice(1).trim(), seq: '' };
+   } else if(currentSeq){
+    currentSeq.seq += line.toUpperCase();
+   }
+  },
+  end(){
+   if(currentSeq) seqs.push(currentSeq);
+   return records(seqs);
+  }
+ };
+}
+
+// [{ header, seq }] as [{ id, seq, description? }], named as parseFasta says
+function records(seqs){
  const split = seqs.map(({ header }) => headerOf(header));
  // Kept whole where first words would name as one two records whose whole headers differ
  const headers = new Map();
@@ -45,9 +80,11 @@ export function parseFasta(text){
  return seqs.map(({ header, seq }, i) => apart ? { id: header, seq } : { ...split[i], seq });
 }
 
-export function handle(text, post) {
+// Sent the file's text, or the File it was read from (#482)
+export async function handle(data, post) {
  let start = Date.now();
- let seqs = (!text || text.length === 0) ? [] : parseFasta(text);   // an empty file still answers (#222)
+ const seqs = isBlob(data) ? await parseFastaBlob(data) :
+  (!data || data.length === 0) ? [] : parseFasta(data);   // an empty file still answers (#222)
  debugTime('FASTA Parse', start);
  start = Date.now();
  post({ nodes: seqs, start: start });

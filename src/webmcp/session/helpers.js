@@ -4,6 +4,7 @@ import { db } from '../../db.js';
 import { MTSessionFormat } from '../../session-format.js';
 import { sheetRows } from '../../formats/shared.js';
 import { gunzipText } from '../../gzip.js';
+import { sourceFor } from '../../file-source.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
@@ -258,7 +259,7 @@ export async function pendingSequences() {
   const MT = self.MT, data = [];
   for (const file of self.session.files) {
     if (file.format === 'fasta') {
-      for (const d of await MT.parseFASTA(file.contents)) data.push(d); // (no spread: it overflows the stack on large files)
+      for (const d of await MT.parseFASTA(sourceFor(file))) data.push(d); // (no spread: it overflows the stack on large files)
     } else if (file.format === 'node' && file.field2 && file.field2 !== 'None') {
       let rows;
       if (file.extension === 'xlsx' || file.extension === 'xls') {

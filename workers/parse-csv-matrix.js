@@ -1,5 +1,5 @@
 import Papa from '../vendor/papaparse.mjs';
-import { debugTime, serve } from './serve.js';
+import { debugTime, serve, textOf } from './serve.js';
 import { parseDistance } from '../src/distance-value.js';
 
 // (The distance reader is shared with the link lists, in src/distance-value.js (#422).)
@@ -140,9 +140,10 @@ export function parseCsvMatrix(text, chunkSize) {
  return reply;
 }
 
-export function handle(text, post) {
+// Sent the file's text, or the File it was read from (#482)
+export async function handle(data, post) {
  let start = Date.now();
- const reply = parseCsvMatrix(text);
+ const reply = parseCsvMatrix(await textOf(data));
  if (reply.error) return post(reply);
  debugTime('CSV Matrix Parse', start);
  start = Date.now();
