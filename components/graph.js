@@ -554,6 +554,9 @@ export function mount(root, ctx) {
     resize: draw,
     destroy() {
       closed = true;
+      // A zoom transition still running would act on the SVG once it has left the
+      // page, as the tree's did (#498); stopping it here, while the SVG is in the page, avoids that
+      svg.interrupt().on('.zoom', null);
       stop.forEach(fn => fn());
       MT.tooltip(null);
     }
