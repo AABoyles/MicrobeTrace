@@ -50,7 +50,9 @@ const securityHeaders = {
     "script-src 'self' 'wasm-unsafe-eval'; " +
     "connect-src 'self'; " +
     "img-src 'self' data:; " +
-    "style-src 'self' 'unsafe-inline'; " +
+    // No 'unsafe-inline' for styles (#488): injected markup can't carry a <style> block or a
+    // style attribute. Script still sets styles through element.style, which CSP allows.
+    "style-src 'self'; " +
     "manifest-src 'self'; font-src 'self'; " +
     "worker-src 'self'; " +
     // frame-ancestors is only honoured in a header: a <meta> CSP ignores it, so index.html's copy
