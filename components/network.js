@@ -3,6 +3,7 @@
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
 
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 let app;
@@ -841,7 +842,7 @@ function showSymbolTable(view) {
     const row = document.createElement('tr');
     row.append(html`<td contenteditable title="Edit to rename the value">${app.MT.valueLabel(v)}</td>`);
     if (counts) row.append(html`<td>${aggregates[v]}</td>`);
-    if (frequencies) row.append(html`<td>${(aggregates[v] / count).toLocaleString()}</td>`);
+    if (frequencies) row.append(html`<td>${intl.count((aggregates[v] / count))}</td>`);
     // (Each row's menu has the shapes of the Shape setting's)
     const select = row.appendChild(document.createElement('td')).appendChild(document.createElement('select'));
     select.append(...Array.from(shapes.childNodes, option => option.cloneNode(true)));
@@ -1095,7 +1096,7 @@ function polygonTableRow(view, values, i, { aggregates, total, counts, frequenci
   const row = document.createElement('tr');
   row.append(html`<td data-value="${value}">${app.session.style.polygonValueNames[value] || app.MT.valueLabel(value)}</td>`);
   if (counts) row.append(html`<td>${aggregates[value]}</td>`);
-  if (frequencies) row.append(html`<td>${(aggregates[value] / total).toLocaleString()}</td>`);
+  if (frequencies) row.append(html`<td>${intl.count((aggregates[value] / total))}</td>`);
   row.append(html`<td><input type="color">${app.MT.transparencyButton()}</td>`);
   // (Set as a property: the color comes from the session, and could be markup)
   row.querySelector('input').value = app.temp.style.polygonColorMap(value);
@@ -1265,7 +1266,7 @@ function exportLegends(view, svgNode) {
     const data = Object.keys(aggregates).map(value => ({
       [kind === 'node' ? 'Node' : 'Link']: names[value] ? names[value] : app.MT.valueLabel(value),
       Count: view.get(kind + '-color-table-counts') ? aggregates[value] : undefined,
-      Frequency: view.get(kind + '-color-table-frequencies') ? (aggregates[value] / total).toLocaleString() : undefined,
+      Frequency: view.get(kind + '-color-table-frequencies') ? intl.count((aggregates[value] / total)) : undefined,
       Color: { swatch: colorMap(value) }
     }));
     return app.MT.tabulate(data, columns, wrapper, svgNode, view.container);
@@ -1535,8 +1536,8 @@ function setHovered(view, index) {
 // described in the status region (its ID, cluster, label and tooltip
 // variables, and its visible links, closest first). Only the ring is drawn
 // per frame; the rest runs on a key press.
-const plural = (n, word) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's');
-const format = v => isNumber(v) ? v.toLocaleString(undefined, { maximumSignificantDigits: 3 }) : app.MT.valueLabel(v);
+const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
+const format = v => isNumber(v) ? intl.number(v, { maximumSignificantDigits: 3 }) : app.MT.valueLabel(v);
 const ringed = view => view.keyed && view.focused !== undefined && view.points[view.focused] &&
   (document.activeElement === view.container || view.menu.contains(document.activeElement));
 
@@ -1674,7 +1675,7 @@ function onKey(view, e) {
   };
   else if (!ctrl && (key === 'n' || key === 'p' || key === 'Home' || key === 'End')) action = () => {
     const i = key === 'Home' ? 0 : key === 'End' ? n - 1 : view.focused === undefined ? (key === 'n' ? 0 : n - 1) : (view.focused + (key === 'n' ? 1 : n - 1)) % n;
-    focusPoint(view, i, `${(i + 1).toLocaleString()} of ${n.toLocaleString()}`);
+    focusPoint(view, i, `${intl.count((i + 1))} of ${intl.count(n)}`);
   };
   else if (key === 'l' && !ctrl) action = needsFocus(() => {
     if (!view.walk || view.walk.at !== view.focused) view.walk = { from: view.focused, k: e.shiftKey ? 0 : -1 };
@@ -1838,7 +1839,7 @@ async function exportGraphML(view, name) {
   });
   const result = buildGraphML(prepared.nodes, prepared.links, prepared.nodeFields, prepared.linkFields, !!view.get('link-directed'));
   app.MT.exportBlob(result.text, 'application/xml', name + '.graphml');
-  const plural = (n, word) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's');
+  const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
   app.MT.toast.success('Saved ' + plural(result.nodes, 'node') + ' and ' + plural(result.links, 'link') + ' as GraphML.');
 }
 

@@ -3,6 +3,7 @@
 // and last dates, members in two recent windows, and growth per year, flagged by criteria the user
 // sets. The sums are in src/cluster-growth.js. Loaded as an ES module by src/views.js.
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { computeClusterGrowth, growthField } from '../src/cluster-growth.js';
 
 export const libraries = ['table'];
@@ -115,8 +116,8 @@ export function mount(root, ctx) {
     const parts = [`${result.clusters} cluster${result.clusters === 1 ? '' : 's'}, ${result.flagged} meeting your criteria.`];
     parts.push(result.reference ? `Measured back from ${result.reference} (${{ latest: 'the latest date in the data', today: 'today', date: 'the date you chose' }[result.referenceMode]}).` :
       'There is no reference date: no member of a listed cluster has a date, or the date you chose could not be read.');
-    if (result.undatedNodes) parts.push(`${result.undatedNodes.toLocaleString()} node${result.undatedNodes === 1 ? ' has' : 's have'} no date in ${MT.titleize(field)}: counted in the size, in no window.`);
-    if (result.afterReferenceNodes) parts.push(`${result.afterReferenceNodes.toLocaleString()} node${result.afterReferenceNodes === 1 ? ' is' : 's are'} dated after the reference date: counted in the size, in no window.`);
+    if (result.undatedNodes) parts.push(`${intl.count(result.undatedNodes)} node${result.undatedNodes === 1 ? ' has' : 's have'} no date in ${MT.titleize(field)}: counted in the size, in no window.`);
+    if (result.afterReferenceNodes) parts.push(`${intl.count(result.afterReferenceNodes)} node${result.afterReferenceNodes === 1 ? ' is' : 's are'} dated after the reference date: counted in the size, in no window.`);
     summary.textContent = parts.join(' ');
     built = true;
   }

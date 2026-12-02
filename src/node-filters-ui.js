@@ -5,6 +5,7 @@
 // a change applies at once. Values and field names come from the data, so
 // they are only ever shown as text.
 import { normalizeFilters, describeRule, emptyFilters, MAX_RULES } from './node-filters.js';
+import * as intl from './format.js';
 
 // How many of a field's values the Value box suggests
 const SUGGESTIONS = 200;
@@ -118,8 +119,8 @@ export function installNodeFilterUI(MT, env) {
         count.className = "node-filter-chip-count";
         const c = counted.counts[i];
         count.textContent = filters.match === "any"
-          ? `keeps ${c.matches.toLocaleString()}`
-          : `removes ${c.fails.toLocaleString()}`;
+          ? `keeps ${intl.count(c.matches)}`
+          : `removes ${intl.count(c.fails)}`;
         item.appendChild(count);
       }
       const button = document.createElement("button");
@@ -133,7 +134,7 @@ export function installNodeFilterUI(MT, env) {
     }));
     clear.hidden = !filters.rules.length;
     summary.textContent = counted
-      ? `The filters keep ${counted.kept.toLocaleString()} of ${counted.total.toLocaleString()} nodes.`
+      ? `The filters keep ${intl.count(counted.kept)} of ${intl.count(counted.total)} nodes.`
       : filters.rules.length ? "" : "No filters: every node is shown.";
   };
 

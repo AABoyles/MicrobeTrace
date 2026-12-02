@@ -2,6 +2,7 @@
 // The conflicts view, loaded as an ES module by src/views.js (#339). Library globals stay globals; MT and the session come from ctx.
 export const libraries = ['table'];
 import { html } from '../src/trusted.js';
+import * as intl from '../src/format.js';
 
 // Where files disagree about nodes: for each field, the nodes and each file's
 // value, marking the one used. A field can use another file's values, and a
@@ -43,7 +44,7 @@ export function mount(root, ctx) {
       'Where this session\'s values came from isn\'t known. Files read from now on will be.';
     fieldMenu.replaceChildren(...fields.map(f => {
       const n = conflicts.get(f).length;
-      return html`<option value="${f}">${MT.titleize(f)} (${n.toLocaleString()} node${n === 1 ? '' : 's'})</option>`;
+      return html`<option value="${f}">${MT.titleize(f)} (${intl.count(n)} node${n === 1 ? '' : 's'})</option>`;
     }));
     if (!fields.includes(field)) field = fields[0] || null;
     fieldMenu.value = field;

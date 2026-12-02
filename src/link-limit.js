@@ -3,6 +3,7 @@
 // that keeps it under that (#423). A load counts the links within the link
 // threshold before it draws them, as the distances are known by then; above the
 // limit it asks whether to lower the threshold or draw them all.
+import * as intl from './format.js';
 
 // Drawing a million links froze the page for 15 to 18 seconds; a hundred
 // thousand took about 3 (#417, #423). Above this many the load asks first.
@@ -10,8 +11,8 @@ export const DEFAULT_LINK_LIMIT = 200000;
 
 // A number in words for the question: "1.08 million", or "245,000"
 export function linkCountText(n) {
-  if (n >= 1e6) return (n / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' million';
-  return n.toLocaleString('en-US');
+  if (n >= 1e6) return intl.number(n / 1e6, { maximumFractionDigits: 2 }) + ' million';
+  return intl.count(n);
 }
 
 // The largest number of at most two significant figures that is no more than x,

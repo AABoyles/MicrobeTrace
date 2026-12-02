@@ -16,6 +16,7 @@
 // stays small.
 
 import { MTViewSettings } from './settings.js';
+import * as intl from './format.js';
 import { fetchViewHTML, html } from './trusted.js';
 
 export function installViews(MT, env) {
@@ -380,8 +381,8 @@ MT.describeView = (element, name, summary, { role = 'region' } = {}) => {
   const offs = names.map(n => events.on(n, refresh));
   return () => { offs.forEach(off => typeof off === 'function' && off()); note.remove(); };
 };
-const nodesOf = n => n.toLocaleString() + (n === 1 ? ' node' : ' nodes');
-const linksOf = n => n.toLocaleString() + (n === 1 ? ' link' : ' links');
+const nodesOf = n => intl.count(n) + (n === 1 ? ' node' : ' nodes');
+const linksOf = n => intl.count(n) + (n === 1 ? ' link' : ' links');
 // Each view's graphic: where it is, what it's called, and what it plots (by the
 // view's own settings, which differ between two copies of it)
 MT.viewGraphics = {
