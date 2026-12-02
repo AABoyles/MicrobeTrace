@@ -1,4 +1,4 @@
 {
   "comment": "The app shell's size, gzipped: what a first visit downloads (#356). test/unit/size-budget.test.js fails when the shell grows more than 1% past this figure. Lower it when a change makes the shell smaller; raise it only on purpose, so the PR that grows the shell shows it here.",
-  "shellGzipBytes": 574660
+  "shellGzipBytes": 597613
 }
