@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { writeMatrix, describeChanges } from '../src/formats/phylip.js';
+import { clusterOrder, treeOrder, similarityOrder } from '../workers/heatmap-order.js';
 import { writeDistances, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -30,12 +31,51 @@ export function mount(root, ctx) {
   // The distance matrix and its labels as last drawn, for export; the least and
   // greatest distances in it; and its picture
   let labels = [], matrix = new Float64Array(0), extent = [0, 1], missing = false, picture = '';
+  // The link field the matrix shows (#376)
+  let shown = '';
   // Where its cells are in the view
   let area = null;
   // The matrix is computed in a worker, shown in the view as it is (#293)
   const computing = MT.viewComputing(root, 'the distance matrix');
 
   const hasSize = () => MT.viewWidth(root) > 0 && root.clientHeight > 0;
+
+  // The link field to show: the one chosen, if the data still has it, or else the network's own
+  // distance metric (#376)
+  function variable() {
+    const chosen = settings.get('heatmap-variable');
+    return chosen && MT.numericLinkFields().includes(chosen) ? chosen : settings.get('link-sort-variable');
+  }
+
+  // The variable menu: the default, then every number field of the links (#376)
+  function fillVariables() {
+    const select = $('[data-setting="heatmap-variable"]');
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = `Network distance (${MT.titleize(settings.get('link-sort-variable'))})`;
+    select.replaceChildren(option);
+    MT.fillSelect(select, MT.numericLinkFields(), { append: true });
+    select.value = settings.get('heatmap-variable');
+    if (select.value !== settings.get('heatmap-variable')) select.value = '';
+  }
+
+  // The positions of the nodes in the order the Order setting names, or null for as loaded (#375).
+  // Similarity is worked out in a worker when there are enough nodes to take a while.
+  async function orderOf(dm, rowLabels, scope) {
+    const method = settings.get('heatmap-order'), n = rowLabels.length;
+    if (method === 'cluster') return clusterOrder(dm, n, ctx.session.data.nodes.map(d => d.cluster));
+    if (method === 'tree') {
+      if (!ctx.temp.tree) await MT.computeTree({ scope });
+      return ctx.temp.tree ? treeOrder(ctx.temp.tree, rowLabels) : null;
+    }
+    if (method === 'similarity') {
+      if (n < 300) return similarityOrder(dm, n);
+      const copy = dm.slice();
+      const reply = await MT.runWorker('workers/heatmap-order.js', { matrix: copy, n }, { transfer: [copy.buffer], name: 'The heatmap order', scope });
+      return Array.from(reply.order);
+    }
+    return null;
+  }
 
   function draw() {
     // A view in a background tab has no size; it draws when it's shown
@@ -53,8 +93,20 @@ export function mount(root, ctx) {
     }
     // (A draw that starts while another waits replaces it: see MT.viewComputing)
     const rowLabels = MT.getDMLabels();
-    computing.run((scope, onProgress) => MT.getDM(MAX_NODES, { scope, onProgress }), dm => {
+    const field = variable();
+    computing.run(async (scope, onProgress) => {
+      const dm = await MT.getDM(MAX_NODES, { scope, onProgress, metric: field });
+      return { dm, order: await orderOf(dm, rowLabels, scope) };
+    }, ({ dm: raw, order }) => {
+      let dm = raw;
+      shown = field;
       labels = rowLabels;
+      if (order) {
+        const n = order.length;
+        dm = new Float64Array(n * n);
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) dm[i * n + j] = raw[order[i] * n + order[j]];
+        labels = order.map(i => rowLabels[i]);
+      }
       matrix = dm;
       note.hidden = true;
       // Pairs without a distance show the grey behind the cells, said in a note.
@@ -107,7 +159,7 @@ export function mount(root, ctx) {
     const showLabels = settings.get('heatmap-axislabels-show') === true;
     const names = ids(labels);
     const room = showLabels ? Math.min(150, 7 * d3.max(names, name => name.length) + 20) : 20;
-    const metric = MT.titleize(settings.get('link-sort-variable'));
+    const metric = MT.titleize(shown);
     area = {
       left: room, top: 55,
       width: Math.max(10, width - room - 110 - MT.dockRoom(root)),
@@ -154,7 +206,7 @@ export function mount(root, ctx) {
       const key = svg.append('text').attr('class', 'missing-note').attr('x', left + area.width).attr('y', top - 8).attr('text-anchor', 'end')
         .attr('font-size', 12).attr('fill', 'currentColor');
       key.append('tspan').attr('fill', MISSING).text('■');
-      key.append('tspan').text(' No ' + (MT.fieldMetric(settings.get('link-sort-variable')) ? metric : metric.toLowerCase()));
+      key.append('tspan').text(' No ' + (MT.fieldMetric(shown) ? metric : metric.toLowerCase()));
     }
   }
 
@@ -194,7 +246,7 @@ export function mount(root, ctx) {
       const strict = phylipChoice('phylip-names') === 'strict';
       const out = writeMatrix(labels, matrix, { layout: phylipChoice('phylip-layout'), strict });
       MT.exportBlob(out.text, 'text/plain', filename + '.phy');
-      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.settings.get('default-distance-metric')} distances.`, describeChanges(out.changed, strict)];
+      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.titleize(shown)} values.`, describeChanges(out.changed, strict)];
       if (out.special) notes.push(`${out.special.toLocaleString()} distance${out.special === 1 ? ' is' : 's are'} written as nan (no comparable sites) or inf (saturated); PHYLIP's own programs do not read those.`);
       (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
     },
@@ -208,7 +260,7 @@ export function mount(root, ctx) {
       }
       const out = writeDistances(labels, matrix);
       MT.exportBlob(out.text, 'text/plain', filename + '.nex');
-      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.settings.get('default-distance-metric')} distances.`, nexusChanges(out.changed)];
+      const notes = [`Saved ${labels.length.toLocaleString()} nodes' ${MT.titleize(shown)} values.`, nexusChanges(out.changed)];
       if (out.special) notes.push(`${out.special.toLocaleString()} distance${out.special === 1 ? ' has' : 's have'} no comparable sites or ${out.special === 1 ? 'is' : 'are'} saturated, and ${out.special === 1 ? 'is' : 'are'} written as missing ("?").`);
       (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
     },
@@ -221,8 +273,11 @@ export function mount(root, ctx) {
     }
   });
 
+  fillVariables();
   const stop = [
     MTBind(pane, settings),
+    settings.subscribe(['heatmap-order', 'heatmap-variable'], draw),
+    events.on('session-data-change', fillVariables),
     settings.subscribe(['heatmap-invertX', 'heatmap-invertY', 'heatmap-axislabels-show'], place),
     settings.subscribe(['heatmap-color-high', 'heatmap-color-medium', 'heatmap-color-low'], () => {
       paint();

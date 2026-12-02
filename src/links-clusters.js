@@ -528,6 +528,26 @@ MT.getCondensedDM = (metric, labels) => {
   return { labels, tri };
 };
 
+// The link fields that hold numbers, for views that draw one as a variable (#376): the distance
+// metrics computed, and number columns of link files. Fields MicrobeTrace keeps for itself are left out.
+const LINK_OWN = ['index', '_id', 'id', 'selected', 'visible', 'origin', 'seq', 'source', 'target', 'nn', 'directed', 'cluster'];
+MT.numericLinkFields = () => {
+  const g = env.session.data.graph;
+  return env.session.data.linkFields.filter(field => {
+    if (LINK_OWN.includes(field) || field[0] === '_') return false;
+    if (g.denseValues(field)) return true;
+    const col = g.columns.get(field);
+    if (!col) return false;
+    // (XLSX link files give numbers as text, which MT.getCondensedDM reads)
+    for (let e = 0; e < g.m && e < col.data.length; e++) {
+      const v = col.data[e];
+      if (v == null || v === '') continue;
+      if (col.numeric ? v === v : typeof v === 'number' ? v === v : /^\s*[-+]?(\d|\.\d)/.test(v) && !isNaN(parseFloat(v))) return true;
+    }
+    return false;
+  });
+};
+
 // The row order of MT.getDM (every node, in session order).
 MT.getDMLabels = () => env.session.data.nodes.map(d => d._id);
 
@@ -554,12 +574,13 @@ let dmCache = null;
 // The matrix is filled in a worker (workers/expand-dm.js), so it can be
 // cancelled and reports its progress; options are as MT.runWorker's scope and
 // onProgress.
-MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress } = {}) => {
+MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {}) => {
   return Promise.resolve().then(() => {
     const tooLarge = MT.dmTooLargeMessage(maxNodes);
     if (tooLarge) throw new Error(tooLarge);
     const g = env.session.data.graph, nodes = env.session.data.nodes;
-    const n = nodes.length, metric = MT.settings.get('link-sort-variable');
+    // (A view can ask for another link field than the network's, #376)
+    const n = nodes.length, metric = asked || MT.settings.get('link-sort-variable');
     const c = dmCache;
     if (c && c.graph === g && c.version === g.version && c.metric === metric && c.nodes === nodes && c.n === n) return c.dm;
     const start = Date.now(), version = g.version;
