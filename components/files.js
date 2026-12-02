@@ -9,14 +9,12 @@ import { zipProblem } from '../src/zip-limits.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
-import { readParts } from '../src/formats/composite.js';
 import { gunzipText } from '../src/formats/vcf.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { encodeProfiles } from '../src/alleles.js';
-import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile.js';
+import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -213,6 +211,7 @@ export function mount(root, app) {
     file.name = MT.escape(file.name);
     file.extension = file.name.split('.').pop().toLowerCase();
     app.session.files.push(file);
+    await readyTrees(file);
     addToTable(file);
   }
 
@@ -367,12 +366,51 @@ export function mount(root, app) {
   // fits the file is dropped, so the first tree is read.
   function treesOf(file, kind, extension) {
     const format = /** @type {any} */ (formatByName(kind));
-    if (!format || typeof format.listTrees !== 'function' || isSheet(extension) || typeof file.contents !== 'string') return null;
+    if (!format || isSheet(extension) || typeof file.contents !== 'string') return null;
+    // (A format's own listTrees, or that of its reader once it has loaded: #476)
+    const reader = typeof format.listTrees === 'function' ? format : treeReaders.get(kind);
+    if (!reader || typeof reader.listTrees !== 'function') return null;
     let trees;
-    try { trees = format.listTrees(file.contents); } catch { return null; }
+    try { trees = reader.listTrees(file.contents); } catch { return null; }
+    return fitTrees(file, trees);
+  }
+
+  // The trees as listed, or null when there are fewer than two; a saved choice the file no
+  // longer has is dropped, so the first tree is read
+  function fitTrees(file, trees) {
     if (!trees || trees.count < 2) { delete file.tree; return null; }
     if (!Number.isInteger(file.tree) || file.tree < 0 || file.tree >= trees.count) delete file.tree;
     return trees;
+  }
+
+  // A format whose reader loads when it is first needed (Nexus, Microreact: #476) says it can
+  // list trees (listsTrees) but lists them with its reader. The readers loaded are kept here, so
+  // a row drawn again (choosing a tree) lists its trees at once.
+  const treeReaders = new Map();
+  const loadTreeReader = kind => {
+    const format = /** @type {any} */ (formatByName(kind));
+    if (!format || !format.listsTrees || typeof format.load !== 'function') return Promise.resolve(null);
+    if (treeReaders.has(kind)) return Promise.resolve(treeReaders.get(kind));
+    return format.load().then(reader => { treeReaders.set(kind, reader); return reader; });
+  };
+  // A file added from disk loads its kind's reader first, so its row has its Tree menu when drawn
+  const readyTrees = file => {
+    if (typeof file.contents !== 'string') return Promise.resolve(null);
+    const kind = file.format || detectFormat(file.contents, file.name).kind;
+    return kind ? loadTreeReader(kind).catch(() => null) : Promise.resolve(null);
+  };
+  // Otherwise (a session's files, reopened) the menu is added once the reader is here
+  function listTreesLater(file, kind) {
+    const format = /** @type {any} */ (formatByName(kind));
+    if (!format || !format.listsTrees || treeReaders.has(kind) || isSheet(file.name.split('.').pop().toLowerCase())) return;
+    loadTreeReader(kind).then(() => {
+      const row = rowOf.get(file);
+      if (!row || !row.isConnected || treesFor.get(file)) return;
+      const trees = treesOf(file, kind, file.name.split('.').pop().toLowerCase());
+      if (!trees) return;
+      treesFor.set(file, trees);
+      showTrees(row, file, trees);
+    }).catch(() => { /* reading the file says what is wrong */ });
   }
 
   // A file's trees on its row (#316, #310): a menu of the first and last few (a posterior may hold
@@ -558,6 +596,7 @@ export function mount(root, app) {
     showSheets(row, file, sheets);
     treesFor.set(file, trees);
     showTrees(row, file, trees);
+    if (!trees) listTreesLater(file, kind);
     const previewBox = row.querySelector('.file-preview');
     // (Filled when opened, and again when it is reopened, after the kind may have changed)
     previewBox.addEventListener('toggle', () => { if (previewBox.open) fillPreview(row, file, kindOf(), headers); });
@@ -1000,12 +1039,13 @@ export function mount(root, app) {
     if (file.format === 'mega') {
       // A MEGA file holds sequences or a distance matrix, which the FASTA and matrix paths
       // read once it is turned into their text (#303)
-      const mega = formatByName('mega');
-      let parsed;
+      // (The reader loads now, not with the page (Refs #421))
+      let mega, parsed;
       try {
+        mega = await formatByName('mega').load();
         parsed = mega.parse(contents);
       } catch (error) {
-        fail(file, mega.label, error);
+        fail(file, formatByName('mega').label, error);
         return false;
       }
       if (parsed.problem) {
@@ -1036,6 +1076,8 @@ export function mount(root, app) {
       const metric = get('default-distance-metric');
       // `run` lets a format do its parsing in a worker (VCF does, #306)
       const run = (script, text) => MT.runWorker(script, text, { name: 'The ' + format.label + ' parser' });
+      // (readParts and the format's reader load now, not with the page (Refs #421))
+      const { readParts } = await loadModule(import('../src/formats/composite.js'));
       parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run, tree: file.tree }));
       // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
       if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
@@ -1078,7 +1120,7 @@ export function mount(root, app) {
     let parsed;
     try {
       parsed = isSheet(file.extension) ?
-        profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
+        await profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
         await MT.runWorker('workers/parse-profiles.js', { text: file.contents, delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
     } catch (error) {
       fail(file, profileFormat.label, error);
@@ -1138,6 +1180,7 @@ export function mount(root, app) {
     });
     message('Comparing Allele Profiles...');
     step = 'comparing the allele profiles';
+    const { encodeProfiles } = await loadModule(import('../src/alleles.js'));
     const profile = encodeProfiles(rows, loci.length);
     const ids = rows.map(r => r.id);
     const k = await MT.computeProfileLinks(ids, profile);

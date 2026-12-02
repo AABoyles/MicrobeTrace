@@ -33,22 +33,18 @@
 // `env` is the global scope (self on the page or in a worker); tests pass a fake.
 
 export const APP_DIRECTORY = 'microbetrace';
-const CONTENT_NAME = /^sha256-[0-9a-f]{64}$/;
+// isSupported and isContentName are in opfs-support.js, which the page loads at once; the
+// rest loads on first use (Refs #421)
+export { isSupported, isContentName } from './opfs-support.js';
+import { isSupported, isContentName } from './opfs-support.js';
+
 // Names a store accepts: no path separators, and not "." or ".."
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-
-export const isContentName = name => typeof name === 'string' && CONTENT_NAME.test(name);
 
 const checkName = name => {
   if (typeof name !== 'string' || !SAFE_NAME.test(name)) throw new Error('Not a valid stored file name: ' + JSON.stringify(name));
   return name;
 };
-
-/** @param {any} [env] */
-export function isSupported(env = globalThis) {
-  return !!(env && env.navigator && env.navigator.storage && typeof env.navigator.storage.getDirectory === 'function' &&
-    env.crypto && env.crypto.subtle && typeof env.crypto.subtle.digest === 'function');
-}
 
 const toBytes = data => typeof data === 'string' ? new TextEncoder().encode(data) : data;
 

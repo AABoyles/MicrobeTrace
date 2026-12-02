@@ -1,18 +1,18 @@
 // @ts-check
 import * as fasta from './fasta.js';
-import * as mega from './mega.js';
+import * as mega from './mega-file.js';
 import * as vcf from './vcf.js';
-import * as microreact from './microreact.js';
-import * as genbank from './genbank.js';
-import * as auspice from './auspice.js';
+import * as microreact from './microreact-file.js';
+import * as genbank from './genbank-file.js';
+import * as auspice from './auspice-file.js';
 import * as graphml from './graphml-file.js';
 import * as gexf from './gexf.js';
 import * as gml from './gml.js';
-import * as nexus from './nexus.js';
+import * as nexus from './nexus-file.js';
 import * as newick from './newick.js';
-import * as mstree from './mstree.js';
+import * as mstree from './mstree-file.js';
 import * as matrix from './matrix.js';
-import * as profile from './profile.js';
+import * as profile from './profile-file.js';
 import * as nodes from './nodes.js';
 import * as links from './links.js';
 import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
@@ -29,6 +29,12 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 //                                   `table()` gives the sample of the text's rows
 //   parse(contents, options)        (optional) the file as plain data, with no reads or
 //                                   writes of the session, `temp` or the page
+// What is listed here loads with the page, so a large reader is kept apart from its format:
+// NAME-file.js holds what is needed before a file is read (the name, label, kinds, matchName and
+// a cheap, synchronous detect), and its parse loads the reader, NAME.js, with import() and runs
+// it, so that the page fetches a reader only when a file of its kind is read (Refs #421). Such a
+// parse returns a promise, and `load()` resolves to the reader itself, which re-exports the
+// descriptor. (FASTA, Newick, matrices and node and link lists are small, and load with the page.)
 // Detection tries the formats in this order, so a more particular one comes first; the
 // last, the link list, is what a file is when no other fits.
 //

@@ -4,7 +4,6 @@
 
 import { MTBind } from '../src/binder.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
-import { buildGraphML, prepareGraphML } from '../src/formats/graphml.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -1811,7 +1810,9 @@ function setBackground(view) {
 
 // Saves the visible network as GraphML and says what was written (#314). The layout is what the
 // view shows: positions read back from the GPU, the color and the diameter in pixels.
-function exportGraphML(view, name) {
+// (The writer loads when the export runs, not with the view (Refs #421))
+async function exportGraphML(view, name) {
+  const { buildGraphML, prepareGraphML } = await import('../src/formats/graphml.js');
   const checked = field => view.$(`[name="${field}"]`).checked;
   const nodes = app.MT.getVisibleNodes(true);
   let layout = null;

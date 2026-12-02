@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { read, sniff, asFasta, asMatrixCsv, safeNames, writeMatrix, writeAlignment } from '../../src/formats/phylip.js';
+import { read, sniff, asFasta, asMatrixCsv } from '../../src/formats/phylip.js';
+import { safeNames, writeMatrix, writeAlignment } from '../../src/formats/phylip-write.js';
 import { detectFormat } from '../../src/formats/index.js';
 
 const require = createRequire(import.meta.url);
