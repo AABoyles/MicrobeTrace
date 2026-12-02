@@ -4,6 +4,9 @@ import * as mega from './mega.js';
 import * as microreact from './microreact.js';
 import * as genbank from './genbank.js';
 import * as auspice from './auspice.js';
+import * as graphml from './graphml-file.js';
+import * as gexf from './gexf.js';
+import * as gml from './gml.js';
 import * as nexus from './nexus.js';
 import * as newick from './newick.js';
 import * as matrix from './matrix.js';
@@ -53,7 +56,7 @@ import { delimiterNames, isSheet, sheetText, tableSample } from './shared.js';
 // files disagree about a node, the top file's values win as usual. A composite file has no
 // columns to choose, so its row shows none.
 /** @type {{ name: string, matchName?: (extension: string, fileName?: string) => boolean, detect?: (text: string, fileName: string, table: () => any) => boolean }[]} */
-export const formats = [fasta, nexus, mega, genbank, auspice, microreact, newick, matrix, nodes, links];
+export const formats = [fasta, nexus, mega, genbank, auspice, microreact, graphml, gexf, gml, newick, matrix, nodes, links];
 
 export const formatByName = name => formats.find(format => format.name === name);
 

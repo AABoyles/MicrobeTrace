@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- Shaped like NetworkX's write_graphml -->
+  <key id="d3" for="edge" attr.name="weight" attr.type="double"/>
+  <key id="d2" for="edge" attr.name="setting" attr.type="string"/>
+  <key id="d1" for="node" attr.name="age" attr.type="int"/>
+  <key id="d0" for="node" attr.name="county" attr.type="string"/>
+  <key id="d4" for="node" attr.name="vaccinated" attr.type="boolean"/>
+  <graph edgedefault="undirected">
+    <node id="P1"><data key="d0">Marion</data><data key="d1">34</data><data key="d4">true</data></node>
+    <node id="P2"><data key="d0">Marion</data><data key="d1">41</data><data key="d4">false</data></node>
+    <node id="P3"><data key="d0">Hancock</data><data key="d1">29</data></node>
+    <node id="P4"><data key="d0">Hamilton &amp; Co.</data></node>
+    <edge source="P1" target="P2"><data key="d3">0.002</data><data key="d2">household</data></edge>
+    <edge source="P2" target="P3"><data key="d3">0.01</data></edge>
+    <edge source="P3" target="P4"><data key="d3">0.015</data><data key="d2">work</data></edge>
+  </graph>
+</graphml>

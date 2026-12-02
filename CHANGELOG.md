@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Files view reads GraphML (`.graphml`), GEXF (`.gexf`) and GML (`.gml`) networks from Cytoscape, Gephi, NetworkX and igraph: nodes and their attributes become nodes with fields, edges become links (an edge `weight` or `distance` is the distance, and direction is kept) (Fixes #306)
 - Microreact projects (`.microreact`) load in the Files view: their embedded data tables become nodes and their first tree the Newick tree; tables and trees given only by a URL are skipped with a warning (Fixes #310)
 - The Files view reads GenBank (`.gb`, `.gbk`, `.gbff`) and EMBL (`.embl`) files: each record becomes a node with its sequence and the fields of its source feature (host, country and region, collection date, latitude and longitude, strain and so on) (Fixes #308)
 - The Files view reads Nextstrain Auspice JSON (version 2, from `augur export v2`): the tips become nodes with their metadata (country, clade and so on), `num_date` also gives a `date` for the Timeline, and the tree, with branch lengths from the divergence, loads for the Phylogenetic Tree view (Fixes #309)
