@@ -102,6 +102,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `sequences.spec.js` | The sequences: drawing, cell size, characters, restoring and export |
 | `gantt.spec.js` | The Gantt chart: adding, changing and removing dates, colors, redraws, restoring and export |
 | `alignment.spec.js` | Turning on alignment in the Files view computes the links from the aligned sequences, which the nodes keep as their sequences (#462) |
+| `nexus.spec.js` | Nexus files (#316, #315): BEAST-, MrBayes- and PAUP*-shaped files recognised by their `#NEXUS` line and loaded as their first tree (tip values as fields), alignment and distances; a tree with no branch lengths left out with a warning; a broken file; the Phylogenetic Tree, Sequences and Heatmap Nexus exports reading back the same |
 | `phylip.spec.js` | PHYLIP files (#304, #313): an alignment and a distance matrix detected from their contents and loaded; the Heatmap's and Sequences' PHYLIP exports loading again as the same matrix and alignment |
 | `files.spec.js` | The files view: adding files and their kinds and fields, the loading settings, generating sequences, alignment and audit, launching |
 | `file-preview.spec.js` | A file row's preview of its first rows (as text), an Excel workbook's sheet menu (hidden and empty sheets skipped, the choice saved with the session), and a composite format's parts merging with the top file winning (#292, #307) |
