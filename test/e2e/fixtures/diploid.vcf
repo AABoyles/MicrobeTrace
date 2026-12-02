@@ -1,0 +1,4 @@
+##fileformat=VCFv4.2
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	D1	D2	D3
+1	5	.	A	G	.	PASS	.	GT	0/0	1/1	0/1
+1	9	.	C	T	.	.	.	GT	0|1	./.	0/.
