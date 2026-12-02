@@ -215,7 +215,7 @@ test('the PNG export has the ids beside the alignment', async () => {
     return [view.querySelector('canvas.sequence-ids').width, view.querySelector('canvas.alignment').width];
   });
   const modal = await openExport(page, sequences(), 'Export Sequences');
-  await modal.locator('select').selectOption('png');
+  await modal.locator('select[name="export-filetype"]').selectOption('png');
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
   // A PNG's width is in its header
   const png = fs.readFileSync(await download.path());

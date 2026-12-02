@@ -1,0 +1,36 @@
+#NEXUS
+[ Shaped like PAUP* files: an interleaved alignment with "." for the first sequence's base,
+  [nested comments], quoted names, and distances. ]
+BEGIN TAXA;
+  DIMENSIONS NTAX=4;
+  TAXLABELS P1 'P 2' 'P''3' P4_x;
+END;
+
+begin data;
+  dimensions ntax=4 nchar=12;
+  format datatype=dna missing=N gap=- matchchar=. interleave;
+  matrix
+    P1      ACGTAC  [first block]
+    'P 2'   ..T...
+    'P''3'  .-..{AG}(CT)
+    P4_x    ...NA.
+
+    P1      GTACGT
+    'P 2'   ......
+    'P''3'  A.....
+    P4_x    ....??
+  ;
+end;
+
+BEGIN DISTANCES;
+  FORMAT TRIANGLE=LOWER DIAGONAL LABELS MISSING=?;
+  MATRIX
+    P1    0
+    'P 2' 0.1 0
+    'P''3' 0.2 0.4 0
+    P4_x  0.3 ?   0.6 0
+  ;
+END;
+BEGIN ASSUMPTIONS;
+  CHARSET first = 1-6;
+END;

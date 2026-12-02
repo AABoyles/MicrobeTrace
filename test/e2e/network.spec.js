@@ -388,3 +388,44 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
     expect(errors).toEqual([]);
   });
 }
+
+// GraphML (#314): the visible nodes and links, one element each, and the fields as keys
+test('exports GraphML with the visible nodes and links', async () => {
+  const modal = await openExport(page, view(), 'Export Network');
+  await modal.getByPlaceholder('Filename').fill('network-test');
+  await modal.locator('select').selectOption('graphml');
+  // The data formats have no image settings
+  await expect(modal.locator('.export-advanced-button')).toBeHidden();
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  expect(download.suggestedFilename()).toBe('network-test.graphml');
+  const xml = fs.readFileSync(await download.path(), 'utf8');
+  const counts = await page.evaluate(() => ({
+    nodes: session.data.nodes.filter(d => d.visible).length,
+    links: MT.getVisibleLinks().length
+  }));
+  expect((xml.match(/<node /g) || []).length).toBe(counts.nodes);
+  expect((xml.match(/<edge /g) || []).length).toBe(counts.links);
+  expect(xml).toMatch(/<key id="ek\d+" for="edge" attr\.name="distance" attr\.type="double"\/>/);
+  // The node's own ID is its GraphML id, not a generated one
+  const first = await page.evaluate(() => session.data.nodes.find(d => d.visible)._id);
+  expect(xml).toContain('<node id="' + String(first).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') + '"');
+  expect(xml).not.toMatch(/<node id="n\d+"/);
+  // The layout is on by default; the sequences are not
+  expect(xml).toMatch(/attr\.name="x" attr\.type="double"/);
+  expect(xml).toMatch(/attr\.name="color" attr\.type="string"/);
+  expect(xml).not.toMatch(/attr\.name="seq"/);
+  await expect(page.locator('.toast', { hasText: /Saved \d+ nodes? and \d+ links? as GraphML/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('GraphML options change what is written', async () => {
+  const modal = await openExport(page, view(), 'Export Network');
+  await modal.locator('select').selectOption('graphml');
+  await modal.getByLabel('Include layout').uncheck();
+  await modal.getByLabel('Include sequences').check();
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const xml = fs.readFileSync(await download.path(), 'utf8');
+  expect(xml).not.toMatch(/attr\.name="(x|y|color)"/);
+  expect(xml).toMatch(/attr\.name="seq" attr\.type="string"/);
+  expect(errors).toEqual([]);
+});

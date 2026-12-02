@@ -4,6 +4,9 @@
 
 import { MTBind } from '../src/binder.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
+import { write as writeMega } from '../src/formats/mega.js';
+import { writeAlignment, describeChanges } from '../src/formats/phylip.js';
+import { writeAlignment as nexusAlignment, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -116,18 +119,46 @@ export function mount(root, ctx) {
     return out;
   }
 
-  // A FASTA header is the ID and the description the file came with (#412); a MEGA
-  // name is the ID alone, since MEGA names have no spaces
+  // A FASTA header is the ID and the description the file came with (#412)
   const saveText = (prefix, extension, name) => filename => MT.saveAs(
     new Blob([sequences().map(d => prefix + name(d) + '\r\n' + d.seq).join('\r\n')]),
     filename + '.' + extension
   );
 
+  // PHYLIP needs one length and names its readers take, so it says what it padded and renamed (#313)
+  $('[name="export-filetype"]').addEventListener('change', e => { $('.phylip-options').hidden = e.target.value !== 'phylip'; });
+  const phylip = filename => {
+    const strict = $('[name="phylip-names"]').value === 'strict';
+    const out = writeAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })), { strict });
+    MT.exportBlob(out.text, 'text/plain', filename + '.phy');
+    const notes = [describeChanges(out.changed, strict)];
+    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    const text = notes.filter(Boolean).join(' ');
+    if (text) MT.toast.warning(text);
+  };
+
+  // TAXA and DATA blocks; like PHYLIP, Nexus needs one length, so short sequences are padded (#315)
+  const nexus = filename => {
+    const out = nexusAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })));
+    MT.exportBlob(out.text, 'text/plain', filename + '.nex');
+    const notes = [nexusChanges(out.changed)];
+    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    if (out.replaced) notes.push(`${out.replaced.toLocaleString()} character${out.replaced === 1 ? '' : 's'} Nexus would misread became "?".`);
+    const text = notes.filter(Boolean).join(' ');
+    if (text) MT.toast.warning(text);
+  };
+
   MT.paneToggle($('.settings-toggle'), pane);
   MT.tableExport(root, {
     png: filename => canvas && image().toBlob(blob => MT.saveImage(blob, filename + '.png')),
     fasta: saveText('>', 'fasta', fastaHeader),
-    mega: saveText('#', 'mega', d => d._id)
+    // With the "#mega" header and a title, which MEGA and the Files view need to read it (#303)
+    mega: filename => MT.saveAs(
+      new Blob([writeMega(sequences().map(d => ({ id: d._id, seq: d.seq })), filename)]),
+      filename + '.mega'
+    ),
+    phylip,
+    nexus
   });
 
   const stop = [

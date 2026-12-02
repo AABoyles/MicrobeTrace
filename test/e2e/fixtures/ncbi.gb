@@ -1,0 +1,51 @@
+LOCUS       MN100001                  60 bp    RNA     linear   VRL 14-FEB-2020
+DEFINITION  Norovirus GII isolate Hu/US/2019/GII.4/Atlanta1 VP1 gene, partial
+            cds.
+ACCESSION   MN100001
+VERSION     MN100001.1
+KEYWORDS    .
+SOURCE      Norovirus GII
+  ORGANISM  Norovirus GII
+            Viruses; Riboviria; Pisuviricota.
+FEATURES             Location/Qualifiers
+     source          1..60
+                     /organism="Norovirus GII"
+                     /mol_type="genomic RNA"
+                     /isolate="Hu/US/2019/GII.4/Atlanta1"
+                     /host="Homo sapiens"
+                     /country="USA: Georgia, Atlanta"
+                     /collection_date="13-Mar-2019"
+                     /lat_lon="33.75 N 84.39 W"
+                     /note="a long note that wraps over
+                     two lines"
+     CDS             <1..>60
+                     /gene="VP1"
+                     /translation="MKMASNDAAPSNDGAAGLVPEINNEAMALDPVAGAAIAAPVTGQ"
+ORIGIN
+        1 acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt
+//
+LOCUS       MN100002                  60 bp    RNA     linear   VRL 14-FEB-2020
+DEFINITION  Norovirus GII isolate Hu/AU/2018/GII.4/Sydney2.
+ACCESSION   MN100002
+VERSION     MN100002.2
+FEATURES             Location/Qualifiers
+     source          1..60
+                     /organism="Norovirus GII"
+                     /strain="Sydney2"
+                     /country="Australia"
+                     /collection_date="Mar-2018"
+                     /lat_lon="33.87 S 151.21 E"
+ORIGIN
+        1 acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtactt
+//
+LOCUS       MN100003                  60 bp    RNA     linear   VRL 14-FEB-2020
+DEFINITION  Norovirus GII, no metadata beyond the organism.
+ACCESSION   MN100003
+VERSION     MN100003.1
+FEATURES             Location/Qualifiers
+     source          1..60
+                     /organism="Norovirus GII"
+                     /collection_date="2017"
+ORIGIN
+        1 acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtcgtt
+//

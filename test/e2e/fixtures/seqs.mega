@@ -1,0 +1,12 @@
+#mega
+!Title Five HIV pol fragments;
+!Format DataType=Nucleotide indel=-;
+[A comment in square brackets]
+#P1
+ACGTACGTACGTACGTACGT
+#P2
+ACGTACGTACGAACGTACGT
+#P3
+ACGTACCTACGTACGTAGGT
+#P4
+ACGTACGTACGTACGTACGA

@@ -4,6 +4,16 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Microreact projects (`.microreact`) load in the Files view: their embedded data tables become nodes and their first tree the Newick tree; tables and trees given only by a URL are skipped with a warning (Fixes #310)
+- The Files view reads GenBank (`.gb`, `.gbk`, `.gbff`) and EMBL (`.embl`) files: each record becomes a node with its sequence and the fields of its source feature (host, country and region, collection date, latitude and longitude, strain and so on) (Fixes #308)
+- The Files view reads Nextstrain Auspice JSON (version 2, from `augur export v2`): the tips become nodes with their metadata (country, clade and so on), `num_date` also gives a `date` for the Timeline, and the tree, with branch lengths from the divergence, loads for the Phylogenetic Tree view (Fixes #309)
+- The Phylogenetic Tree, Sequences and Heatmap views export Nexus (TAXA with TREES, DATA or DISTANCES blocks, names quoted as Nexus needs; missing or saturated distances written as "?" and flagged) (Fixes #315)
+- The Files view reads Nexus files: the first tree (with its TRANSLATE table, and BEAST or MrBayes tip values as node columns), the alignment and the distances, in one file (Fixes #316)
+- MEGA files (`.meg`, `.mega`, `.mas`: sequences or a distance matrix) load in the Files view, and the Sequences view's MEGA export now writes the `#mega` header and a title, so it reads back (Fixes #303)
+- The network exports as GraphML from its Export dialog: the visible nodes and links, with their fields typed for Cytoscape, Gephi, yEd and NetworkX, named by their IDs, with the distance, and optionally the layout (x, y, color, size) and sequences (Fixes #314)
+- The Heatmap exports its distances, and the Sequences view its alignment, as PHYLIP (relaxed or strict names, square or lower-triangular matrix); names PHYLIP readers could not take are changed and listed, and nan or inf distances are written as such and flagged (Fixes #313)
+- The Files view reads PHYLIP alignments (sequential or interleaved, strict or relaxed names) as sequences and PHYLIP distance matrices (square or lower triangle) as distance matrices (Fixes #304)
+- The Files view previews a file's first rows, and an Excel workbook with several sheets has a Sheet menu (hidden and empty sheets are skipped and named; the choice is saved with the session) instead of always reading the first (Fixes #292, #307)
 - With Keep Links: Within Link Threshold, every distance is stored in the browser's private file storage, so raising the threshold shows more links without reloading, and loading the same sequences again skips computing them (Fixes #468)
 - Stashes and autostash keep a dataset's sequences once, in the browser's private file storage, so stashes are smaller and autostash no longer copies the sequences each minute; saved files still hold everything (Fixes #469)
 - Tie Tolerance shows the value actually used (default 1e-8, not 0.001); its slider now spans 10^-10 to 10^2 (Fixes #463)

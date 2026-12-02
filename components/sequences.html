@@ -66,8 +66,20 @@ For large sets of sequences, this can take a long time.">
               <option value="png" selected>PNG</option>
               <option value="fasta">FASTA</option>
               <option value="mega">MEGA</option>
+              <option value="phylip">PHYLIP</option>
+              <option value="nexus">Nexus</option>
             </select>
           </div>
+        </div>
+        <div class="form-group row mt-2 phylip-options" hidden>
+          <div class="col-6">
+            <label for="sequences-phylip-names" class="form-label small mb-1">PHYLIP names</label>
+            <select id="sequences-phylip-names" name="phylip-names" class="form-select form-select-sm">
+              <option value="relaxed" selected>Relaxed (full names)</option>
+              <option value="strict">Strict (10 characters)</option>
+            </select>
+          </div>
+          <div class="col-12 form-text">Spaces and ( ) [ ] : ; , in names become “_” and repeated names are numbered. Strict names are also cut to 10 characters, for older readers. A message lists any names that changed. Sequences shorter than the longest are padded with “-”, because PHYLIP needs one length.</div>
         </div>
       </div>
       <div class="modal-footer">

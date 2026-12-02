@@ -2,13 +2,14 @@ import { fail, waitFor, nextEvent } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { db } from '../../db.js';
 import { MTSessionFormat } from '../../session-format.js';
+import { sheetRows } from '../../formats/shared.js';
 
 // How long a tool waits for the Files view to open, once it is asked to
 export const FILES_VIEW_WAIT_MS = 20000;
 
 export const timeoutSchema = def => ({ type: 'integer', minimum: 1000, description: 'Milliseconds to wait for the network to finish loading before giving up (default ' + def + ')', default: def });
 
-export const FORMATS = ['link', 'node', 'matrix', 'fasta', 'newick'];
+export const FORMATS = ['link', 'node', 'matrix', 'fasta', 'newick', 'microreact', 'genbank', 'auspice', 'nexus'];
 
 export const dataLoaded = () => !!(self.session && self.session.data && self.session.data.nodes.length);
 
@@ -249,8 +250,7 @@ export async function pendingSequences() {
       let rows;
       if (file.extension === 'xlsx' || file.extension === 'xls') {
         await MT.loadLibrary('xlsx');
-        const workbook = self.XLSX.read(file.contents, { type: 'array' });
-        rows = self.XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { raw: false });
+        rows = sheetRows(file.contents, file.sheet); // the sheet the Files view chose (#307)
       } else {
         rows = self.Papa.parse(file.contents, { delimiter: ',', header: true, skipEmptyLines: true }).data;
       }

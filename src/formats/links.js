@@ -17,8 +17,8 @@ export const matchName = () => false;
 // as the link-list worker (workers/parse-links.js) reads it, which does the same off
 // the main thread. The two ID columns are kept as text: 007 and 1E3 are names (#219);
 // the others are typed as workers/cells.js says (#410).
-export function readRows(contents, { field1, field2, delimiter, sheet }) {
-  if (sheet) return { rows: sheetRows(contents), fields: [] };
+export function readRows(contents, { field1, field2, delimiter, sheet, sheetName }) {
+  if (sheet) return { rows: sheetRows(contents, sheetName), fields: [] };
   let result = { rows: [], fields: [] };
   Papa.parse(contents, {
     delimiter: delimiter || ',',
@@ -31,7 +31,8 @@ export function readRows(contents, { field1, field2, delimiter, sheet }) {
 
 // The links and nodes of a link list. options: field1 and field2 (the source and target
 // columns), field3 (the distance column, or 'None'), metric (the field a distance is
-// stored under), origin, delimiter, sheet (the contents are a spreadsheet), and rows
+// stored under), origin, delimiter, sheet (the contents are a spreadsheet), sheetName
+// (which of its sheets, #307), and rows
 // and fields when the worker has read them already. Returns:
 //   links: a link for each row with a source and a target, with its distance (a link
 //     with none has none, not 0, which every threshold passes, and one with an unreadable

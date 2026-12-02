@@ -1,0 +1,23 @@
+#NEXUS
+[ID: 1234567890]
+begin taxa;
+   dimensions ntax=4;
+   taxlabels
+      Alpha
+      Beta
+      Gamma
+      Delta
+      ;
+end;
+begin trees;
+   translate
+      1	Alpha,
+      2	Beta,
+      3	Gamma,
+      4	Delta;
+   tree con_50_majrule = [&U] (1[&prob=1.00000000e+00,prob_stddev=0.0,prob_range={1.0,1.0},prob(percent)="100",prob+-sd="100+-0"]:1.0e-01[&length_mean=1.0e-01,length_median=1.0e-01,length_95%HPD={0.05,0.15}],2[&prob=1.0]:2.0e-01[&length_mean=0.2],(3[&prob=1.0]:3.0e-01,4[&prob=1.0]:4.0e-01)[&prob=9.5e-01]:5.0e-02);
+end;
+begin mrbayes;
+   set autoclose=yes;
+   mcmc ngen=10000;
+end;

@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
+import { buildGraphML, prepareGraphML } from '../src/formats/graphml.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -1808,6 +1809,36 @@ function setBackground(view) {
   drawOverlays(view);
 }
 
+// Saves the visible network as GraphML and says what was written (#314). The layout is what the
+// view shows: positions read back from the GPU, the color and the diameter in pixels.
+function exportGraphML(view, name) {
+  const checked = field => view.$(`[name="${field}"]`).checked;
+  const nodes = app.MT.getVisibleNodes(true);
+  let layout = null;
+  if (checked('export-graphml-layout') && view.graph) {
+    syncPositions(view);
+    layout = new Map();
+    nodes.forEach(d => {
+      const i = view.pointIndex.get(d._id);
+      const point = i === undefined ? undefined : view.points[i];
+      if (!point || !isNumber(point.x)) return;
+      const c = d3.rgb(...nodeColor(view, point).slice(0, 3).map(v => v * 255));
+      layout.set(String(d._id), { x: point.x, y: point.y, color: c.formatHex(), size: view.diameters[i] });
+    });
+  }
+  const prepared = prepareGraphML({
+    nodes, links: app.MT.getVisibleLinks(),
+    nodeFields: app.session.data.nodeFields.filter(field => field !== 'index' && field !== 'visible'),
+    linkFields: app.session.data.linkFields,
+    metric: view.get('default-distance-metric') ?? app.session.style.widgets['default-distance-metric'],
+    layout, sequences: checked('export-graphml-sequences')
+  });
+  const result = buildGraphML(prepared.nodes, prepared.links, prepared.nodeFields, prepared.linkFields, !!view.get('link-directed'));
+  app.MT.exportBlob(result.text, 'application/xml', name + '.graphml');
+  const plural = (n, word) => n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's');
+  app.MT.toast.success('Saved ' + plural(result.nodes, 'node') + ' and ' + plural(result.links, 'link') + ' as GraphML.');
+}
+
 // The tooltip variables menu, the buttons, the export and the floating tables.
 // Returns the floating tables (to be released with the settings' subscriptions)
 // and the tooltip menu.
@@ -1824,7 +1855,13 @@ function bindControls(view) {
   view.$('.pin-button').addEventListener('click', () => pinAll(view));
   view.$('.fit-button').addEventListener('click', () => fit(view));
   app.MT.paneToggle(view.$('.settings-toggle'), view.pane);
-  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {}, () => {
+  // GraphML (#314) is the visible network as data, for other graph tools: the nodes' fields
+  // and the links' fields, without the index and visible flags, which only the view uses
+  const graphmlOptions = view.$('.export-graphml-options');
+  view.$('[name="export-filetype"]').addEventListener('change', e => { graphmlOptions.hidden = e.target.value !== 'graphml'; });
+  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {
+    graphml: name => exportGraphML(view, name)
+  }, () => {
     view.exportExtras.forEach(element => element.remove());
     view.exportExtras = [];
   });

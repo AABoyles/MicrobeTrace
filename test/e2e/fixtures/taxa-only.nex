@@ -1,0 +1,5 @@
+#nexus
+begin taxa;
+  dimensions ntax=3;
+  taxlabels one two 'three four';
+end;

@@ -1,0 +1,23 @@
+#NEXUS
+
+[Shaped like BEAST's output: a TRANSLATE table, annotated trees, and a posterior of several]
+Begin taxa;
+	Dimensions ntax=4;
+	Taxlabels
+		A_2019
+		B_2020
+		'C [ward 3]'
+		'D''s case'
+		;
+End;
+Begin trees;
+	Translate
+		1 A_2019,
+		2 B_2020,
+		3 'C [ward 3]',
+		4 'D''s case'
+		;
+tree STATE_0 [&lnP=-2531.4,joint=-2600.1] = [&R] ((1[&height=0.0,rate=1.2,height_95%_HPD={0.0,0.1}]:0.01,2[&height=0.0,rate=0.9]:0.02)[&height=0.01,posterior=1.0]:0.03,(3[&height=0.0]:0.04,4[&height=0.0,location="north"]:0.05)[&height=0.02]:0.06)[&height=0.07];
+tree STATE_1000 [&lnP=-2520.0] = [&R] ((1:0.5,2:0.5):0.5,(3:0.5,4:0.5):0.5);
+tree STATE_2000 [&lnP=-2519.0] = [&R] ((1:0.7,3:0.7):0.5,(2:0.5,4:0.5):0.5);
+End;

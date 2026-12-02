@@ -1,5 +1,6 @@
 // @ts-check
 import { blankCell, cleanCell, isNumber, sheetText } from './shared.js';
+import { sniff } from './phylip.js';
 
 // A distance matrix: a square or triangular table, a row and a column for each node (#337).
 // Its cells are read by the matrix worker (workers/parse-csv-matrix.js) and merged by
@@ -12,14 +13,17 @@ export const extensions = [];
 // (A matrix is not told from its name)
 export const matchName = () => false;
 
-// A spreadsheet's first sheet as the CSV text the worker reads. Throws when it has no sheets.
-export const toText = contents => sheetText(contents, { dates: true });
+// A spreadsheet's sheet (the one named, or the first with something in it, #307) as the CSV
+// text the worker reads. Throws when it has no sheets.
+export const toText = (contents, sheet) => sheetText(contents, { dates: true, sheet });
 
 // A matrix's header names (all of) its rows, in order, below a corner that is empty or holds
 // a label (#409); or,
 // without a header row, it is a square table of numbers below a column of names.
 // `table` gives the sample of the text's rows (see tableSample).
 export function detect(text, fileName, table) {
+  // A PHYLIP matrix (a count line, then names with distances) is read as one too (#304)
+  if (sniff(text) === 'matrix') return true;
   const { rows, usable } = table();
   if (!usable) return false;
   const lines = text.split(/\r\n|\r|\n/).filter(l => l.trim() !== '').length;

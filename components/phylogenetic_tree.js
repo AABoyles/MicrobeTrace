@@ -3,6 +3,7 @@
 // MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -321,7 +322,13 @@ export function mount(root, ctx) {
 
   MT.paneToggle($('.settings-toggle'), pane);
   MT.svgExport(root, () => container.querySelector('svg'), settings, {
-    nwk: filename => MT.exportBlob(data.toNewick(), 'application/newick', filename + '.nwk')
+    nwk: filename => MT.exportBlob(data.toNewick(), 'application/newick', filename + '.nwk'),
+    // TAXA and TREES blocks, the tips numbered through a TRANSLATE table, as FigTree opens (#315)
+    nexus: filename => {
+      const out = nexusTree(data.toNewick());
+      MT.exportBlob(out.text, 'text/plain', filename + '.nex');
+      if (out.changed.length) MT.toast.warning(nexusChanges(out.changed));
+    }
   });
 
   const stop = [
@@ -353,8 +360,14 @@ export function mount(root, ctx) {
   // Computing it shows in the view, which can cancel it (#293).
   computing.run((scope, onProgress) => {
     if (ctx.temp.tree) return;
-    if (ctx.session.files.length === 1 && ctx.session.files[0].format === 'newick') ctx.temp.tree = patristic.parseNewick(ctx.session.files[0].contents);
-    else return MT.computeTree({ scope, onProgress });
+    const only = ctx.session.files.length === 1 ? ctx.session.files[0] : null;
+    if (only && only.format === 'newick') ctx.temp.tree = patristic.parseNewick(only.contents);
+    else {
+      // A Nexus file's tree, read again when a saved session opens (#316)
+      const nexus = only && only.format === 'nexus' ? readNexus(only.contents) : null;
+      if (nexus && nexus.tree) ctx.temp.tree = patristic.parseNewick(nexus.tree);
+      else return MT.computeTree({ scope, onProgress });
+    }
   }, () => {
     data = ctx.temp.tree.clone();
     draw();

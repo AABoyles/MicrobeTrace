@@ -1,0 +1,24 @@
+{
+  "schema": "https://microreact.org/schema/v1.json",
+  "meta": { "name": "Test outbreak" },
+  "datasets": {
+    "dataset-1": {
+      "id": "dataset-1",
+      "file": "file-1",
+      "idFieldName": "sample",
+      "columns": [{ "name": "sample" }, { "name": "city" }, { "name": "collected" }, { "name": "lat" }, { "name": "lng" }]
+    },
+    "dataset-2": { "id": "dataset-2", "file": "file-3", "idFieldName": "sample" }
+  },
+  "files": {
+    "file-1": { "id": "file-1", "name": "metadata.csv", "format": "text/csv", "blob": "sample,city,collected,lat,lng\nS1,Atlanta,2023-01-04,33.75,-84.39\nS2,Atlanta,2023-01-09,33.76,-84.40\nS3,Boston,2023-02-11,42.36,-71.06\nS4,Boston,2023-02-20,42.37,-71.05\n" },
+    "file-2": { "id": "file-2", "name": "tree.nwk", "format": "text/x-nwk", "blob": "((S1:0.01,S2:0.02):0.03,(S3:0.01,S4:0.02):0.04);" },
+    "file-3": { "id": "file-3", "name": "remote.csv", "format": "text/csv", "url": "https://example.org/remote.csv" }
+  },
+  "trees": {
+    "tree-1": { "id": "tree-1", "title": "Core tree", "file": "file-2", "labelField": "sample", "type": "rc" }
+  },
+  "maps": { "map-1": { "id": "map-1", "latitudeField": "lat", "longitudeField": "lng" } },
+  "timelines": { "timeline-1": { "dataType": "day", "fieldName": "collected" } },
+  "views": []
+}

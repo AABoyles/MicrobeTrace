@@ -92,9 +92,28 @@
               <option value="webp">WebP</option>
               <option value="svg">SVG</option>
               <option value="csv">CSV</option>
+              <option value="phylip">PHYLIP matrix</option>
+              <option value="nexus">Nexus distances</option>
               <option value="xlsx">Excel (XLSX)</option>
             </select>
           </div>
+        </div>
+        <div class="form-group row mt-2 phylip-options" hidden>
+          <div class="col-6">
+            <label for="heatmap-phylip-layout" class="form-label small mb-1">PHYLIP layout</label>
+            <select id="heatmap-phylip-layout" name="phylip-layout" class="form-select form-select-sm">
+              <option value="square" selected>Square (every row in full)</option>
+              <option value="lower">Lower triangle</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="heatmap-phylip-names" class="form-label small mb-1">PHYLIP names</label>
+            <select id="heatmap-phylip-names" name="phylip-names" class="form-select form-select-sm">
+              <option value="relaxed" selected>Relaxed (full names)</option>
+              <option value="strict">Strict (10 characters)</option>
+            </select>
+          </div>
+          <div class="col-12 form-text">Spaces and ( ) [ ] : ; , in names become “_” and repeated names are numbered. Strict names are also cut to 10 characters, for older readers. A message lists any names that changed. Distances are those of the distance metric in the Files settings. A pair with no comparable sites is written as nan and a saturated distance as inf: R and most newer tools read both, PHYLIP’s own programs do not.</div>
         </div>
         <div class="form-group row mb-0">
           <div class="col-3 offset-9">
