@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- PHYLOViZ profile files (tab-separated, keyed by ST, even with only seven loci) are read as allele profiles, and a PHYLOViZ auxiliary file keyed by the same ST adds columns to the nodes (Fixes #311)
 - The Files view reads VCF files (`.vcf`, `.vcf.gz`): each sample becomes a node with a pseudo-sequence over the SNP sites, compared with the SNPs metric; indels and filtered sites are skipped and counted (Refs #306)
 - The Files view reads GraphML (`.graphml`), GEXF (`.gexf`) and GML (`.gml`) networks from Cytoscape, Gephi, NetworkX and igraph: nodes and their attributes become nodes with fields, edges become links (an edge `weight` or `distance` is the distance, and direction is kept) (Fixes #306)
 - Allele profile tables (cgMLST/wgMLST from chewBBACA, BioNumerics, SeqSphere, EnteroBase or PubMLST) load in the Files view, and isolates are linked by the number of loci that differ, with their missing-call codes skipped pairwise or counted, so thresholds and clusters work in loci (Fixes #305)

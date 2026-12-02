@@ -26,10 +26,10 @@ export const ID_NAMES = ['FILE', 'File', 'Genome', 'genome', 'ID', 'Id', 'id', '
 // spelled out (LNF, PLOT3, -, INF-12), or twenty loci or more. A profile with metadata
 // columns, or a short one, is read as a node list until its kind button says otherwise.
 export function detect(text, fileName, table) {
-  const { rows, usable } = table();
+  const { rows, usable, delimiter } = table();
   if (!usable) return false;
   const header = rows[0];
-  if (header.length < 9) return false;
+  if (header.length < 9) return phylovizLayout(rows, delimiter, fileName);
   const names = header.map(c => cleanCell(c).toLowerCase());
   if (names.includes('source') && names.includes('target')) return false;
   const body = rows.slice(1).filter(r => r.length === header.length);
@@ -47,6 +47,33 @@ export function detect(text, fileName, table) {
   }
   if (alleles < 0.95 * cells || !called) return false;
   return names[0] === 'file' || markers > 0 || header.length - 1 >= 20;
+}
+
+// PHYLOViZ's profile file (#311): tab-separated with a header, its first column the key that an
+// auxiliary file's first column repeats, and a locus in each other column. Its documentation
+// names no missing-call code (online.phyloviz.net/index/inputinfo), so the usual ones apply. A
+// classic seven-locus MLST file is too short for the test above, so a shorter table is taken as
+// one only when it is tab-separated, its key column is called ST (or its name says PHYLOViZ or
+// MLST), it has at least four other columns, none named like metadata, and every cell of them
+// is an allele call, with some called. A node list of counts is thus unlikely to be taken for one.
+function phylovizLayout(rows, delimiter, fileName) {
+  if (delimiter !== '\t') return false;
+  const header = rows[0];
+  const names = header.map(c => cleanCell(c).toLowerCase());
+  const byName = /phyloviz|mlst/i.test(fileName);
+  if (!(names[0] === 'st' || byName) || header.length < 5) return false;
+  if (names.includes('source') && names.includes('target')) return false;
+  if (names.slice(1).some(n => n === '' || METADATA.test(n) || n === 'id' || n === '_id')) return false;
+  const body = rows.slice(1).filter(r => r.length === header.length);
+  if (body.length < 2) return false;
+  let called = 0;
+  for (const row of body) {
+    for (let c = 1; c < row.length; c++) {
+      if (!isAlleleLike(row[c])) return false;
+      if (alleleCall(row[c]) !== '') called++;
+    }
+  }
+  return called > 0;
 }
 
 // chewBBACA names an isolate by its genome's file; the ID is the name without the extension, so
