@@ -1532,6 +1532,21 @@ body.timeline-open #main-panel {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
+/* The map's word that its detailed data isn't installed (#504), at the bottom right */
+.map-detail-note {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  max-width: min(28rem, calc(100% - 20px));
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
 /* Crosstab */
 .crosstab-grid {
   height: calc(100% - 50px) !important;
@@ -1892,6 +1907,11 @@ body.timeline-open #main-panel {
     width: calc(100% - 10px);
     max-width: none;
     transform: none;
+  }
+  .map-detail-note {
+    right: 5px;
+    bottom: 5px;
+    max-width: calc(100% - 10px);
   }
   .map-legend {
     width: 10rem;

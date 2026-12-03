@@ -56,3 +56,6 @@ if (stale) {
   run("bundle.js");
 }
 run("build-sw.js");
+// The map's detailed data is built on its own (scripts/build-geodata.js, #504); without it the
+// map asks for a manifest that says so, rather than one that isn't there
+require("./build-geodata.js").writePlaceholder();

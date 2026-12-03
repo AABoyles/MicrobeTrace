@@ -686,7 +686,9 @@ MT.placeFinders = async field => {
 
   const find = {};
   if (data.countries) {
-    const i = index(data.countries.features, f => [f.id, f.properties.name]);
+    // By ISO code (the feature's id), name, or another name it goes by: Natural Earth's spellings,
+    // and the ones countries.json used before it was remade from Natural Earth (#504)
+    const i = index(data.countries.features, f => [f.id, f.properties.name, ...(Array.isArray(f.properties.aliases) ? f.properties.aliases : [])]);
     find.country = d => lookup(i, d[field('country')]);
   }
   if (data.states) {

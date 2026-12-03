@@ -1,0 +1,114 @@
+// Unit tests for the map's base layer (#504): data/countries.json and data/states.json, remade
+// from Natural Earth by `node scripts/build-geodata.js --base`, still place every node the files
+// they replaced did. The lists below are the names (and USPS codes) those files had, so a saved
+// session's countries and states are found, by MT.placeFinders (src/loading.js), as before.
+// Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { geoArea } from 'd3-geo';
+import { createMT } from '../../src/common.js';
+
+const stub = () => new Proxy(function () {}, {
+  get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub(),
+  apply: () => stub(),
+  construct: () => stub()
+});
+globalThis.document = stub();
+
+const read = file => JSON.parse(fs.readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8'));
+const countries = read('countries.json'), states = read('states.json');
+
+function makeMT() {
+  const MT = createMT({ temp: null, session: null });
+  MT.getMapData = file => Promise.resolve({ 'countries.json': countries, 'states.json': states }[file]);
+  return MT;
+}
+const fields = names => kind => names[kind] || null;
+
+// (Puerto Rico had no USPS code before; it has PR now)
+const OLD_STATES = [
+  ['Alabama', 'AL'], ['Alaska', 'AK'], ['Arizona', 'AZ'], ['Arkansas', 'AR'], ['California', 'CA'],
+  ['Colorado', 'CO'], ['Connecticut', 'CT'], ['Delaware', 'DE'], ['District of Columbia', 'DC'],
+  ['Florida', 'FL'], ['Georgia', 'GA'], ['Hawaii', 'HI'], ['Idaho', 'ID'], ['Illinois', 'IL'], ['Indiana', 'IN'],
+  ['Iowa', 'IA'], ['Kansas', 'KS'], ['Kentucky', 'KY'], ['Louisiana', 'LA'], ['Maine', 'ME'], ['Maryland', 'MD'],
+  ['Massachusetts', 'MA'], ['Michigan', 'MI'], ['Minnesota', 'MN'], ['Mississippi', 'MS'], ['Missouri', 'MO'],
+  ['Montana', 'MT'], ['Nebraska', 'NE'], ['Nevada', 'NV'], ['New Hampshire', 'NH'], ['New Jersey', 'NJ'],
+  ['New Mexico', 'NM'], ['New York', 'NY'], ['North Carolina', 'NC'], ['North Dakota', 'ND'], ['Ohio', 'OH'],
+  ['Oklahoma', 'OK'], ['Oregon', 'OR'], ['Pennsylvania', 'PA'], ['Puerto Rico', null], ['Rhode Island', 'RI'],
+  ['South Carolina', 'SC'], ['South Dakota', 'SD'], ['Tennessee', 'TN'], ['Texas', 'TX'], ['Utah', 'UT'],
+  ['Vermont', 'VT'], ['Virginia', 'VA'], ['Washington', 'WA'], ['West Virginia', 'WV'], ['Wisconsin', 'WI'],
+  ['Wyoming', 'WY']
+];
+const OLD_COUNTRIES = [
+  'Afghanistan', 'Albania', 'Algeria', 'Angola', 'Antarctica', 'Argentina', 'Armenia', 'Australia',
+  'Austria', 'Azerbaijan', 'Bangladesh', 'Belarus', 'Belgium', 'Belize', 'Benin', 'Bermuda', 'Bhutan',
+  'Bolivia', 'Bosnia and Herzegovina', 'Botswana', 'Brazil', 'Brunei', 'Bulgaria', 'Burkina Faso', 'Burundi',
+  'Cambodia', 'Cameroon', 'Canada', 'Central African Republic', 'Chad', 'Chile', 'China', 'Colombia',
+  'Costa Rica', 'Croatia', 'Cuba', 'Cyprus', 'Czech Republic', 'Democratic Republic of the Congo', 'Denmark',
+  'Djibouti', 'Dominican Republic', 'East Timor', 'Ecuador', 'Egypt', 'El Salvador', 'Equatorial Guinea',
+  'Eritrea', 'Estonia', 'Ethiopia', 'Falkland Islands', 'Fiji', 'Finland', 'France', 'French Guiana',
+  'French Southern and Antarctic Lands', 'Gabon', 'Gambia', 'Georgia', 'Germany', 'Ghana', 'Greece',
+  'Greenland', 'Guatemala', 'Guinea', 'Guinea Bissau', 'Guyana', 'Haiti', 'Honduras', 'Hungary', 'Iceland',
+  'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel', 'Italy', 'Ivory Coast', 'Jamaica', 'Japan',
+  'Jordan', 'Kazakhstan', 'Kenya', 'Kosovo', 'Kuwait', 'Kyrgyzstan', 'Laos', 'Latvia', 'Lebanon', 'Lesotho',
+  'Liberia', 'Libya', 'Lithuania', 'Luxembourg', 'Macedonia', 'Madagascar', 'Malawi', 'Malaysia', 'Mali',
+  'Malta', 'Mauritania', 'Mexico', 'Moldova', 'Mongolia', 'Montenegro', 'Morocco', 'Mozambique', 'Myanmar',
+  'Namibia', 'Nepal', 'Netherlands', 'New Caledonia', 'New Zealand', 'Nicaragua', 'Niger', 'Nigeria',
+  'North Korea', 'Northern Cyprus', 'Norway', 'Oman', 'Pakistan', 'Panama', 'Papua New Guinea', 'Paraguay',
+  'Peru', 'Philippines', 'Poland', 'Portugal', 'Puerto Rico', 'Qatar', 'Republic of Serbia',
+  'Republic of the Congo', 'Romania', 'Russia', 'Rwanda', 'Saudi Arabia', 'Senegal', 'Sierra Leone',
+  'Slovakia', 'Slovenia', 'Solomon Islands', 'Somalia', 'Somaliland', 'South Africa', 'South Korea',
+  'South Sudan', 'Spain', 'Sri Lanka', 'Sudan', 'Suriname', 'Swaziland', 'Sweden', 'Switzerland', 'Syria',
+  'Taiwan', 'Tajikistan', 'Thailand', 'The Bahamas', 'Togo', 'Trinidad and Tobago', 'Tunisia', 'Turkey',
+  'Turkmenistan', 'Uganda', 'Ukraine', 'United Arab Emirates', 'United Kingdom',
+  'United Republic of Tanzania', 'United States of America', 'Uruguay', 'Uzbekistan', 'Vanuatu', 'Venezuela',
+  'Vietnam', 'West Bank', 'Western Sahara', 'Yemen', 'Zambia', 'Zimbabwe'
+];
+
+test('every state the old states.json had is found by its name and its USPS code (#504)', async () => {
+  const find = await makeMT().placeFinders(fields({ state: 'state' }));
+  assert.strictEqual(OLD_STATES.length, 52);
+  for (const [name, usps] of OLD_STATES) {
+    const byName = find.state({ state: name });
+    assert.ok(byName, name);
+    assert.strictEqual(byName.properties.name, name);
+    if (usps) assert.strictEqual(find.state({ state: usps }), byName, usps);
+    // (in any case, as before)
+    assert.strictEqual(find.state({ state: name.toLowerCase() }), byName);
+    assert.strictEqual(find.state({ state: name.toUpperCase() }), byName);
+    assert.ok(isFinite(byName.properties._lat) && isFinite(byName.properties._lon), name);
+  }
+  assert.strictEqual(find.state({ state: 'PR' }).properties.name, 'Puerto Rico');
+  assert.strictEqual(states.features.length, 52, 'no duplicate or extra states');
+});
+
+test('every country the old countries.json had is found by its old name (#504)', async () => {
+  const find = await makeMT().placeFinders(fields({ country: 'country' }));
+  assert.strictEqual(OLD_COUNTRIES.length, 180);
+  for (const name of OLD_COUNTRIES) {
+    const place = find.country({ country: name });
+    assert.ok(place, name);
+    assert.ok(isFinite(place.properties._lat) && isFinite(place.properties._lon), name);
+  }
+  // Renamed by Natural Earth, still found by the old name
+  assert.strictEqual(find.country({ country: 'Swaziland' }).properties.name, 'eSwatini');
+  assert.strictEqual(find.country({ country: 'Macedonia' }).properties.name, 'North Macedonia');
+  // Split from France, as the map always had it
+  assert.strictEqual(find.country({ country: 'French Guiana' }).properties.name, 'French Guiana');
+  assert.notStrictEqual(find.country({ country: 'French Guiana' }), find.country({ country: 'France' }));
+  // And by ISO code
+  assert.strictEqual(find.country({ country: 'FRA' }).properties.name, 'France');
+  assert.strictEqual(find.country({ country: 'USA' }).properties.name, 'United States of America');
+});
+
+test('the base outlines are wound as d3 fills them, so none covers the world (#504)', () => {
+  // The outer ring of each polygon runs clockwise (longitude across, latitude up)
+  const area = ring => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + (q[0] - p[0]) * (q[1] + p[1]); }, 0);
+  for (const f of [...countries.features, ...states.features]) {
+    const polygons = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    assert.ok(polygons.length, f.properties.name);
+    for (const polygon of polygons) assert.ok(area(polygon[0]) > 0, f.properties.name + ' is wound clockwise');
+    assert.ok(geoArea(f) < 2 * Math.PI, f.properties.name + ' covers less than half the sphere');
+  }
+});

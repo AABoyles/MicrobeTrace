@@ -94,6 +94,26 @@ _A directory for build scripts_
   and commit into Help > About's `<span id="version">`, so startup doesn't fetch `package.json` (#421);
   the development server writes the version in too.
 
+- [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
+  Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
+  states worldwide, cities, rivers, lakes, highways, railways, and finer land, coasts and borders,
+  from [Natural Earth](https://www.naturalearthdata.com/) (public domain) at the version pinned in
+  `NE_VERSION`. It downloads each GeoJSON file from that release, refuses one whose SHA-256 isn't
+  the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. Each layer is simplified for
+  each zoom level and cut into tiles 180/2^z degrees square (`geodata-transforms.js`, the geometry;
+  the tile scheme is `src/geodata.js`'s, which the page uses to find them), written as
+  `geodata/<version>/<layer>/<z>/<x>/<y>.json`, with `geodata/manifest.json` naming the version and,
+  as bit sets, which tiles exist. The version includes a hash of the scripts, so a changed build is
+  a new folder. It takes about ten seconds once downloaded; the whole is about 105 MB (165 MB on
+  disk) in about 22,000 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
+  `--layers a,b` build less, `--force` builds again. `--base` instead rewrites the base layer the
+  map has without it, `data/countries.json` and `data/states.json` (see `data/README.md`).
+  The Pages deploy and the release archives (`package.yml`) build it, cached on the scripts' hash;
+  someone deploying a release just unpacks the archive. Without it (a fresh clone), `ensure-built.js`
+  and `build-site.js` write a placeholder `geodata/manifest.json`, and the map draws its base
+  outlines and says the detailed data isn't installed. The service worker caches tiles as they are
+  used, never ahead. The Docker image includes `geodata/` if it was built before `docker build`.
+
 - [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files
   view's drop zone is visible, first paint, the largest contentful paint, DOMContentLoaded and load,
