@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Sequences alignment is drawn again, or says it could not be, when the browser silently drops its drawing under load and leaves it blank (Fixes #510)
 - Switching the map's projection now animates (about three quarters of a second, instantly with reduced motion) (Fixes #506)
 - The globe floats in black space, with a faint atmosphere glow, in the light and the dark theme; stars, the Sun and the Moon are not drawn yet (Refs #507)
 - The map redraws far faster on the globe: with the counties shown it turns at about 15 ms a frame instead of 220, by projecting only what is in sight, simplified while it moves, and drawn in full once still; recoloring or selecting nodes no longer redraws the outlines (Fixes #508)
