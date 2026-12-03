@@ -197,7 +197,8 @@ test('shades each state by its count of nodes, from the State field, under a leg
   const legend = view().locator('.map-legend');
   await expect(legend.locator('.legend-title')).toHaveText('Nodes by State');
   expect(await legend.locator('.legend-ends span').allTextContents()).toEqual(['0', '60']);
-  expect((await frame()).regions).toBeGreaterThan(50);
+  // (The shading can be drawn a frame after the totals are counted)
+  await expect.poll(async () => (await frame()).regions).toBeGreaterThan(50);
   // Pointing at a state with no nodes names it and its count
   const kansas = await page.evaluate(() => temp.geoMap.projection([-98.5, 38.5]));
   await page.mouse.move(...await onPage(...kansas));
@@ -522,9 +523,13 @@ test('projections animate between flat ones, and back from the globe (#506)', as
 test('switching again mid-animation, and closing the view mid-animation, cause no errors (#506)', async () => {
   await flatAgain();
   const before = errors.length;
-  await set('map-projection', 'globe');
-  await frames(page, 4);
-  expect(await page.evaluate(() => temp.geoMap.transition)).not.toBeNull();
+  // (Checked one frame after the switch, in the same turn: on a slow runner four frames can
+  // outlast the 750 ms animation, which then has ended)
+  expect(await page.evaluate(async () => {
+    MT.settings.set('map-projection', 'globe');
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return temp.geoMap.transition;
+  })).not.toBeNull();
   await set('map-projection', 'albers-usa');
   await frames(page, 4);
   await set('map-projection', 'mercator');
