@@ -16,11 +16,14 @@ npm run test:e2e -- test/e2e/graph.spec.js   # one file
 
 Every spec runs in Chromium. `smoke.spec.js` also runs in Firefox and WebKit (#177), for what
 differs between browsers: WebGL, the WebAssembly engine, workers, IndexedDB and the private file
-system, downloads and the service worker. CI runs it in its own job beside the Chromium shards.
+system, downloads and the service worker. CI runs it in its own job beside the Chromium shards,
+against the site as published (`_site/`, with the app's scripts minified, #421): with `E2E_SITE`
+set, the tests build `_site/` and serve that rather than the repository.
 
 ```sh
 npx playwright install firefox webkit   # once
 npm run test:e2e:browsers
+E2E_SITE=1 npm run test:e2e:browsers   # as CI runs them, against the published build
 ```
 
 To use a Chromium that's already installed instead, point `PLAYWRIGHT_CHROMIUM_EXECUTABLE` at

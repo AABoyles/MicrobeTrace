@@ -46,7 +46,8 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
 
 ## How the code is written
 
-- No build step for app code, and no bundler for the app's own modules. All app code is an ES
+- No build step for app code, and no bundler for the app's own modules (the published site minifies
+  each file on its own, `scripts/build-site.js`, #421). All app code is an ES
   module that `import`s what it uses (#323, #337-#341, #358): the leaf files (`events`, `settings`,
   `graph`, `nodes`, `dates`, `db`, `session`, `session-format`, `binder`, `aligner`, `formats/`) export
   their API and set nothing on `globalThis`. Don't add a global for another file or a test to read:

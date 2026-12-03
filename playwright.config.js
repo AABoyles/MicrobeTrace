@@ -4,6 +4,7 @@ const { defineConfig } = require('@playwright/test');
 
 const port = process.env.E2E_PORT || 5057;
 const ci = !!process.env.CI;
+const site = !!process.env.E2E_SITE;
 
 // Spec files run side by side, each in its own browser context (so its own storage),
 // against the one static server; the tests within a file still run in order. A full
@@ -59,9 +60,11 @@ module.exports = defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' }, testMatch: 'smoke.spec.js' }
   ],
   webServer: {
-    // A fresh clone has no dist/ or sw.js: build them first (#325)
-    command: 'node scripts/ensure-built.js && node server.js',
-    env: { PORT: String(port) },
+    // A fresh clone has no dist/ or sw.js: build them first (#325). With E2E_SITE set, the
+    // tests run against the site as it is published, built into _site/ with its scripts
+    // minified (#421); the CI job for Firefox and WebKit does this
+    command: 'node scripts/ensure-built.js && ' + (site ? 'node scripts/build-site.js && ' : '') + 'node server.js',
+    env: site ? { PORT: String(port), SITE_DIR: '_site' } : { PORT: String(port) },
     url: `http://localhost:${port}/index.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 240000 // the first start bundles dist/

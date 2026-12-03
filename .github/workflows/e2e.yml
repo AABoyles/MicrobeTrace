@@ -110,9 +110,12 @@ jobs:
       - name: Install system dependencies (browsers already cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps firefox webkit
+      # Against the site as published (_site/, its scripts minified, #421), which the
+      # Chromium shards don't test: they serve the repository
       - name: Run the smoke tests
         env:
           E2E_FAIL_ON_FLAKY: ${{ github.event_name == 'schedule' && '1' || '' }}
+          E2E_SITE: '1'
         run: npm run test:e2e:browsers -- --reporter=list,blob
       - name: Upload blob report
         if: ${{ !cancelled() }}
