@@ -34,7 +34,7 @@ async function openRecall() {
   await waitForModal(page, '#session-recall-modal');
 }
 async function closeRecall() {
-  await dialog().locator('.btn-close').click();
+  await dialog().locator('.modal-header .btn-close').click();
   await expect(dialog()).toBeHidden();
 }
 // Stashes of this session as stashing keeps them ([name, hours ago, contents])

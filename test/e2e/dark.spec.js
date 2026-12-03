@@ -77,7 +77,7 @@ test('in dark, dialogs, the threshold histogram and table views are dark', async
   await dark(dialog.locator('.modal-title'), 'dialog');
   // The histogram's bars stand out from the dialog
   expect(await dialog.locator('#link-threshold-sparkline .bar rect').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(0, 0, 0)');
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
