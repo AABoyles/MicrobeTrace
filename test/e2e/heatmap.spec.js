@@ -25,20 +25,20 @@ const labels = () => page.evaluate(() => session.data.nodes.map(d => String(d._i
 const plot = async () => {
   await view().locator('.heatmap-svg .cells').waitFor();
   return view().locator('.heatmap-svg').evaluate(async el => {
-  const image = el.querySelector('.cells'), img = new Image();
-  img.src = image.getAttribute('href');
-  await img.decode();
-  const m = image.transform.baseVal.consolidate().matrix;
-  const rect = el.querySelectorAll('.color-scale rect');
-  return {
-    size: [img.naturalWidth, img.naturalHeight],
-    // Turned from its first row at the bottom, and first column at the left
-    inverted: [m.a < 0, m.d > 0],
-    colors: [rect[0], rect[255]].map(r => d3.color(r.getAttribute('fill')).formatHex()),
-    xLabels: Array.from(el.querySelectorAll('.axis--x .tick text'), t => t.textContent),
-    width: +el.getAttribute('width'),
-    background: getComputedStyle(el.parentElement).backgroundColor
-  };
+    const image = el.querySelector('.cells'), img = new Image();
+    img.src = image.getAttribute('href');
+    await img.decode();
+    const m = image.transform.baseVal.consolidate().matrix;
+    const rect = el.querySelectorAll('.color-scale rect');
+    return {
+      size: [img.naturalWidth, img.naturalHeight],
+      // Turned from its first row at the bottom, and first column at the left
+      inverted: [m.a < 0, m.d > 0],
+      colors: [rect[0], rect[255]].map(r => d3.color(r.getAttribute('fill')).formatHex()),
+      xLabels: Array.from(el.querySelectorAll('.axis--x .tick text'), t => t.textContent),
+      width: +el.getAttribute('width'),
+      background: getComputedStyle(el.parentElement).backgroundColor
+    };
   });
 };
 // The color of a cell, in the picture
