@@ -11,7 +11,7 @@ async function run(browser, locale) {
   const shown = await page.evaluate(async () => {
     const intl = await import('/src/format.js');
     const { linkCountText } = await import('/src/link-limit.js');
-    const saved = MT.sessionJSON();
+    const saved = await MT.sessionJSON();
     return {
       count: intl.count(1234567),
       distance: intl.distance(0.0123456789),
