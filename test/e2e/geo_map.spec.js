@@ -197,7 +197,8 @@ test('shades each state by its count of nodes, from the State field, under a leg
   const legend = view().locator('.map-legend');
   await expect(legend.locator('.legend-title')).toHaveText('Nodes by State');
   expect(await legend.locator('.legend-ends span').allTextContents()).toEqual(['0', '60']);
-  expect((await frame()).regions).toBeGreaterThan(50);
+  // (The shading can be drawn a frame after the totals are counted)
+  await expect.poll(async () => (await frame()).regions).toBeGreaterThan(50);
   // Pointing at a state with no nodes names it and its count
   const kansas = await page.evaluate(() => temp.geoMap.projection([-98.5, 38.5]));
   await page.mouse.move(...await onPage(...kansas));
@@ -474,6 +475,10 @@ const flatAgain = async () => {
   await frames(page, 3);
 };
 // Samples what the view is drawing every animation frame, until the transition ends
+// What a projection switch draws until it ends. An instant switch draws none in between, so two
+// or more distinct pictures show it animated. (How many fit in 750 ms depends on the machine:
+// a starved CI runner, encoding the canvas each frame as this does, fitted only 2 or 3.)
+const ANIMATED = 1;
 const watch = () => page.evaluate(() => new Promise(resolve => {
   const seen = { steps: [], pictures: new Set(), globes: new Set() };
   const tick = () => {
@@ -491,7 +496,7 @@ test('switching to the globe animates in several frames, and ends where an insta
   await flatAgain();
   await set('map-projection', 'globe');
   const run = await watch();
-  expect(run.pictures).toBeGreaterThan(3);
+  expect(run.pictures).toBeGreaterThan(ANIMATED);
   expect(run.steps.every((t, i) => i === 0 || t >= run.steps[i - 1])).toBe(true);
   // (It is drawn as the blend until it ends)
   expect(run.globes).toEqual([false]);
@@ -510,11 +515,11 @@ test('switching to the globe animates in several frames, and ends where an insta
 test('projections animate between flat ones, and back from the globe (#506)', async () => {
   await flatAgain();
   await set('map-projection', 'albers-usa');
-  expect((await watch()).pictures).toBeGreaterThan(3);
+  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await set('map-projection', 'globe');
   await watch();
   await set('map-projection', 'mercator');
-  expect((await watch()).pictures).toBeGreaterThan(3);
+  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await expect.poll(async () => (await frame()).globe).toBe(false);
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });
@@ -522,9 +527,13 @@ test('projections animate between flat ones, and back from the globe (#506)', as
 test('switching again mid-animation, and closing the view mid-animation, cause no errors (#506)', async () => {
   await flatAgain();
   const before = errors.length;
-  await set('map-projection', 'globe');
-  await frames(page, 4);
-  expect(await page.evaluate(() => temp.geoMap.transition)).not.toBeNull();
+  // (Checked one frame after the switch, in the same turn: on a slow runner four frames can
+  // outlast the 750 ms animation, which then has ended)
+  expect(await page.evaluate(async () => {
+    MT.settings.set('map-projection', 'globe');
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return temp.geoMap.transition;
+  })).not.toBeNull();
   await set('map-projection', 'albers-usa');
   await frames(page, 4);
   await set('map-projection', 'mercator');

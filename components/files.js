@@ -961,12 +961,12 @@ export function mount(root, app) {
   // somewhere to show. Resolves when it is shown, rejects if it is not within
   // MODAL_WAIT_MS.
   const openLoadingDialog = (loading, information) => new Promise((resolve, reject) => {
-    loading.addEventListener('shown.bs.modal', () => {
+    loading.addEventListener('dialog-shown', () => {
       app.session.messages = [];
       information.replaceChildren();
       resolve('done');
     }, { once: true });
-    bootstrap.Modal.getOrCreateInstance(loading, { backdrop: false, keyboard: false }).show();
+    MT.dialog(loading, { keyboard: false }).show();
     setTimeout(() => reject(new Error('Problem loading information modal!')), MODAL_WAIT_MS);
   });
 

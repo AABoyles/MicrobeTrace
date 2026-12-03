@@ -64,7 +64,7 @@ test('the Save dialog offers the report, which is never zipped', async () => {
   await expect(page.locator('#save-compress-row')).toBeHidden();
   await page.locator('#save-file-format').selectOption('microbetrace');
   await expect(page.locator('#save-compress-row')).toBeVisible();
-  await page.locator('#session-save-modal .btn-close').click();
+  await page.locator('#session-save-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-save-modal')).toBeHidden();
 });
 

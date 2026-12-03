@@ -7,11 +7,11 @@ const { watchErrors, open, waitForModal } = require('./helpers');
 test('Reject explains instead of leaving, and no text sends users to cdc.gov', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, 'div#licenseAgreement');
+  await waitForModal(page, 'dialog#licenseAgreement');
   await expect(page.locator('#reject-message')).toBeHidden();
   await page.click('#rejectAgreement');
   await expect(page.locator('#reject-message')).toBeVisible();
-  await expect(page.locator('div#licenseAgreement')).toBeVisible();
+  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
   expect(new URL(page.url()).hostname).not.toMatch(/cdc\.gov$/);
   expect(await page.evaluate(() => /cdc\.gov/i.test(document.documentElement.outerHTML))).toBe(false);
   expect(errors).toEqual([]);
@@ -53,6 +53,6 @@ test('About states the privacy facts and deletes everything stored in the browse
   // Only MicrobeTrace's own storage goes: another site's key on this origin stays (#397)
   expect(await page.evaluate(() => localStorage.getItem('probe'))).toBe('1');
   // The license is asked for again
-  await expect(page.locator('div#licenseAgreement')).toBeVisible();
+  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
   expect(errors).toEqual([]);
 });

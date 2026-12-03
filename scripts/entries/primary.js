@@ -37,8 +37,14 @@ import { quadtree } from 'd3-quadtree';
 import * as symbolExtra from 'd3-symbol-extra';
 import * as schemes from 'd3-scale-chromatic';
 import * as goldenLayout from 'golden-layout/dist/esm/index.js';
-// The bundled build includes Popper, which Bootstrap's dropdowns and tooltips need
-import bootstrap from 'bootstrap/dist/js/bootstrap.bundle.js';
+// Only the parts of Bootstrap the page still uses: tabs, collapsing sections, toasts and
+// dismissable alerts. Each wires its data-bs-* attributes when imported. Dialogs and menus
+// are the browser's own <dialog> and popover (src/dialogs.js, #490), so neither Bootstrap's
+// Modal and Dropdown nor Popper, which placed the menus, ship any more.
+import Tab from 'bootstrap/js/src/tab.js';
+import Collapse from 'bootstrap/js/src/collapse.js';
+import Toast from 'bootstrap/js/src/toast.js';
+import Alert from 'bootstrap/js/src/alert.js';
 import TomSelect from 'tom-select';
 import Papa from 'papaparse';
 import sortable from 'html5sortable/dist/html5sortable.es.js';
@@ -56,7 +62,7 @@ globalThis.d3 = Object.assign({
   ...schemes
 }, symbolExtra);
 globalThis.goldenLayout = goldenLayout;
-globalThis.bootstrap = bootstrap;
+globalThis.bootstrap = { Tab, Collapse, Toast, Alert };
 globalThis.TomSelect = TomSelect;
 globalThis.Papa = Papa;
 globalThis.sortable = sortable;

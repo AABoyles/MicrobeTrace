@@ -28,7 +28,7 @@ test('the Save dialog explains the formats and the .gz', async () => {
   const help = page.locator('#save-format-help');
   for (const text of ['MicrobeTrace session', 'HIV-TRACE']) await expect(help).toContainText(text);
   await expect(page.locator('#save-compress-help')).toContainText('open it directly');
-  await page.locator('#session-save-modal .btn-close').click();
+  await page.locator('#session-save-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-save-modal')).toBeHidden();
 });
 

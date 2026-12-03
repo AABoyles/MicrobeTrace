@@ -82,8 +82,17 @@ export function mount(root, ctx) {
       if (response.image) {
         c.width = response.image.width;
         c.height = response.image.height;
-        c.getContext('2d').drawImage(response.image, 0, 0);
+        const context = c.getContext('2d');
+        // Under memory pressure the browser can drop the draw and leave the canvas
+        // transparent, with no error (#510). The worker's image is opaque, so a
+        // transparent corner means the draw was lost: draw again, and fail, so the
+        // view offers Retry, rather than show an empty alignment.
+        const drawn = () => context.getImageData(0, 0, 1, 1).data[3] > 0;
+        let tries = 0;
+        do context.drawImage(response.image, 0, 0); while (!drawn() && ++tries < 3);
+        const ok = drawn();
         response.image.close();
+        if (!ok) throw new Error('the browser could not draw it');
       }
       return c;
     }), c => {
