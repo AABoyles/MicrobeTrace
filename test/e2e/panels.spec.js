@@ -164,19 +164,21 @@ test('the files pane moves the file list aside rather than covering it', async (
 test('dialogs dim the page, except Global Settings', async () => {
   await page.keyboard.press('Control+s');
   await waitForModal(page, '#session-save-modal');
-  await expect(page.locator('.modal-backdrop.show')).toHaveCount(1);
-  await page.locator('#session-save-modal .btn-close').click();
-  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
-  // A view's export dialog dims with its own layer
+  // (A modal <dialog>, whose ::backdrop dims the page: #490)
+  const dims = selector => page.locator(selector).evaluate(el => el.matches(':modal') && getComputedStyle(el, '::backdrop').opacity === '0.5');
+  await expect.poll(() => dims('#session-save-modal')).toBe(true);
+  await page.locator('#session-save-modal .modal-header .btn-close').click();
+  await expect(page.locator('#session-save-modal')).toBeHidden();
+  // A view's export dialog, inside the view, dims the whole page too
   const modal = await openExport(page, page.locator('.lm_content:has(.network-view)').first(), 'Export Network');
-  expect(await modal.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0.5)');
-  await modal.locator('.btn-close').click();
+  await expect.poll(() => modal.evaluate(el => el.matches(':modal') && getComputedStyle(el, '::backdrop').opacity === '0.5')).toBe(true);
+  await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
   // Global Settings leaves the network in view, to watch changes
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
-  await expect(page.locator('.modal-backdrop')).toHaveCount(0);
+  expect(await page.locator('#global-settings-modal').evaluate(el => el.matches(':modal'))).toBe(false);
   expect(await page.locator('#global-settings-modal').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  await page.locator('#global-settings-modal .btn-close').click();
+  await page.locator('#global-settings-modal .modal-header .btn-close').click();
   expect(errors).toEqual([]);
 });

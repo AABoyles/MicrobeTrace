@@ -12,10 +12,10 @@ test.afterAll(() => page.close());
 
 test('the license agreement shows and closes', async () => {
   await page.goto('/index.html');
-  await expect(page.locator('div#licenseAgreement')).toBeVisible();
-  await waitForModal(page, 'div#licenseAgreement');
+  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
+  await waitForModal(page, 'dialog#licenseAgreement');
   await page.click('#acceptAgreement');
-  await expect(page.locator('div#licenseAgreement')).toBeHidden();
+  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
 });
 
 test('the development label shows only off the production site', async () => {
@@ -79,7 +79,7 @@ test('the settings dialog opens, switches tabs and closes', async () => {
   const style = await dialog.locator('.modal-content').evaluate(el => ({ background: getComputedStyle(el).backgroundColor, left: el.getBoundingClientRect().left }));
   expect(style.background).toBe('rgb(255, 255, 255)');
   expect(style.left).toBeLessThan(40);
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
 });
 
@@ -99,7 +99,7 @@ test('a toggle-button group switches the statistics panel', async () => {
   await dialog.locator('label:has([data-setting="network-statistics-show"][value="true"])').click();
   await expect(page.locator('#network-statistics-wrapper')).toBeVisible();
   await waitForModal(page, '#global-settings-modal');
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
 });
 

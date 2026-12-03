@@ -15,7 +15,7 @@ const skipBuilt = fs.existsSync(versionsPath) ? false : "dist/ is missing: run `
 
 // The libraries the tables name by a display name, and the package each one is
 const DISPLAY = {
-  "Bootstrap Icons": "bootstrap-icons", "Bootstrap": "bootstrap", "Popper": "@popperjs/core",
+  "Bootstrap Icons": "bootstrap-icons", "Bootstrap": "bootstrap",
   "golden-layout": "golden-layout", "tom-select": "tom-select", "PapaParse": "papaparse", "JSZip": "jszip",
   "SheetJS": "@e965/xlsx", "D3": "d3", "Tabulator": "tabulator-tables", "d3-symbol-extra": "d3-symbol-extra",
   "d3-sankey": "d3-sankey", "TidyTree": "tidytree", "html5sortable": "html5sortable",

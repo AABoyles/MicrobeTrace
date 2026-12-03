@@ -40,7 +40,7 @@ const georgiaOnly = () => tools.call('set_node_filters', { rules: [{ field: 'sta
 
 async function openFiltering() {
   if (!(await settings().isVisible())) {
-    await page.evaluate(() => bootstrap.Modal.getOrCreateInstance(document.getElementById('global-settings-modal')).show());
+    await page.evaluate(() => MT.dialog(document.getElementById('global-settings-modal')).show());
     await waitForModal(page, '#global-settings-modal');
   }
   await page.locator('#filtering-tab').click();

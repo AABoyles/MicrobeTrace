@@ -250,6 +250,47 @@ body {
 .view-menu .view-menu-top {
   grid-column: 1 / -1;
 }
+
+/* Dialogs are the browser's <dialog> (src/dialogs.js, #490), dressed as Bootstrap's
+   modals: the element fills the window, like .modal, with the box centred in it.
+   The browser's own frame, padding and size limits are undone. */
+dialog.modal {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+dialog.modal[open] {
+  display: block;
+}
+/* The page dims behind an action dialog, fading with it */
+dialog.modal::backdrop {
+  background-color: #000;
+  opacity: 0;
+  transition: opacity 0.15s linear;
+}
+dialog.modal.show::backdrop {
+  opacity: 0.5;
+}
+/* Menus open as popovers, in the top layer, under their buttons (src/dialogs.js): by
+   CSS anchor positioning where the browser has it, by script where not */
+.dropdown-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+@supports (position-area: block-end) {
+  .dropdown-menu[popover] {
+    position-anchor: --mt-menu;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block;
+    margin-top: var(--bs-dropdown-spacer);
+  }
+}
 /* A menu item's keyboard shortcut */
 .dropdown-item .shortcut {
   float: right;
@@ -505,11 +546,6 @@ svg#threshold-sweep-chart line.threshold-mark {
    below dialogs */
 body > .ts-dropdown {
   z-index: 1050;
-}
-/* A view's dialogs live inside it, under Bootstrap's backdrop, so they dim
-   the page with their own layer instead */
-.lm_content .modal.show[data-bs-backdrop="false"] {
-  background-color: rgba(0, 0, 0, 0.5);
 }
 .left-pane .nav {
   /* Below the view's toolbar (MT.paneToggle measures it), which sits 10px
@@ -914,105 +950,51 @@ td {
   white-space: pre-line;
 }
 .dna {
+  --dna-strand-a: deepskyblue;
+  --dna-strand-b: #1f5fa8;
+  --dna-pairs: #b0b0b0;
+  display: block;
   margin: 40px auto;
   width: 360px;
   max-width: 100%;
   height: 70px;
-  perspective: 466px;
-  transform-style: preserve-3d;
+  overflow: hidden;
 }
-.ele {
-  width: 1px;
-  height: 70px;
-  float: left;
-  margin: 0 8px;
-  border-left: 1px #b0b0b0 dashed;
-  position: relative;
-  transform: rotateX(-360deg);
-  animation: run 2s linear infinite;
+[data-bs-theme="dark"] .dna {
+  --dna-strand-b: #8fb8f0;
+  --dna-pairs: #6c757d;
 }
-.ele:before,
-.ele:after {
-  content: "";
-  width: 10px;
-  height: 10px;
-  background: deepskyblue;
-  border-radius: 50%;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+.dna path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.ele:before {
-  top: -2px;
-  background: #000000;
+.dna-strand-a,
+.dna-strand-b {
+  stroke-width: 5;
 }
-.ele:after {
-  bottom: -2px;
+.dna-strand-a {
+  stroke: var(--dna-strand-a);
 }
-.ele:nth-of-type(1) {
-  animation-delay: -0.15s;
+.dna-strand-b {
+  stroke: var(--dna-strand-b);
 }
-.ele:nth-of-type(2) {
-  animation-delay: -0.3s;
+.dna-pairs {
+  stroke: var(--dna-pairs);
+  stroke-width: 2;
 }
-.ele:nth-of-type(3) {
-  animation-delay: -0.45s;
+/* The backbone behind the base pairs is fainter, so the eye reads depth */
+.dna-back {
+  opacity: 0.4;
 }
-.ele:nth-of-type(4) {
-  animation-delay: -0.6s;
-}
-.ele:nth-of-type(5) {
-  animation-delay: -0.75s;
-}
-.ele:nth-of-type(6) {
-  animation-delay: -0.9s;
-}
-.ele:nth-of-type(7) {
-  animation-delay: -1.05s;
-}
-.ele:nth-of-type(8) {
-  animation-delay: -1.2s;
-}
-.ele:nth-of-type(9) {
-  animation-delay: -1.35s;
-}
-.ele:nth-of-type(10) {
-  animation-delay: -1.5s;
-}
-.ele:nth-of-type(11) {
-  animation-delay: -1.65s;
-}
-.ele:nth-of-type(12) {
-  animation-delay: -1.8s;
-}
-.ele:nth-of-type(13) {
-  animation-delay: -1.95s;
-}
-.ele:nth-of-type(14) {
-  animation-delay: -2.1s;
-}
-.ele:nth-of-type(15) {
-  animation-delay: -2.25s;
-}
-.ele:nth-of-type(16) {
-  animation-delay: -2.4s;
-}
-.ele:nth-of-type(17) {
-  animation-delay: -2.55s;
-}
-.ele:nth-of-type(18) {
-  animation-delay: -2.7s;
-}
-.ele:nth-of-type(19) {
-  animation-delay: -2.85s;
-}
-.ele:nth-of-type(20) {
-  animation-delay: -3s;
+.dna-helix {
+  animation: dna-turn 2s linear infinite;
 }
 
-@keyframes run {
+/* One turn is 120 units long, so sliding by one turn loops without a seam */
+@keyframes dna-turn {
   to {
-    transform: none;
+    transform: translateX(-120px);
   }
 }
 #loadCancelButton {
@@ -1826,7 +1808,7 @@ body.timeline-open #main-panel {
   .lm_goldenlayout * {
     transition: none !important;
   }
-  .ele {
+  .dna-helix {
     animation: none;
   }
 }

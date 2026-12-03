@@ -32,24 +32,30 @@ const setHigh = color => pane().locator('input[data-setting="heatmap-color-high"
 }, color);
 const labels = () => page.evaluate(() => session.data.nodes.map(d => String(d._id)));
 
-const plot = () => view().locator('.heatmap-svg').evaluate(async el => {
-  const image = el.querySelector('.cells'), img = new Image();
-  img.src = image.getAttribute('href');
-  await img.decode();
-  const m = image.transform.baseVal.consolidate().matrix;
-  const rect = el.querySelectorAll('.color-scale rect');
-  return {
-    size: [img.naturalWidth, img.naturalHeight],
-    // Turned from its first row at the bottom, and first column at the left
-    inverted: [m.a < 0, m.d > 0],
-    colors: [rect[0], rect[255]].map(r => d3.color(r.getAttribute('fill')).formatHex()),
-    xLabels: Array.from(el.querySelectorAll('.axis--x .tick text'), t => t.textContent),
-    width: +el.getAttribute('width'),
-    background: getComputedStyle(el.parentElement).backgroundColor
-  };
-});
+// The matrix is worked out in a worker, so the picture can come after the view opens (a slow
+// machine shows it): read the plot once it has its picture, not at a fixed moment, or the
+// reads find nothing to read.
+const plot = async () => {
+  await view().locator('.heatmap-svg .cells').waitFor();
+  return view().locator('.heatmap-svg').evaluate(async el => {
+    const image = el.querySelector('.cells'), img = new Image();
+    img.src = image.getAttribute('href');
+    await img.decode();
+    const m = image.transform.baseVal.consolidate().matrix;
+    const rect = el.querySelectorAll('.color-scale rect');
+    return {
+      size: [img.naturalWidth, img.naturalHeight],
+      // Turned from its first row at the bottom, and first column at the left
+      inverted: [m.a < 0, m.d > 0],
+      colors: [rect[0], rect[255]].map(r => d3.color(r.getAttribute('fill')).formatHex()),
+      xLabels: Array.from(el.querySelectorAll('.axis--x .tick text'), t => t.textContent),
+      width: +el.getAttribute('width'),
+      background: getComputedStyle(el.parentElement).backgroundColor
+    };
+  });
+};
 // The color of a cell, in the picture
-const cell = (row, column) => view().locator('.heatmap-svg .cells').evaluate(async (image, [row, column]) => {
+const cell = async (row, column) => view().locator('.heatmap-svg .cells').evaluate(async (image, [row, column]) => {
   const img = new Image();
   img.src = image.getAttribute('href');
   await img.decode();

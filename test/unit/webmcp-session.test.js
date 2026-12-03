@@ -59,7 +59,8 @@ const modal = {
   },
   hide() {}
 };
-ctx.bootstrap = { Modal: { getOrCreateInstance: () => modal } };
+// The confirmation dialog (MT.dialog, src/dialogs.js), answered as above
+MT.dialog = () => modal;
 
 globalThis.document = {
   readyState: 'complete',
@@ -391,12 +392,12 @@ test('add_file asks the user first, and a refusal adds nothing', withEnabled(asy
 }));
 
 test('add_file fails closed where the page cannot ask', withEnabled(async () => {
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     await fails('add_file', { name: 'n.csv', contents: 'id\na\n', format: 'node' }, /needs the user's permission, and this page cannot ask for it/);
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
   assert.deepStrictEqual(pendingNames(), []);
 }));
@@ -464,12 +465,12 @@ test('launch needs files, with no problems, and asks before replacing a loaded n
   // With no network loaded there is nothing to replace, so launch does not ask (the page
   // here cannot ask, so a launch that asked would fail)
   ok(await call('add_file', { name: 'n.csv', contents: 'id\na\n', format: 'node' }));
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     ok(await call('launch', {}));
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
   assert.strictEqual(ctx.session.data.nodes.length, 1);
 
@@ -575,12 +576,12 @@ test('open_session asks first, and says what it replaces', withEnabled(async () 
   answer = 'deny';
   await fails('open_session', { contents: sessionFile() }, /The user did not allow open_session/);
   assert.strictEqual(ctx.session.data.nodes.length, 3, 'a refused open keeps the network');
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     await fails('open_session', { contents: sessionFile() }, /needs the user's permission/);
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
 }));
 
@@ -616,12 +617,12 @@ test('save_session returns the text, or downloads it through the Save dialog\'s 
 test('save_session needs data, and fails closed where the page cannot ask for a download', withEnabled(async () => {
   await fails('save_session', {}, /No data is loaded, so there is nothing to save/);
   await loadedNetwork();
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     await fails('save_session', { download: true }, /needs the user's permission, and this page cannot ask for it/);
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
 }));
 
@@ -723,12 +724,12 @@ test('get_autostash reads whether autostash is on and running; set_autostash tur
   ok(await call('set_autostash', { enabled: true }));
   assert.strictEqual(store.get('stash-auto'), 'true');
   // Turning it off stores less, so it needs no allowance: the page does not ask
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     assert.deepStrictEqual(ok(await call('set_autostash', { enabled: false })), { autostash: false });
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
   assert.strictEqual(store.get('stash-auto'), 'false');
 }));

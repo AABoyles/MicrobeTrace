@@ -87,11 +87,11 @@ test('defaultFilename suggests a name each time its dialog opens', () => {
   field.closest = () => modal;
   let what = 'graph';
   MT.defaultFilename(field, () => what);
-  modal.fire('show.bs.modal');
+  modal.fire('dialog-show');
   assert.strictEqual(field.value, 'microbetrace-graph-' + MT.today());
   assert.strictEqual(field.dataset.suggested, field.value);
   what = 'tree';
-  modal.fire('show.bs.modal');
+  modal.fire('dialog-show');
   assert.strictEqual(field.value, 'microbetrace-tree-' + MT.today(), 'a suggestion still in place is replaced');
 });
 
@@ -101,10 +101,10 @@ test('defaultFilename keeps a name the user typed, and leaves out what() when it
   const modal = fakeElement();
   field.closest = () => modal;
   MT.defaultFilename(field);
-  modal.fire('show.bs.modal');
+  modal.fire('dialog-show');
   assert.strictEqual(field.value, 'microbetrace-' + MT.today());
   field.value = 'my-network';
-  modal.fire('show.bs.modal');
+  modal.fire('dialog-show');
   assert.strictEqual(field.value, 'my-network');
 });
 

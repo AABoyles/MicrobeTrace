@@ -149,7 +149,7 @@ test.describe('where the browser can save in place', () => {
     await page.evaluate(() => MT.reset());
     await page.keyboard.press('Control+s');
     await waitForModal(page, '#session-save-modal');
-    await page.locator('#session-save-modal .btn-close').click();
+    await page.locator('#session-save-modal .modal-header .btn-close').click();
     expect(errors).toEqual([]);
   });
 

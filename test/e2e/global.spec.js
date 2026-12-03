@@ -31,7 +31,7 @@ async function openSettings(tab) {
   await dialog().locator('.nav-link', { hasText: tab }).click();
 }
 async function closeSettings() {
-  await dialog().locator('.btn-close').click();
+  await dialog().locator('.modal-header .btn-close').click();
   await expect(dialog()).toBeHidden();
 }
 // Tests that need the node color table color by group and start with the dialog closed, with

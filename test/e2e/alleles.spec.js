@@ -79,7 +79,7 @@ test('a profile table loads as nodes linked by the loci that differ, and the thr
   // B-C (5), C-D and C-G (4) join, and E and F join the rest (A-E 10)
   await expect.poll(visibleLinks).toBeGreaterThan(8);
   expect(await clusters()).toBe(1);
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
 });
 
 test('missing calls can count as differences', async () => {

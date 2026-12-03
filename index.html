@@ -147,7 +147,7 @@
     <a href='https://www.microsoft.com/edge'>Edge</a></p>
   </div>
 
-  <div id="licenseAgreement" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="licenseAgreementLabel">
+  <dialog id="licenseAgreement" class="modal fade" aria-labelledby="licenseAgreementLabel">
     <div class="modal-dialog modal-lg" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -169,37 +169,38 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="loading-information-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="loading-title">
+  <dialog id="loading-information-modal" class="modal fade" aria-labelledby="loading-title" data-nonmodal>
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
           <h2 id="loading-title" class="modal-title h5">Loading Files</h2>
         </div>
         <div class="modal-body">
-          <div class="dna" aria-hidden="true">
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-            <div class="ele"></div>
-          </div>
+          <!-- One turn of right-handed B-DNA (#393): two backbones with a minor and a major
+               groove and ten base pairs a turn. Turning a helix about its axis looks the same
+               as sliding it along the axis, so the spinner slides four copies of one turn. -->
+          <svg class="dna" viewBox="0 0 360 70" aria-hidden="true" focusable="false">
+            <defs>
+              <g id="dna-turn-back">
+                <path class="dna-strand-a" d="M60 59L64 58.5L68 56.9L72 54.4L76 51.1L80 47L84 42.4L88 37.5L92 32.5L96 27.6L100 23L104 18.9L108 15.6L112 13.1L116 11.5L120 11"/>
+                <path class="dna-strand-b" d="M0 54.4L4 51.1L8 47L12 42.4L16 37.5L20 32.5L24 27.6L28 23L32 18.9L36 15.6L40 13.1L44 11.5M108 59L112 58.5L116 56.9L120 54.4"/>
+              </g>
+              <path id="dna-turn-pairs" class="dna-pairs" d="M6 12.2V49.1M18 20.9V35M30 35V20.9M42 49.1V12.2M54 57.8V12.2M66 57.8V20.9M78 49.1V35M90 35V49.1M102 20.9V57.8M114 12.2V57.8"/>
+              <g id="dna-turn-front">
+                <path class="dna-strand-a" d="M0 11L4 11.5L8 13.1L12 15.6L16 18.9L20 23L24 27.6L28 32.5L32 37.5L36 42.4L40 47L44 51.1L48 54.4L52 56.9L56 58.5L60 59"/>
+                <path class="dna-strand-b" d="M44 11.5L48 11L52 11.5L56 13.1L60 15.6L64 18.9L68 23L72 27.6L76 32.5L80 37.5L84 42.4L88 47L92 51.1L96 54.4L100 56.9L104 58.5L108 59"/>
+              </g>
+            </defs>
+            <g class="dna-helix">
+              <g class="dna-back">
+                <use href="#dna-turn-back"/><use href="#dna-turn-back" x="120"/><use href="#dna-turn-back" x="240"/><use href="#dna-turn-back" x="360"/>
+              </g>
+              <use href="#dna-turn-pairs"/><use href="#dna-turn-pairs" x="120"/><use href="#dna-turn-pairs" x="240"/><use href="#dna-turn-pairs" x="360"/>
+              <use href="#dna-turn-front"/><use href="#dna-turn-front" x="120"/><use href="#dna-turn-front" x="240"/><use href="#dna-turn-front" x="360"/>
+            </g>
+          </svg>
           <div id="loading-progress" class="mb-3" hidden>
             <p id="loading-progress-text" class="mb-1" role="status" aria-live="polite"></p>
             <div class="progress" aria-hidden="true">
@@ -225,7 +226,7 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
   <main id="main-panel" class="pane-container pane-horizontal" tabindex="-1">
     <noscript class="container-fluid">
@@ -308,7 +309,7 @@
 
   <span id="tooltip"></span>
 
-  <div id="global-settings-modal" class="modal fade" tabindex="-1" role="dialog" data-bs-backdrop="false" aria-labelledby="global-settings-modal-title">
+  <dialog id="global-settings-modal" class="modal fade" aria-labelledby="global-settings-modal-title" data-nonmodal>
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -641,9 +642,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-save-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-save-modal-title">
+  <dialog id="session-save-modal" class="modal fade" aria-labelledby="session-save-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -686,9 +687,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="share-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="share-modal-title">
+  <dialog id="share-modal" class="modal fade" aria-labelledby="share-modal-title">
     <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -735,9 +736,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-stash-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-stash-modal-title">
+  <dialog id="session-stash-modal" class="modal fade" aria-labelledby="session-stash-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -759,9 +760,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-recall-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-recall-modal-title">
+  <dialog id="session-recall-modal" class="modal fade" aria-labelledby="session-recall-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -778,9 +779,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div class="modal fade" id="help-modal" tabindex="-1" role="dialog" aria-labelledby="help-modal-title">
+  <dialog class="modal fade" id="help-modal" aria-labelledby="help-modal-title">
     <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -897,9 +898,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div class="modal fade" id="about-modal" tabindex="-1" role="dialog" aria-labelledby="aboutModalLabel">
+  <dialog class="modal fade" id="about-modal" aria-labelledby="aboutModalLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -954,9 +955,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="delete-everything-modal" tabindex="-1" role="dialog" aria-labelledby="deleteEverythingLabel">
+  <dialog class="modal fade" id="delete-everything-modal" aria-labelledby="deleteEverythingLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -973,9 +974,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="exit-modal" tabindex="-1" role="dialog" aria-labelledby="exitModalLabel">
+  <dialog class="modal fade" id="exit-modal" aria-labelledby="exitModalLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -992,9 +993,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="replace-modal" tabindex="-1" role="dialog" aria-labelledby="replaceModalLabel" aria-describedby="replaceModalBody">
+  <dialog class="modal fade" id="replace-modal" aria-labelledby="replaceModalLabel" aria-describedby="replaceModalBody">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -1011,9 +1012,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="recover-modal" tabindex="-1" role="dialog" aria-labelledby="recoverModalLabel" aria-describedby="recoverModalBody">
+  <dialog class="modal fade" id="recover-modal" aria-labelledby="recoverModalLabel" aria-describedby="recoverModalBody">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -1031,7 +1032,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="dist/bundle.primary.js" charset="utf-8"></script>
   <!-- Module scripts run in this order, so MT (src/mt.js) exists before the page script and the tools use it (#358) -->

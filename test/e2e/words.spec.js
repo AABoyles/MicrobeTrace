@@ -106,7 +106,7 @@ test('File › New asks to start a new session, says what goes, and offers to sa
   await expect(save.locator('label[for="save-file-format"]')).toHaveText('Format');
   expect(await save.locator('#save-file-format option').allTextContents()).toEqual(['MicrobeTrace session', 'HIV-TRACE', 'Analysis report']);
   expect(await save.locator('#save-file-format').inputValue()).toBe('microbetrace');
-  await save.locator('.btn-close').click();
+  await save.locator('.modal-header .btn-close').click();
   await expect(save).toBeHidden();
   // Export formats read as names too
   await opened('table');
@@ -189,7 +189,7 @@ test('one setting has one name, units and visible help, and the dialogs follow o
   await expect(page.locator('#filtering-epsilon-help')).toContainText('power of ten');
   await expect(page.locator('#global-settings-modal .modal-footer')).toContainText('Changes apply immediately');
   expect(await page.locator('#global-settings-modal .modal-footer button').allTextContents()).toEqual(['Close']);
-  expect(await page.locator('#global-settings-modal').getAttribute('data-bs-backdrop')).toBe('false');
+  expect(await page.locator('#global-settings-modal').getAttribute('data-nonmodal')).toBe('');
   await expect(page.locator('#recall-delete-stash')).toHaveClass(/btn-outline-danger/);
   await expect(page.locator('label[for="stash-name"]')).toHaveText('Stash name');
 });

@@ -9,9 +9,9 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, 'div#licenseAgreement');
+  await waitForModal(page, 'dialog#licenseAgreement');
   await page.click('#acceptAgreement');
-  await expect(page.locator('div#licenseAgreement')).toBeHidden();
+  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
 });
 test.afterAll(() => page.close());
 
@@ -44,7 +44,7 @@ test('the license reads as text, and its dialog has one id', async ({ browser })
   // Its own page, since the shared one has accepted the license already
   const page = await browser.newPage();
   await page.goto('/index.html');
-  await waitForModal(page, 'div#licenseAgreement');
+  await waitForModal(page, 'dialog#licenseAgreement');
   const body = page.locator('#licenseAgreement .modal-body');
   await expect(body.locator('pre')).toHaveCount(0);
   await expect(body.locator('p').first()).toContainText('provided "as is"');
@@ -52,7 +52,7 @@ test('the license reads as text, and its dialog has one id', async ({ browser })
   expect(await page.locator('[id="licenseAgreement"]').count()).toBe(1);
   await expect(page.locator('#licenseAgreement')).toHaveAttribute('aria-labelledby', 'licenseAgreementLabel');
   await page.click('#acceptAgreement');
-  await expect(page.locator('div#licenseAgreement')).toBeHidden();
+  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
   await page.close();
 });
 
@@ -223,13 +223,13 @@ test('Save suggests a dated name, and keeps one typed in', async () => {
   await expect(name).toHaveValue(`microbetrace-${await today()}`);
   await expect(page.locator('label[for="save-file-compress"]')).toHaveText('Compress the file');
   await name.fill('my-outbreak');
-  await page.locator('#session-save-modal .btn-close').click();
+  await page.locator('#session-save-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-save-modal')).toBeHidden();
   await page.keyboard.press('Control+s');
   await waitForModal(page, '#session-save-modal');
   await expect(name).toHaveValue('my-outbreak');
   await name.fill('');
-  await page.locator('#session-save-modal .btn-close').click();
+  await page.locator('#session-save-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-save-modal')).toBeHidden();
 });
 
@@ -238,12 +238,12 @@ test("exports suggest the view's name and the date", async () => {
   const date = await today();
   let modal = await openExport(page, page.locator('.lm_content:has(.network-view)').first(), 'Export Network');
   await expect(modal.locator('[name="export-filename"]')).toHaveValue(`microbetrace-network-${date}`);
-  await modal.locator('.btn-close').click();
+  await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
   await launchView(page, 'graph');
   modal = await openExport(page, page.locator('.lm_content:has(#graph-export-modal)'), 'Export Graph');
   await expect(modal.locator('[name="export-filename"]')).toHaveValue(`microbetrace-graph-${date}`);
-  await modal.locator('.btn-close').click();
+  await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
 });
 
@@ -258,13 +258,13 @@ test('the stash dialogs speak plainly, and say where stashes are kept', async ()
   await expect(dialog.locator('#stash-help')).toContainText('kept in this browser');
   await expect(dialog.locator('#stash-data')).toHaveText('Stash');
   await expect(dialog).not.toContainText('!');
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
   await openMenu('File');
   await page.click('#RecallDataTab');
   await waitForModal(page, '#session-recall-modal');
   await expect(page.locator('#session-recall-modal .modal-title')).toHaveText('Recall from Browser');
-  await page.locator('#session-recall-modal .btn-close').click();
+  await page.locator('#session-recall-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-recall-modal')).toBeHidden();
 });
 

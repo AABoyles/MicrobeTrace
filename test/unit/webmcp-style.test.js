@@ -60,7 +60,8 @@ const modal = {
   },
   hide() {}
 };
-const bootstrap = { Modal: { getOrCreateInstance: () => modal } };
+// The confirmation dialog (MT.dialog, src/dialogs.js), answered as above
+const dialog = () => modal;
 
 
 // The page's controls that show a setting: a range input for link-width, with its limits
@@ -94,7 +95,7 @@ globalThis.self = ctx;
 ctx.MT = MT;
 ctx.d3 = d3;
 ctx.layout = { contentItems: [] };
-ctx.bootstrap = bootstrap;
+MT.dialog = dialog;
 const { MTWebMCP: W } = require('../../src/webmcp.js');
 require('../../src/webmcp/index.js');
 
@@ -864,12 +865,12 @@ test('reset_style needs the user to allow it, and then restores the defaults', w
 }));
 
 test('reset_style with no user to ask fails closed, and says why', withEnabled(async () => {
-  const saved = ctx.bootstrap;
-  ctx.bootstrap = undefined;
+  const saved = MT.dialog;
+  MT.dialog = undefined;
   try {
     await fails('reset_style', {}, /needs the user's permission, and this page cannot ask for it/);
   } finally {
-    ctx.bootstrap = saved;
+    MT.dialog = saved;
   }
   assert.strictEqual(widget('node-color-variable'), 'None');
 }));

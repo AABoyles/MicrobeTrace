@@ -14,7 +14,7 @@ test.beforeAll(async ({ browser }) => {
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
     await accept.click();
-    await page.locator('div#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
   }
 });
 test.afterAll(() => page.close());

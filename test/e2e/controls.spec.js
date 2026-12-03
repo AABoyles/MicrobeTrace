@@ -26,7 +26,7 @@ async function openSettings(tab) {
 }
 // (Bootstrap ignores opening a dialog while it's still closing)
 async function closeSettings() {
-  await settings().locator('.btn-close').click();
+  await settings().locator('.modal-header .btn-close').click();
   await expect(settings()).toBeHidden();
 }
 
@@ -40,7 +40,7 @@ test('links look like links, and say where they go', async () => {
   expect(look.color).not.toBe('rgb(85, 85, 85)');
   expect(look.textDecorationLine).toBe('underline');
   await expect(page.locator('#about-modal')).not.toContainText(/click here/i);
-  await page.locator('#about-modal .btn-close').click();
+  await page.locator('#about-modal .modal-header .btn-close').click();
 });
 
 test("a toggle group's chosen option is marked in the primary color", async () => {
@@ -89,7 +89,7 @@ test('primary buttons use one blue in every state, and secondary actions are not
   const cancel = modal.locator('button', { hasText: 'Cancel' });
   await expect(cancel).toHaveClass(/btn-secondary/);
   expect((await style(cancel, 'borderTopColor')).borderTopColor).not.toBe('rgba(0, 0, 0, 0)');
-  // Closed from the Cancel button (Escape doesn't work with data-bs-backdrop="false")
+  // Closed from the Cancel button
   // (with the keyboard: focus returned to the button after a mouse click isn't
   // :focus-visible in every Chromium, but after a key press it always is)
   await modal.locator('button', { hasText: 'Cancel' }).focus();

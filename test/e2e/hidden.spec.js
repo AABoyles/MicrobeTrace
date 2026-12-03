@@ -52,7 +52,7 @@ test('the table views’ export dialogs cover the menu bar', async () => {
     await launchView(page, view);
     const modal = await openExport(page, page.locator(`.lm_content:has(button[title="${title}"])`), title);
     expect([view, await menuBarCovered()]).toEqual([view, true]);
-    await modal.locator('.btn-close').click();
+    await modal.locator('.modal-header .btn-close').click();
     await expect(modal).toBeHidden();
     await closeView(page, view);
   }
@@ -127,7 +127,7 @@ test('the link threshold’s histogram sits in its column and marks the threshol
   expect(Math.abs(threshold - (bounds[0] + (bounds[1] - bounds[0]) * 0.25))).toBeLessThan(0.003);
   await dialog.locator('#link-threshold').fill('0.015');
   await dialog.locator('#link-threshold').press('Enter');
-  await dialog.locator('.btn-close').click();
+  await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
   expect(errors).toEqual([]);
 });

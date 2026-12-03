@@ -137,10 +137,10 @@ async function theme(page, scheme) {
 }
 // Shows a dialog, scans it, and closes it
 async function scanDialog(page, selector, found, label) {
-  await page.evaluate(selector => bootstrap.Modal.getOrCreateInstance(document.querySelector(selector)).show(), selector);
+  await page.evaluate(selector => MT.dialog(document.querySelector(selector)).show(), selector);
   await waitForModal(page, selector);
   found.push(...(await axe(page, selector)).map(v => `${label || selector} › ${v}`));
-  await page.evaluate(selector => bootstrap.Modal.getOrCreateInstance(document.querySelector(selector)).hide(), selector);
+  await page.evaluate(selector => MT.dialog(document.querySelector(selector)).hide(), selector);
   await expect(page.locator(selector)).toBeHidden();
 }
 
@@ -193,7 +193,7 @@ for (const scheme of themes) {
       await waitForModal(page, '.modal.show');
       const id = await page.locator('.modal.show').first().getAttribute('id');
       found.push(...(await axe(page, '.modal.show')).map(v => `${view} export › ${v}`));
-      await page.locator('.modal.show .btn-close').first().click();
+      await page.locator('.modal.show .modal-header .btn-close').first().click();
       await expect(page.locator('#' + id)).toBeHidden();
     }
     expect(found).toEqual([]);

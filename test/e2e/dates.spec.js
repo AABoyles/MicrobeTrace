@@ -193,7 +193,12 @@ test('letters are drawn only in cells wide enough for them', async () => {
 
 test('bases have four distinct colors, with a key', async () => {
   await opened('sequences');
+  // Not left to the last test's drawing (#510): draw at another width, then at 2
+  const longest = await page.evaluate(() => Math.max(...session.data.nodes.map(d => (d.seq || '').length)));
+  await set('sequences-cell-width', 3);
+  await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(3 * longest);
   await set('sequences-cell-width', 2);
+  await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(2 * longest);
   await expect.poll(async () => (await pixels()).dark, { timeout: REDRAW }).toBe(0);
   const key = sequences().locator('.sequences-key');
   await expect(key).toBeVisible();
@@ -207,6 +212,27 @@ test('bases have four distinct colors, with a key', async () => {
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
     expect(Math.hypot(...rgb[i].map((v, k) => v - rgb[j][k]))).toBeGreaterThan(80);
   }
+});
+
+test('an alignment the browser failed to draw is drawn again (#510)', async () => {
+  await opened('sequences');
+  const longest = await page.evaluate(() => Math.max(...session.data.nodes.map(d => (d.seq || '').length)));
+  // The first draw of the bitmap onto the new canvas does nothing, as it can under load
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    let skipped = false;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) {
+      if (!skipped && image instanceof ImageBitmap) { skipped = true; return; }
+      return draw.call(this, image, ...rest);
+    };
+    window.__restoreDraw = () => { CanvasRenderingContext2D.prototype.drawImage = draw; };
+  });
+  await set('sequences-cell-width', 4);
+  await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(4 * longest);
+  await expect.poll(async () => (await pixels()).colors.length, { timeout: REDRAW }).toBeGreaterThan(1);
+  await page.evaluate(() => window.__restoreDraw());
+  await set('sequences-cell-width', 2);
+  await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(2 * longest);
 });
 
 test('the PNG export has the ids beside the alignment', async () => {

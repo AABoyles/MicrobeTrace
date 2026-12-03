@@ -39,17 +39,26 @@ problems as described in [SECURITY.md](SECURITY.md).
 
 ## Dialog conventions
 
-Two kinds of dialog, and no others:
+Two kinds of dialog, and no others. Both are a `<dialog class="modal fade">` holding
+Bootstrap's `.modal-dialog` markup, opened and closed by `src/dialogs.js` (#490): a
+`data-bs-toggle="modal"` button with `data-bs-target` opens one, `data-bs-dismiss="modal"`
+closes it, and code calls `MT.showModal(id)`, `MT.hideModal(id)` or `MT.dialog(element)`
+and listens for `dialog-show`, `dialog-shown`, `dialog-hide` and `dialog-hidden`.
 
 - Settings dialogs (Settings, Sequence Settings) apply changes live. They are
-  non-blocking (`data-bs-backdrop="false"`, draggable), say "Changes apply
-  immediately." and have one primary "Close" button.
+  non-blocking (`data-nonmodal`: opened with `show()`, so the page stays in use; draggable),
+  say "Changes apply immediately." and have one primary "Close" button.
 - Action dialogs (Save, Stash, Recall, exports, the exit and replace prompts) are
-  modal and dim the page (Bootstrap's backdrop; a view's export dialogs, which live
-  inside the view, dim with their own layer, see main.css). The primary action is the rightmost button, with Cancel
+  modal (`showModal()`: the browser dims the page with `::backdrop`, makes the rest of it
+  inert and keeps the focus inside; a view's export dialogs, which live inside the view, do
+  the same). Escape or a click on the dimmed page cancels. The primary action is the
+  rightmost button, with Cancel
   beside it on its left. A destructive primary action is `btn-danger`; a
   destructive side action (Recall's Delete) is `btn-outline-danger` on the far left
   (`me-auto`). Every input has a visible label, not only a placeholder.
+
+Closing a dialog gives the focus back to what opened it. Menus are `data-bs-toggle="dropdown"`
+buttons with a `.dropdown-menu` beside them, which `src/dialogs.js` opens as popovers.
 
 ## License
 This project is licensed under the [Apache License, Version 2.0](LICENSE).

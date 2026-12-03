@@ -96,7 +96,7 @@ test('the export dialog of a second copy is its own', async () => {
   await (await root('heatmap@2')).evaluate(el => el.querySelector('.view-controls [data-bs-toggle="modal"]').click());
   await waitForModal(page, id);
   await expect(page.locator(id + ' [name="export-filename"]')).toHaveValue(/^microbetrace-heatmap-2-/);
-  await page.locator(id + ' .btn-close').click();
+  await page.locator(id + ' .modal-header .btn-close').click();
   await expect(page.locator(id)).toBeHidden();
 });
 

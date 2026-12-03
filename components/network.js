@@ -597,11 +597,11 @@ function bindContextMenu(view) {
     if (!view.menuNode) return;
     const node = app.MT.nodeById(view.menuNode._id) || view.menuNode;
     const modal = view.$('.network-attribute-modal');
-    if (fromKeys) modal.addEventListener('hidden.bs.modal', () => view.container.focus(), { once: true });
+    if (fromKeys) modal.addEventListener('dialog-hidden', () => view.container.focus(), { once: true });
     // Its ID first (_id), then the attributes that aren't MicrobeTrace's own
     modal.querySelector('tbody').replaceChildren(...['_id'].concat(Object.keys(node).filter(attribute => attribute[0] !== '_'))
       .map(attribute => html`<tr><td><strong>${app.MT.titleize(attribute)}</strong></td><td>${node[attribute]}</td></tr>`));
-    bootstrap.Modal.getOrCreateInstance(modal).show();
+    app.MT.dialog(modal).show();
   });
   [['.copy-id', '_id'], ['.copy-sequence', 'seq']].forEach(([selector, key]) => view.menu.querySelector(selector).addEventListener('click', e => {
     e.preventDefault();
@@ -1740,8 +1740,7 @@ function onKey(view, e) {
 // Escape clears the selection, then the focus; in the node menu, the
 // arrows move between its items, Space or Enter chooses one, and Escape or
 // Tab go back to the network. (These are taken before the page's own:
-// its Escape would close the settings pane, and Bootstrap's dropdown keys
-// look for a toggle this menu doesn't have.)
+// its Escape would close the settings pane.)
 function onKeyFirst(view, e) {
   if (view.menu.contains(e.target)) {
     const items = Array.from(view.menu.querySelectorAll('.dropdown-item')), at = items.indexOf(e.target);

@@ -164,7 +164,7 @@ export function installNodeFilterUI(MT, env) {
   events.on("session-data-change", what => {
     if (!Array.isArray(what) || what.includes("fields") || what.includes("reset")) fillFields();
   });
-  byId("global-settings-modal").addEventListener("show.bs.modal", fillFields);
+  byId("global-settings-modal").addEventListener("dialog-show", fillFields);
   showInputs();
   fillFields();
   show();

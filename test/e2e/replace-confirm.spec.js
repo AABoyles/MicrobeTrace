@@ -102,7 +102,7 @@ test('Cancel in Recall brings the Recall dialog back', async () => {
   await waitForModal(page, '#replace-modal');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
   await waitForModal(page, '#session-recall-modal');
-  await page.locator('#session-recall-modal .btn-close').click();
+  await page.locator('#session-recall-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-recall-modal')).toBeHidden();
   expect(await startTime()).toBe(1);
 });
@@ -127,8 +127,9 @@ test('with nothing loaded, there is nothing to lose, so there is no question', a
   await fresh.close();
 });
 
-// Launch's loading dialog stays a moment after the network appears. A dialog opened then used to
-// lose focus to it, and then to the page once it closed, with Tab no longer kept in the dialog
+// Launch's loading dialog stays a moment after the network appears. A dialog opened then once
+// lost the focus to it, and then to the page when it closed, with Tab no longer kept in the
+// dialog (#516). It must keep the focus once the loading dialog has gone
 test('a dialog opened right after Launch keeps the focus, and keeps Tab in it', async ({ browser }) => {
   const fresh = await browser.newPage();
   const freshErrors = watchErrors(fresh);
@@ -141,6 +142,7 @@ test('a dialog opened right after Launch keeps the focus, and keeps Tab in it', 
   await expect(fresh.locator('#loading-information-modal')).toHaveClass(/\bshow\b/);
   await fresh.setInputFiles('#OpenTab', file);
   await waitForModal(fresh, '#replace-modal');
+  // (It closes on its own, with the replace dialog open)
   await expect(fresh.locator('#loading-information-modal')).toBeHidden();
   const focused = () => fresh.evaluate(() => {
     const el = document.activeElement;

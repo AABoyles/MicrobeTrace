@@ -39,7 +39,7 @@ test('the dialog says it is not anonymisation, and lists the columns to keep, bl
   await expect(modal.locator('#share-warning')).toContainText('This is not anonymisation');
   await expect(modal.locator('#share-warning')).toContainText('small populations');
   expect(await modal.locator('.share-field').count()).toBeGreaterThan(0);
-  await modal.locator('.btn-close').click();
+  await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
 });
 
