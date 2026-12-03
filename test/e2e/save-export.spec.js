@@ -62,7 +62,7 @@ test('a compressed save is a gzip that opens directly, without loading JSZip, an
   fs.copyFileSync(await d.path(), copy);
   const bytes = fs.readFileSync(copy);
   expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
-  const plain = await page.evaluate(() => { MT.syncLayout(); return MT.sessionJSON().length; });
+  const plain = await page.evaluate(async () => { MT.syncLayout(); return (await MT.sessionJSON()).length; });
   expect(bytes.length).toBeLessThan(plain);
   expect(await page.evaluate(() => typeof JSZip !== 'undefined')).toBe(hadZip);
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }));
@@ -97,7 +97,7 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
     await MT.loadLibrary('xlsx');
     MT.syncLayout();
     const zip = new JSZip();
-    zip.file('old.microbetrace', MT.sessionJSON());
+    zip.file('old.microbetrace', await MT.sessionJSON());
     return Array.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
   });
   const d = path.join(os.tmpdir(), 'old-' + Date.now() + '.zip');

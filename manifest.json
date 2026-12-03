@@ -24,5 +24,20 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-microbetrace": [".microbetrace", ".hivtrace"],
+        "application/gzip": [".gz"],
+        "application/zip": [".zip"],
+        "text/csv": [".csv", ".tsv"],
+        "text/x-fasta": [".fasta", ".fas", ".fa", ".fna", ".aln"],
+        "text/plain": [".txt", ".nwk", ".newick", ".tre", ".nex", ".nexus", ".nxs", ".phy", ".meg", ".vcf", ".mstree", ".gb", ".gbk", ".graphml", ".gexf", ".gml"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel": [".xls"]
+      }
+    }
   ]
 }

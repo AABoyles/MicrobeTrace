@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
-import { readText, keepSource, sourceFor, headOf } from '../../src/file-source.js';
+import { readText, keepSource, sourceFor, headOf, releaseTexts, isReleased, releasedBlob, textOf, withTexts, restoreTexts } from '../../src/file-source.js';
 import { firstLines, countLines, tableSample } from '../../src/formats/shared.js';
 import { detectFormat } from '../../src/formats/index.js';
 import { gunzipText } from '../../src/formats/vcf.js';
@@ -17,7 +17,7 @@ import { parseProfiles } from '../../workers/parse-profiles.js';
 import { parseVcf } from '../../workers/parse-vcf.js';
 
 const require = createRequire(import.meta.url);
-const { runWorker } = require('../golden/harness.js');
+const { runWorker, loadApp } = require('../golden/harness.js');
 globalThis.Papa = require('papaparse');
 const fixtureText = name => fs.readFileSync(new URL('../e2e/fixtures/' + name, import.meta.url), 'utf8');
 const fixtureBytes = name => fs.readFileSync(new URL('../e2e/fixtures/' + name, import.meta.url));
@@ -65,6 +65,60 @@ test('a worker is sent the File only while the text is still its whole text', ()
   file.contents = '>c\nGG\n';
   assert.strictEqual(sourceFor(file), '>c\nGG\n');
   assert.strictEqual(headOf(file), '>c\nGG\n');
+});
+
+test('a large file\'s text is let go after a launch, and read again from its File when needed (#502)', async () => {
+  const text = '>a\nACGT\n'.repeat(4);
+  const blob = new Blob([text]);
+  const big = { name: 'a.fasta', format: 'fasta', contents: text };
+  const small = { name: 'b.csv', format: 'node', contents: 'id\nx\n' };
+  const tree = { name: 't.nwk', format: 'newick', contents: '(a:1,b:2);'.repeat(4) };
+  const saved = { name: 'c.fasta', format: 'fasta', contents: text }; // (from a session file: no File)
+  keepSource(big, blob, '>a\n');
+  keepSource(small, new Blob([small.contents]));
+  keepSource(tree, new Blob([tree.contents]));
+  const files = [big, small, tree, saved];
+  // Only files longer than the minimum, with a File, that are not trees
+  assert.strictEqual(releaseTexts(files, 10), 1);
+  assert.strictEqual(big.contents, undefined);
+  assert.ok(isReleased(big) && !isReleased(small) && !isReleased(tree) && !isReleased(saved));
+  assert.strictEqual(releasedBlob(big), blob);
+  // Workers are sent the File, and previews read the start kept
+  assert.strictEqual(sourceFor(big), blob);
+  assert.strictEqual(headOf(big), '>a\n');
+  assert.strictEqual(releaseTexts(files, 10), 0, 'once');
+  // A save reads it into a copy, and the entry stays let go
+  assert.strictEqual(await textOf(big), text);
+  const copies = await withTexts(files);
+  assert.notStrictEqual(copies, files);
+  assert.strictEqual(copies[0].contents, text);
+  assert.strictEqual(copies[1], small);
+  assert.strictEqual(big.contents, undefined);
+  assert.strictEqual(await withTexts([small, saved]).then(f => f.length), 2);
+  // The Files view reads it back into the entry, which is then as it was
+  await restoreTexts(files);
+  assert.strictEqual(big.contents, text);
+  assert.ok(!isReleased(big));
+  assert.strictEqual(sourceFor(big), blob);
+  // A File that can't be read again says so, for the user
+  const gone = { name: 'gone.fasta', rawName: 'gone.fasta', format: 'fasta', contents: text };
+  const broken = new Blob([text]);
+  keepSource(gone, broken);
+  releaseTexts([gone], 0);
+  broken.text = async () => { throw Object.assign(new Error('changed'), { name: 'NotReadableError' }); };
+  await assert.rejects(textOf(gone), error => error.forUser && /"gone\.fasta" could not be read again/.test(error.message));
+});
+
+test('a session saved with a file\'s text let go is the session saved with the text in hand (#502)', async () => {
+  const a = loadApp({});
+  const text = '>a\nACGT\n>b\nACGA\n'.repeat(50);
+  a.ctx.session.files = [{ name: 'a.fasta', format: 'fasta', contents: text }, { name: 'b.xlsx', contents: new Uint8Array([1, 2, 3]).buffer }];
+  const inHand = await a.MT.sessionJSON();
+  keepSource(a.ctx.session.files[0], new Blob([text]));
+  assert.strictEqual(releaseTexts(a.ctx.session.files, 0), 1);
+  assert.strictEqual(await a.MT.sessionJSON(), inHand);
+  // and the live session still has let it go
+  assert.strictEqual(a.ctx.session.files[0].contents, undefined);
 });
 
 test('a saved session cannot give a file a source: what it holds is sent as text', () => {

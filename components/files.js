@@ -16,7 +16,7 @@ import { html } from '../src/trusted.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
-import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
+import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
@@ -175,7 +175,8 @@ export function mount(root, app) {
   // What the worker found a file to be, { kind, delimiter }, kept until its row is drawn
   const guesses = new WeakMap();
   // What a file is from its contents (see detectFormat), found in a worker for a large file
-  const guessOf = (file, options) => guesses.get(file) || detectFormat(file.contents, file.name, options);
+  // (A file whose text was let go after a launch is told apart by its start, #502)
+  const guessOf = (file, options) => guesses.get(file) || detectFormat(typeof file.contents === 'string' ? file.contents : headOf(file), file.name, options);
 
   async function processFile(rawfile) {
     const extension = rawfile.name.split('.').pop().toLowerCase();
@@ -704,6 +705,7 @@ export function mount(root, app) {
 
   async function readFastas() {
     let data = [];
+    await restoreTexts(app.session.files); // (#502)
     // (A PHYLIP alignment is read as FASTA too (#304))
     for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
       data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? sourceFor(fasta, asFasta(fasta.contents)) : fasta.contents));
@@ -1444,6 +1446,8 @@ export function mount(root, app) {
       MT.toast.info('Still working. Large sets of sequences can take several minutes to align and compare. Cancel in the loading dialog stops the work and keeps your files listed.', 15);
     }, STILL_WORKING_MS);
 
+    // A large file's text, let go after the last launch, is read again from its File (#502)
+    await restoreTexts(app.session.files);
     const files = app.session.files.slice().sort((a, b) => loadRank(a.format) - loadRank(b.format));
     MT.session.resetSources();
 
@@ -1774,6 +1778,8 @@ export function mount(root, app) {
     };
   };
   const api = {
+    // Adds Files as dropping them on the view does (files opened from the desktop, #493)
+    addFiles: files => processFiles(files),
     // Adds a file ({name, contents, extension?, format?, field1?, field2?,
     // field3?}) as the view does, returning its description
     add(file) {

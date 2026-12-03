@@ -22,6 +22,7 @@ import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
 import { shareSequences, shareProfile } from './shared-sequences.js';
+import { releaseTexts } from './file-source.js';
 // The tree workers' flat arrays, shared with them (#369, #334)
 import * as MTFlatTree from '../workers/flat-tree.js';
 
@@ -822,6 +823,9 @@ MT.finishUp = async (oldSession) => {
     MT.showStatistics();
     // A launch is logged once its network is built (an opened session logged itself, #453)
     if (!oldSession) MT.logLaunch();
+    // A large added file's text has been read, and is let go: a save or a stash reads it
+    // again from its File, so the page doesn't keep a copy of it while the session is open (#502)
+    releaseTexts(env.session.files);
     MT.events.emit("session-loaded");
     MT.updateAllViewNeeds();
   });

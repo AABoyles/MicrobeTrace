@@ -16,6 +16,7 @@ import { zipProblem } from './zip-limits.js';
 import { gzip } from './gzip.js';
 import { isGzipFile, readGzipSession } from './session-file.js';
 import { installShare } from './share.js';
+import { canPickSave, canPickOpen, pickSaveFile, pickOpenFile, writeHandle, mayWrite, rememberFile, fileOf } from './file-access.js';
 import { PALETTE_MAX_CHARS } from './palette.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
@@ -377,8 +378,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   MT.defaultFilename(byId("save-file-name"));
 
-  // The text a save writes, in one of the Save dialog's formats
-  MT.sessionText = format => {
+  // The text a save writes, in one of the Save dialog's formats. It resolves to it: a large
+  // added file's text is read again from its File (#502).
+  MT.sessionText = async format => {
     if (format === "hivtrace") return MT.exportHIVTRACE();
     MT.syncLayout();
     return MT.sessionJSON();
@@ -388,17 +390,74 @@ document.addEventListener("DOMContentLoaded", () => {
   // when compress is on (the browser's own gzip, so nothing is loaded for it, #483). An
   // empty or hidden-file name, or a typed extension, is put right; with no name, the Save
   // dialog's file name is used. Resolves to the file's name. (WebMCP's save_session saves
-  // through this too.)
-  MT.saveSession = async ({ format = "microbetrace", name, compress = false, data = MT.sessionText(format) } = {}) => {
+  // through this too, and downloads.)
+  // With pick, where the browser can (#493), the user chooses where it goes and it is written
+  // there, and a session's file is remembered for File > Save (src/file-access.js); it
+  // resolves to null if the user closes the picker. Elsewhere it downloads.
+  MT.saveSession = async ({ format = "microbetrace", name, compress = false, data, pick = false } = {}) => {
     const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
-    if (compress) {
-      const content = new Blob([await gzip(data)], { type: "application/gzip" });
-      MT.saveAs(content, file + "." + format + ".gz");
-      return file + "." + format + ".gz";
+    const fullName = file + "." + format + (compress ? ".gz" : "");
+    const picking = pick && canPickSave(self);
+    // (The picker first, while the click that asked for it still counts as the user's)
+    const handle = picking ? await pickSaveFile(fullName) : null;
+    if (picking && !handle) return null;
+    const target = self.session;
+    if (data === undefined) data = await MT.sessionText(format);
+    const content = compress ? new Blob([await gzip(data)], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" });
+    if (handle) {
+      await writeHandle(handle, content);
+      // (An HIV-TRACE file is an export: the session's own file stays the one File > Save writes)
+      if (format === "microbetrace") rememberFile(target, handle);
+      return handle.name;
     }
-    MT.exportBlob(data, 'application/json', file + "." + format);
-    return file + "." + format;
+    MT.saveAs(content, fullName);
+    return fullName;
   };
+
+  // File > Save: writes the session over the file it was last saved to or opened from, with
+  // no dialog (#493). Resolves to the file's name, or null when the session has no such file
+  // (and the Save dialog is for it).
+  MT.saveInPlace = async () => {
+    const target = self.session, saved = fileOf(target);
+    if (!saved) return null;
+    // (Asked first, while the key or click still counts as the user's)
+    if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
+    const data = await MT.sessionText(saved.format);
+    await writeHandle(saved.handle, saved.compress ? new Blob([await gzip(data)], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" }));
+    return saved.handle.name;
+  };
+
+  const saveFailed = (error, compress) => {
+    console.error(error);
+    // (A session too large to save says so, and why, #414; so does a file that can't be read
+    // again from the computer, #502, or written, #493)
+    MT.toast.error(error && (error.tooLarge || error.forUser) ? error.message : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
+  };
+
+  // File > Save (and Ctrl+S): in place when the session has a file (#493), else the Save dialog.
+  // File > Save As (shown where the browser can save in place) always opens the dialog.
+  const showSaveDialog = () => {
+    // Bootstrap ignores show() while the dialog is still fading out (right
+    // after a save), so it opens again once it has gone
+    const dialog = modal("session-save-modal");
+    if (dialog._isTransitioning && !byId("session-save-modal").classList.contains("show")) {
+      byId("session-save-modal").addEventListener("hidden.bs.modal", () => dialog.show(), { once: true });
+    } else {
+      dialog.show();
+    }
+  };
+  const save = () => {
+    if (!fileOf(self.session)) return showSaveDialog();
+    MT.saveInPlace().then(file => { if (file) MT.toast.success("Saved to " + file); }, error => saveFailed(error, false));
+  };
+  byId("SaveAsTab").hidden = !canPickSave(self);
+  on("SaveDataTab", "click", save);
+  on("SaveAsTab", "click", showSaveDialog);
+  // (Save writes in place, with no dialog, once the session has a file: its name says so)
+  const saveItem = byId("SaveDataTab");
+  saveItem.closest(".dropdown").addEventListener("show.bs.dropdown", () => {
+    saveItem.firstChild.nodeValue = fileOf(self.session) ? "Save " : "Save… ";
+  });
 
   installShare(MT, { byId, on, modal, getSession: () => self.session });
   // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
@@ -415,15 +474,18 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     const compress = byId("save-file-compress").checked;
-    MT.saveSession({ format: byId("save-file-format").value, compress }).then(file => MT.toast.success("Saved as " + file), error => {
-      console.error(error);
-      // (A session too large to save says so, and why, #414)
-      MT.toast.error(error && error.tooLarge ? error.message : compress ? "The file couldn't be compressed. Try again with \"Compress the file\" unticked." : "The file couldn't be saved.");
-    });
+    MT.saveSession({ format: byId("save-file-format").value, compress, pick: true }).then(file => { if (file) MT.toast.success("Saved as " + file); }, error => saveFailed(error, compress));
   });
 
-  // File > Open: a button (it can take focus) that opens the file input's picker
-  on("OpenButton", "click", () => byId("OpenTab").click());
+  // File > Open: a button (it can take focus) that opens the browser's file picker, which
+  // gives the file to save to again (#493), or else the file input's
+  on("OpenButton", "click", () => {
+    if (!canPickOpen(self)) return byId("OpenTab").click();
+    pickOpenFile().then(picked => { if (picked) openSessionFile(picked.file, picked.handle); }, error => {
+      console.error(error);
+      MT.toast.error("The file couldn't be opened: " + (error && error.message ? error.message : error));
+    });
+  });
   // The skip link moves focus to the main region (a bare #main-panel link
   // would also change the address, which a "#demo" start reads)
   on("skip-link", "click", e => {
@@ -434,12 +496,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const [file] = e.target.files;
     // (So choosing the same file again, after cancelling, is a change)
     e.target.value = "";
-    if (!file) return;
+    if (file) openSessionFile(file);
+  });
+
+  // Opens a session file (from File > Open, or the desktop), replacing the current session
+  // once the user agrees. `handle`, when the browser gave one, is remembered as the file
+  // File > Save writes to, if it held a MicrobeTrace session that opened (#493).
+  function openSessionFile(file, handle = null) {
     const extension = file.name.split(".").pop().toLowerCase();
+    // The opened session is a new session object; the file is remembered for it
+    const opened = (text, inner) => {
+      const before = self.session;
+      MT.processJSON(text, inner);
+      if (handle && inner === "microbetrace" && self.session !== before) rememberFile(self.session, handle);
+    };
     MT.confirmReplace(async () => {
       // A gzip (File > Save's compressed file) is told by its first bytes, not its name (#483)
       if (await isGzipFile(file).catch(() => false)) {
-        return readGzipSession(file).then(({ text, extension: inner }) => MT.processJSON(text, inner), error => {
+        return readGzipSession(file).then(({ text, extension: inner }) => opened(text, inner), error => {
           // (A refusal with a reason, not a fault: it is told to the user and warned about)
           console.warn(error);
           MT.toast.error(error.message);
@@ -460,10 +534,33 @@ document.addEventListener("DOMContentLoaded", () => {
           MT.toast.error('"' + file.name + '" is not a readable .zip file.');
         });
       } else {
-        file.text().then(text => MT.processJSON(text, extension));
+        file.text().then(text => opened(text, extension));
       }
     });
-  });
+  }
+
+  // Files opened from the desktop with the installed app (manifest.json's file_handlers, #493):
+  // a session opens as File > Open opens it (and is saved back to its file), and data files
+  // are added to the Files view, as if dropped there.
+  if ("launchQueue" in self && self.launchQueue && typeof self.launchQueue.setConsumer === "function") {
+    self.launchQueue.setConsumer(async params => {
+      const handles = Array.from(params && params.files || []).filter(h => h && h.kind === "file");
+      if (!handles.length) return;
+      try {
+        const files = await Promise.all(handles.map(h => h.getFile()));
+        const isSession = f => /\.(microbetrace|hivtrace|zip)$|\.(microbetrace|hivtrace)\.gz$/i.test(f.name);
+        if (files.length === 1 && isSession(files[0])) return openSessionFile(files[0], handles[0]);
+        MT.launchView("files");
+        // (The Files view sets MT.filesView once it has opened)
+        for (let i = 0; i < 100 && !MT.filesView; i++) await new Promise(resolve => setTimeout(resolve, 100));
+        if (!MT.filesView) throw new Error("the Files view did not open");
+        MT.filesView.addFiles(files);
+      } catch (error) {
+        console.error(error);
+        MT.toast.error("The files couldn't be opened: " + (error && error.message ? error.message : error));
+      }
+    });
+  }
 
   // Palettes (#451): saved and loaded from Settings, Styling
   on("palette-save", "click", () => MT.savePalette());
@@ -1589,16 +1686,11 @@ document.addEventListener("DOMContentLoaded", () => {
       e.preventDefault();
       search.focus();
     }
-    if (e.key === "s") {
+    if (key === "s") {
       e.preventDefault();
-      // Bootstrap ignores show() while the dialog is still fading out (right
-      // after a save), so it opens again once it has gone
-      const save = modal("session-save-modal");
-      if (save._isTransitioning && !byId("session-save-modal").classList.contains("show")) {
-        byId("session-save-modal").addEventListener("hidden.bs.modal", () => save.show(), { once: true });
-      } else {
-        save.show();
-      }
+      // (Ctrl+Shift+S is Save As, where there is one, #493)
+      if (e.shiftKey && canPickSave(self)) showSaveDialog();
+      else save();
     }
   });
 

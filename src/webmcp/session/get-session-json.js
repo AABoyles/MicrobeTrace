@@ -10,7 +10,7 @@ export default {
   annotations: { readOnlyHint: true },
   execute: async (args) => {
     const format = args.format || 'microbetrace';
-    const text = sessionText(format);
+    const text = await sessionText(format);
     return { format, characters: text.length, contents: text };
   }
 };
