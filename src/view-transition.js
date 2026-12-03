@@ -1,3 +1,4 @@
+// @ts-check
 // Animates a quick, synchronous change to the page with a view transition
 // (#491): the browser snapshots the page, runs the change, and crossfades to
 // the new look. Where the browser has no view transitions, or the user asked

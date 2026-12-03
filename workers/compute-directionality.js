@@ -1,3 +1,4 @@
+// @ts-check
 import { Branch, parseJSON } from '../vendor/patristic.mjs';
 import { toObject } from './flat-tree.js';
 import { debugTime, serve } from './serve.js';

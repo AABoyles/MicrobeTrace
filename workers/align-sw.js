@@ -1,3 +1,4 @@
+// @ts-check
 import { align, cigar2gaps } from '../vendor/bioseq.mjs';
 import { debugTime, serve } from './serve.js';
 

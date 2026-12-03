@@ -1,3 +1,4 @@
+// @ts-check
 // The bubbles view, loaded as an ES module by src/views.js (#339). Library globals (d3) stay
 // globals; MT, the session and temp come from ctx.
 
@@ -73,7 +74,7 @@ export function mount(root, ctx) {
   // Each axis spreads the bubbles over the values of its variable, labelled,
   // or pulls them to the middle
   function group() {
-    [['x', width, 'bubble-x'], ['y', height, 'bubble-y']].forEach(([axis, length, key]) => {
+    /** @type {[string, number, string][]} */ ([['x', width, 'bubble-x'], ['y', height, 'bubble-y']]).forEach(([axis, length, key]) => {
       const field = settings.get(key);
       const label = svg.select(`.${axis}-label`);
       const force = axis === 'x' ? d3.forceX() : d3.forceY();

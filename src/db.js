@@ -1,3 +1,4 @@
+// @ts-check
 // Lightweight IndexedDB wrapper — replaces localforage.
 // API matches localforage's core methods:
 //   db.getItem(key)         → Promise(value)
@@ -18,13 +19,13 @@ function openDB() {
   _db = new Promise(function (resolve, reject) {
     var req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = function (e) {
-      var db = e.target.result;
+      var db = /** @type {IDBOpenDBRequest} */ (e.target).result;
       if (!db.objectStoreNames.contains(DB_STORE)) {
         db.createObjectStore(DB_STORE);
       }
     };
-    req.onsuccess = function (e) { resolve(e.target.result); };
-    req.onerror = function (e) { _db = undefined; reject(e.target.error); };
+    req.onsuccess = function (e) { resolve(/** @type {IDBOpenDBRequest} */ (e.target).result); };
+    req.onerror = function (e) { _db = undefined; reject(/** @type {IDBOpenDBRequest} */ (e.target).error); };
   });
   return _db;
 }
@@ -107,7 +108,7 @@ db.deleteAll = function () {
   var open = _db;
   _db = undefined;
   return (open ? open.then(function (d) { d.close(); }, function () {}) : Promise.resolve()).then(function () {
-    return new Promise(function (resolve, reject) {
+    return new Promise(function (/** @type {(value?: any) => void} */ resolve, reject) {
       var req = indexedDB.deleteDatabase(DB_NAME);
       req.onsuccess = function () { announce('stash-0-'); resolve(); };
       req.onerror = function () { reject(req.error); };

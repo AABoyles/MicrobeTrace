@@ -1,3 +1,4 @@
+// @ts-check
 // MicrobeTrace's page: the menus, the global settings, the color tables and
 // network statistics, the global timeline and search. The views are in
 // components/; what they share is in src/common.js. It is an ES module (#358): it
@@ -26,6 +27,8 @@ import { html, scriptURL } from './trusted.js';
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
+  // Typed any: callers use the control-specific properties (value, checked, disabled).
+  /** @type {(id: string) => any} */
   const byId = id => document.getElementById(id);
   const all = selector => Array.from(document.querySelectorAll(selector));
   const on = (id, type, fn) => byId(id).addEventListener(type, fn);
@@ -144,7 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // (on the next frame, and only when it changes: moving the page from inside the
   // observer resized the views' own observed elements as it ran, which WebKit
   // reported as an uncaught "ResizeObserver loop" error, #431)
-  const navbar = document.querySelector("nav.navbar");
+  const navbar = /** @type {HTMLElement} */ (document.querySelector("nav.navbar"));
   let navbarHeight = "";
   new ResizeObserver(() => requestAnimationFrame(() => {
     const height = navbar.offsetHeight + "px";
@@ -154,10 +157,11 @@ document.addEventListener("DOMContentLoaded", () => {
   })).observe(navbar);
 
   // Dialogs can be dragged by their headers
-  document.addEventListener("mousedown", e => {
+  document.addEventListener("mousedown", ev => {
+    const e = /** @type {MouseEvent & { target: Element }} */ (ev);
     const header = e.target.closest && e.target.closest(".modal-header");
     if (!header || e.target.closest("button")) return;
-    const dialog = header.closest(".modal");
+    const dialog = /** @type {HTMLElement} */ (header.closest(".modal"));
     const move = e => {
       dialog.style.top = (parseFloat(getComputedStyle(dialog).top) + e.movementY) + "px";
       dialog.style.left = (parseFloat(getComputedStyle(dialog).left) + e.movementX) + "px";
@@ -197,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const choices = [["replace-button", "replace"], ["replace-stash-first", "stash"]].map(([id, choice]) => {
       const handler = choose(choice);
       byId(id).addEventListener("click", handler);
-      return [id, handler];
+      return /** @type {[string, () => void]} */ ([id, handler]);
     });
     dialog.addEventListener("hidden.bs.modal", () => {
       choices.forEach(([id, handler]) => byId(id).removeEventListener("click", handler));
@@ -394,6 +398,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // With pick, where the browser can (#493), the user chooses where it goes and it is written
   // there, and a session's file is remembered for File > Save (src/file-access.js); it
   // resolves to null if the user closes the picker. Elsewhere it downloads.
+  /** @param {{ compress?: boolean, format?: string, pick?: boolean, name?: string, data?: any }} [options] */
   MT.saveSession = async ({ format = "microbetrace", name, compress = false, data, pick = false } = {}) => {
     const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
     const fullName = file + "." + format + (compress ? ".gz" : "");
@@ -403,7 +408,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (picking && !handle) return null;
     const target = self.session;
     if (data === undefined) data = await MT.sessionText(format);
-    const content = compress ? new Blob([await gzip(data)], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" });
+    const content = compress ? new Blob([/** @type {BlobPart} */ (await gzip(data))], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" });
     if (handle) {
       await writeHandle(handle, content);
       // (An HIV-TRACE file is an export: the session's own file stays the one File > Save writes)
@@ -423,7 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // (Asked first, while the key or click still counts as the user's)
     if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
     const data = await MT.sessionText(saved.format);
-    await writeHandle(saved.handle, saved.compress ? new Blob([await gzip(data)], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" }));
+    await writeHandle(saved.handle, saved.compress ? new Blob([/** @type {BlobPart} */ (await gzip(data))], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" }));
     return saved.handle.name;
   };
 
@@ -542,8 +547,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Files opened from the desktop with the installed app (manifest.json's file_handlers, #493):
   // a session opens as File > Open opens it (and is saved back to its file), and data files
   // are added to the Files view, as if dropped there.
-  if ("launchQueue" in self && self.launchQueue && typeof self.launchQueue.setConsumer === "function") {
-    self.launchQueue.setConsumer(async params => {
+  if ("launchQueue" in self && /** @type {any} */ (self).launchQueue && typeof /** @type {any} */ (self).launchQueue.setConsumer === "function") {
+    /** @type {any} */ (self).launchQueue.setConsumer(async params => {
       const handles = Array.from(params && params.files || []).filter(h => h && h.kind === "file");
       if (!handles.length) return;
       try {
@@ -1013,7 +1018,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const title = overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : Kind + " " + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
     const nameHeader = document.createElement("th");
     nameHeader.className = "p-1";
-    nameHeader.contentEditable = true;
+    nameHeader.contentEditable = "true";
     nameHeader.textContent = title;
     nameHeader.append(sortLink("name", "counts"));
     header.append(nameHeader);
@@ -1091,14 +1096,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // (Set as a property: the color comes from the session, and could be markup)
     row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
     MT.nameRow(row, names[value] || MT.valueLabel(value));
-    row.querySelector("input").addEventListener("change", e => setValueColor(kind, variable, value, e.target.value));
+    row.querySelector("input").addEventListener("change", e => setValueColor(kind, variable, value, /** @type {HTMLInputElement} */ (e.target).value));
     // Transparency, with the shared slider
     row.querySelector("a").addEventListener("click", e => editValueTransparency(kind, values, i, e));
     // Double-click a value (or press F2 or Enter on it) to rename it
     const name = row.querySelector("td");
     MT.renamable(name);
     name.addEventListener("focusout", () => {
-      name.contentEditable = false;
+      name.contentEditable = "false";
       names[value] = name.textContent;
       MT.nameRow(row, name.textContent);
     });
@@ -1643,7 +1648,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The search box for code (WebMCP's search_nodes and clear_selection), which searches as the
   // user does rather than writing the box itself (#242, #437). regex, if given, turns the regex
   // button on or off first; otherwise it stays as the user left it (#402).
-  MT.search = (text, { regex } = {}) => {
+  MT.search = (text, /** @type {{ regex?: boolean }} */ { regex } = {}) => {
     if (regex !== undefined) settings.set("search-regex", !!regex);
     search.value = String(text);
     runSearch();
@@ -1659,7 +1664,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // menus show them in their .shortcut spans.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   document.querySelectorAll(".shortcut").forEach(hint => {
-    hint.textContent = (mac ? "⌘" : "Ctrl+") + hint.dataset.key;
+    hint.textContent = (mac ? "⌘" : "Ctrl+") + /** @type {HTMLElement} */ (hint).dataset.key;
   });
   // Undo and redo (#457). Edit, Undo and Redo enable with what the history holds.
   const undoButton = byId("UndoButton"), redoButton = byId("RedoButton");
@@ -1696,10 +1701,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Links to a section of the built-in Help (data-help="section-id") open it
   // there, offline too
-  document.addEventListener("click", e => {
-    const link = e.target.closest && e.target.closest("[data-help]");
+  document.addEventListener("click", ev => {
+    const target = /** @type {Element} */ (ev.target);
+    const link = /** @type {HTMLElement | null} */ (target.closest && target.closest("[data-help]"));
     if (!link) return;
-    e.preventDefault();
+    ev.preventDefault();
     const dialog = byId("help-modal");
     const open = () => {
       const target = byId(link.dataset.help);

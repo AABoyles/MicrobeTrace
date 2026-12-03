@@ -1,3 +1,4 @@
+// @ts-check
 // What every worker shares (#334). Workers are ES modules, so each one imports this and
 // the libraries it needs, and exports its logic as plain functions that the tests import
 // without starting a worker.
@@ -9,9 +10,10 @@
 // for its helpers) serve does nothing, so importing a worker never has side effects.
 
 // Timings show only when debugging is on: runWorker names the worker "debug" then (see MT.debugging in src/common.js)
-export const debugTime = (label, start) => { if (globalThis.name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
+// (The worker's name is on its global scope; the page's lib types don't have WorkerGlobalScope, so it is read off globalThis (#433).)
+export const debugTime = (label, start) => { if (/** @type {any} */ (globalThis).name === 'debug') console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
 
-const inWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+const inWorker = typeof (/** @type {any} */ (globalThis).WorkerGlobalScope) !== 'undefined' && self instanceof /** @type {any} */ (globalThis).WorkerGlobalScope;
 
 export function serve(handle) {
   if (!inWorker) return;

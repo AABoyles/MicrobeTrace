@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Minifies a stylesheet with the plugins in postcss.config.js (cssnano).
 // Used by bundle.js in place of postcss-cli, whose file-globbing dependencies
 // carry an unpatched advisory (GHSA-fc5q-39xc-vjpf) and are not needed here.

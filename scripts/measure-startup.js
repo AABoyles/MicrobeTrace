@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 /* global document, performance, PerformanceObserver, self -- used inside the page, by page.waitForFunction, page.evaluate and page.addInitScript */
 // Measures how long the app takes to start on a slow connection (#352): each run opens the
 // page in a fresh browser context, with the service worker and the HTTP cache off and Chrome
@@ -38,23 +39,25 @@ async function measureOnce(browser, url) {
     });
     // The largest contentful paint is only reported to an observer, so one is set up before the page runs
     await page.addInitScript(() => {
-      self.__lcp = 0;
+      // (The page's window, with the __lcp the observer below keeps; typed as any for that)
+      const win = /** @type {any} */ (self);
+      win.__lcp = 0;
       new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) self.__lcp = entry.startTime;
+        for (const entry of list.getEntries()) win.__lcp = entry.startTime;
       }).observe({ type: "largest-contentful-paint", buffered: true });
     });
     await page.goto(url, { waitUntil: "commit", timeout: 180000 });
     const ready = await page.waitForFunction(() => {
-      const zone = document.querySelector("#file-table .drop-zone");
+      const zone = /** @type {HTMLElement | null} */ (document.querySelector("#file-table .drop-zone"));
       return zone && zone.offsetParent !== null ? performance.now() : false;
     }, null, { timeout: 180000, polling: 50 });
     counting = false;
     // loadEventEnd stays 0 until the load event has finished
-    await page.waitForFunction(() => performance.getEntriesByType("navigation")[0].loadEventEnd > 0, null, { timeout: 180000 });
+    await page.waitForFunction(() => /** @type {PerformanceNavigationTiming} */ (performance.getEntriesByType("navigation")[0]).loadEventEnd > 0, null, { timeout: 180000 });
     const nav = await page.evaluate(() => {
-      const entry = performance.getEntriesByType("navigation")[0];
+      const entry = /** @type {PerformanceNavigationTiming} */ (performance.getEntriesByType("navigation")[0]);
       const paint = performance.getEntriesByName("first-contentful-paint")[0];
-      return { fcp: paint ? paint.startTime : 0, lcp: self.__lcp, dcl: entry.domContentLoadedEventEnd, load: entry.loadEventEnd };
+      return { fcp: paint ? paint.startTime : 0, lcp: /** @type {any} */ (self).__lcp, dcl: entry.domContentLoadedEventEnd, load: entry.loadEventEnd };
     });
     return { ready: Math.round(await ready.jsonValue()), fcp: Math.round(nav.fcp), lcp: Math.round(nav.lcp),
       dcl: Math.round(nav.dcl), load: Math.round(nav.load), requests, kb: Math.round(bytes / 1024) };

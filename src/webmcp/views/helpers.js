@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, waitFor } from '../core.js';
 
 // How long a tool waits for a view's network to start, and for a view it
@@ -32,7 +33,7 @@ export const openSchema = { type: 'boolean', description: 'Open the view first i
 
 const MT = () => self.MT;
 
-const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => r(undefined)));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -370,6 +371,10 @@ const loadImage = src => new Promise((resolve, reject) => {
 });
 
 // Scales an image down to maxWidth wide, in the format asked
+/**
+ * @param {string} dataURL
+ * @param {{ maxWidth?: number, format?: string, quality?: number, background?: any }} options
+ */
 export async function finish(dataURL, { maxWidth, format = 'png', quality = 0.9, background }) {
   const img = await loadImage(dataURL);
   let w = img.naturalWidth, h = img.naturalHeight;
@@ -391,6 +396,10 @@ export const exporterOf = item => MT().exporterOf(rootOf(item));
 
 // Runs a view's own export action with these settings, taking the file it
 // saves (MT.saveAs) when `download` is false instead of letting it download
+/**
+ * @param {any} item
+ * @param {{ format?: string, filename?: string, scale?: number, quality?: number, download?: boolean }} options
+ */
 export async function runExport(item, { format, filename, scale, quality, download }) {
   const exporter = exporterOf(item);
   if (!exporter) fail('The ' + item.componentType + ' view has no export dialog.');

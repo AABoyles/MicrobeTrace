@@ -1,3 +1,4 @@
+// @ts-check
 import Papa from '../vendor/papaparse.mjs';
 import { serve, textOf } from './serve.js';
 import { typeRow } from './cells.js';

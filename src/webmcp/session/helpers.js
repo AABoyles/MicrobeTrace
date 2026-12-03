@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, waitFor, nextEvent } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { db } from '../../db.js';

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 
 const express = require("express");
 const fs = require("fs");
@@ -349,8 +350,6 @@ if (require.main === module) {
   for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => shutdown(signal));
 }
 
-module.exports = app;
-module.exports.httpsRedirect = httpsRedirect;
-module.exports.parseTrustProxy = parseTrustProxy;
+// The app is the export, with the helpers on it (the tests call them as app.httpsRedirect and so on).
 // (The service worker adds some of these where the host can't; test/unit/sw.test.js compares them, #481)
-module.exports.securityHeaders = securityHeaders;
+module.exports = Object.assign(app, { httpsRedirect, parseTrustProxy, securityHeaders });

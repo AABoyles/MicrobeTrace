@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 import { alleleDistances } from '../src/alleles.js';
 import { openStore } from '../src/opfs-store.js';

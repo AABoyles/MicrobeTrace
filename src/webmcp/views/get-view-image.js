@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, image } from '../core.js';
 import { idOf, viewSchema, openSchema, settle, rootOf, need, blobToDataURL, finish, exporterOf, runExport } from './helpers.js';
 

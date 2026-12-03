@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData } from '../core.js';
 import { RO, scopeSchema, neighborsOf, neighborRows } from './helpers.js';
 

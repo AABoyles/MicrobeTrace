@@ -1,3 +1,4 @@
+// @ts-check
 // The Cluster Changes view (#454), loaded as an ES module by src/views.js. It
 // compares this session's clusters with an earlier run's: a session file or a
 // stash, read beside this session (src/cluster-compare.js), never into it.

@@ -1,3 +1,4 @@
+// @ts-check
 import { serve } from './serve.js';
 import { openStore } from '../src/opfs-store.js';
 import { SUBDIRECTORY, ENCODINGS, isEncoding, cacheKey, scanChunk, scanCounts, runBytes, pairsIn } from '../src/distance-store.js';

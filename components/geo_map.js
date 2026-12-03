@@ -1,3 +1,4 @@
+// @ts-check
 // The map view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
 // from ctx; d3 is a global.
 //
@@ -377,6 +378,7 @@ export function mount(root, ctx) {
   // (a MapLayer can also swap its data with setData); then call invalidate(), since the map
   // keeps its last picture of the geography (see render) until a setting, the data or the
   // projection changes.
+  /** @type {any[]} */
   const layers = [
     { id: 'land', data: () => !fine('land') && maps.countries, fill: () => LAND },
     { id: 'land tiles', data: () => tiles('land'), fill: () => LAND },
@@ -806,6 +808,7 @@ export function mount(root, ctx) {
     return lat >= y0 && lat <= y1 && (x0 <= x1 ? lon >= x0 && lon <= x1 : lon >= x0 || lon <= x1);
   }
 
+  /** @returns {[number, number]} */
   const pointer = e => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
   function showTooltip(e) {
     const found = hit(pointer(e));

@@ -1,3 +1,4 @@
+// @ts-check
 // Lint rules for MicrobeTrace (#243). The app's own code is ES modules (#323, #358): they
 // import what they use. The page's MT, session and temp (and layout) are the only globals
 // they read, set on `self` by src/mt.js and src/common.js, and MTWebMCP is a public

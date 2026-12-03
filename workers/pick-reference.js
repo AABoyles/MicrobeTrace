@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // A provisional reference for building a consensus (#317): the medoid of the

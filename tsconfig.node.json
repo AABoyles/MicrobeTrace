@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"]
+  },
+  "include": ["types/*.d.ts", "scripts/**/*.js", "scripts/**/*.mjs", "server.js", "*.config.js"],
+  "exclude": ["scripts/entries", "scripts/sw.template.js"]
+}

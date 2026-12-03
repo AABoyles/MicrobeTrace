@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // The consensus of aligned sequences: at each site, the character that occurs

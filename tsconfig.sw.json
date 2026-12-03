@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["webworker", "es2022"]
+  },
+  "include": ["scripts/sw-globals.d.ts", "scripts/sw.template.js"]
+}

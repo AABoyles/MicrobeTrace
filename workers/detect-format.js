@@ -1,3 +1,4 @@
+// @ts-check
 import Papa from '../vendor/papaparse.mjs';
 import { serve, textOf } from './serve.js';
 import { detectFormat } from '../src/formats/index.js';
@@ -7,7 +8,7 @@ import { detectFormat } from '../src/formats/index.js';
 // (detectFormat, src/formats/index.js), from the same text. Takes { file, name } (the File, or
 // its text, and its name as the Files view keeps it) and gives { kind, delimiter }.
 // (The formats read Papa Parse as a global, as the page has it.)
-globalThis.Papa = Papa;
+/** @type {any} */ (globalThis).Papa = Papa;
 
 export async function handle({ file, name }, post) {
   const { kind, delimiter } = detectFormat(await textOf(file), name);

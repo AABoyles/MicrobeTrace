@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, isBlob, serve } from './serve.js';
 
 const isblank = /^\s*$/;

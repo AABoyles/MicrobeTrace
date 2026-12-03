@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { same } from '../schema.js';
 import { MTWebMCP } from '../../webmcp.js';
@@ -51,10 +52,10 @@ export function toHex(color) {
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.fillStyle = '#010203';
   ctx.fillStyle = c;
-  const a = ctx.fillStyle;
+  const a = /** @type {string} */ (ctx.fillStyle);
   ctx.fillStyle = '#040506';
   ctx.fillStyle = c;
-  const b = ctx.fillStyle;
+  const b = /** @type {string} */ (ctx.fillStyle);
   if (a !== b) fail('Not a color: ' + JSON.stringify(color) + '. Use #rrggbb or a CSS color name.');
   if (!/^#[0-9a-f]{6}$/i.test(a)) fail('Use an opaque color (#rrggbb): ' + JSON.stringify(color) + '. Transparency is set separately.');
   return a.toLowerCase();
@@ -97,7 +98,8 @@ function viewOf(el) {
 // What the page's controls say about each setting: one entry per key
 export function controls() {
   const out = new Map();
-  document.querySelectorAll('[data-setting]').forEach(el => {
+  document.querySelectorAll('[data-setting]').forEach(node => {
+    const el = /** @type {any} */ (node);
     const key = el.dataset.setting;
     let info = out.get(key);
     if (!info) {
@@ -178,10 +180,10 @@ const FILTER_KEYS = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'l
 
 function visibilityWaiter(timeout = 120000) {
   let off, timer;
-  const promise = new Promise((resolve, reject) => {
+  const promise = /** @type {Promise<void> & { cancel?: () => void }} */ (new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
     off = events().on('node-visibility', () => { clearTimeout(timer); off(); resolve(); });
     timer = setTimeout(() => { off(); reject(new T.ToolError('Timed out waiting for the network to finish updating')); }, timeout);
-  });
+  }));
   promise.cancel = () => { clearTimeout(timer); off(); };
   promise.catch(() => {});
   return promise;

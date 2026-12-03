@@ -11,7 +11,7 @@ npm ci
 npm test                                      # unit tests (node --test test/unit/*.test.js and *.test.mjs)
 npm run test:e2e                              # Playwright, Chromium only; starts its own server
 npm run test:e2e -- test/e2e/graph.spec.js   # one spec
-npm run typecheck                             # tsc over the files that start with // @ts-check
+npm run typecheck                             # tsc: app and workers, scripts (Node), service worker
 npm run lint                                  # ESLint; errors fail CI, and the warning count should stay at 0
 npm start                                     # http://localhost:5000 (builds dist/ first if missing)
 npm run bundle && npm run cache               # build dist/, vendor/, fonts/ and sw.js (not committed)
@@ -105,7 +105,8 @@ touched, not the whole suite, unless asked. Tests tagged `@slow` run nightly, no
   `scripts/build-site.js`, or the server returns 404 for it. The service worker's own code is in
   `scripts/sw.template.js`, not `sw.js`.
 - Patching a dependency means a `scripts/patch-*.js` applied by `bundle.js`, not an edit to `dist/`.
-- CI runs `npm run lint` and `npm run typecheck`. `no-unused-vars` and `eqeqeq` are errors, so
+- Every JS file outside `scripts/entries` starts with `// @ts-check` (a unit test checks it, #433); fix
+  type errors with JSDoc or casts, not `@ts-ignore`. CI runs `npm run lint` and `npm run typecheck`. `no-unused-vars` and `eqeqeq` are errors, so
   keep the warning count at zero; loose equality needs a disable comment that says why (#346).
 - Behaviour changes need tests: unit tests for logic that runs in Node, an E2E spec for UI.
   Add a row to `test/e2e/README.md` for a new spec.

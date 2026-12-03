@@ -1,3 +1,4 @@
+// @ts-check
 // The Bootstrap Icons the app draws (#353): the names scripts/bundle.js keeps in the icon
 // stylesheet and font. It is its own module so scripts/inputs-hash.js can hash the names too
 // (#420): a new bi-* name in the app's files changes the built CSS and font, so it must make

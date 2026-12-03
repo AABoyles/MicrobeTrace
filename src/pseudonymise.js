@@ -1,3 +1,4 @@
+// @ts-check
 // Sharing data without identifiers (#458): a pure transform over a copy of the data.
 // It never touches the live session. The caller gives it the session as saved (parsed
 // from MT.sessionJSON, so already a copy) or the rows of a table, and gets back copies

@@ -1,3 +1,4 @@
+// @ts-check
 // MTWebMCP: MicrobeTrace's tools for AI agents, through WebMCP
 // (https://webmachinelearning.github.io/webmcp/).
 //
@@ -85,8 +86,8 @@ function newReady() {
 newReady();
 
 const modelContext = () => {
-  if (typeof document !== 'undefined' && document.modelContext) return document.modelContext;
-  if (typeof navigator !== 'undefined' && navigator.modelContext) return navigator.modelContext;
+  if (typeof document !== 'undefined' && /** @type {any} */ (document).modelContext) return /** @type {any} */ (document).modelContext;
+  if (typeof navigator !== 'undefined' && /** @type {any} */ (navigator).modelContext) return /** @type {any} */ (navigator).modelContext;
   return null;
 };
 
@@ -113,7 +114,7 @@ function toContent(result) {
 function jsonReplacer(key, value) {
   if (value instanceof Map) return Object.fromEntries(value);
   if (value instanceof Set) return Array.from(value);
-  if (ArrayBuffer.isView(value)) return Array.from(value);
+  if (ArrayBuffer.isView(value)) return Array.from(/** @type {any} */ (value));
   if (typeof value === 'number' && !isFinite(value)) return null;
   return value;
 }
@@ -822,7 +823,7 @@ function statusText() {
 
 // The switch in Settings > AI Agents (index.html)
 function bindSwitch() {
-  const box = document.getElementById('webmcp-enabled');
+  const box = /** @type {HTMLInputElement | null} */ (document.getElementById('webmcp-enabled'));
   if (!box) return;
   const status = document.getElementById('webmcp-status');
   const show = () => {

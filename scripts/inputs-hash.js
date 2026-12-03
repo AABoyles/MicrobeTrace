@@ -1,3 +1,4 @@
+// @ts-check
 // A hash of everything scripts/bundle.js reads besides node_modules (#345): the
 // lockfile, the build scripts, the entry modules and the PostCSS config.
 // bundle.js records it in dist/versions.json and ensure-built.js compares against

@@ -1,3 +1,4 @@
+// @ts-check
 // A tree as flat arrays, for sending between the page and a worker (#369).
 // postMessage copies nested objects with a structured clone, which recurses, so
 // a tree thousands of levels deep (an unbalanced one, from a few thousand

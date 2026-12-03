@@ -1,3 +1,4 @@
+// @ts-check
 // An esbuild plugin that patches cosmos.gl as vendor/cosmos.min.js is built (#431).
 //
 // cosmos.gl starts watching its canvas's size once luma.gl's canvas context is

@@ -11,6 +11,5 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["types/*.d.ts", "src/**/*.js", "components/*.js", "scripts/**/*.js"],
-  "exclude": ["scripts/entries"]
+  "include": ["types/*.d.ts", "src/**/*.js", "components/*.js", "workers/*.js"]
 }

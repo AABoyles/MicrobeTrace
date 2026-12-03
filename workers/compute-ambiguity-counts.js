@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // The share of each sequence (a string) that is not A, C, G or T, in either
@@ -13,7 +14,7 @@ export function ambiguityCounts(seqs) {
   const sequenceLength = sequence.length;
   let count = 0;
   for (let j = 0; j < sequenceLength; j++){
-   count += !BASE[sequence.charCodeAt(j)];
+   count += Number(!BASE[sequence.charCodeAt(j)]);
   }
   output[i] = count/sequenceLength;
  }

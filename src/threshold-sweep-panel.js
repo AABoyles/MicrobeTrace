@@ -1,3 +1,4 @@
+// @ts-check
 // The threshold sweep in Settings > Filtering (#452): a chart and a table of the links,
 // clusters, largest cluster and singletons at each threshold of a range, the current one
 // marked, and a click on either setting the threshold. It sits under the threshold's
@@ -30,7 +31,7 @@ export function installThresholdSweepPanel(MT) {
   const showPlaceholders = () => {
     if (!loaded) return;
     const auto = hasData() ? loaded.automaticRange(MT, session(), settings.get('link-sort-variable')) : null;
-    ['from', 'to', 'step'].forEach(k => { byId('threshold-sweep-' + k).placeholder = auto ? String(auto[k]) : ''; });
+    ['from', 'to', 'step'].forEach(k => { /** @type {HTMLInputElement} */ (byId('threshold-sweep-' + k)).placeholder = auto ? String(auto[k]) : ''; });
   };
 
   const mark = () => {

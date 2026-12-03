@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Builds dist/, fonts/ and the generated files in vendor/ from node_modules (run
 // `npm ci` first). The output is not committed (#325): CI, the Docker build and
 // the Pages deploy run this, and `npm start` runs it when dist/ is missing or its

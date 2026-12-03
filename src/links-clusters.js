@@ -1,3 +1,4 @@
+// @ts-check
 // Links and clusters: distances, links, trees, clusters and statistics.
 //
 // Consensus and distances, the links within a threshold, the distance matrix,
@@ -93,7 +94,7 @@ MT.uninformativeSequences = (nodes, strategy) => {
 };
 
 MT.computeAmbiguityCounts = () => {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
     let nodes = env.session.data.nodes;
     let subset = nodes.filter(d => d.seq);
     const subsetLength = subset.length;
@@ -112,7 +113,7 @@ MT.computeAmbiguityCounts = () => {
 };
 
 MT.computeConsensusDistances = () => {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
     let start = Date.now();
     let nodes = env.session.data.nodes;
     let nodesLength = nodes.length;
@@ -452,7 +453,7 @@ MT.computeLinks = async subset => {
 // With `stored` (the distance store's `what` for this data, src/distance-store.js), kept sparse,
 // every distance is kept on disk as the sequences' are (#468): read from there when this data
 // was loaded before, and otherwise written in the background once the network is shown.
-MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name = 'The distance computation', progress = 'Computing distances', stored: storedWhat = null }) => {
+MT.computePairwise = async ({ ids, metrics, worker, message = /** @type {any} */ ({}), origin, name = 'The distance computation', progress = 'Computing distances', stored: storedWhat = null }) => {
   const widgets = env.session.style.widgets;
   const n = ids.length, pairs = n * (n - 1) / 2;
   const g = env.session.data.graph;
@@ -601,6 +602,7 @@ let dmCache = null;
 // The matrix is filled in a worker (workers/expand-dm.js), so it can be
 // cancelled and reports its progress; options are as MT.runWorker's scope and
 // onProgress.
+/** @param {number} [maxNodes] @param {{ scope?: any, onProgress?: any, metric?: any }} [options] */
 MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {}) => {
   return Promise.resolve().then(() => {
     const tooLarge = MT.dmTooLargeMessage(maxNodes);
@@ -627,6 +629,7 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {
 // caller (the tree view, directions, WebMCP) would otherwise use the tree without
 // saying, and kept with the tree for get_tree (MT.treeWarningFor). It's kept by the
 // tree, not on temp, so a tree loaded later (files.js sets temp.tree) has none.
+/** @param {{ scope?: any, onProgress?: any }} [options] */
 MT.computeTree = ({ scope, onProgress } = {}) => {
   // Every way out settles the promise, as MT.runHamsters waits on it
   return MT.getDM(undefined, { scope, onProgress }).then(dm => {
@@ -671,7 +674,7 @@ MT.treeWarningFor = tree => (tree && treeWarnings.get(tree)) || null;
 
 
 MT.computeDirectionality = () => {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
     // Directions are inferred from the tree (see MT.runHamsters).
     if (!env.temp.tree) return resolve();
     const g = env.session.data.graph;
@@ -716,7 +719,7 @@ MT.computeDirectionality = () => {
 // The metric is the link sort variable (the field the threshold filters on)
 // unless one is given.
 MT.computeNNFlags = (script, name, metric) => {
-  return new Promise((resolve, reject) => {
+  return new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
     const g = env.session.data.graph;
     metric = metric || MT.settings.get('link-sort-variable');
     const labels = g.ids.slice();
@@ -835,6 +838,7 @@ MT.finishUp = async (oldSession) => {
     // The new copy is written first, and the previous one removed only once
     // it has committed, so a failed write (the quota, say) keeps the old copy.
     // The user is told the first time it fails, not every minute.
+    /** @type {any} */
     const state = env.temp.autostash = { time: Date.now(), key: null, warned: false, busy: false };
     // (Each minute's copy; tests call it directly)
     state.tick = async () => {
@@ -884,7 +888,7 @@ MT.finishUp = async (oldSession) => {
     };
     state.interval = setInterval(state.tick, 60000);
   });
-  document.querySelectorAll(".hideForHIVTrace").forEach(el => el.style.display = "flex");
+  document.querySelectorAll(".hideForHIVTrace").forEach(el => /** @type {HTMLElement} */ (el).style.display = "flex");
   setTimeout(() => {
     let files = env.layout.contentItems.find(item => item.componentType === "files");
     if (files) files.remove();
@@ -900,7 +904,7 @@ MT.fillFieldMenus = () => {
     const select = document.getElementById(id);
     if (!select) return;
     MT.fillSelect(select, fields, { none });
-    select.value = MT.settings.get(id);
+    /** @type {HTMLSelectElement} */ (select).value = MT.settings.get(id);
   };
   fill("search-field", env.session.data.nodeFields);
   fill("link-sort-variable", env.session.data.linkFields);
@@ -915,7 +919,7 @@ MT.isCluster = nodeCount => nodeCount > 1;
 
 // Clusters are the connected components of the visible links.
 MT.tagClusters = () => {
-  return new Promise(resolve => {
+  return new Promise((/** @type {(value?: any) => void} */ resolve) => {
     let start = Date.now();
     const clusters = [];
     const nodes = env.session.data.nodes;

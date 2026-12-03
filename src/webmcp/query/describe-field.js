@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, filter, schemas } from '../core.js';
 import { RO, linkReader, edgeList, filterSortEdges, fieldValues, entityFields, summarizeValues } from './helpers.js';
 

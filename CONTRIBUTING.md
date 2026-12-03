@@ -20,7 +20,9 @@ the code is laid out and written, then submit a pull request to `master`. Before
 you open it, run these checks:
 * `npm test`: the unit tests.
 * `npm run lint`: ESLint, with no errors and no warnings.
-* `npm run typecheck`: tsc over the files marked `// @ts-check`.
+* `npm run typecheck`: tsc over every file marked `// @ts-check` (all of them, #433), with three configs:
+  `tsconfig.json` (the page and workers), `tsconfig.node.json` (scripts and the server) and
+  `tsconfig.sw.json` (the service worker).
 * The end-to-end specs for what you changed, with `npm run test:e2e -- test/e2e/NAME.spec.js`.
   Behaviour changes need tests: unit tests for logic that runs in Node, and an
   E2E spec for the UI. A new spec gets a row in [test/e2e/README.md](test/e2e/README.md).

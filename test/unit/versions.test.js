@@ -15,7 +15,7 @@ const skip = fs.existsSync(versionsPath) ? false : "dist/ is missing: run `npm r
 const { packages } = skip ? { packages: {} } : require(versionsPath);
 
 // Used to build or test, not shipped
-const TOOLS = ["@playwright/test", "axe-core", "cssnano", "esbuild", "eslint", "globals", "postcss", "subset-font", "typescript"];
+const TOOLS = ["@playwright/test", "@types/node", "axe-core", "cssnano", "esbuild", "eslint", "globals", "postcss", "subset-font", "typescript"];
 
 test("every shipped dependency is listed in dist/versions.json at its locked version", { skip }, () => {
   for (const name of Object.keys(pkg.devDependencies)) {

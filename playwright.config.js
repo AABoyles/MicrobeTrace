@@ -1,3 +1,4 @@
+// @ts-check
 // Browser regression tests: `npm run test:e2e` (see test/e2e/README.md)
 const { defineConfig } = require('@playwright/test');
 

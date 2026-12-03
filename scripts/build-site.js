@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Copies exactly the files the deployed app needs into _site/, for the GitHub
 // Pages deploy (#196). Everything else in the repository (tests, docs, build
 // scripts, server and Docker files) stays out of the public site.
