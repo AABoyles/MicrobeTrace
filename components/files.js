@@ -1777,6 +1777,8 @@ export function mount(root, app) {
     };
   };
   const api = {
+    // Adds Files as dropping them on the view does (files opened from the desktop, #493)
+    addFiles: files => processFiles(files),
     // Adds a file ({name, contents, extension?, format?, field1?, field2?,
     // field3?}) as the view does, returning its description
     add(file) {

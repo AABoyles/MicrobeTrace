@@ -98,7 +98,11 @@ function webmcp(page) {
 
 // Opens MicrobeTrace and dismisses the license agreement. With webmcp: true,
 // WebMCP is turned on first.
-async function open(page, { webmcp = false } = {}) {
+// Chromium has the File System Access API on localhost, and Playwright can't drive its file
+// pickers, so a save would wait on one: the pickers are removed, and saves download as in
+// Firefox and Safari, unless filePickers is true (file-access.spec.js stubs them, #493).
+async function open(page, { webmcp = false, filePickers = false } = {}) {
+  if (!filePickers) await page.addInitScript(() => { delete self.showSaveFilePicker; delete self.showOpenFilePicker; });
   if (webmcp) await enableWebMCP(page);
   await page.goto('/index.html');
   await page.waitForSelector('#data-files', { state: 'attached' });
