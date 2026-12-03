@@ -295,6 +295,59 @@ test('the globe faces its nodes, turns when dragged, and autorotates', async () 
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });
 
+test('the globe turns quickly with every county shaded, and draws the same once still (#508)', async () => {
+  // (Still a globe, from the test before)
+  await set('map-counties-show', true);
+  await set('map-shade', 'counties');
+  await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('counties');
+  await expect.poll(async () => (await frame()).counties).toBe(true);
+  // A fingerprint of the canvas's pixels
+  const pixels = () => page.evaluate(() => {
+    const c = document.querySelector('canvas.map-canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let hash = 0;
+    for (let i = 0; i < data.length; i++) hash = (hash * 31 + data[i]) | 0;
+    return hash;
+  });
+  // Notes each frame drawn: the time it took, and its level of detail
+  await page.evaluate(() => {
+    self.mapFrames = [];
+    let last = null;
+    const watch = () => {
+      const drawn = temp.geoMap.drawn;
+      if (drawn !== last) self.mapFrames.push({ ms: (last = drawn).ms, lod: drawn.lod });
+      self.mapWatch = requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const [x, y] = await onPage(600, 450);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 30; i++) await page.mouse.move(x - i * 4, y + i);
+  await page.mouse.up();
+  await expect.poll(async () => (await frame()).lod).toBe(0);
+  const moving = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames.filter(f => f.lod > 0).map(f => f.ms).sort((a, b) => a - b); });
+  expect(moving.length).toBeGreaterThan(5);
+  // Each frame projected the counties' 94,000 points afresh and built one path of them: 220
+  // to 260 ms on a laptop. Simplified, culled and projected by a matrix (src/map-layers.js),
+  // a moving frame takes under 10 ms there; a CI runner is about 3 times slower, so 60 ms
+  // leaves room, and the old drawing is far past it. (The first frame at a level of detail
+  // simplifies the outlines, so the median is what's checked.)
+  expect(moving[Math.floor(moving.length / 2)], 'the moving frames, ms: ' + moving.map(Math.round).join(', ')).toBeLessThan(60);
+  // Still, it draws in full, just as a frame drawn afresh does; recoloring the nodes over the
+  // kept picture of the geography changes nothing either
+  await frames(page, 2);
+  const still = await pixels();
+  await page.evaluate(() => MT.events.emit('node-color-change'));
+  await frames(page, 2);
+  expect(await pixels()).toBe(still);
+  await page.evaluate(() => temp.geoMap.redraw());
+  await frames(page, 2);
+  expect(await pixels()).toBe(still);
+  await set('map-shade', 'none');
+  await set('map-counties-show', false);
+  await expect.poll(async () => (await frame()).counties).toBe(false);
+});
+
 test('GeoJSON files can be added as layers, and removed', async () => {
   const square = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]] } }] };
   await view().locator('.settings-toggle').click();

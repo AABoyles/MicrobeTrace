@@ -125,6 +125,30 @@ test.describe('with the detailed data installed', () => {
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
   });
 
+  test('while the map moves the cities are dots, and named again once it stops (#508)', async () => {
+    await expect.poll(async () => page.evaluate(() => temp.geoMap.drawn.named)).toBeGreaterThan(0);
+    // Notes how many names each frame drew
+    await page.evaluate(() => {
+      self.named = [];
+      let last = null;
+      const watch = () => {
+        if (temp.geoMap.drawn !== last) self.named.push((last = temp.geoMap.drawn).named);
+        self.namedWatch = requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    const box = await view(page).locator('canvas.map-canvas').boundingBox();
+    await page.mouse.move(box.x + 700, box.y + 450);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + 700 + i * 3, box.y + 450);
+    const moving = await page.evaluate(() => self.named.slice(1));
+    await page.mouse.up();
+    expect(moving.length).toBeGreaterThan(0);
+    expect(moving.every(n => n === 0), moving.join(' ')).toBe(true);
+    await expect.poll(async () => page.evaluate(() => temp.geoMap.drawn.named)).toBeGreaterThan(0);
+    await page.evaluate(() => cancelAnimationFrame(self.namedWatch));
+  });
+
   test('the cities and rivers can be turned off and on', async () => {
     await page.evaluate(() => MT.settings.set('map-cities-show', false));
     await expect.poll(async () => (await detail(page)).cities).toBeUndefined();

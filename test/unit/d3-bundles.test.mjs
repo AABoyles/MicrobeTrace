@@ -49,10 +49,10 @@ test('every d3 function the app calls is on d3 in the primary bundle or a lazy o
   assert.deepStrictEqual(missing, []);
 });
 
-test('d3-geo is used only by the map view and the module that rewinds its data', () => {
+test('d3-geo is used only by the map view, its layers and the module that rewinds its data', () => {
   for (const [file, names] of calls) {
     const uses = [...names].filter(name => geoNames.has(name) && !primaryNames.has(name));
-    if (uses.length) assert.ok(['components/geo_map.js', 'src/geo.js'].includes(file), file + ' calls ' + uses.join(', '));
+    if (uses.length) assert.ok(['components/geo_map.js', 'src/map-layers.js', 'src/geo.js'].includes(file), file + ' calls ' + uses.join(', '));
   }
 });
 
