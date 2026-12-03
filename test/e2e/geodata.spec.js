@@ -8,8 +8,6 @@ const T = require('../../scripts/geodata-transforms.js');
 const scheme = require('../../src/geodata.js');
 const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const VERSION = 'ne-fixture-1';
 // An island in the open Atlantic, from 45 to 35 W and 25 to 35 N, its coast, a river across it,
 // and two cities. One city's name is markup, which the map must draw as text.
@@ -101,7 +99,10 @@ test.describe('with the detailed data installed', () => {
     await expect(view(page).locator('.map-detail-note')).toBeHidden();
   });
 
+  // The wheel zooms about a place that must be in view, so each test that zooms in first zooms
+  // all the way out: it can then start from wherever the tests before it left the map
   test('zoomed in, it loads the tiles in view and draws the finer land, coast, rivers and cities', async () => {
+    await zoomTo(page, [-40, 0], 360, true);
     await zoomTo(page, [-40, 30], 15);
     expect(await page.evaluate(() => temp.geoMap.projection([-40, 30]))).toBeTruthy();
     await expect.poll(async () => {
@@ -126,6 +127,9 @@ test.describe('with the detailed data installed', () => {
   });
 
   test('while the map moves the cities are dots, and named again once it stops (#508)', async () => {
+    await zoomTo(page, [-40, 0], 360, true);
+    await zoomTo(page, [-40, 30], 15);
+    await expect.poll(async () => (await detail(page)).cities && (await detail(page)).cities.complete).toBe(true);
     await expect.poll(async () => page.evaluate(() => temp.geoMap.drawn.named)).toBeGreaterThan(0);
     // Notes how many names each frame drew
     await page.evaluate(() => {

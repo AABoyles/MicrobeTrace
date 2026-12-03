@@ -6,8 +6,6 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -16,6 +14,10 @@ test.beforeAll(async ({ browser }) => {
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#filtering-tab').click();
+  // Open the sweep here, so every test finds it open (a click on its summary in a test would
+  // close it again) and can run alone
+  await sweep().locator('summary').click();
+  await expect(rows()).toHaveCount(61);
 });
 test.afterAll(() => page.close());
 
@@ -35,7 +37,6 @@ const settled = threshold => page.waitForFunction(t => Number(MT.settings.get('l
   session.data.clusters.length > 0, threshold);
 
 test('opening it sweeps 0 to 0.03 for TN93, and agrees with the network at the threshold', async () => {
-  await sweep().locator('summary').click();
   await expect(rows()).toHaveCount(61);
   await expect(sweep().locator('#threshold-sweep-to')).toHaveAttribute('placeholder', '0.03');
   await expect(sweep().locator('#threshold-sweep-step')).toHaveAttribute('placeholder', '0.0005');
@@ -75,7 +76,8 @@ test('a click on the chart sets the threshold to the nearest swept one', async (
   await settled(t);
 });
 
-test('a new range sweeps again', async () => {
+// Sweeps 0 to 0.02 in steps of 0.005, as the test of a new range and the export of the table do
+async function sweepCoarsely() {
   const to = sweep().locator('#threshold-sweep-to'), step = sweep().locator('#threshold-sweep-step');
   await to.fill('0.02');
   await to.press('Enter');
@@ -83,6 +85,10 @@ test('a new range sweeps again', async () => {
   await step.press('Enter');
   await expect(rows()).toHaveCount(5);
   await expect(sweep().locator('tbody tr td:first-child')).toHaveText(['0', '0.005', '0.01', '0.015', '0.02']);
+}
+
+test('a new range sweeps again', async () => {
+  await sweepCoarsely();
 });
 
 test('pruning is respected: with MST the sweep counts the links the network keeps', async () => {
@@ -99,6 +105,7 @@ test('pruning is respected: with MST the sweep counts the links the network keep
 });
 
 test('Export CSV saves the table', async () => {
+  await sweepCoarsely();
   const [download] = await Promise.all([page.waitForEvent('download'), sweep().locator('#threshold-sweep-export').click()]);
   expect(download.suggestedFilename()).toBe('threshold_sweep.csv');
   const lines = fs.readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/);

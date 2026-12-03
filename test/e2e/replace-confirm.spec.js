@@ -5,8 +5,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, waitForModal, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const links = path.join(__dirname, 'fixtures', 'links.csv');
 let page, errors, nodes, saved;
 test.beforeAll(async ({ browser }) => {
@@ -18,6 +16,8 @@ test.beforeAll(async ({ browser }) => {
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   nodes = await page.evaluate(() => session.data.nodes.length);
+  // Let the launch settle: a dialog opened right after it does not get focus when this runs first
+  await frames(page, 60);
   saved = await page.evaluate(() => { MT.syncLayout(); return JSON.stringify(session); });
 });
 test.afterAll(() => page.close());
@@ -31,12 +31,14 @@ const file = { name: 'again.microbetrace', mimeType: 'application/json', get buf
 const stashes = () => page.evaluate(async () => { const { db } = await import('/src/db.js'); return db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k) && k.includes('Before replacing'))); });
 
 const chooseOpen = () => page.setInputFiles('#OpenTab', file);
+// A stash to recall, kept once so every test that recalls finds it
+const ensureStash = () => page.evaluate(async () => {
+  const { db } = await import('/src/db.js'); 
+  return db.keys().then(keys => keys.some(k => k.endsWith('-replace-test')) ||
+    db.setItem('stash-' + Date.now() + '-replace-test', JSON.stringify(session)));
+});
 async function chooseRecall() {
-  await page.evaluate(async () => {
-    const { db } = await import('/src/db.js'); 
-    return db.keys().then(keys => keys.some(k => k.endsWith('-replace-test')) ||
-      db.setItem('stash-' + Date.now() + '-replace-test', JSON.stringify(session)));
-  });
+  await ensureStash();
   // (Cancelling the question brings the Recall dialog back: it may be open already)
   if (!(await page.locator('#session-recall-modal.show').count())) {
     await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
@@ -93,6 +95,7 @@ for (const [name, choose] of Object.entries(flows)) {
 
 test('Cancel in Recall brings the Recall dialog back', async () => {
   await mark();
+  await ensureStash();
   await page.locator('#recall-stashes-available').waitFor({ state: 'attached' });
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');

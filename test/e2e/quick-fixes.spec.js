@@ -21,7 +21,6 @@ test('link-list columns whose headers contain / keep their values, and are usabl
 });
 
 test.describe('after loading a network', () => {
-  test.describe.configure({ mode: 'serial' });
   let page, errors;
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();

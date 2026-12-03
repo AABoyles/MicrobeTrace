@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -111,11 +109,21 @@ test('a selection is undone and redone, and keys in a text box are left to it', 
 
 test('loading data and setting values from code are not steps, and a new session clears the history', async () => {
   await pause();
+  // A selection is the step to undo (the test above leaves one too, so clear it first)
+  const search = page.locator('#search');
+  await search.fill('');
+  await pause();
+  await search.fill('S1');
+  await pause();
+  await page.evaluate(() => document.activeElement.blur());
+  const count = await selectedCount();
+  expect(count).toBeGreaterThan(0);
   await page.evaluate(() => MT.settings.set('node-color', '#123456'));
   await openEdit();
-  // The set above was not a step: undo takes the selection of the last test, not the color
+  // The set above was not a step: undo takes the selection, not the color
   await undoItem().click();
   expect(await get('node-color')).toBe('#123456');
+  expect(await selectedCount()).toBe(0);
   await page.evaluate(() => { MT.settings.reload(); });
   await openEdit();
   await expect(undoItem()).toBeDisabled();

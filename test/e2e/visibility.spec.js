@@ -5,8 +5,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();

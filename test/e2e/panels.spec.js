@@ -4,11 +4,12 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, waitForModal, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  // The size the layout checks below are written for: a test that measures positions passes
+  // alone only if the page starts at it, not at the default size
+  await page.setViewportSize({ width: 1400, height: 900 });
   errors = watchErrors(page);
   await loadNetwork(page);
   await page.evaluate(() => MT.settings.set('node-color-variable', 'group'));
@@ -74,24 +75,34 @@ test('closing the view that has them hands them to the view now in front', async
 
 test('a panel\'s menu opens where it was clicked, and dragging moves the panel', async () => {
   const wrapper = page.locator('#node-color-table-wrapper');
-  const box = await wrapper.boundingBox();
+  // Alone, this is the first thing the page does after loading: the panels are still being
+  // placed, so wait until they are in the network and have stopped moving
+  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
+  let box = await wrapper.boundingBox();
+  await expect.poll(async () => { const was = box; box = await wrapper.boundingBox(); return was.x === box.x && was.y === box.y; }).toBe(true);
   await wrapper.click({ button: 'right', position: { x: 20, y: 10 } });
   const menu = page.locator('#node-color-table-context');
   await expect(menu).toBeVisible();
   const at = await menu.boundingBox();
-  expect(Math.abs(at.x - (box.x + 20))).toBeLessThan(3);
-  expect(Math.abs(at.y - (box.y + 10))).toBeLessThan(3);
+  // Where it was clicked, unless it wouldn't fit in the window, which keeps it in view: how wide the
+  // panel is (so how near the window's edge) depends on what the page did before
+  const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const expectedX = Math.min(box.x + 20, size.width - at.width), expectedY = Math.min(box.y + 10, size.height - at.height);
+  expect(Math.abs(at.x - expectedX)).toBeLessThan(3);
+  expect(Math.abs(at.y - expectedY)).toBeLessThan(3);
   await menu.locator('button', { hasText: 'Drag' }).click();
   const handle = wrapper.locator('.draghandle');
   await expect(handle).toBeVisible();
+  // The handle can widen the panel (it's anchored to the right), so measure the move from here
+  const before = await wrapper.boundingBox();
   const grip = await handle.boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(grip.x + grip.width / 2 - 100, grip.y + grip.height / 2 + 40, { steps: 5 });
   await page.mouse.up();
   const moved = await wrapper.boundingBox();
-  expect(Math.round(moved.x - box.x)).toBe(-100);
-  expect(Math.round(moved.y - box.y)).toBe(40);
+  expect(Math.round(moved.x - before.x)).toBe(-100);
+  expect(Math.round(moved.y - before.y)).toBe(40);
   // Back where it was, and pinned
   await wrapper.evaluate(el => { el.style.translate = ''; });
   await wrapper.click({ button: 'right', position: { x: 20, y: 30 } });

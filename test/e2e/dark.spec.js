@@ -7,8 +7,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, waitForModal, viewsReady } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ colorScheme: 'dark' });
@@ -96,6 +94,11 @@ const luminance = color => {
   const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number);
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 };
+// The tests after the one that opens the tree need it too, so each opens it if it isn't open (#177)
+const ensureTree = async () => {
+  if (await page.locator('.tree').count() === 0) await launchView(page, 'phylogenetic_tree');
+  await viewsReady(page);
+};
 const drawn = {
   network: '.network-view',
   graph: '.graph-plot',
@@ -125,6 +128,7 @@ test('in dark, the network, graph, sankey and tree draw on the theme, not white'
 });
 
 test('a color the user chose stays, and an old session’s white loads as white', async () => {
+  await ensureTree();
   await page.evaluate(() => MT.settings.set('background-color', '#ffffff'));
   await expect.poll(async () => luminance(await paint('.tree'))).toBeGreaterThan(0.9);
   expect(await page.evaluate(() => MT.settings.raw('background-color'))).toBe('#ffffff');
@@ -133,6 +137,7 @@ test('a color the user chose stays, and an old session’s white loads as white'
 });
 
 test('Settings chooses Light, Dark or System, kept in this browser and not in the session', async () => {
+  await ensureTree();
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
   const dialog = page.locator('#global-settings-modal');

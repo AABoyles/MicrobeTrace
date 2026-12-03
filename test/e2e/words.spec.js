@@ -10,8 +10,6 @@ const fs = require('fs');
 const os = require('os');
 const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();

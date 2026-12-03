@@ -33,6 +33,17 @@ Spec files run in parallel: half the machine's cores locally, two workers with `
 context, so its own storage; the tests in one file still run in order. A spec must not depend on
 another file having run first.
 
+No spec runs in serial mode (#177, checked by `test/unit/e2e-specs.test.mjs`). Many share one
+page from `beforeAll`, but when a test fails, Playwright starts a fresh worker that runs
+`beforeAll` again and carries on with the next test, and a retry runs the failed test alone. So a
+test must pass on its own, after `beforeAll` and nothing else: it opens the views and sets the
+settings it needs rather than relying on the test above. Steps that only make sense in order
+belong in one test, each a `test.step`. To check a test on its own, run it by its line:
+
+```sh
+npx playwright test test/e2e/graph.spec.js:60
+```
+
 Tests that take a long time and check performance or large inputs more than behaviour are
 tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
 runners (`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions

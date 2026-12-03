@@ -5,8 +5,6 @@ const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport, waitForModal, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, tools;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -35,6 +33,10 @@ async function inNetwork(n) {
   await tools.call('focus_view', { view: 'network' });
   await expect.poll(() => page.evaluate(() => session.network.nodes.length)).toBe(n);
 }
+
+// The rule most tests start from, set through the tool so a test doesn't
+// depend on an earlier one's chips (#177)
+const georgiaOnly = () => tools.call('set_node_filters', { rules: [{ field: 'state', op: 'equals', value: 'Georgia' }], match: 'all' });
 
 async function openFiltering() {
   if (!(await settings().isVisible())) {
@@ -76,6 +78,8 @@ test('a rule added in Settings hides the nodes that fail it in the Network and t
 });
 
 test('the Table exports only the nodes the filters keep', async () => {
+  await georgiaOnly();
+  await tools.call('focus_view', { view: 'table' });
   await page.keyboard.press('Escape');
   const georgia = await where(d => d.state === 'Georgia');
   const view = page.locator('.lm_content:has(button[title="Export table data"])').first();
@@ -88,6 +92,7 @@ test('the Table exports only the nodes the filters keep', async () => {
 });
 
 test('a second rule, Pass Any, and removing a chip', async () => {
+  await georgiaOnly();
   await openFiltering();
   await page.locator('#node-filter-field').selectOption('state');
   await page.locator('#node-filter-op').selectOption('one-of');
@@ -109,6 +114,7 @@ test('a second rule, Pass Any, and removing a chip', async () => {
 });
 
 test('a range and a date rule, read from the inputs they take', async () => {
+  await openFiltering();
   await page.locator('#node-filter-field').selectOption('lat');
   await page.locator('#node-filter-op').selectOption('range');
   await expect(page.getByLabel('Value', { exact: true })).toBeHidden();
@@ -148,6 +154,7 @@ test('filters compose with the timeline: a node is shown when both show it', asy
 });
 
 test('filters compose with the minimum cluster size, and Show All Hidden clears both', async () => {
+  await georgiaOnly();
   const { call } = tools;
   await call('set_cluster_minimum_size', { size: 3 });
   const both = await page.evaluate(() => session.data.nodes.filter(d => d.state === 'Georgia' && session.data.clusters[d.cluster].nodes >= 3).length);

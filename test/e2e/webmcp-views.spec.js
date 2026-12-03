@@ -2,8 +2,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, tools;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -27,6 +25,7 @@ test('list_views and open_view', async () => {
 });
 
 test('placement splits the layout', async () => {
+  await call('open_view', { view: 'graph' });
   const r = await call('open_view', { view: 'table', placement: 'right', relativeTo: 'network' });
   expect(r.layout.type).toBe('row');
   const views = await call('list_views');
@@ -40,6 +39,7 @@ test('placement splits the layout', async () => {
 });
 
 test('view settings are discoverable and settable', async () => {
+  await call('open_view', { view: 'graph' });
   await call('focus_view', { view: 'graph' });
   const s = await call('get_view_settings', { view: 'graph' });
   const v = s.settings.find(x => x.key === 'graph-x');
@@ -106,6 +106,7 @@ test('images of every view', async () => {
 });
 
 test('export_view returns content or downloads', async () => {
+  await call('open_view', { view: 'graph' });
   await call('open_view', { view: 'phylogenetic_tree' });
   const nwk = await call('export_view', { view: 'phylogenetic_tree', format: 'nwk', download: false });
   expect(nwk.content).toMatch(/\(.*\);/);

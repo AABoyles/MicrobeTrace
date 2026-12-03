@@ -7,8 +7,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, savedPaletteText, changedField, changedValue;
 
 // The color of a value in a field's colour table
@@ -57,7 +55,12 @@ async function openStyling() {
   await page.click('#style-tab');
 }
 
-test('saving a palette after a color change writes the colors and no data', async () => {
+// Changes the first color of the demo's colored field and saves the palette, leaving what the
+// next test loads in `savedPaletteText`, `changedField` and `changedValue`. The first test and
+// the one that loads the file both run it, so neither relies on the other having run (#177).
+async function changeAndSave() {
+  // (A page that has already opened the demo would only change its hash, not reload)
+  await freshPage();
   const field = await startDemo();
   // Change the colour of the first row of the colour table, and remember which value it is
   const firstCell = page.locator('#node-color-table-wrapper td[data-value]').first();
@@ -72,6 +75,11 @@ test('saving a palette after a color change writes the colors and no data', asyn
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#palette-save')]);
   expect(download.suggestedFilename()).toBe('microbetrace-palette.json');
   savedPaletteText = fs.readFileSync(await download.path(), 'utf8');
+  return field;
+}
+
+test('saving a palette after a color change writes the colors and no data', async () => {
+  const field = await changeAndSave();
   const saved = JSON.parse(savedPaletteText);
   expect(saved.microbetracePalette).toBe(1);
   expect(saved.nodeColors[field][changedValue]).toBe('#ff0000');
@@ -80,6 +88,7 @@ test('saving a palette after a color change writes the colors and no data', asyn
 });
 
 test('after a reload of the demo, loading the palette restores the saved color', async () => {
+  await changeAndSave();
   await freshPage();
   const field = await startDemo();
   const v = changedValue;

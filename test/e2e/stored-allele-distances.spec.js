@@ -8,8 +8,6 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const { watchErrors, open } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const profiles = path.join(__dirname, 'fixtures', 'listeria_cgmlst.tsv');
 
 async function launch(page, storage) {
@@ -46,6 +44,19 @@ test.beforeAll(async ({ browser }) => {
   expect(expected.high).toBeGreaterThan(expected.low);
 });
 test.afterAll(() => context.close());
+// What the first test leaves for the others: the distances on disk and the
+// saved session. A test that needs them primes them in a page of its own if
+// no earlier test has, so it passes alone (#177).
+async function primeDisk() {
+  if (saved) return;
+  const primer = await context.newPage();
+  await open(primer);
+  await primer.evaluate(async () => (await import('/src/opfs-store.js')).deleteAppDirectory());
+  await launch(primer, 'threshold');
+  await expect.poll(() => primer.evaluate(() => MT.storedLinksAvailable('alleles')), { timeout: 60000 }).toBe(true);
+  saved = await primer.evaluate(() => MT.sessionJSON());
+  await primer.close();
+}
 test.beforeEach(async () => { page = await context.newPage(); });
 test.afterEach(() => page.close());
 
@@ -87,6 +98,7 @@ test('raising the threshold shows the allele links stored on disk, with no warni
 });
 
 test('loading the same profiles again reads the allele links from disk', async () => {
+  await primeDisk();
   const errors = watchErrors(page);
   await open(page);
   await page.evaluate(() => {
@@ -107,6 +119,7 @@ test('loading the same profiles again reads the allele links from disk', async (
 });
 
 test('a session opened again finds its stored allele distances', async () => {
+  await primeDisk();
   const errors = watchErrors(page);
   await open(page);
   const session = JSON.parse(saved);

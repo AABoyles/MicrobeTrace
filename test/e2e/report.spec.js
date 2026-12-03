@@ -9,8 +9,6 @@ const crypto = require('crypto');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, fixtures, waitForModal, confirmReplace, loadNetwork, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 // A file whose name is markup, as a hostile file could be called
 const HOSTILE = '<img src=x onerror=alert(1)>.csv';
 const HOSTILE_CONTENTS = 'id,note\nS0,"<script>alert(2)</script>"\n';
@@ -41,14 +39,20 @@ async function saveAs(format, name) {
   return download;
 }
 
+const changeParameters = () => page.evaluate(() => {
+  MT.settings.set('link-threshold', 0.02);
+  MT.settings.set('link-threshold', 0.025);
+  MT.settings.set('link-prune', 'mst');
+  MT.settings.set('map-field-lat', 'lat');
+  MT.settings.set('map-field-lon', 'lon');
+});
+// The tests that read the report or the log need the changes of the first test: make them if it hasn't
+async function ensureParameters() {
+  if (!await page.evaluate(() => session.analysisLog.some(e => e.text === 'Link threshold set to 0.025'))) await changeParameters();
+}
+
 test('changes to the parameters are logged once there is a network', async () => {
-  await page.evaluate(() => {
-    MT.settings.set('link-threshold', 0.02);
-    MT.settings.set('link-threshold', 0.025);
-    MT.settings.set('link-prune', 'mst');
-    MT.settings.set('map-field-lat', 'lat');
-    MT.settings.set('map-field-lon', 'lon');
-  });
+  await changeParameters();
   const log = await page.evaluate(() => session.analysisLog.map(e => e.kind + ': ' + e.text));
   expect(log[0]).toMatch(/^load: Launched 4 files: .*seqs\.fasta \(fasta\)/);
   expect(log[0]).toContain('Distance metric: TN93');
@@ -69,6 +73,7 @@ test('the Save dialog offers the report, which is never zipped', async () => {
 });
 
 test('the report lists the files with their hashes, the parameters, versions, counts, figures and log', async ({ browser }) => {
+  await ensureParameters();
   const download = await saveAs('report', 'my-report.html');
   expect(download.suggestedFilename()).toBe('my-report.html');
   await expect(page.locator('body')).toContainText('Saved the report as my-report.html');
@@ -117,6 +122,7 @@ test('the report lists the files with their hashes, the parameters, versions, co
 });
 
 test('the log is saved with the session and comes back when it is opened', async () => {
+  await ensureParameters();
   const download = await saveAs('microbetrace', 'logged');
   const saved = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
   expect(saved.analysisLog.map(e => e.text)).toContain('Link threshold set to 0.025');

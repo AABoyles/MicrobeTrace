@@ -4,8 +4,6 @@
 const { test, expect } = require('@playwright/test');
 const { fixtures, watchErrors, open, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -21,6 +19,27 @@ const row = name => rows().filter({ hasText: name });
 const fields = name => row(name).locator('select');
 const get = key => page.evaluate(key => session.style.widgets[key], key);
 
+// Each test sets up what it needs, so it passes alone (#177): the fixture
+// files, the settings pane and the sequence dialog are opened only if an
+// earlier test hasn't already.
+const ensureFiles = async () => {
+  if (await rows().count() === 0) await page.setInputFiles('#data-files', fixtures);
+  await expect(rows()).toHaveCount(3);
+};
+const ensureSettings = async () => {
+  // The pane stays "visible" to Playwright while slid out of sight, so the
+  // button's active class says whether it is open
+  const button = view().locator('button[title="Files Settings"]');
+  if (!await button.evaluate(b => b.classList.contains('active'))) await button.click();
+  await expect(pane()).toBeVisible();
+};
+const ensureSequenceDialog = async () => {
+  if (!await page.locator('#sequence-controls-modal').isVisible()) {
+    await view().locator('button', { hasText: 'Sequence Settings' }).click();
+    await waitForModal(page, '#sequence-controls-modal');
+  }
+};
+
 test('lists added files, reading each as its kind', async () => {
   await page.setInputFiles('#data-files', fixtures);
   await expect(rows()).toHaveCount(3);
@@ -35,6 +54,7 @@ test('lists added files, reading each as its kind', async () => {
 });
 
 test("changing a file's kind changes its fields", async () => {
+  await ensureFiles();
   await row('links.csv').locator('label', { hasText: 'Node' }).click();
   await expect(row('links.csv').locator('label', { hasText: 'Sequence' })).toBeVisible();
   await expect(fields('links.csv').nth(2)).toBeHidden();
@@ -48,6 +68,8 @@ test("changing a file's kind changes its fields", async () => {
 });
 
 test('the distance metric sets the link threshold', async () => {
+  await ensureFiles();
+  await ensureSettings();
   await view().locator('button[title="Files Settings"]').click();
   await expect(pane()).toBeVisible();
   const metric = pane().locator('select[data-setting="default-distance-metric"]');
@@ -61,6 +83,7 @@ test('the distance metric sets the link threshold', async () => {
 });
 
 test('the HIV-TRACE ambiguity strategy has a threshold', async () => {
+  await ensureSettings();
   const threshold = pane().locator('input[data-setting="ambiguity-threshold"]');
   await expect(threshold).toBeHidden();
   await pane().locator('select[data-setting="ambiguity-resolution-strategy"]').selectOption('HIVTRACE-G');
@@ -70,12 +93,15 @@ test('the HIV-TRACE ambiguity strategy has a threshold', async () => {
 });
 
 test('the view to launch is a setting', async () => {
+  await ensureSettings();
   await pane().locator('select[data-setting="default-view"]').selectOption('table');
   expect(await get('default-view')).toBe('table');
   await pane().locator('select[data-setting="default-view"]').selectOption('network');
 });
 
 test('sequences can be generated', async () => {
+  await ensureFiles();
+  await ensureSettings();
   await pane().locator('.nav-link', { hasText: 'Experimental' }).click();
   await pane().locator('input.generate-number').fill('10');
   await pane().locator('button', { hasText: 'Sequences' }).click();
@@ -91,8 +117,8 @@ test('sequences can be generated', async () => {
 });
 
 test('the sequence controls preview the sequences, and align them with Smith-Waterman', async () => {
-  await view().locator('button', { hasText: 'Sequence Settings' }).click();
-  await waitForModal(page, '#sequence-controls-modal');
+  await ensureFiles();
+  await ensureSequenceDialog();
   const modal = page.locator('#sequence-controls-modal');
   await expect(modal.locator('.alignment-preview canvas')).toHaveCount(1, { timeout: 30000 });
   // The preview scrolls inside the dialog rather than spilling out of it
@@ -120,6 +146,8 @@ test('the sequence controls preview the sequences, and align them with Smith-Wat
 });
 
 test('the audit flags odd sequences, which can be excluded', async () => {
+  await ensureFiles();
+  await ensureSequenceDialog();
   const modal = page.locator('#sequence-controls-modal');
   await modal.locator('.nav-link', { hasText: 'Audit' }).click();
   await page.setInputFiles('#data-files', { name: 'odd.fasta', mimeType: 'text/plain', buffer: Buffer.from('>empty\n\n>gaps\n-----\n>rna\nACGUACGU\n') });
@@ -140,6 +168,7 @@ test('the audit flags odd sequences, which can be excluded', async () => {
 });
 
 test('launching builds the network', async () => {
+  await ensureFiles();
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));

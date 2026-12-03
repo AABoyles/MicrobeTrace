@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -28,6 +26,12 @@ const table = () => view().locator('.tabulator').evaluate(el => {
     total: data.reduce((sum, r) => sum + fields.reduce((s, f) => s + (+r[f] || 0), 0), 0)
   };
 });
+// Opens the settings if they are closed, which is how the view starts. The tests after the first
+// need them and don't rely on an earlier test having opened them (#177).
+const openPane = async () => {
+  if (!(await pane().isVisible())) await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeVisible();
+};
 // Each value of a field, as the crosstab labels it
 const distinct = field => page.evaluate(field => Array.from(new Set(session.data.nodes.map(d => MT.valueLabel(d[field])))), field);
 
@@ -43,6 +47,7 @@ test('opens on its first two categorical variables, drawn', async () => {
 });
 
 test('crosstabs two node variables', async () => {
+  await openPane();
   await fieldX().selectOption('group');
   await fieldY().selectOption('state');
   await expect.poll(async () => (await table()).total).toBe(310);
@@ -52,6 +57,10 @@ test('crosstabs two node variables', async () => {
 });
 
 test('pivoting swaps the variables', async () => {
+  await openPane();
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
   await view().locator('button[title="Pivot Crosstab"]').click();
   await expect(fieldX()).toHaveValue('state');
   await expect(fieldY()).toHaveValue('group');
@@ -60,6 +69,7 @@ test('pivoting swaps the variables', async () => {
 });
 
 test('the links dataset crosstabs link variables, and redraws with the visible links', async () => {
+  await openPane();
   await pane().locator('label', { hasText: 'Links' }).click();
   await expect.poll(() => fieldX().evaluate(el => Array.from(el.options).map(o => o.value))).toContain('distance');
   await fieldX().selectOption('origin');
@@ -80,6 +90,7 @@ test('exports CSV', async () => {
 });
 
 test('clusters can be counted', async () => {
+  await openPane();
   await pane().locator('label', { hasText: 'Clusters' }).click();
   await fieldX().selectOption('nodes');
   await fieldY().selectOption('visible');

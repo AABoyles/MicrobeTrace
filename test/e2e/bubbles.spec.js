@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -77,6 +75,8 @@ test('redraws when nodes are hidden', async () => {
 });
 
 test('reopening the view restores its settings', async () => {
+  await set('bubble-size', 9);
+  await expect(bubbles().first()).toHaveAttribute('r', '9');
   await closeView(page, 'bubbles');
   await launchView(page, 'bubbles');
   await expect(bubbles()).toHaveCount(await visible());

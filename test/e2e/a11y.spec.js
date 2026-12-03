@@ -11,8 +11,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, loadNetwork, launchView, waitForModal, loadAxe } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -40,6 +38,12 @@ async function opened(view) {
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
   await page.evaluate(view => { const item = layout.contentItems.find(i => i.componentType === view); item.parent.setActiveComponentItem(item, true); }, view);
 }
+// The views' dialogs and tabs exist only once the views are open, so the tests that count them
+// open every view first and can run alone
+async function openAllViews() {
+  for (const view of views) await opened(view);
+  await opened('network');
+}
 // A control's name, as far as these controls go: its own, or its label's
 const unnamed = () => page.evaluate(() => Array.from(document.querySelectorAll('input:not([type=hidden]), select, textarea'))
   .filter(el => !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby') && !Array.from(el.labels || []).some(l => l.textContent.trim()))
@@ -50,8 +54,7 @@ test('every control has a name, the color swatches from their rows', async () =>
   await set('node-color-table-show', true);
   await set('link-color-variable', 'origin');
   await set('link-color-table-show', true);
-  for (const view of views) await opened(view);
-  await opened('network');
+  await openAllViews();
   await set('polygons-show', true);
   await set('polygons-color-show', true);
   await expect(page.locator('.polygon-color-table input[type=color]').first()).toBeAttached();
@@ -74,6 +77,7 @@ test('every control has a name, the color swatches from their rows', async () =>
 });
 
 test('each dialog is named by its title', async () => {
+  await openAllViews();
   const dialogs = await page.evaluate(() => Array.from(document.querySelectorAll('.modal'), modal => {
     const title = document.getElementById(modal.getAttribute('aria-labelledby'));
     return [modal.id || modal.className, title && modal.contains(title) && title.classList.contains('modal-title') && title.textContent.trim() !== ''];
@@ -83,6 +87,7 @@ test('each dialog is named by its title', async () => {
 });
 
 test('the settings panes’ tabs are wired to their panels', async () => {
+  await openAllViews();
   const tabs = await page.evaluate(() => Array.from(document.querySelectorAll('[role="tab"]'), tab => {
     const panel = document.getElementById(tab.getAttribute('aria-controls'));
     return {

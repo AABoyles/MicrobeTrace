@@ -5,8 +5,6 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { watchErrors, open, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -140,6 +138,17 @@ test('the context menu rotates the tree', async () => {
 });
 
 test('reopening the view restores its settings', async () => {
+  // The settings the tests above leave: a circular dendrogram with smooth branches and leaves of 15
+  // (Chosen in the pane, as the layout and the branch mode are radio buttons it keeps in step)
+  if (!await pane().isVisible()) await view().locator('button[title="Phylogenetic Tree Settings"]').click();
+  await expect(pane()).toBeVisible();
+  await pane().locator('a', { hasText: 'Tree' }).click();
+  await pane().locator('label', { hasText: 'Circular' }).click();
+  await pane().locator('select[data-setting="tree-type"]').selectOption('dendrogram');
+  await pane().locator('a', { hasText: 'Branches' }).click();
+  await pane().locator('label', { hasText: 'Smooth' }).click();
+  await set('tree-leaf-node-size', 15);
+  await expect.poll(async () => { const t = await tree(); return [t.layout, t.type, t.mode]; }).toEqual(['circular', 'dendrogram', 'smooth']);
   await closeView(page, 'phylogenetic_tree');
   expect(await page.evaluate(() => temp.phylogeneticTree)).toBeUndefined();
   await launchView(page, 'phylogenetic_tree');

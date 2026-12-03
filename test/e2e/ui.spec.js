@@ -1,9 +1,7 @@
 // Shared UI: the license dialog, the navbar menus, the settings dialog and its
 // toggle buttons, and the search buttons.
 const { test, expect } = require('@playwright/test');
-const { fixtures, watchErrors, waitForModal } = require('./helpers');
-
-test.describe.configure({ mode: 'serial' });
+const { fixtures, watchErrors, waitForModal, open } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -21,12 +19,14 @@ test('the license agreement shows and closes', async () => {
 });
 
 test('the development label shows only off the production site', async () => {
+  await open(page);
   await expect(page.locator('#development-version')).toBeVisible();
   expect(await page.evaluate(() => ['localhost', 'microbetrace-git-main-team.vercel.app', 'microbetrace.vercel.app', ''].map(MT.isDevelopmentHost)))
     .toEqual([true, true, false, false]);
 });
 
 test('Help opens the built-in help, and the wiki is a separate link', async () => {
+  await open(page);
   await expect(page.locator('#HelpTab')).toHaveAttribute('data-bs-target', '#help-modal');
   await expect(page.locator('#WikiTab')).toHaveAttribute('target', '_blank');
 });
@@ -37,17 +37,27 @@ const asksBeforeLeaving = () => page.evaluate(() => {
   return event.defaultPrevented;
 });
 
-test('files load and launch the network', async () => {
-  expect(await asksBeforeLeaving()).toBe(false);
+// Loads the fixtures once: a test that needs the network in front of it calls
+// this, and a page that has it already is left alone.
+async function ensureLoaded() {
+  if (await page.evaluate(() => document.getElementById('numberOfNodes')?.textContent) === '310') return;
+  await open(page);
   await page.setInputFiles('#data-files', fixtures);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(3);
   await page.click('#launch');
   await expect(page.locator('#numberOfNodes')).toHaveText('310', { timeout: 120000 });
+}
+
+test('files load and launch the network', async () => {
+  await open(page);
+  expect(await asksBeforeLeaving()).toBe(false);
+  await ensureLoaded();
   // With data loaded, leaving the page asks first
   expect(await asksBeforeLeaving()).toBe(true);
 });
 
 test('the View menu opens and launches a view', async () => {
+  await ensureLoaded();
   await page.click('text=View');
   const menu = page.locator('.dropdown-menu.show');
   await expect(menu.locator('.viewbutton').first()).toBeVisible();
@@ -56,6 +66,7 @@ test('the View menu opens and launches a view', async () => {
 });
 
 test('the settings dialog opens, switches tabs and closes', async () => {
+  await ensureLoaded();
   const dialog = page.locator('#global-settings-modal');
   await page.click('#SettingsTab');
   await expect(dialog).toBeVisible();
@@ -73,6 +84,7 @@ test('the settings dialog opens, switches tabs and closes', async () => {
 });
 
 test('a toggle-button group switches the statistics panel', async () => {
+  await ensureLoaded();
   // The statistics show with the network, so bring it back in front of the table
   await page.evaluate(() => MT.launchView('network'));
   const dialog = page.locator('#global-settings-modal');
@@ -92,6 +104,7 @@ test('a toggle-button group switches the statistics panel', async () => {
 });
 
 test('single toggle buttons keep their state', async () => {
+  await ensureLoaded();
   await page.click('#casesensitivebutton');
   await expect(page.locator('#casesensitivebutton')).toHaveClass(/active/);
   expect(await page.evaluate(() => session.style.widgets['search-case-sensitive'])).toBe(true);
@@ -100,6 +113,7 @@ test('single toggle buttons keep their state', async () => {
 });
 
 test('the New Session dialog opens', async () => {
+  await ensureLoaded();
   await page.click('.navbar .nav-link.dropdown-toggle >> nth=0');
   await page.click('#NewTab');
   await expect(page.locator('#exit-modal')).toBeVisible();

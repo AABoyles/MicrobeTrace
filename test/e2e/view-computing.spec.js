@@ -8,8 +8,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -50,43 +48,45 @@ const workers = () => page.evaluate(() => stalled.map(w => ({ script: w.script, 
 // Forces the distance matrix to be computed again (its cache is keyed by the graph's version)
 const forgetDM = () => page.evaluate(() => { session.data.graph.version++; });
 
-test('the tree says it is computing, with progress, and Cancel stops its workers', async () => {
-  await closeView(page, 'phylogenetic_tree');
-  await page.evaluate(() => { temp.tree = null; });
-  await forgetDM();
-  await stall();
-  await launchView(page, 'phylogenetic_tree');
+test('the tree says it is computing, with progress, Cancel stops its workers, and Retry computes it normally', async () => {
   const view = treeView();
-  await expect.poll(() => shown(view)).toBe(true);
-  await expect(status(view)).toHaveAttribute('aria-live', 'polite');
-  await expect(status(view)).toHaveText('Computing the tree (50%)...');
-  await expect(view.locator('.view-computing-progress [role="progressbar"]')).toHaveAttribute('aria-valuenow', '50');
-  // Over the view, but not over its controls
-  await view.locator('button[title="Phylogenetic Tree Settings"]').click();
-  await expect(view.locator('.left-pane')).toBeVisible();
-  await view.locator('button[title="Phylogenetic Tree Settings"]').click();
+  await test.step('the tree says it is computing, with progress, and Cancel stops its workers', async () => {
+    await closeView(page, 'phylogenetic_tree');
+    await page.evaluate(() => { temp.tree = null; });
+    await forgetDM();
+    await stall();
+    await launchView(page, 'phylogenetic_tree');
+    await expect.poll(() => shown(view)).toBe(true);
+    await expect(status(view)).toHaveAttribute('aria-live', 'polite');
+    await expect(status(view)).toHaveText('Computing the tree (50%)...');
+    await expect(view.locator('.view-computing-progress [role="progressbar"]')).toHaveAttribute('aria-valuenow', '50');
+    // Over the view, but not over its controls
+    await view.locator('button[title="Phylogenetic Tree Settings"]').click();
+    await expect(view.locator('.left-pane')).toBeVisible();
+    await view.locator('button[title="Phylogenetic Tree Settings"]').click();
 
-  // By keyboard: Cancel takes focus, and Enter presses it
-  await cancel(view).focus();
-  await page.keyboard.press('Enter');
-  await expect(status(view)).toHaveText('Computing the tree was cancelled.');
-  await expect(retry(view)).toBeVisible();
-  await expect(retry(view)).toBeFocused();
-  const started = await workers();
-  expect(started.length).toBeGreaterThan(0);
-  expect(started.every(w => w.terminated === 1)).toBe(true);
-  expect(await page.evaluate(() => temp.tree)).toBeNull();
-  await expect(leaves()).toHaveCount(0);
-});
+    // By keyboard: Cancel takes focus, and Enter presses it
+    await cancel(view).focus();
+    await page.keyboard.press('Enter');
+    await expect(status(view)).toHaveText('Computing the tree was cancelled.');
+    await expect(retry(view)).toBeVisible();
+    await expect(retry(view)).toBeFocused();
+    const started = await workers();
+    expect(started.length).toBeGreaterThan(0);
+    expect(started.every(w => w.terminated === 1)).toBe(true);
+    expect(await page.evaluate(() => temp.tree)).toBeNull();
+    await expect(leaves()).toHaveCount(0);
+  });
 
-test('Retry computes the tree normally', async () => {
-  const view = treeView();
-  await unstall();
-  await retry(view).click();
-  await expect.poll(() => shown(view)).toBe(false);
-  await expect.poll(() => leaves().count(), { timeout: 60000 }).toBeGreaterThan(0);
-  expect(await leaves().count()).toBe(await page.evaluate(() => temp.tree.getLeaves().length));
-  await expect(status(view)).toHaveText('');
+  // Retry only means something once the computing was cancelled, so it is a step of this test
+  await test.step('Retry computes the tree normally', async () => {
+    await unstall();
+    await retry(view).click();
+    await expect.poll(() => shown(view)).toBe(false);
+    await expect.poll(() => leaves().count(), { timeout: 60000 }).toBeGreaterThan(0);
+    expect(await leaves().count()).toBe(await page.evaluate(() => temp.tree.getLeaves().length));
+    await expect(status(view)).toHaveText('');
+  });
 });
 
 test("a view's Cancel stops only its own workers, and closing a view stops its own", async () => {

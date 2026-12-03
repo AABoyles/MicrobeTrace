@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -95,6 +93,9 @@ test('a toggle group shows its chosen option, by mouse or keyboard', async () =>
 });
 
 test('unbinding disconnects controls and settings', async () => {
+  // A stored value other than the one selected below, whatever earlier tests left (#177)
+  await page.evaluate(() => MT.settings.set('t-select', 'a'));
+  await expect(root().locator('select')).toHaveValue('a');
   await page.evaluate(() => window.unbindTest());
   await root().locator('select').selectOption('b');
   expect(await widget('t-select')).toBe('a');

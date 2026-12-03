@@ -7,8 +7,6 @@ const os = require('os');
 const path = require('path');
 const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 // Where the saved session is kept, between the tests that save and open it
 const saved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-global-')), 'global-test.microbetrace');
@@ -36,6 +34,15 @@ async function closeSettings() {
   await dialog().locator('.btn-close').click();
   await expect(dialog()).toBeHidden();
 }
+// Tests that need the node color table color by group and start with the dialog closed, with
+// the table's defaults, so each can run alone
+async function colorByGroup() {
+  if (await dialog().isVisible()) await closeSettings();
+  await set('node-color-variable', 'group');
+  await set('node-color-table-show', true);
+  await set('node-color-table-counts', true);
+  await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
+}
 
 test('the link threshold filters the links', async () => {
   await openSettings('Filtering');
@@ -59,6 +66,7 @@ test('the link threshold filters the links', async () => {
 });
 
 test('the minimum cluster size hides small clusters, and Reveal shows everything', async () => {
+  await openSettings('Filtering');
   const size = dialog().locator('input[data-setting="cluster-minimum-size"]');
   await size.fill('5');
   await size.press('Enter');
@@ -71,6 +79,7 @@ test('the minimum cluster size hides small clusters, and Reveal shows everything
 });
 
 test('nearest neighbor and minimum spanning tree pruning each keep fewer links', async () => {
+  await openSettings('Filtering');
   const prune = value => dialog().locator('label', { has: page.locator(`input[data-setting="link-prune"][value="${value}"]`) }).click();
   const clusters = () => page.evaluate(() => session.data.clusters.filter(c => c.visible !== false).length);
   const unpruned = await clusters();
@@ -122,7 +131,7 @@ test('coloring nodes by a variable lists its values in the node color table', as
 });
 
 test("the node color table's menu toggles counts and hides it", async () => {
-  await closeSettings();
+  await colorByGroup();
   const wrapper = page.locator('#node-color-table-wrapper');
   await expect(wrapper.locator('th', { hasText: 'Count' })).toHaveCount(1);
   await wrapper.dispatchEvent('contextmenu');
@@ -140,6 +149,7 @@ test("the node color table's menu toggles counts and hides it", async () => {
 // The color table's sorting, frequencies, transparency and title, pinned down
 // before the function that draws it was split into helpers (#434)
 test('the node color table sorts, shows frequencies, sets transparency and keeps its title', async () => {
+  await colorByGroup();
   const table = page.locator('#node-color-table');
   const values = () => table.locator('td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
   const counts = () => table.locator('tr').evaluateAll(trs => trs.slice(1).map(tr => +tr.cells[1].textContent));
@@ -288,42 +298,46 @@ test('the global timeline labels its ticks and handle, plays, pauses and scrubs'
   await expect.poll(visible).toBe(310);
 });
 
-test('Ctrl+S opens the save dialog, which saves the session', async () => {
-  await page.keyboard.press('Control+s');
-  await waitForModal(page, '#session-save-modal');
-  const modal = page.locator('#session-save-modal');
-  await modal.locator('#save-file-name').fill('global-test');
-  await modal.locator('#save-file-compress').uncheck();
-  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('#save-data').click()]);
-  expect(download.suggestedFilename()).toBe('global-test.microbetrace');
-  fs.copyFileSync(await download.path(), saved);
-  // Saving closes the dialog
-  await expect(modal).toBeHidden();
-});
-
-test('New Session starts over with the default settings', async () => {
-  expect(await get('node-color-variable')).toBe('group');
-  await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
-  await waitForModal(page, '#exit-modal');
-  await page.click('#exit-button');
-  await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'files'));
-  expect(await get('node-color-variable')).toBe('None');
-  expect(await page.evaluate(() => MT.defaultWidgets['node-color-variable'])).toBe('None');
-  await expect(page.locator('#node-color-table-wrapper')).toBeHidden();
-});
-
-test('a saved session opens as it was saved', async () => {
-  await page.setInputFiles('#OpenTab', saved);
-  await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('numberOfNodes').textContent === '310', null, { timeout: 60000 });
-  expect(await get('node-color-variable')).toBe('group');
-  await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
-  await openSettings('Styling');
-  await expect(dialog().locator('select[data-setting="node-color-variable"]')).toHaveValue('group');
-  await closeSettings();
+// Saving, starting over and opening the file again are one scenario: the file is what the
+// first step writes and the last reads
+test('Ctrl+S opens the save dialog, which saves the session, New Session starts over, and a saved session opens', async () => {
+  await colorByGroup();
+  await test.step('Ctrl+S opens the save dialog, which saves the session', async () => {
+    await page.keyboard.press('Control+s');
+    await waitForModal(page, '#session-save-modal');
+    const modal = page.locator('#session-save-modal');
+    await modal.locator('#save-file-name').fill('global-test');
+    await modal.locator('#save-file-compress').uncheck();
+    const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('#save-data').click()]);
+    expect(download.suggestedFilename()).toBe('global-test.microbetrace');
+    fs.copyFileSync(await download.path(), saved);
+    // Saving closes the dialog
+    await expect(modal).toBeHidden();
+  });
+  await test.step('New Session starts over with the default settings', async () => {
+    expect(await get('node-color-variable')).toBe('group');
+    await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
+    await page.click('#NewTab');
+    await waitForModal(page, '#exit-modal');
+    await page.click('#exit-button');
+    await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'files'));
+    expect(await get('node-color-variable')).toBe('None');
+    expect(await page.evaluate(() => MT.defaultWidgets['node-color-variable'])).toBe('None');
+    await expect(page.locator('#node-color-table-wrapper')).toBeHidden();
+  });
+  await test.step('a saved session opens as it was saved', async () => {
+    await page.setInputFiles('#OpenTab', saved);
+    await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('numberOfNodes').textContent === '310', null, { timeout: 60000 });
+    expect(await get('node-color-variable')).toBe('group');
+    await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
+    await openSettings('Styling');
+    await expect(dialog().locator('select[data-setting="node-color-variable"]')).toHaveValue('group');
+    await closeSettings();
+  });
 });
 
 test('a stashed session can be recalled', async () => {
+  await colorByGroup();
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#StashDataTab');
   await waitForModal(page, '#session-stash-modal');

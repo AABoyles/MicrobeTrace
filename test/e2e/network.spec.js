@@ -5,8 +5,6 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -65,6 +63,7 @@ test('the node size setting applies, and sizing by a variable spreads them', asy
 });
 
 test('shaping by a variable lists its values, each with a shape', async () => {
+  await openSettings('Nodes', 'node-controls-shapes');
   await pane().locator('select[data-setting="node-symbol-variable"]').selectOption('state');
   const table = view().locator('.node-symbol-table');
   await expect(table).toBeVisible();
@@ -151,6 +150,8 @@ test('polygons group the nodes, and can be colored by group', async () => {
 });
 
 test('Ctrl+dragging selects the nodes inside', async () => {
+  // Close the settings pane, which covers part of the canvas
+  if (!await pane().isVisible()) await openSettings();
   await view().locator('button[title="Network Settings"]').click();
   await expect(pane()).toBeHidden();
   // The pane slides away, and the canvas with it: drag only once it has stopped, or the
@@ -255,6 +256,13 @@ test('the search toggles flip once per click, however often the view opens', asy
 });
 
 test('reopening the view restores its settings', async () => {
+  await set('node-radius-variable', 'None');
+  await set('node-radius', 1000);
+  await set('link-width', 9);
+  await set('node-charge', 300);
+  await closeView(page, 'network');
+  await launchView(page, 'network');
+  await page.waitForFunction(() => temp.network && temp.network.points.length > 0);
   expect(distinct(await sizes())).toBe(1);
   expect((await sizes())[0]).toBeGreaterThan(30);
   await expect.poll(() => page.evaluate(() => temp.network.graph.getLinkWidths()[0])).toBe(9);

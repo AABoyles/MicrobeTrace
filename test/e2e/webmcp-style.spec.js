@@ -2,8 +2,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, tools;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -167,6 +165,10 @@ test('the timeline scrubs and clears', async () => {
 });
 
 test('reset_style restores the defaults', async () => {
+  // Change a few styles first: reset_style only reports what it changed
+  await call('size_nodes', { radius: 500 });
+  await call('color_nodes', { variable: 'state' });
+  await call('set_background_color', { color: '#000000' });
   const r = await call('reset_style', {});
   expect(r.changes['node-radius'].new).toBe(250);
   expect(await setting('node-color-variable')).toBe('None');

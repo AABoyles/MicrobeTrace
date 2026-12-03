@@ -3,8 +3,6 @@ const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -17,6 +15,21 @@ test.afterAll(() => page.close());
 const view = () => page.locator('.lm_content:has(.heatmap-plot)').first();
 const pane = () => view().locator('.left-pane');
 const widget = key => page.evaluate(key => session.style.widgets[key], key);
+// The pane starts closed; tests that use it open it themselves, so each can run alone
+async function ensurePane() {
+  if (!await pane().isVisible()) await view().locator('.view-controls button').first().click();
+  await expect(pane()).toBeVisible();
+}
+async function setToggle(text, on) {
+  const box = pane().locator('label', { hasText: text }).locator('input');
+  if (await box.isChecked() !== on) await pane().locator('label', { hasText: text }).click();
+  await expect(box).toBeChecked({ checked: on });
+}
+const setHigh = color => pane().locator('input[data-setting="heatmap-color-high"]').evaluate((el, color) => {
+  el.value = color;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}, color);
 const labels = () => page.evaluate(() => session.data.nodes.map(d => String(d._id)));
 
 const plot = () => view().locator('.heatmap-svg').evaluate(async el => {
@@ -78,6 +91,7 @@ test('the settings pane opens and closes', async () => {
 });
 
 test('inverting an axis reverses it', async () => {
+  await ensurePane();
   await pane().locator('label', { hasText: 'X-Axis' }).click();
   await expect.poll(async () => (await plot()).inverted).toEqual([true, false]);
   expect(await widget('heatmap-invertX')).toBe(true);
@@ -90,6 +104,11 @@ test('inverting an axis reverses it', async () => {
 });
 
 test('axis labels can be shown', async () => {
+  await ensurePane();
+  // The X axis is inverted, as the test above leaves it
+  await setToggle('X-Axis', true);
+  await setToggle('Y-Axis', false);
+  await setToggle('Show', false);
   await pane().locator('label', { hasText: 'Show' }).click();
   const names = await labels();
   // (The X axis is inverted: its labels are written in order, and placed from the right)
@@ -98,11 +117,8 @@ test('axis labels can be shown', async () => {
 });
 
 test('the color scheme applies', async () => {
-  await pane().locator('input[data-setting="heatmap-color-high"]').evaluate(el => {
-    el.value = '#00ff00';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await ensurePane();
+  await setHigh('#00ff00');
   await expect.poll(async () => (await plot()).colors[1]).toBe('#00ff00');
   expect(await widget('heatmap-color-high')).toBe('#00ff00');
 });
@@ -114,6 +130,13 @@ test('the background color applies', async () => {
 });
 
 test('reopening the view restores its settings', async () => {
+  // The settings the tests above leave: X inverted, Y not, labels shown, a green high color
+  await ensurePane();
+  await setToggle('X-Axis', true);
+  await setToggle('Y-Axis', false);
+  await setToggle('Show', true);
+  await setHigh('#00ff00');
+  await expect.poll(async () => (await plot()).colors[1]).toBe('#00ff00');
   await closeView(page, 'heatmap');
   await launchView(page, 'heatmap');
   await expect.poll(async () => (await plot()).inverted).toEqual([true, false]);
@@ -193,10 +216,6 @@ test('exports PHYLIP, square and lower, with the same distances as the CSV', asy
 });
 
 // What the CSV export holds: the labels down the side, and the numbers (#375, #376)
-const openPane = async () => {
-  if (!await pane().isVisible()) await view().locator('.view-controls button').first().click();
-  await expect(pane()).toBeVisible();
-};
 const csvGrid = async () => {
   const modal = await openExport(page, view(), 'Export Heatmap');
   await modal.getByPlaceholder('Filename').fill('heatmap-test');
@@ -208,7 +227,7 @@ const csvGrid = async () => {
 };
 
 test('the Variable setting lists the numeric link fields and changes what is drawn', async () => {
-  await openPane();
+  await ensurePane();
   const select = pane().locator('select[data-setting="heatmap-variable"]');
   await expect(pane().getByLabel('Variable')).toBeVisible();
   const options = await select.locator('option').evaluateAll(list => list.map(o => o.value));
@@ -232,7 +251,7 @@ test('the Variable setting lists the numeric link fields and changes what is dra
 });
 
 test('the Order setting changes the row order, and exports follow it', async () => {
-  await openPane();
+  await ensurePane();
   const select = pane().locator('select[data-setting="heatmap-order"]');
   await expect(pane().getByLabel('Order')).toBeVisible();
   const loaded = await labels();

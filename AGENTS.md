@@ -21,7 +21,8 @@ npm run bundle && npm run cache               # build dist/, vendor/, fonts/ and
 E2E needs `npx playwright install chromium` once (or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE`). It runs
 spec files in parallel (`E2E_WORKERS` sets how many) but is still slow; run the specs for what you
 touched, not the whole suite, unless asked. Tests tagged `@slow` run nightly, not on pull requests
-(see `test/e2e/README.md`).
+(see `test/e2e/README.md`). No spec runs in serial mode (#177): each test must pass on its own after
+the file's `beforeAll`, so check a new test alone with `npx playwright test FILE:LINE`.
 
 ## Layout
 

@@ -6,8 +6,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, launchView, confirmReplace } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const links = path.join(__dirname, 'fixtures', 'links.csv');
 const csv = (name, header, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from([header, ...rows].map(r => r.join(',')).join('\n')) });
 const ids = n => Array.from({ length: n }, (_, i) => 'S' + i);
@@ -34,6 +32,13 @@ test.afterAll(() => page.close());
 const view = () => page.locator('.lm_content:has(.conflicts-view)');
 const row = id => view().locator('.conflicts-grid .tabulator-row', { has: page.locator('.tabulator-cell[tabulator-field="id"]', { hasText: new RegExp('^' + id + '\\b') }) });
 const used = id => row(id).locator('.conflict-value.used').textContent().then(t => t.trim());
+// Opens the view if it isn't open (the notice's click is one way, but only one test takes it)
+// so each test can run alone; launching an open view leaves it be
+async function openConflicts() {
+  await launchView(page, 'conflicts');
+  await expect(view()).toBeVisible();
+  await expect(view().locator('.conflicts-grid .tabulator-row').first()).toBeVisible();
+}
 const state = id => page.evaluate(id => session.data.nodes.find(d => d._id === id).state, id);
 
 test('after launching, a notice says how many values differ, and opens the view', async () => {
@@ -45,6 +50,7 @@ test('after launching, a notice says how many values differ, and opens the view'
 });
 
 test('the view lists the fields files disagree on, and each file\'s values', async () => {
+  await openConflicts();
   expect(await view().locator('.conflicts-field option').allTextContents()).toEqual(['State (10 nodes)', 'Date (4 nodes)']);
   await expect(view().locator('.conflicts-grid .tabulator-row')).toHaveCount(10);
   // In order of their IDs, the top file's value used
@@ -56,6 +62,7 @@ test('the view lists the fields files disagree on, and each file\'s values', asy
 });
 
 test('clicking another file\'s value uses it for that node, and the views follow', async () => {
+  await openConflicts();
   await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
   // The color table's count of Ohio, if it has a row for it
   const ohio = () => page.evaluate(() => {
@@ -73,6 +80,7 @@ test('clicking another file\'s value uses it for that node, and the views follow
 });
 
 test('a field can use another file\'s values, and picks can be cleared', async () => {
+  await openConflicts();
   await view().locator('.conflicts-rule').selectOption('nodes-lab.csv');
   await expect.poll(() => page.evaluate(() => ['S0', 'S5', 'S9', 'S20'].map(id => session.data.nodes.find(d => d._id === id).state))).toEqual(['Ohio', 'Ohio', 'Ohio', 'Texas']);
   await expect.poll(() => used('S0')).toBe('Ohio');
@@ -91,6 +99,8 @@ test('a field can use another file\'s values, and picks can be cleared', async (
 });
 
 test('the table view shows the values chosen', async () => {
+  // The lab's values for the state, as the test before leaves them
+  await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
   await expect(table.locator('.tabulator-row').first()).toBeVisible();
@@ -107,6 +117,7 @@ test('the table view shows the values chosen', async () => {
 });
 
 test('a saved session keeps the choices', async () => {
+  await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
   await page.evaluate(() => MT.pickSource('S4', 'state', 'nodes-cases.csv'));
   const json = await page.evaluate(() => JSON.stringify(session));
   const saved = JSON.parse(json).data.nodeSources;

@@ -2,8 +2,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -17,6 +15,18 @@ const view = () => page.locator('.lm_content:has(h2:has-text("Clusters"))').firs
 const column = n => view().locator('.list-group').nth(n).locator('.list-group-item');
 // The visible clusters of more than one node
 const clusters = () => page.evaluate(() => session.data.clusters.filter(c => c.visible && c.nodes > 1));
+
+// Each test picks what it needs unless an earlier one already has, so it passes
+// alone (#177)
+async function chooseCluster() {
+  if (await column(1).count() === 0) await column(0).first().click();
+  await expect(column(1).first()).toBeVisible();
+}
+async function chooseNode() {
+  await chooseCluster();
+  if (await column(2).count() === 0) await column(1).first().click();
+  await expect(column(2).first()).toBeVisible();
+}
 
 test('lists the clusters of more than one node', async () => {
   const expected = await clusters();
@@ -33,6 +43,7 @@ test('choosing a cluster lists its nodes, and their details', async () => {
 });
 
 test("choosing a node lists its links", async () => {
+  await chooseCluster();
   await column(1).first().click();
   const id = (await column(1).first().locator('span').first().textContent()).trim();
   const links = await page.evaluate(id => MT.getVisibleNeighbors(id).length, id);
@@ -43,6 +54,7 @@ test("choosing a node lists its links", async () => {
 });
 
 test('choosing a node again closes its links', async () => {
+  await chooseNode();
   await column(1).first().click();
   await expect(column(2)).toHaveCount(0);
   await column(0).first().click();

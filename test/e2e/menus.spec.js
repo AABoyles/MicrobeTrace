@@ -4,12 +4,14 @@
 const { test, expect } = require('@playwright/test');
 const { fixtures, watchErrors, waitForModal, openExport, launchView } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
+  await page.goto('/index.html');
+  await waitForModal(page, 'div#licenseAgreement');
+  await page.click('#acceptAgreement');
+  await expect(page.locator('div#licenseAgreement')).toBeHidden();
 });
 test.afterAll(() => page.close());
 
@@ -27,8 +29,20 @@ const openMenu = async name => {
 const closeMenu = () => page.keyboard.press('Escape');
 const dropZone = () => page.locator('#file-table .drop-zone');
 const rows = () => page.locator('#file-table .file-table-row');
+// The tests after the loading dialog need data. Each one loads it if an
+// earlier test hasn't, so it passes run alone (#177).
+const ensureData = async () => {
+  if (await page.evaluate(() => session.data.nodes.length > 0)) return;
+  await page.setInputFiles('#data-files', fixtures);
+  await expect(rows()).toHaveCount(3);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
+};
 
-test('the license reads as text, and its dialog has one id', async () => {
+test('the license reads as text, and its dialog has one id', async ({ browser }) => {
+  // Its own page, since the shared one has accepted the license already
+  const page = await browser.newPage();
   await page.goto('/index.html');
   await waitForModal(page, 'div#licenseAgreement');
   const body = page.locator('#licenseAgreement .modal-body');
@@ -39,6 +53,7 @@ test('the license reads as text, and its dialog has one id', async () => {
   await expect(page.locator('#licenseAgreement')).toHaveAttribute('aria-labelledby', 'licenseAgreementLabel');
   await page.click('#acceptAgreement');
   await expect(page.locator('div#licenseAgreement')).toBeHidden();
+  await page.close();
 });
 
 test('search waits for data, with labelled options', async () => {
@@ -141,6 +156,7 @@ test('the loading dialog counts the files, and its log reads as text', async () 
 });
 
 test('search opens once there is data, and says which field it searches', async () => {
+  await ensureData();
   await expect(page.locator('#search')).toBeEnabled();
   await expect(page.locator('#search-field')).toBeEnabled();
   await page.evaluate(() => MT.settings.set('search-field', 'cluster'));
@@ -150,6 +166,7 @@ test('search opens once there is data, and says which field it searches', async 
 });
 
 test('the search options show when they are on, however they were set', async () => {
+  await ensureData();
   const button = page.locator('#casesensitivebutton');
   await button.click();
   await expect(button).toHaveClass(/active/);
@@ -170,6 +187,7 @@ test('the search options show when they are on, however they were set', async ()
 });
 
 test('the File menu starts with New, says where stashes go, and shows its shortcut', async () => {
+  await ensureData();
   const items = await openMenu('File');
   const labels = await items.locator('.dropdown-item').allInnerTexts();
   expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', ...(await page.evaluate(() => 'showSaveFilePicker' in self) ? ['Save As…'] : []), 'Share Without Identifiers…', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
@@ -178,6 +196,7 @@ test('the File menu starts with New, says where stashes go, and shows its shortc
 });
 
 test('the View menu has the network above two columns of grouped views', async () => {
+  await ensureData();
   const items = await openMenu('View');
   expect(await items.locator('.dropdown-header').allInnerTexts()).toEqual(['Charts', 'Tables', 'Maps', 'Phylogenetics']);
   // The network spans both columns, so their headings line up
@@ -197,6 +216,7 @@ test('the View menu has the network above two columns of grouped views', async (
 });
 
 test('Save suggests a dated name, and keeps one typed in', async () => {
+  await ensureData();
   await page.keyboard.press('Control+s');
   await waitForModal(page, '#session-save-modal');
   const name = page.locator('#save-file-name');
@@ -214,6 +234,7 @@ test('Save suggests a dated name, and keeps one typed in', async () => {
 });
 
 test("exports suggest the view's name and the date", async () => {
+  await ensureData();
   const date = await today();
   let modal = await openExport(page, page.locator('.lm_content:has(.network-view)').first(), 'Export Network');
   await expect(modal.locator('[name="export-filename"]')).toHaveValue(`microbetrace-network-${date}`);
@@ -227,6 +248,7 @@ test("exports suggest the view's name and the date", async () => {
 });
 
 test('the stash dialogs speak plainly, and say where stashes are kept', async () => {
+  await ensureData();
   await openMenu('File');
   await page.click('#StashDataTab');
   await waitForModal(page, '#session-stash-modal');
@@ -247,6 +269,7 @@ test('the stash dialogs speak plainly, and say where stashes are kept', async ()
 });
 
 test('a new session puts search away again', async () => {
+  await ensureData();
   await openMenu('File');
   await page.click('#NewTab');
   await waitForModal(page, '#exit-modal');
