@@ -4,12 +4,12 @@
 // checks for it, so a bundle that is already there is not fetched again.
 import {
   geoAlbersUsa, geoArea, geoBounds, geoCentroid, geoContains, geoDistance, geoGraticule10,
-  geoInterpolate, geoMercator, geoOrthographic, geoPath
+  geoInterpolate, geoMercator, geoOrthographic, geoPath, geoProjectionMutator, geoRotation
 } from 'd3-geo';
 import { now, timer } from 'd3-timer';
 
 globalThis.d3Geo = {
   geoAlbersUsa, geoArea, geoBounds, geoCentroid, geoContains, geoDistance, geoGraticule10,
-  geoInterpolate, geoMercator, geoOrthographic, geoPath, now, timer
+  geoInterpolate, geoMercator, geoOrthographic, geoPath, geoProjectionMutator, geoRotation, now, timer
 };
 Object.assign(globalThis.d3, globalThis.d3Geo);

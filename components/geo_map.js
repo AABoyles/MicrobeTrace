@@ -17,6 +17,10 @@ import { html } from '../src/trusted.js';
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
 
+// Space, behind the globe: black in the light and the dark theme alike (#507)
+const SPACE = '#000000';
+// A projection's change takes this long to show, in milliseconds (#506)
+const TRANSITION = 750;
 const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc1';
 // A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
@@ -189,13 +193,13 @@ export function mount(root, ctx) {
   const sphere = { type: 'Sphere' }, graticule = d3.geoGraticule10();
   let projection, base = { scale: 1, translate: [0, 0] }, baseScale = 1, transform = d3.zoomIdentity;
   // Counts the projections made, so a frame knows when the one it drew under was replaced (#508)
-  let projectionVersion = 0;
+  let projectionVersion = 0, currentKind = null;
   const newProjection = kind => kind === 'globe' ? d3.geoOrthographic().clipAngle(90).precision(0.3)
     // A flat map draws straight lines between the outlines' points, which are
     // close enough together; only the globe needs d3 to add points along its curves
     : (kind === 'albers-usa' ? d3.geoAlbersUsa() : d3.geoMercator()).precision(0);
   function makeProjection() {
-    const kind = settings.get('map-projection');
+    const kind = currentKind = settings.get('map-projection');
     projection = newProjection(kind);
     projectionVersion++;
     $('.autorotate-toggle').hidden = kind !== 'globe';
@@ -232,6 +236,78 @@ export function mount(root, ctx) {
   const selection = d3.select(canvas).call(zoom);
   // (A transform set from code, as fitting does, without turning the globe)
   const setTransform = t => selection.call(zoom.transform, t);
+
+  // Switching projections (#506): for TRANSITION ms each place is drawn between where the old
+  // projection put it and where the new one does (as in Observable's "projection transitions"),
+  // through a d3 projection of its own whose raw function blends the two in pixels. It works
+  // for every pair, the United States' composite projection included, which has no raw function
+  // of its own. A globe's far side is clipped by a circle that grows from a hemisphere to the
+  // whole sphere (or shrinks back) as the globe goes (or comes). The animation counts as a
+  // gesture, so its frames are simplified, and the frame after it is drawn in full, under the
+  // real projection, so it ends just where an instant switch does.
+  let blend = null;
+  const DEGREES = 180 / Math.PI;
+  const dropTransition = () => {
+    if (!blend) return;
+    cancelAnimationFrame(blend.raf);
+    blend = null;
+    gestures = Math.max(0, gestures - 1);
+    schedule();
+  };
+  // Where a projection puts a place, and what it is for the blend
+  const endOf = (project, isGlobe) => ({ at: project, globe: isGlobe, scale: project.scale ? project.scale() : 1,
+    rotation: isGlobe ? project.rotate() : null });
+  function startTransition(from) {
+    const to = endOf(projection, globe());
+    const state = { rotation: [0, 0, 0] };
+    const mix = t => (lambda, phi) => {
+      // The blend's own rotation is the globe's, so the places the end projections need are
+      // the ones before it
+      const place = d3.geoRotation(state.rotation).invert([lambda * DEGREES, phi * DEGREES]);
+      // (Mercator's poles are out at infinity)
+      const at = end => end.at(end.globe ? place : [place[0], Math.max(-85, Math.min(85, place[1]))]);
+      let a = at(from), b = at(to);
+      const fine = p => p && isFinite(p[0]) && isFinite(p[1]);
+      if (!fine(a)) a = b;
+      if (!fine(b)) b = a;
+      return fine(a) ? [a[0] + t * (b[0] - a[0]), -(a[1] + t * (b[1] - a[1]))] : [NaN, NaN];
+    };
+    const mutate = d3.geoProjectionMutator(mix);
+    const mixed = mutate(0).scale(1).translate([0, 0]).precision(1);
+    blend = { from, to, projection: mixed, e: 0, angle: Math.PI, facing: null, raf: 0,
+      scale: Math.max(from.scale, to.scale) };
+    gestures++;
+    const set = e => {
+      blend.e = e;
+      state.rotation = from.globe ? from.rotation : to.globe ? projection.rotate() : [0, 0, 0];
+      mutate(e);
+      mixed.rotate(state.rotation);
+      const round = from.globe ? 1 - e : to.globe ? e : null;
+      // From a hemisphere to nearly all of the sphere
+      if (round === null) {
+        mixed.clipAngle(null);
+        blend.angle = Math.PI;
+        blend.facing = null;
+      } else {
+        const degrees = 90 + 89 * (1 - round);
+        mixed.clipAngle(degrees);
+        blend.angle = degrees / DEGREES;
+        blend.facing = [-state.rotation[0], -state.rotation[1]];
+      }
+    };
+    const begin = performance.now();
+    const step = () => {
+      if (!blend || destroyed) return;
+      const e = Math.min(1, (performance.now() - begin) / TRANSITION);
+      if (e >= 1) return dropTransition();
+      set(e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2);
+      schedule();
+      blend.raf = requestAnimationFrame(step);
+    };
+    set(0);
+    schedule();
+    blend.raf = requestAnimationFrame(step);
+  }
 
   // Fits the nodes and the shaded regions holding nodes (or, with neither, the
   // whole map), clear of the toolbar and of the tables docked at the right
@@ -333,6 +409,8 @@ export function mount(root, ctx) {
   // it moves (see src/map-layers.js)
   let atFit = null, frameCount = 0;
   function layerView() {
+    // Between two projections, each frame projects everything afresh under the blend (#506)
+    if (blend) return { key: 'blend ' + (++frameCount), level: levelFor(MOVING_DETAIL / blend.scale), projection: blend.projection, globe: null };
     if (!globe()) {
       const key = 'flat ' + projectionVersion + ' ' + base.scale + ' ' + base.translate;
       if (!atFit || atFit.key !== key) atFit = { key, projection: newProjection(settings.get('map-projection')).scale(base.scale).translate(base.translate) };
@@ -357,10 +435,11 @@ export function mount(root, ctx) {
     // The sea, and the land on it. The globe stands off the page on its shadow;
     // a flat map is sea to its edges.
     c.fillStyle = OCEAN;
-    if (frame.globe) drawSphere(c, w, h, screen);
+    if (blend) drawBlendedSea(c, w, h);
+    else if (frame.globe) drawSphere(c, w, h, screen);
     else c.fillRect(0, 0, w, h);
 
-    const flat = !frame.globe, k = flat ? transform.k : 1;
+    const flat = !frame.globe && !blend, k = flat ? transform.k : 1;
     if (flat) {
       c.save();
       c.transform(k, 0, 0, k, transform.x, transform.y);
@@ -431,6 +510,23 @@ export function mount(root, ctx) {
     }
   }
 
+  // The sea between a globe and a flat map: space fades out (or in) as the globe goes (or
+  // comes), and the sphere's outline, as the blend draws it, holds the sea (#506)
+  function drawBlendedSea(c, w, h) {
+    const space = blend.from.globe ? 1 - blend.e : blend.to.globe ? blend.e : 0;
+    c.fillStyle = OCEAN;
+    c.fillRect(0, 0, w, h);
+    if (!space) return;
+    c.globalAlpha = space;
+    c.fillStyle = SPACE;
+    c.fillRect(0, 0, w, h);
+    c.globalAlpha = 1;
+    c.fillStyle = OCEAN;
+    c.beginPath();
+    d3.geoPath(blend.projection, c)(sphere);
+    c.fill();
+  }
+
   // The globe's sea, on its shadow. The shadow's blur is slow to draw (14 ms a frame on a
   // CPU canvas, #508) and turning the globe doesn't move it, so while the globe moves it's a
   // picture, kept until the globe's size or place changes. (The picture's blur differs from
@@ -481,6 +577,10 @@ export function mount(root, ctx) {
   // Where a place is on screen, or null when it's out of sight (behind the globe, or outside
   // the United States' insets)
   function screenOf() {
+    if (blend) {
+      const { projection: mixed, facing, angle } = blend;
+      return point => (facing && d3.geoDistance(point, facing) > angle) ? null : mixed(point);
+    }
     const facing = globe() ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
     return point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
   }
@@ -527,7 +627,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe(), detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -548,7 +648,7 @@ export function mount(root, ctx) {
         geographyCache = { key, canvas: copy, flags: { borders, graticule, states, counties, regions, detail, named } };
       }
     }
-    const path = d3.geoPath(projection, c);
+    const path = d3.geoPath(blend ? blend.projection : projection, c);
 
     const screenAt = screenOf();
 
@@ -843,7 +943,15 @@ export function mount(root, ctx) {
   const stop = [
     MTBind(pane, settings),
     settings.subscribe(fieldKeys, replace),
-    settings.subscribe('map-projection', () => { makeProjection(); fit(); }),
+    settings.subscribe('map-projection', () => {
+      // What the old projection showed (or, mid-transition, what the blend did), for the new one to start from
+      const ready = framed && width && height && maps.countries && !fitPending;
+      const was = blend ? endOf(blend.projection, false) : endOf(projection, currentKind === 'globe');
+      dropTransition();
+      makeProjection();
+      fit();
+      if (ready && !MT.reducedMotion()) startTransition(was);
+    }),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS], redraw),
@@ -862,6 +970,7 @@ export function mount(root, ctx) {
     get drawn() { return drawn; },
     get regions() { return regions; },
     get transform() { return transform; },
+    get transition() { return blend ? blend.e : null; },
     get maps() { return maps; },
     get geodata() { return geodata; },
     at, hit, redraw: invalidate, fit, select
@@ -872,6 +981,8 @@ export function mount(root, ctx) {
     resize,
     hide: stopSpinning,
     destroy() {
+      // Stop the transition before the view goes (#498)
+      dropTransition();
       destroyed = true;
       stop.forEach(fn => fn());
       stopSpinning();
