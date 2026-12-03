@@ -123,11 +123,11 @@ test('the distance matrix, exported as CSV, loads back with the same distances',
   const { fresh, freshErrors } = await reload(browser, [file]);
   const after = await matrixOf(fresh);
   expect(Object.keys(after).length).toBe(Object.keys(before).length);
-  for (const [pair, value] of Object.entries(before)) {
-    if (typeof value === 'string') expect(after[pair], pair).toBe(value);
+  // (Some 48,000 pairs: compared in a loop and checked once, as an expect each took 40 s)
+  const differ = Object.entries(before).filter(([pair, value]) => typeof value === 'string' ? after[pair] !== value :
     // (Kept as 32-bit floats, so to about 7 digits)
-    else expect(Math.abs(after[pair] - value), `${pair}: ${after[pair]} vs ${value}`).toBeLessThanOrEqual(1e-6 * Math.abs(value) + 1e-12);
-  }
+    !(Math.abs(after[pair] - value) <= 1e-6 * Math.abs(value) + 1e-12)).map(([pair, value]) => `${pair}: ${after[pair]} vs ${value}`);
+  expect(differ).toEqual([]);
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });

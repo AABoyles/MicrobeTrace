@@ -56,7 +56,13 @@ module.exports = defineConfig({
         }
       }
     },
-    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: 'smoke.spec.js' },
+    {
+      name: 'firefox',
+      // Firefox's blocklist refuses WebGL with no GPU driver, as on CI's runners ("AllowWebgl2:false");
+      // forced, it draws with Mesa's software rasterizer, as Chromium does with SwiftShader
+      use: { browserName: 'firefox', launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
+      testMatch: 'smoke.spec.js'
+    },
     { name: 'webkit', use: { browserName: 'webkit' }, testMatch: 'smoke.spec.js' }
   ],
   webServer: {

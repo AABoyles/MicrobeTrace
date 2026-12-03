@@ -110,6 +110,9 @@ jobs:
       - name: Install system dependencies (browsers already cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps firefox webkit
+      # Mesa's software OpenGL, for Firefox's WebGL on a runner with no GPU (#177)
+      - name: Install software OpenGL
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libglx-mesa0
       # Against the site as published (_site/, its scripts minified, #421), which the
       # Chromium shards don't test: they serve the repository
       - name: Run the smoke tests
