@@ -94,6 +94,12 @@ _A directory for build scripts_
   and commit into Help > About's `<span id="version">`, so startup doesn't fetch `package.json` (#421);
   the development server writes the version in too.
 
+- [`fetch-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/fetch-geodata.js) -
+  Puts `geodata/` in place from this version's release archive (`microbetrace-<version>.tar.gz`)
+  instead of building it, so the data is made in one place only (the release workflow). The Docker
+  image runs it. It checks the archive against the SHA-256 digest GitHub records for the asset and
+  writes only plain files under the archive's `geodata/`. With no release for the version, no digest
+  or no network, it leaves the placeholder manifest and the map uses its base layer.
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
   states worldwide, cities, rivers, lakes, highways, railways, and finer land, coasts and borders,

@@ -22,6 +22,11 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run bundle && npm run cache
+# The map's detailed data (geodata/, #504) is made only by the release workflow; the image takes it
+# from this version's release archive, checked against GitHub's SHA-256 digest. With no release for
+# this version (unreleased code, as in CI), the map uses its base layer. --build-arg GEODATA=none skips it.
+ARG GEODATA=release
+RUN if [ "$GEODATA" = "release" ]; then node scripts/fetch-geodata.js; fi
 # Optional: docker build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) shows the commit in About
 ARG GIT_COMMIT=
 RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site && npm prune --omit=dev

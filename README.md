@@ -29,7 +29,7 @@ npm ci && npm start                 # http://localhost:5000 (PORT sets the port)
 docker build -t microbetrace . && docker run -p 5000:5000 microbetrace
 ```
 
-`dist/`, `vendor/`, `fonts/` and `sw.js` are built from `node_modules`, not stored in the repository, so a copy of the repository does not run on its own: `npm start` builds them the first time (`scripts/ensure-built.js`, which needs the dev dependencies), the Docker image builds them, and to deploy to a static host run `npm ci && npm run bundle && npm run cache && npm run site` and publish `_site/`.
+`dist/`, `vendor/`, `fonts/` and `sw.js` are built from `node_modules`, not stored in the repository, so a copy of the repository does not run on its own: `npm start` builds them the first time (`scripts/ensure-built.js`, which needs the dev dependencies), the Docker image builds them (and takes the map's detailed data, `geodata/`, from this version's release archive, checked against GitHub's SHA-256 digest; with no release for the version, or `--build-arg GEODATA=none`, the map uses its base layer), and to deploy to a static host run `npm ci && npm run bundle && npm run cache && npm run site` and publish `_site/`.
 
 **Download a ready-made build.** To deploy without running npm, download `microbetrace-<version>.zip` (or `.tar.gz`) from the [Releases](https://github.com/AABoyles/MicrobeTrace/releases) page, unpack it and copy the folder to any static web host (nginx, Apache, S3, `python3 -m http.server` for a try-out). It is the same site GitHub Pages publishes (`.github/workflows/package.yml`); the latest `master` build is also a workflow artifact on the Actions page. Notes for your host:
 
