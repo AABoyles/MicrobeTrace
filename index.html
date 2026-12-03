@@ -834,6 +834,7 @@
             <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file.</li>
           </ul>
           <p>The timeline (Settings, Timeline) plays the nodes along a date or number column, with a Play button.</p>
+          <p>A Phylogenetic Tree built from distances (by neighbor joining) has no real root: it is drawn from where the joining ended, which can be anywhere. If you know an ancestor, such as the first of the sequences <strong>Generate</strong> makes (generation 0), right-click its leaf and choose <strong>Set As Root</strong>. <strong>Weighted Dendrogram</strong> places each leaf by its distance from the root; <strong>Tree</strong> places it by the number of branches, and neighbor joining splits groups of near-identical sequences into many short branches, so that count says little. Even with the right root, sequences of the same generation are spread across the tree, in different lineages: what they share is their distance from the root.</p>
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
