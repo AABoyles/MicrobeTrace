@@ -31,15 +31,11 @@ function watchErrors(page) {
   return errors;
 }
 
-// Waits for a Bootstrap dialog to finish fading in: Bootstrap ignores hide()
-// until it has, so a click that closes it would do nothing.
+// Waits for a dialog (a <dialog>, src/dialogs.js) to be open and to have finished fading in,
+// so a screenshot or a check of its colours sees it as it is
 const waitForModal = (page, selector) => page.waitForFunction(selector => {
   const modal = document.querySelector(selector);
-  // Opaque isn't enough: until Bootstrap has finished the transition it ignores
-  // hide() and hasn't yet moved focus into the dialog (its focus trap)
-  const instance = window.bootstrap && bootstrap.Modal.getInstance(modal);
-  return modal && modal.classList.contains('show') && getComputedStyle(modal).opacity === '1' &&
-    !(instance && instance._isTransitioning);
+  return !!modal && modal.open && modal.classList.contains('show') && getComputedStyle(modal).opacity === '1';
 }, selector);
 
 // Answers the "Replace the current session?" question (asked when opening or
@@ -109,9 +105,9 @@ async function open(page, { webmcp = false, filePickers = false } = {}) {
   const accept = page.locator('#acceptAgreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
-    await waitForModal(page, 'div#licenseAgreement');
+    await waitForModal(page, 'dialog#licenseAgreement');
     await accept.click();
-    await page.locator('div#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
   }
 }
 

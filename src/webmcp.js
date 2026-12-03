@@ -358,14 +358,13 @@ function describeArgs(args) {
 let dialog = null;
 function confirmDialog() {
   if (dialog && dialog.isConnected) return dialog;
-  dialog = document.createElement('div');
+  // (A <dialog>, opened over any other: the last one opened is on top, #490)
+  dialog = document.createElement('dialog');
   dialog.id = 'webmcp-confirm';
   dialog.className = 'modal';
-  dialog.tabIndex = -1;
   dialog.setAttribute('role', 'alertdialog');
   dialog.setAttribute('aria-labelledby', 'webmcp-confirm-title');
   dialog.setAttribute('aria-describedby', 'webmcp-confirm-message');
-  dialog.style.zIndex = 1090; // above the other dialogs and the toasts
   dialog.append(html`<div class="modal-dialog" role="document"><div class="modal-content">
     <div class="modal-header"><h2 class="modal-title h5" id="webmcp-confirm-title">Allow an AI agent to do this?</h2></div>
     <div class="modal-body">
@@ -388,7 +387,7 @@ function ask(tool, message, args, signal) {
   return new Promise(resolve => {
     if (!enabled || (signal && signal.aborted)) return resolve(false);
     const el = confirmDialog();
-    const modal = self.bootstrap.Modal.getOrCreateInstance(el, { backdrop: 'static', keyboard: true, focus: true });
+    const modal = self.MT.dialog(el, { backdrop: 'static', keyboard: true });
     el.querySelector('#webmcp-confirm-tool').textContent = tool.name;
     el.querySelector('#webmcp-confirm-message').textContent = message;
     el.querySelector('#webmcp-confirm-args').textContent = describeArgs(args);
@@ -401,7 +400,7 @@ function ask(tool, message, args, signal) {
       clearTimeout(timer);
       allow.removeEventListener('click', onAllow);
       deny.removeEventListener('click', onDeny);
-      el.removeEventListener('hidden.bs.modal', onHidden);
+      el.removeEventListener('dialog-hidden', onHidden);
       if (signal) signal.removeEventListener('abort', decline);
       modal.hide();
       resolve(allowed);
@@ -414,9 +413,9 @@ function ask(tool, message, args, signal) {
     pending.add(decline);
     allow.addEventListener('click', onAllow);
     deny.addEventListener('click', onDeny);
-    el.addEventListener('hidden.bs.modal', onHidden);
+    el.addEventListener('dialog-hidden', onHidden);
     if (signal) signal.addEventListener('abort', decline);
-    el.addEventListener('shown.bs.modal', () => deny.focus(), { once: true }); // the safe choice first
+    el.addEventListener('dialog-shown', () => deny.focus(), { once: true }); // the safe choice first
     modal.show();
   });
 }
@@ -436,7 +435,7 @@ async function authorize(tool, args, signal) {
   if (!tool.confirm) return;
   const message = typeof tool.confirm === 'function' ? tool.confirm(args) : tool.confirm;
   if (!message) return;
-  if (typeof document === 'undefined' || !self.bootstrap || !self.bootstrap.Modal) {
+  if (typeof document === 'undefined' || !self.MT || !self.MT.dialog) {
     fail(tool.name + ' needs the user\'s permission, and this page cannot ask for it.');
   }
   if (!(await askUser(tool, String(message), args, signal))) fail('The user did not allow ' + tool.name + '.');

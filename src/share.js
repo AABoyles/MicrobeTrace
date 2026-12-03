@@ -129,7 +129,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
     return { files: saved, ids: key.length, unreadableDates: made.sharer.stats.unreadableDates };
   };
 
-  byId('share-modal').addEventListener('show.bs.modal', () => {
+  byId('share-modal').addEventListener('dialog-show', () => {
     fillFields();
     MT.defaultFilename(byId('share-file-name'));
   });

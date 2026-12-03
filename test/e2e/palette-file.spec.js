@@ -37,7 +37,7 @@ async function startDemo() {
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
     await accept.click();
-    await page.locator('div#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
   }
   await page.waitForFunction(() => window.session && session.data.nodes.length > 10, null, { timeout: 120000 });
   const field = await page.evaluate(() => session.data.nodeFields.find(f => {

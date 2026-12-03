@@ -22,6 +22,7 @@ import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { emptyFilters } from './node-filters.js';
 import { html, scriptURL } from './trusted.js';
+import { dialog as dialogOf, installDialogs } from './dialogs.js';
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -29,7 +30,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const byId = id => document.getElementById(id);
   const all = selector => Array.from(document.querySelectorAll(selector));
   const on = (id, type, fn) => byId(id).addEventListener(type, fn);
-  const modal = (id, options) => bootstrap.Modal.getOrCreateInstance(byId(id), options);
+  // The dialogs and menus (on the browser's <dialog> and popover, #490)
+  installDialogs(document);
+  const modal = (id, options) => dialogOf(byId(id), options);
 
   // The link in the notice shown when the stylesheets don't load
   byId("reload-link").addEventListener("click", e => { e.preventDefault(); location.reload(); });
@@ -199,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
       byId(id).addEventListener("click", handler);
       return [id, handler];
     });
-    dialog.addEventListener("hidden.bs.modal", () => {
+    dialog.addEventListener("dialog-hidden", () => {
       choices.forEach(([id, handler]) => byId(id).removeEventListener("click", handler));
       if (answer === "replace") replace();
       else if (answer === "stash") stashSession("Before replacing, " + intl.dateTime(Date.now())).then(replace, () => MT.toast.error("Couldn't stash the current session, so it was kept."));
@@ -274,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!session.data.nodes.length) return load();
       // Ask once the Recall dialog is out of the way (and bring it back on Cancel)
       const recallDialog = byId("session-recall-modal");
-      recallDialog.addEventListener("hidden.bs.modal", () =>
+      recallDialog.addEventListener("dialog-hidden", () =>
         MT.confirmReplace(load, () => modal("session-recall-modal").show()), { once: true });
       modal("session-recall-modal").hide();
     }).catch(error => {
@@ -293,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
     modal("session-recall-modal").show();
   });
   // (The table is drawn while the dialog is hidden)
-  on("session-recall-modal", "shown.bs.modal", () => stashes && stashes.redraw());
+  on("session-recall-modal", "dialog-shown", () => stashes && stashes.redraw());
 
   on("recall-load-stash", "click", () => {
     const stash = selectedStash();
@@ -335,8 +338,8 @@ document.addEventListener("DOMContentLoaded", () => {
     byId("recover-when").textContent = intl.dateTime(stashOf(newest).time);
     const dialog = byId("recover-modal");
     // The primary action has the focus, so Enter restores and Escape decides later
-    dialog.addEventListener("shown.bs.modal", () => byId("recover-restore").focus(), { once: true });
-    dialog.addEventListener("hidden.bs.modal", () => {
+    dialog.addEventListener("dialog-shown", () => byId("recover-restore").focus(), { once: true });
+    dialog.addEventListener("dialog-hidden", () => {
       byId("recover-restore").removeEventListener("click", restore);
       byId("recover-discard").removeEventListener("click", discard);
       if (answer === "discard") {
@@ -373,7 +376,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // (After the license agreement: the two dialogs would stack)
   db.getItem("licenseAccepted").then(accepted => {
     if (accepted) return offerRecovery();
-    byId("licenseAgreement").addEventListener("hidden.bs.modal", offerRecovery, { once: true });
+    byId("licenseAgreement").addEventListener("dialog-hidden", offerRecovery, { once: true });
   });
 
   MT.defaultFilename(byId("save-file-name"));
@@ -437,14 +440,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // File > Save (and Ctrl+S): in place when the session has a file (#493), else the Save dialog.
   // File > Save As (shown where the browser can save in place) always opens the dialog.
   const showSaveDialog = () => {
-    // Bootstrap ignores show() while the dialog is still fading out (right
-    // after a save), so it opens again once it has gone
-    const dialog = modal("session-save-modal");
-    if (dialog._isTransitioning && !byId("session-save-modal").classList.contains("show")) {
-      byId("session-save-modal").addEventListener("hidden.bs.modal", () => dialog.show(), { once: true });
-    } else {
-      dialog.show();
-    }
+    // (Right after a save, while it is still fading out, it opens again at once: src/dialogs.js)
+    modal("session-save-modal").show();
   };
   const save = () => {
     if (!fileOf(self.session)) return showSaveDialog();
@@ -455,7 +452,7 @@ document.addEventListener("DOMContentLoaded", () => {
   on("SaveAsTab", "click", showSaveDialog);
   // (Save writes in place, with no dialog, once the session has a file: its name says so)
   const saveItem = byId("SaveDataTab");
-  saveItem.closest(".dropdown").addEventListener("show.bs.dropdown", () => {
+  saveItem.closest(".dropdown-menu").addEventListener("menu-show", () => {
     saveItem.firstChild.nodeValue = fileOf(self.session) ? "Save " : "Save… ";
   });
 
@@ -463,7 +460,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
   const showCompress = () => { byId("save-compress-row").hidden = byId("save-file-format").value === "report"; };
   on("save-file-format", "change", showCompress);
-  byId("session-save-modal").addEventListener("show.bs.modal", showCompress);
+  byId("session-save-modal").addEventListener("dialog-show", showCompress);
 
   on("save-data", "click", () => {
     if (byId("save-file-format").value === "report") {
@@ -1706,7 +1703,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (target) target.scrollIntoView({ block: "start" });
     };
     if (dialog.classList.contains("show")) return open();
-    dialog.addEventListener("shown.bs.modal", open, { once: true });
+    dialog.addEventListener("dialog-shown", open, { once: true });
     modal("help-modal").show();
   });
 

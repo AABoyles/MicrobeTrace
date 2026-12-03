@@ -34,7 +34,7 @@ MT.cleanFilename = (name, extensions = [], fallback = 'microbetrace-' + MT.today
 // microbetrace-<what>-<today>, or microbetrace-<today>, where what() names
 // what's saved. A name typed in is kept.
 MT.defaultFilename = (field, what = () => '') => {
-  field.closest('.modal').addEventListener('show.bs.modal', () => {
+  field.closest('.modal').addEventListener('dialog-show', () => {
     if (field.value && field.value !== field.dataset.suggested) return;
     field.value = field.dataset.suggested = ['microbetrace', what(), MT.today()].filter(Boolean).join('-');
   });
@@ -156,7 +156,7 @@ MT.svgExport = (root, getSVG, settings, formats = {}, done) => {
     $('.export-dimensions').textContent = Math.round(root.clientWidth * scale) + 'x' + Math.round(root.clientHeight * scale) + 'px';
   };
   field('export-scale').addEventListener('input', showDimensions);
-  modal.addEventListener('show.bs.modal', showDimensions);
+  modal.addEventListener('dialog-show', showDimensions);
 
   // Saves the file; resolves to its base name. A filename of undefined is the dialog's own field.
   /** @param {{ filetype: string, filename: string, scale?: number, quality?: number }} options */

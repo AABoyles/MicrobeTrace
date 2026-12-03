@@ -250,6 +250,47 @@ body {
 .view-menu .view-menu-top {
   grid-column: 1 / -1;
 }
+
+/* Dialogs are the browser's <dialog> (src/dialogs.js, #490), dressed as Bootstrap's
+   modals: the element fills the window, like .modal, with the box centred in it.
+   The browser's own frame, padding and size limits are undone. */
+dialog.modal {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+dialog.modal[open] {
+  display: block;
+}
+/* The page dims behind an action dialog, fading with it */
+dialog.modal::backdrop {
+  background-color: #000;
+  opacity: 0;
+  transition: opacity 0.15s linear;
+}
+dialog.modal.show::backdrop {
+  opacity: 0.5;
+}
+/* Menus open as popovers, in the top layer, under their buttons (src/dialogs.js): by
+   CSS anchor positioning where the browser has it, by script where not */
+.dropdown-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+@supports (position-area: block-end) {
+  .dropdown-menu[popover] {
+    position-anchor: --mt-menu;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block;
+    margin-top: var(--bs-dropdown-spacer);
+  }
+}
 /* A menu item's keyboard shortcut */
 .dropdown-item .shortcut {
   float: right;
@@ -505,11 +546,6 @@ svg#threshold-sweep-chart line.threshold-mark {
    below dialogs */
 body > .ts-dropdown {
   z-index: 1050;
-}
-/* A view's dialogs live inside it, under Bootstrap's backdrop, so they dim
-   the page with their own layer instead */
-.lm_content .modal.show[data-bs-backdrop="false"] {
-  background-color: rgba(0, 0, 0, 0.5);
 }
 .left-pane .nav {
   /* Below the view's toolbar (MT.paneToggle measures it), which sits 10px
