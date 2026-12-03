@@ -1803,6 +1803,14 @@ body.timeline-open #main-panel {
   #main-panel {
     transition: none;
   }
+  /* A 0.01ms transition is still a transition: Golden Layout reads a panel's
+     size right after setting it and got the old one, so a panel never followed
+     its window once the layout was resized (#505) */
+  #main-panel *,
+  .lm_goldenlayout,
+  .lm_goldenlayout * {
+    transition: none !important;
+  }
   .ele {
     animation: none;
   }
