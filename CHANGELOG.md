@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Zoomed in, the map draws finer coasts and borders and, as its Outlines settings choose, provinces and states worldwide, cities, rivers, highways and railways, loading only what is in view; the data comes from Natural Earth (public domain) with the releases and the published site, and the countries and states are now Natural Earth's too, under their old names as well (Fixes #504)
 - A Recall list left open in one tab now updates when another tab stashes or deletes a stash (Fixes #494)
 - Numbers and dates on screen are written in the browser's language (1.234 in German) by one shared formatter, `src/format.js`; saved files and tool results are unchanged (Fixes #492)
 - Changing the interface theme crossfades (a view transition) where the browser supports it, and not when the system asks for reduced motion (Fixes #491)

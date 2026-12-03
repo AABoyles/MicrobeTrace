@@ -39,6 +39,16 @@ jobs:
       - run: npm ci
       - run: npm run bundle
       - run: npm run cache
+      # The map's detailed data (#504), from Natural Earth: built by scripts/build-geodata.js, which
+      # checks each download's SHA-256. Kept between runs, keyed on the scripts that make it (which
+      # pin Natural Earth's version), so it is downloaded and cut again only when they change.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            geodata
+            .cache/natural-earth
+          key: geodata-${{ hashFiles('scripts/build-geodata.js', 'scripts/geodata-transforms.js', 'src/geodata.js') }}
+      - run: node scripts/build-geodata.js
       # Publish only the files the app loads, not the whole repository (#196). Pages compresses
       # what it sends itself and ignores the .br and .gz copies the Docker image uses (#350)
       - run: node scripts/build-site.js _site --no-compress

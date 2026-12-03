@@ -13,3 +13,6 @@ dist/
 fonts/
 sw.js
 vendor/
+
+# Built from Natural Earth by scripts/build-geodata.js (#504); the release archives carry it
+geodata/

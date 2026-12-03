@@ -10,6 +10,7 @@
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
+import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { html } from '../src/trusted.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
@@ -19,6 +20,9 @@ const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc
 // A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
+// The detailed layers (#504), each shown by its setting (map-NAME-show)
+const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449';
+const DETAIL_SETTINGS = ['map-admin1-show', 'map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'map-';
@@ -27,7 +31,7 @@ export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
-  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced');
+  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced'), detailNote = $('.map-detail-note');
   // Drawn by the CPU (which willReadFrequently asks for): drawing the outlines'
   // big paths on the GPU stalled the page's frames for seconds on an NVIDIA
   // machine, and on the CPU a frame with every county takes about 20 ms
@@ -54,6 +58,18 @@ export function mount(root, ctx) {
       if (name === 'countries' && fitPending) fit();
       schedule();
     }, error => MT.toast.error("The map's " + name + " couldn't be loaded. " + error.message)));
+  }
+
+  // The detailed geodata (#504): finer land, coasts and borders, and the layers the settings
+  // ask for, in tiles for the part of the world in view (src/geodata.js). Each tile that
+  // arrives draws the map again.
+  const geodata = createGeodata({ onLoad: () => schedule() });
+  const detailLayers = () => ['land', 'lakes', settings.get('map-countries-show') && 'coastline', settings.get('map-countries-show') && 'borders',
+    ...['admin1', 'rivers', 'roads', 'railways', 'cities'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
+  // Says, once zoomed in far enough for detail, that there is none to show here
+  function showDetailNote(view) {
+    const hide = geodata.status !== 'missing' || !view || idealLevel(view.degreesPerPixel) < 2;
+    if (detailNote.hidden !== hide) detailNote.hidden = hide;
   }
 
   // Where each node goes ([lat, lon], by _id), moved by the jitter setting
@@ -267,12 +283,54 @@ export function mount(root, ctx) {
     return shapes.get(data);
   }
 
+  // The cities of the detailed layers (#504): a dot each, and its name beside it where that
+  // overlaps no other name. Natural Earth ranks them (rank: 0 for the greatest), so the
+  // greater cities are named first. Names are drawn as text on the canvas, never as markup.
+  function drawCities(c, tiles, screen, w, h) {
+    if (!tiles.length) return;
+    const cities = tiles.flatMap(tile => tile.features).sort((a, b) => a.properties.rank - b.properties.rank || b.properties.population - a.properties.population);
+    const taken = [];
+    c.save();
+    c.font = '11px sans-serif';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    for (const city of cities) {
+      const p = screen(city.geometry.coordinates);
+      if (!p || p[0] < -50 || p[1] < -20 || p[0] > w + 50 || p[1] > h + 20) continue;
+      c.beginPath();
+      c.arc(p[0], p[1], 2.5, 0, 2 * Math.PI);
+      c.fillStyle = CITY;
+      c.fill();
+      const name = city.properties.name || '';
+      const box = [p[0] + 5, p[1] - 7, p[0] + 7 + c.measureText(name).width, p[1] + 7];
+      if (!name || taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      c.lineWidth = 3;
+      c.strokeText(name, p[0] + 6, p[1]);
+      c.fillText(name, p[0] + 6, p[1]);
+    }
+    c.restore();
+  }
+
   // Draws the map into a 2D context w by h pixels
   function render(c, w, h) {
     const path = d3.geoPath(projection, c);
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe() };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe(), detail: {} };
+    // The detailed tiles for this view (#504), by layer: { level, tiles, complete }
+    const view = viewOf(projection, w, h);
+    const detail = geodata.want(view, detailLayers());
+    if (c === context) showDetailNote(view);
+    const tiles = name => detail[name] ? detail[name].tiles : [];
+    // The finer land and coasts stand in for the base outlines once every tile in view is in
+    const fine = name => Boolean(detail[name] && detail[name].complete);
+    Object.entries(detail).forEach(([name, d]) => frame.detail[name] = { level: d.level, tiles: d.tiles.length, complete: d.complete });
     c.clearRect(0, 0, w, h);
     const center = projection.translate(), radius = projection.scale();
+    // Where a place is on screen, or null when it's out of sight (behind the
+    // globe, or outside the United States' insets)
+    const facing = frame.globe ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
+    const screen = point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
     const shine = (inner, outer) => c.createRadialGradient(center[0] - radius / 3, center[1] - radius / 3, radius * inner, center[0], center[1], radius * outer);
 
     // The sea, and the land on it. The globe stands off the page on its shadow;
@@ -315,7 +373,9 @@ export function mount(root, ctx) {
       c.lineWidth = lineWidth / k;
       if (shape) c.stroke(shape); else c.stroke();
     };
-    if (maps.countries) fill(maps.countries, LAND);
+    if (maps.countries && !fine('land')) fill(maps.countries, LAND);
+    tiles('land').forEach(tile => fill(tile, LAND));
+    tiles('lakes').forEach(tile => fill(tile, OCEAN));
     if (regions) {
       const color = ramp();
       c.globalAlpha = 1 - settings.get('map-shade-transparency');
@@ -325,7 +385,17 @@ export function mount(root, ctx) {
     }
     if (settings.get('map-counties-show') && maps.counties) { stroke(maps.counties, OUTLINE, 0.4); frame.counties = true; }
     if (settings.get('map-states-show') && maps.states) { stroke(maps.states, BORDER, 0.6); frame.states = true; }
-    if (settings.get('map-countries-show') && maps.countries) { stroke(maps.countries, BORDER, 0.8); frame.borders = true; }
+    if (settings.get('map-countries-show') && maps.countries) {
+      if (fine('coastline') && fine('borders')) {
+        tiles('coastline').forEach(tile => stroke(tile, BORDER, 0.8));
+        tiles('borders').forEach(tile => stroke(tile, BORDER, 0.8));
+      } else stroke(maps.countries, BORDER, 0.8);
+      frame.borders = true;
+    }
+    tiles('admin1').forEach(tile => stroke(tile, OUTLINE, 0.5));
+    tiles('rivers').forEach(tile => tile.features.forEach(f => stroke(f, RIVER, [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8)));
+    tiles('railways').forEach(tile => stroke(tile, RAIL, 0.7));
+    tiles('roads').forEach(tile => tile.features.forEach(f => stroke(f, ROAD, f.properties.rank === 1 ? 1.2 : 0.7)));
     if (settings.get('map-graticule-show')) { stroke(graticule, 'rgba(60, 70, 80, 0.35)', 0.5); frame.graticule = true; }
     userLayers.forEach(layer => {
       c.globalAlpha = 0.15;
@@ -334,6 +404,9 @@ export function mount(root, ctx) {
       stroke(layer.data, layer.color, 1.5);
     });
     if (flat) c.restore();
+
+    // The cities, larger ones first, each named where its name has room
+    drawCities(c, tiles('cities'), screen, w, h);
 
     // The globe's light: brighter toward the top left, darker at the rim
     if (frame.globe) {
@@ -346,11 +419,6 @@ export function mount(root, ctx) {
       c.fillStyle = light;
       c.fill();
     }
-
-    // Where a place is on screen, or null when it's out of sight (behind the
-    // globe, or outside the United States' insets)
-    const facing = frame.globe ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
-    const screen = point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
 
     if (settings.get('map-link-show')) {
       const colorVariable = settings.get('link-color-variable'), linkColor = settings.get('link-color');
@@ -628,7 +696,7 @@ export function mount(root, ctx) {
     settings.subscribe('map-projection', () => { makeProjection(); fit(); }),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); schedule(); }),
-    settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-node-show', 'map-link-show',
+    settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-node-show', 'map-link-show', ...DETAIL_SETTINGS,
       'map-node-transparency', 'map-link-transparency', 'map-node-jitter', 'map-shade-transparency'], redraw),
     events.on('node-visibility', replace),
     ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))
@@ -644,6 +712,7 @@ export function mount(root, ctx) {
     get regions() { return regions; },
     get transform() { return transform; },
     get maps() { return maps; },
+    get geodata() { return geodata; },
     at, hit, redraw: schedule, fit, select
   };
   return {

@@ -194,3 +194,17 @@ test("the worker adds the headers to the page and to workers' scripts, not to wh
   // What is stored is the response as it came
   assert.doesNotMatch(template, /cache\.put\([^)]*withAddedHeaders/);
 });
+
+// The map's detailed tiles (#504) are kept on use and carried into a new version, since their
+// folder names their build; the manifest that names the folder is asked of the network first.
+test("the worker carries the map's tiles across updates, and fetches their manifest first (#504)", () => {
+  const pattern = name => new RegExp(new RegExp("const " + name + " = /(.+)/;").exec(template)[1]);
+  const carried = pattern("CARRIED"), manifest = pattern("GEODATA_MANIFEST");
+  assert.ok(carried.test("/MicrobeTrace/geodata/ne-5.1.2-0123456789/land/3/4/2.json"));
+  assert.ok(carried.test("/data/countries.json"));
+  assert.ok(!carried.test("/geodata/manifest.json"), "the manifest must not be carried into a new version");
+  assert.ok(manifest.test("/MicrobeTrace/geodata/manifest.json"));
+  assert.ok(!manifest.test("/geodata/ne-5.1.2-0123456789/land/3/4/2.json"));
+  // Network first: the cache answers only when the fetch fails
+  assert.match(template, /GEODATA_MANIFEST\.test\([^\n]*\{\s*event\.respondWith\(caches\.open\(CACHE\)\.then\(cache => fetch\(request\)/);
+});
