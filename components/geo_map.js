@@ -10,6 +10,7 @@
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { SHADE_FIELDS, rewind } from '../src/geo.js';
+import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { html } from '../src/trusted.js';
 
@@ -20,6 +21,9 @@ const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc
 // A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
+// The detailed layers (#504), each shown by its setting (map-NAME-show)
+const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449';
+const DETAIL_SETTINGS = ['map-admin1-show', 'map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
 
@@ -30,7 +34,7 @@ export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
-  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced');
+  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced'), detailNote = $('.map-detail-note');
   // Drawn by the CPU (which willReadFrequently asks for): drawing the outlines'
   // big paths on the GPU stalled the page's frames for seconds on an NVIDIA
   // machine, and on the CPU a frame with every county takes about 20 ms
@@ -58,6 +62,25 @@ export function mount(root, ctx) {
       invalidate();
     }, error => MT.toast.error("The map's " + name + " couldn't be loaded. " + error.message)));
   }
+
+  // The detailed geodata (#504): finer land, coasts and borders, and the layers the settings
+  // ask for, in tiles for the part of the world in view (src/geodata.js). Each tile that
+  // arrives draws the map's geography again.
+  const geodata = createGeodata({ onLoad: () => invalidate() });
+  const detailLayers = () => ['land', 'lakes', settings.get('map-countries-show') && 'coastline', settings.get('map-countries-show') && 'borders',
+    ...['admin1', 'rivers', 'roads', 'railways', 'cities'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
+  // Says, once zoomed in far enough for detail, that there is none to show here
+  function showDetailNote(view) {
+    const hide = geodata.status !== 'missing' || !view || idealLevel(view.degreesPerPixel) < 2;
+    if (detailNote.hidden !== hide) detailNote.hidden = hide;
+  }
+  // The detailed tiles the frame being drawn shows, by layer: { level, tiles, complete } (see
+  // renderGeography)
+  let detail = {};
+  const tiles = name => detail[name] ? detail[name].tiles : [];
+  // The finer land and coasts stand in for the base outlines once every tile in view is in
+  const fine = name => Boolean(detail[name] && detail[name].complete);
+  const fineCoasts = () => settings.get('map-countries-show') && fine('coastline') && fine('borders');
 
   // Where each node goes ([lat, lon], by _id), moved by the jitter setting
   let positions = new Map(), placeRequest = 0, fitted = false, framed = false, fitPending = false;
@@ -264,22 +287,35 @@ export function mount(root, ctx) {
   let drawn = { nodes: [], links: [] }, quadtree = null;
 
   // The layers of geography, bottom to top (#508). Each names the GeoJSON it draws (data,
-  // which returns null to draw nothing) and how: `fill` and `stroke` return colors, `alpha`
-  // the fill's opacity, and `width` is the line's in pixels; `each` colors each feature by its
-  // index instead (the shading). `flag` names what the frame reports it drew, for the tests.
+  // which returns null to draw nothing, or a list of GeoJSON objects, as the tiles of the
+  // detailed layers are) and how: `fill` and `stroke` return colors, `alpha` the fill's
+  // opacity, and `width` is the line's in pixels, or `widthOf` gives each feature's (each then
+  // stroked on its own); `each` colors each feature by its index instead (the shading).
+  // `flag` names what the frame reports it drew, for the tests.
   //
   // Each GeoJSON object is drawn as a MapLayer (src/map-layers.js), which keeps its projected
-  // paths, its features' caps for culling and its simplified copies. To add geography (#504),
-  // add an entry, or have an entry's data return other GeoJSON (a MapLayer can also swap its
-  // data with setData); then call invalidate(), since the map keeps its last picture of the
-  // geography (see render) until a setting, the data or the projection changes.
+  // paths, its features' caps for culling and its simplified copies. The detailed layers
+  // (#504) list their tiles for the view, so each tile is a MapLayer of its own: a flat map
+  // keeps a tile's paths while it's in view, and the globe culls and simplifies it as it does
+  // the outlines. To add geography, add an entry, or have an entry's data return other GeoJSON
+  // (a MapLayer can also swap its data with setData); then call invalidate(), since the map
+  // keeps its last picture of the geography (see render) until a setting, the data or the
+  // projection changes.
   const layers = [
-    { id: 'land', data: () => maps.countries, fill: () => LAND },
+    { id: 'land', data: () => !fine('land') && maps.countries, fill: () => LAND },
+    { id: 'land tiles', data: () => tiles('land'), fill: () => LAND },
+    { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
       each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].count); } },
     { id: 'counties', data: () => settings.get('map-counties-show') && maps.counties, stroke: () => OUTLINE, width: 0.4, flag: 'counties' },
     { id: 'states', data: () => settings.get('map-states-show') && maps.states, stroke: () => BORDER, width: 0.6, flag: 'states' },
-    { id: 'borders', data: () => settings.get('map-countries-show') && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
+    { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
+    { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
+    { id: 'border tiles', data: () => fineCoasts() && maps.countries && tiles('borders'), stroke: () => BORDER, width: 0.8 },
+    { id: 'admin1', data: () => tiles('admin1'), stroke: () => OUTLINE, width: 0.5 },
+    { id: 'rivers', data: () => tiles('rivers'), stroke: () => RIVER, widthOf: f => [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8 },
+    { id: 'railways', data: () => tiles('railways'), stroke: () => RAIL, width: 0.7 },
+    { id: 'roads', data: () => tiles('roads'), stroke: () => ROAD, widthOf: f => f.properties.rank === 1 ? 1.2 : 0.7 },
     { id: 'graticule', data: () => settings.get('map-graticule-show') && graticule, stroke: () => 'rgba(60, 70, 80, 0.35)', width: 0.5, flag: 'graticule' }
     // (and the user's GeoJSON files, added below)
   ];
@@ -313,6 +349,11 @@ export function mount(root, ctx) {
 
   // Draws the layers, the sea under them and (on the globe) the light over them
   function renderGeography(c, w, h, frame, view, screen) {
+    // The detailed tiles for this view (#504)
+    const shown = viewOf(projection, w, h);
+    detail = geodata.want(shown, detailLayers());
+    if (screen) showDetailNote(shown);
+    Object.entries(detail).forEach(([name, d]) => frame.detail[name] = { level: d.level, tiles: d.tiles.length, complete: d.complete });
     // The sea, and the land on it. The globe stands off the page on its shadow;
     // a flat map is sea to its edges.
     c.fillStyle = OCEAN;
@@ -324,10 +365,7 @@ export function mount(root, ctx) {
       c.save();
       c.transform(k, 0, 0, k, transform.x, transform.y);
     }
-    layers.forEach(spec => {
-      const data = spec.data();
-      if (!data) return;
-      const layer = layerOf(data);
+    const draw = (spec, layer) => {
       if (spec.flag) frame[spec.flag] = spec.flag === 'regions' ? layer.size : true;
       if (spec.alpha) c.globalAlpha = spec.alpha();
       if (spec.each) {
@@ -344,13 +382,34 @@ export function mount(root, ctx) {
         c.fill(layer.path(view));
       }
       c.globalAlpha = 1;
-      if (spec.stroke) {
+      if (spec.stroke && spec.widthOf) {
+        c.strokeStyle = spec.stroke();
+        for (let i = 0; i < layer.size; i++) {
+          const shape = layer.featurePath(i, view);
+          if (!shape) continue;
+          c.lineWidth = spec.widthOf(layer.data.features[i]) / k;
+          c.stroke(shape);
+        }
+      } else if (spec.stroke) {
         c.strokeStyle = spec.stroke();
         c.lineWidth = spec.width / k;
         c.stroke(layer.path(view));
       }
+    };
+    layers.forEach(spec => {
+      const data = spec.data();
+      if (!data) return;
+      if (Array.isArray(data)) {
+        if (spec.flag) frame[spec.flag] = true;
+        data.forEach(tile => draw(spec, layerOf(tile)));
+      }
+      else draw(spec, layerOf(data));
     });
     if (flat) c.restore();
+
+    // The cities, larger ones first, each named where its name has room. While the map moves
+    // they're dots alone: placing the names is left for when it stops (#508).
+    frame.named = drawCities(c, tiles('cities'), screenOf(), w, h, !(screen && moving()));
 
     // The globe's light: brighter toward the top left, darker at the rim. Its gradient takes
     // 5 ms to fill, so while the globe moves it's a picture, kept until the globe's size or
@@ -419,6 +478,46 @@ export function mount(root, ctx) {
     c.restore();
   }
 
+  // Where a place is on screen, or null when it's out of sight (behind the globe, or outside
+  // the United States' insets)
+  function screenOf() {
+    const facing = globe() ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
+    return point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
+  }
+
+  // The cities of the detailed layers (#504): a dot each, and (with labels) its name beside it
+  // where that overlaps no other name. Natural Earth ranks them (rank: 0 for the greatest), so
+  // the greater cities are named first. Names are drawn as text on the canvas, never as markup.
+  // Returns how many it named.
+  function drawCities(c, list, screenAt, w, h, labels) {
+    if (!list.length) return 0;
+    const cities = list.flatMap(tile => tile.features).sort((a, b) => a.properties.rank - b.properties.rank || b.properties.population - a.properties.population);
+    const taken = [];
+    c.save();
+    c.font = '11px sans-serif';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    for (const city of cities) {
+      const p = screenAt(city.geometry.coordinates);
+      if (!p || p[0] < -50 || p[1] < -20 || p[0] > w + 50 || p[1] > h + 20) continue;
+      c.beginPath();
+      c.arc(p[0], p[1], 2.5, 0, 2 * Math.PI);
+      c.fillStyle = CITY;
+      c.fill();
+      const name = city.properties.name || '';
+      if (!labels || !name) continue;
+      const box = [p[0] + 5, p[1] - 7, p[0] + 7 + c.measureText(name).width, p[1] + 7];
+      if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      c.lineWidth = 3;
+      c.strokeText(name, p[0] + 6, p[1]);
+      c.fillText(name, p[0] + 6, p[1]);
+    }
+    c.restore();
+    return taken.length;
+  }
+
   // The screen's last picture of the geography (see render), and what it was drawn under
   let geographyCache = null, geographyVersion = 0;
 
@@ -428,9 +527,9 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe(), detail: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe(), detail: {}, lod: 0, named: 0 };
     const view = layerView();
-    frame.detail = view.level;
+    frame.lod = view.level;
     c.clearRect(0, 0, w, h);
     const key = screen && !moving() && [geographyVersion, projectionVersion, canvas.width, canvas.height, w, h, projection.scale(), projection.translate(),
       projection.rotate ? projection.rotate() : 0, transform.k, transform.x, transform.y, view.level].join(' ');
@@ -445,16 +544,13 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, counties, regions } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, counties, regions } };
+        const { borders, graticule, states, counties, regions, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, counties, regions, detail, named } };
       }
     }
     const path = d3.geoPath(projection, c);
 
-    // Where a place is on screen, or null when it's out of sight (behind the
-    // globe, or outside the United States' insets)
-    const facing = frame.globe ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
-    const screenAt = point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
+    const screenAt = screenOf();
 
     if (settings.get('map-link-show')) {
       const colorVariable = settings.get('link-color-variable'), linkColor = settings.get('link-color');
@@ -750,7 +846,7 @@ export function mount(root, ctx) {
     settings.subscribe('map-projection', () => { makeProjection(); fit(); }),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
-    settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-shade-transparency'], redraw),
+    settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS], redraw),
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter'], schedule),
     events.on('node-visibility', replace),
@@ -767,6 +863,7 @@ export function mount(root, ctx) {
     get regions() { return regions; },
     get transform() { return transform; },
     get maps() { return maps; },
+    get geodata() { return geodata; },
     at, hit, redraw: invalidate, fit, select
   };
   return {

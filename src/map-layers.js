@@ -100,7 +100,7 @@ export function globeView(projection, reach) {
   // Linear on the sphere's vectors, the projection's matrix has the axes' places on screen
   // (relative to the center) as its columns. (Projecting a point doesn't clip it.)
   const [ex, ey, ez] = [[0, 0], [90, 0], [0, 90]].map(p => projection(p));
-  return { facing: toVector([-rotation[0], -rotation[1]]), reach,
+  return { facing: toVector([-rotation[0], -rotation[1]]), reach, radius: projection.scale(),
     x: [ex[0] - tx, ey[0] - tx, ez[0] - tx, tx], y: [ex[1] - ty, ey[1] - ty, ez[1] - ty, ty] };
 }
 /** Where globeView puts a point [lon, lat] on screen, if it's on the side facing the viewer. */
@@ -217,22 +217,30 @@ function geometries(data) {
 }
 
 // A geometry's lines and rings, each as its points' vectors one after another; a ring's last
-// point (its first again) is left off and the ring closed instead, as d3 draws it
+// point (its first again) is left off and the ring closed instead, as d3 draws it. Also the
+// longest step between two points (as a chord of the unit sphere): see featurePath.
 function toLines(geometry) {
+  let longest = 0;
   const line = (positions, closed) => {
     const n = closed ? positions.length - 1 : positions.length, points = new Float64Array(3 * Math.max(0, n));
     for (let i = 0; i < n; i++) points.set(toVector(positions[i]), 3 * i);
+    for (let i = 3; i < points.length + (closed ? 3 : 0); i += 3) {
+      const j = i % points.length;
+      longest = Math.max(longest, Math.hypot(points[j] - points[i - 3], points[j + 1] - points[i - 2], points[j + 2] - points[i - 1]));
+    }
     return { points, closed };
   };
+  let lines;
   switch (geometry.type) {
-    case 'LineString': return [line(geometry.coordinates, false)];
-    case 'MultiLineString': return geometry.coordinates.map(l => line(l, false));
-    case 'Polygon': return geometry.coordinates.map(r => line(r, true));
-    case 'MultiPolygon': return geometry.coordinates.flatMap(polygon => polygon.map(r => line(r, true)));
+    case 'LineString': lines = [line(geometry.coordinates, false)]; break;
+    case 'MultiLineString': lines = geometry.coordinates.map(l => line(l, false)); break;
+    case 'Polygon': lines = geometry.coordinates.map(r => line(r, true)); break;
+    case 'MultiPolygon': lines = geometry.coordinates.flatMap(polygon => polygon.map(r => line(r, true))); break;
     default: return null;
   }
+  return { lines, longest };
 }
-function drawLines(lines, globe) {
+function drawLines({ lines }, globe) {
   const path = new Path2D(), { x, y } = globe;
   lines.forEach(({ points, closed }) => {
     for (let i = 0; i < points.length; i += 3) {
@@ -320,11 +328,17 @@ export class MapLayer {
       if (cap.radius < Math.PI) {
         const away = angle(cap.center, globe.facing);
         if (away - cap.radius > globe.reach) return (cache.each[i] = null);
-        // Wholly in front, a simplified feature needs no clipping, and d3's resampling would
-        // add nothing a moving picture needs: it's drawn from its vectors
-        if (view.level && away + cap.radius < Math.PI / 2 - 1e-3) {
+        // Wholly in front, a feature needs no clipping, and is drawn from its vectors by the
+        // matrix. Simplified (as it moves), d3's resampling would add nothing a moving picture
+        // needs. In full, it's drawn so only where d3 would add no points either: d3 adds one
+        // to a step whose arc strays more than 0.3 px from the straight line, which a step of
+        // chord s strays by about radius * s^2 / 8 (and toward the rim, where the globe
+        // foreshortens, d3 has other reasons to, so that's left to it). With the detailed
+        // layers in view, a still globe took 70 ms to draw through d3 (#508).
+        const front = view.level ? Math.PI / 2 - 1e-3 : Math.PI / 3;
+        if (away + cap.radius < front) {
           const lines = this.lines(i, view.level);
-          if (lines) return (cache.each[i] = drawLines(lines, globe));
+          if (lines && (view.level || (lines.longest < 0.05 && globe.radius * lines.longest * lines.longest / 8 < 0.2))) return (cache.each[i] = drawLines(lines, globe));
         }
       }
     }
@@ -334,8 +348,8 @@ export class MapLayer {
     return (cache.each[i] = path);
   }
 
-  // Feature i at a level as lines of vectors ({ points, closed }), or null if it isn't made
-  // of lines or polygons
+  // Feature i at a level as lines of vectors ({ lines: [{ points, closed }], longest }), or
+  // null if it isn't made of lines or polygons
   lines(i, level) {
     if (!this.vectors.has(level)) this.vectors.set(level, []);
     const list = this.vectors.get(level);

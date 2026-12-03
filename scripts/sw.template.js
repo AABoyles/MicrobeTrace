@@ -80,7 +80,12 @@ self.addEventListener("message", event => {
 // before the old one goes, so offline use keeps them across updates (#296).
 // They are data, not code, so an older copy can't mix versions of the app.
 // This version's bundles are carried the same way (#355): by name they are the same bytes.
-const CARRIED = /\/(data|demo)\//;
+// The map's detailed tiles (#504) are carried too: they sit in a folder named for their build
+// (geodata/<version>/), so an old tile can't be taken for a new one. The manifest that names the
+// folder (geodata/manifest.json) is not carried; see GEODATA_MANIFEST below.
+const CARRIED = /\/(data|demo)\/|\/geodata\/[^/]+\//;
+
+const GEODATA_MANIFEST = /\/geodata\/manifest\.json$/;
 
 self.addEventListener("activate", event => {
   event.waitUntil(
@@ -151,6 +156,16 @@ self.addEventListener("fetch", event => {
         .then(hit => hit || fetch(request))
         .then(withAddedHeaders)
     );
+    return;
+  }
+  // The map's geodata manifest (#504) is asked of the network first, and the cache only offline:
+  // the detailed data is built apart from the app, so a site can get new tiles (in a new folder,
+  // which the manifest names) without a new version of the app to fetch them with.
+  if (GEODATA_MANIFEST.test(new URL(request.url).pathname)) {
+    event.respondWith(caches.open(CACHE).then(cache => fetch(request).then(response => {
+      if (response.ok && response.type === "basic") cache.put(request.url.split("?")[0], response.clone());
+      return response;
+    }, () => cache.match(request, { ignoreSearch: true }).then(hit => hit || Response.error()))));
     return;
   }
   // A dedicated worker's script needs COEP when the page has it (#481)

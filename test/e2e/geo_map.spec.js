@@ -314,7 +314,7 @@ test('the globe turns quickly with every county shaded, and draws the same once 
     let last = null;
     const watch = () => {
       const drawn = temp.geoMap.drawn;
-      if (drawn !== last) self.mapFrames.push({ ms: (last = drawn).ms, detail: drawn.detail });
+      if (drawn !== last) self.mapFrames.push({ ms: (last = drawn).ms, lod: drawn.lod });
       self.mapWatch = requestAnimationFrame(watch);
     };
     watch();
@@ -324,8 +324,8 @@ test('the globe turns quickly with every county shaded, and draws the same once 
   await page.mouse.down();
   for (let i = 1; i <= 30; i++) await page.mouse.move(x - i * 4, y + i);
   await page.mouse.up();
-  await expect.poll(async () => (await frame()).detail).toBe(0);
-  const moving = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames.filter(f => f.detail > 0).map(f => f.ms).sort((a, b) => a - b); });
+  await expect.poll(async () => (await frame()).lod).toBe(0);
+  const moving = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames.filter(f => f.lod > 0).map(f => f.ms).sort((a, b) => a - b); });
   expect(moving.length).toBeGreaterThan(5);
   // Each frame projected the counties' 94,000 points afresh and built one path of them: 220
   // to 260 ms on a laptop. Simplified, culled and projected by a matrix (src/map-layers.js),

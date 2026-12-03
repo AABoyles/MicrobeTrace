@@ -32,7 +32,9 @@ const EXTRA_FILES = ["sw.js", "robots.txt", "package.json", "demo/Demo_outbreak_
   // the pieces the WebMCP load_demo tool can fetch one at a time
   "demo/Demo_outbreak_EdgeList.csv", "demo/Demo_outbreak_NodeList.csv", "demo/Demo_outbreak_Sequences.fas",
   "demo/Demo_outbreak_DistanceMatrix.csv", "demo/Demo_outbreak_PhylogeneticTree.nwk"];
-const EXTRA_DIRS = ["data"];
+// geodata/ is the map's detailed data (#504), built by scripts/build-geodata.js, or only the
+// placeholder manifest that says it isn't installed
+const EXTRA_DIRS = ["data", "geodata"];
 
 function filesIn(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true })
@@ -44,6 +46,7 @@ function filesIn(dir) {
 }
 
 function siteFiles() {
+  require("./build-geodata.js").writePlaceholder();
   const list = [...appFiles(), ...EXTRA_FILES, ...EXTRA_DIRS.flatMap(filesIn)];
   return [...new Set(list)].sort();
 }

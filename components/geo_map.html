@@ -1,5 +1,6 @@
 <canvas class="map-canvas" tabindex="0"></canvas>
 <div class="map-unplaced" role="status" hidden></div>
+<div class="map-detail-note" role="status" hidden>The detailed map data (finer coasts, provinces, cities, rivers, roads and railways) isn't installed here, so the map shows only its basic outlines. See Help.</div>
 <div class="map-legend" hidden>
   <div class="legend-title"></div>
   <div class="legend-ramp"></div>
@@ -195,6 +196,71 @@
                     </label>
                     <label class="btn btn-light col">
                       <input type="radio" name="map-county-options" data-setting="map-counties-show" value="false" autocomplete="off" checked> Hide
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Would you like to see the provinces and states of every country? They show as you zoom in, where the detailed map data is installed.">
+                <div class="col-4">Provinces</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-admin1-options" data-setting="map-admin1-show" value="true" autocomplete="off"> Show
+                    </label>
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-admin1-options" data-setting="map-admin1-show" value="false" autocomplete="off" checked> Hide
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Would you like to see cities? The largest show first, and more as you zoom in, where the detailed map data is installed.">
+                <div class="col-4">Cities</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-cities-options" data-setting="map-cities-show" value="true" autocomplete="off" checked> Show
+                    </label>
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-cities-options" data-setting="map-cities-show" value="false" autocomplete="off"> Hide
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Would you like to see rivers? The largest show first, and more as you zoom in, where the detailed map data is installed.">
+                <div class="col-4">Rivers</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-rivers-options" data-setting="map-rivers-show" value="true" autocomplete="off" checked> Show
+                    </label>
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-rivers-options" data-setting="map-rivers-show" value="false" autocomplete="off"> Hide
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Would you like to see major highways? They show as you zoom in, where the detailed map data is installed.">
+                <div class="col-4">Highways</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-roads-options" data-setting="map-roads-show" value="true" autocomplete="off"> Show
+                    </label>
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-roads-options" data-setting="map-roads-show" value="false" autocomplete="off" checked> Hide
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row" title="Would you like to see railways? They show as you zoom in, where the detailed map data is installed.">
+                <div class="col-4">Railways</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-railways-options" data-setting="map-railways-show" value="true" autocomplete="off"> Show
+                    </label>
+                    <label class="btn btn-light col">
+                      <input type="radio" name="map-railways-options" data-setting="map-railways-show" value="false" autocomplete="off" checked> Hide
                     </label>
                   </div>
                 </div>

@@ -187,6 +187,16 @@ DOMPurify's source.
 | random | 4.1.0 | MIT | https://github.com/transitive-bullshit/random |
 | seedrandom | 3.0.5 | MIT (no licence file in package) | https://github.com/davidbau/seedrandom |
 
+## Map data
+
+The map's countries and US states (`data/countries.json`, `data/states.json`) and its detailed layers
+(`geodata/`, built by `scripts/build-geodata.js` and carried by the release archives, #504) are made
+from [Natural Earth](https://www.naturalearthdata.com/) v5.1.2, which is in the public domain
+(https://www.naturalearthdata.com/about/terms-of-use/). Natural Earth asks for, but does not require,
+the credit "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.", which
+Help > About gives. `data/README.md` lists the files and what each is made from. The other files in
+`data/` (US counties and ZIP codes) are of unrecorded source; `data/README.md` says what is known.
+
 ## Notes and open items
 
 - The full text of each licence is in the package's `LICENSE` file in `node_modules`. Copies of

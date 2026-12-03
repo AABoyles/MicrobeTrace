@@ -1,0 +1,178 @@
+// Unit tests for scripts/build-geodata.js and scripts/geodata-transforms.js (#504): simplifying,
+// cutting lines and polygons to tiles, winding, and building a layer's tiles and manifest entry
+// from a tiny fixture, with no network. The real build downloads Natural Earth; these never do.
+// Run with: npm test
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const T = require("../../scripts/geodata-transforms.js");
+const build = require("../../scripts/build-geodata.js");
+const scheme = require("../../src/geodata.js");
+
+const tileScheme = { tileBounds: scheme.tileBounds, tileSize: scheme.tileSize, columns: scheme.columns, tilePixels: scheme.TILE_PIXELS };
+
+test("simplifying keeps the ends and the points that matter, and drops the rest", () => {
+  const line = [[0, 0], [1, 0.001], [2, 0], [3, 5], [4, 0]];
+  assert.deepStrictEqual(T.simplify(line, 0.01), [[0, 0], [2, 0], [3, 5], [4, 0]]);
+  assert.deepStrictEqual(T.simplify(line, 0), line);
+  assert.deepStrictEqual(T.simplify([[0, 0], [1, 1]], 10), [[0, 0], [1, 1]]);
+});
+
+test("a line is cut to a box at its edges, in as many pieces as it enters it", () => {
+  const box = [[0, 0], [10, 10]];
+  // In, out, and in again
+  const parts = T.clipLine([[-5, 5], [5, 5], [15, 5], [15, 8], [5, 8]], box);
+  assert.deepStrictEqual(parts, [[[0, 5], [5, 5], [10, 5]], [[10, 8], [5, 8]]]);
+  assert.deepStrictEqual(T.clipLine([[20, 20], [30, 30]], box), []);
+  // A line wholly inside is kept as it is
+  assert.deepStrictEqual(T.clipLine([[1, 1], [2, 2], [3, 1]], box), [[[1, 1], [2, 2], [3, 1]]]);
+});
+
+test("a polygon is cut to a box, closed, and wound as d3 fills it", () => {
+  // A square from -5 to 5, wound anticlockwise (GeoJSON's way, which d3 reads as the rest of the world)
+  const square = [[[-5, -5], [5, -5], [5, 5], [-5, 5], [-5, -5]]];
+  const cut = T.clipPolygon(square, [[0, 0], [10, 10]]);
+  assert.ok(cut);
+  const ring = cut[0];
+  assert.deepStrictEqual(ring[0], ring[ring.length - 1], "the ring is closed");
+  for (const [x, y] of ring) assert.ok(x >= 0 && x <= 5 && y >= 0 && y <= 5);
+  assert.ok(Math.abs(Math.abs(T.signedArea(ring)) / 2 - 25) < 1e-9, "a quarter of the square is left");
+  T.wind(cut);
+  assert.ok(T.signedArea(cut[0]) < 0, "the outer ring runs clockwise");
+  assert.strictEqual(T.clipPolygon(square, [[20, 20], [30, 30]]), null);
+});
+
+test("winding turns outer rings clockwise and holes anticlockwise, and twice changes nothing", () => {
+  const polygon = [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]]];
+  T.wind(polygon);
+  assert.ok(T.signedArea(polygon[0]) < 0);
+  assert.ok(T.signedArea(polygon[1]) > 0);
+  const again = JSON.stringify(T.wind(polygon));
+  assert.strictEqual(JSON.stringify(polygon), again);
+});
+
+test("rounding drops the repeats it makes", () => {
+  assert.deepStrictEqual(T.roundLine([[0.0001, 0], [0.0002, 0], [1.23456, 2]], 2), [[0, 0], [1.23, 2]]);
+});
+
+test("cutting a level puts each piece in the tiles it crosses, and nothing in the others", () => {
+  // Level 1: tiles 90 degrees square, 4 across and 2 down. A line from -100 to 10 at latitude
+  // 45 crosses the tiles x = 0, 1 and 2 of the top row.
+  const line = { geometry: { type: "LineString", coordinates: [[-100, 45], [10, 45]] }, properties: {} };
+  const tiles = T.tileLevel([line], "line", 1, tileScheme);
+  assert.deepStrictEqual([...tiles.keys()].sort((a, b) => a - b), [0, 1, 2]);
+  const middle = tiles.get(1)[0];
+  assert.strictEqual(middle.geometry.type, "MultiLineString");
+  assert.deepStrictEqual(middle.geometry.coordinates, [[[-90, 45], [0, 45]]]);
+  // Neighbouring pieces meet at the tiles' edge
+  assert.deepStrictEqual(tiles.get(0)[0].geometry.coordinates[0].at(-1), [-90, 45]);
+
+  // A polygon over the equator and the prime meridian is in all four middle tiles
+  const square = { geometry: { type: "Polygon", coordinates: [[[-10, -10], [10, -10], [10, 10], [-10, 10], [-10, -10]]] }, properties: {} };
+  const parts = T.tileLevel([square], "polygon", 1, tileScheme);
+  assert.deepStrictEqual([...parts.keys()].sort((a, b) => a - b), [1, 2, 5, 6]);
+  for (const list of parts.values()) {
+    const polygon = list[0].geometry.coordinates[0];
+    assert.ok(T.signedArea(polygon[0]) < 0, "wound clockwise");
+  }
+
+  // A point goes in the one tile it is in, with its properties
+  const city = { geometry: { type: "Point", coordinates: [2.35, 48.86] }, properties: { name: "Paris", rank: 0, population: 11000000 } };
+  const points = T.tileLevel([city], "point", 1, tileScheme);
+  assert.deepStrictEqual([...points.keys()], [2]);
+  assert.deepStrictEqual(points.get(2)[0].properties, { name: "Paris", rank: 0, population: 11000000 });
+});
+
+test("pieces with different properties stay apart in a tile, so each is drawn its own way", () => {
+  const road = (rank, y) => ({ geometry: { type: "LineString", coordinates: [[1, y], [2, y]] }, properties: { rank } });
+  const tiles = T.tileLevel([road(1, 1), road(2, 2), road(1, 3)], "line", 0, tileScheme);
+  const list = tiles.get(1);
+  assert.strictEqual(list.length, 2);
+  assert.deepStrictEqual(list.map(f => [f.properties.rank, f.geometry.coordinates.length]).sort(), [[1, 2], [2, 1]]);
+});
+
+test("a layer is written as tiles the page's reader accepts, with a manifest entry for its levels (#504)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "geodata-"));
+  try {
+    const layer = build.LAYERS.find(l => l.name === "rivers");
+    const fixture = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { scalerank: 0, min_zoom: 2, name: "Big" }, geometry: { type: "MultiLineString", coordinates: [[[-10, 10], [10, 12], [30, 8]]] } },
+        // Shown only at the deepest level (Natural Earth's min_zoom 9)
+        { type: "Feature", properties: { scalerank: 9, min_zoom: 9, name: "Small" }, geometry: { type: "LineString", coordinates: [[100, -20], [101, -21]] } },
+        { type: "Feature", properties: {}, geometry: null },
+      ],
+    };
+    const { entry, sizes } = build.buildLayer({ ...layer, levels: [0, 2] }, fixture, dir, Infinity);
+    assert.deepStrictEqual(Object.keys(entry.levels), ["0", "1", "2"]);
+    const manifest = scheme.readManifest({ format: 1, version: "test", layers: { rivers: entry } });
+    const info = manifest.layers.rivers;
+    assert.deepStrictEqual([info.minLevel, info.maxLevel], [0, 2]);
+    // The small river is only at level 2
+    const has = (z, lon, lat) => {
+      const s = scheme.tileSize(z), x = Math.floor((lon + 180) / s), y = Math.floor((90 - lat) / s);
+      return info.tiles[z](x + y * scheme.columns(z));
+    };
+    assert.ok(has(1, 100.5, -20.5) === false && has(2, 100.5, -20.5));
+    assert.ok(has(0, 0, 10) && has(1, 0, 10) && has(2, 0, 10));
+    assert.strictEqual(sizes[2].tiles, Object.values(sizes).at(-1).tiles);
+    // Every file written reads back through the page's checks, and keeps only the rank
+    const files = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith(".json"));
+    assert.strictEqual(files.length, sizes[0].tiles + sizes[1].tiles + sizes[2].tiles);
+    for (const file of files) {
+      const tile = scheme.readTile(JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")), "rivers");
+      for (const f of tile.features) assert.deepStrictEqual(Object.keys(f.properties), ["rank"]);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the base layer keeps every name, adds the old ones as aliases, and splits French Guiana from France (#504)", () => {
+  const square = (x, y) => ({ type: "Polygon", coordinates: [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]] });
+  const country = (props, geometry) => ({ type: "Feature", properties: { LABEL_X: 0, LABEL_Y: 0, BRK_NAME: props.NAME, NAME_LONG: props.NAME, ...props }, geometry });
+  const countries = { features: [
+    country({ ADMIN: "eSwatini", NAME: "eSwatini", ISO_A3: "SWZ", ADM0_A3: "SWZ" }, square(31, -27)),
+    country({ ADMIN: "France", NAME: "France", ISO_A3: "-99", ADM0_A3: "FRA" }, { type: "MultiPolygon", coordinates: [square(2, 46).coordinates, square(-53, 4).coordinates] }),
+    country({ ADMIN: "Puerto Rico", NAME: "Puerto Rico", ISO_A3: "PRI", ADM0_A3: "PRI" }, square(-66.5, 18)),
+  ] };
+  const out = build.baseCountries(countries);
+  const byName = Object.fromEntries(out.features.map(f => [f.properties.name, f]));
+  assert.deepStrictEqual(Object.keys(byName).sort(), ["France", "French Guiana", "Puerto Rico", "eSwatini"]);
+  assert.ok(byName.eSwatini.properties.aliases.includes("Swaziland"));
+  assert.strictEqual(byName.France.id, "FRA");
+  assert.strictEqual(byName["French Guiana"].id, "GUF");
+  assert.strictEqual(byName.France.geometry.type, "Polygon", "France keeps only its own polygon");
+
+  const admin1 = { features: [
+    { type: "Feature", properties: { adm0_a3: "USA", name: "Georgia", postal: "GA", latitude: 32.7, longitude: -83.4 }, geometry: square(-85, 31) },
+    { type: "Feature", properties: { adm0_a3: "CAN", name: "Ontario", postal: "ON", latitude: 50, longitude: -85 }, geometry: square(-85, 50) },
+  ] };
+  const states = build.baseStates(admin1, countries);
+  assert.deepStrictEqual(states.features.map(f => [f.properties.name, f.properties.usps]), [["Georgia", "GA"], ["Puerto Rico", "PR"]]);
+});
+
+test("every Natural Earth file the build reads has a pinned SHA-256 (#504)", () => {
+  for (const layer of build.LAYERS) assert.match(build.FILES[layer.file] || "", /^[0-9a-f]{64}$/, layer.file);
+  for (const file of ["ne_50m_admin_0_countries", "ne_50m_admin_1_states_provinces"]) assert.match(build.FILES[file], /^[0-9a-f]{64}$/);
+  assert.match(build.NE_VERSION, /^v\d+\.\d+\.\d+$/);
+  // Every layer the build makes is one the page knows how to read
+  for (const layer of build.LAYERS) assert.ok(scheme.LAYERS[layer.name], layer.name);
+});
+
+test("the placeholder manifest reads as no detailed data, and never replaces a real one (#504)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "geodata-"));
+  try {
+    assert.strictEqual(build.writePlaceholder(dir), true);
+    const manifest = scheme.readManifest(JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")));
+    assert.deepStrictEqual(manifest.layers, {});
+    fs.writeFileSync(path.join(dir, "manifest.json"), "{\"format\":1,\"version\":\"x\",\"layers\":{}}");
+    assert.strictEqual(build.writePlaceholder(dir), false);
+    assert.match(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"), /"version":"x"/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

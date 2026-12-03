@@ -270,6 +270,26 @@ test('the network follows the panel size', async () => {
   await expect.poll(width).toBe(before);
 });
 
+// With reduced motion the panel kept its old size when the window changed: the
+// 0.01ms transitions made Golden Layout read the old size (#505). Waits until
+// the layout is paused, the case the issue reported
+test('the network follows the panel size with reduced motion', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await set('link-length', 0.07 + Math.random() * 0.01); // reheats the layout through startLayout
+    await page.waitForTimeout(1800);
+    expect(await page.evaluate(() => temp.network.graph.isSimulationRunning)).toBe(false);
+    const width = () => view().locator('canvas').first().evaluate(c => c.getBoundingClientRect().width);
+    const before = await width();
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await expect.poll(width).toBeLessThan(before - 200);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect.poll(width).toBe(before);
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+});
+
 // What one frame of the overlays draws, recorded from the canvases' calls:
 // pinned down before the function that paints them was split into helpers (#434)
 test('the overlays draw gridlines, polygons, and node and link labels', async () => {
