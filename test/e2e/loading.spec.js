@@ -191,3 +191,53 @@ test('prose, which has no columns to split, is called a one-column file', async 
   await page.setInputFiles('#data-files', file('notes.txt', 'just some words\nand some more\n'));
   await expect(row('notes.txt').locator('.file-problem')).toContainText('This file has one column; a link list needs at least two');
 });
+
+// The helix's base pairs (#514): each a base and its complement, staying at their places along
+// the helix while their ends follow the turning strands, with new bases each time it opens, and
+// standing still with reduced motion
+test('the helix turns: its base pairs stay in place, their ends move, and their bases are complements', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  const loading = fresh.locator('#loading-information-modal');
+  const show = () => fresh.evaluate(async () => { const { dialog } = await import('/src/dialogs.js'); dialog(document.getElementById('loading-information-modal')).show(); });
+  const hide = () => fresh.evaluate(async () => { const { dialog } = await import('/src/dialogs.js'); dialog(document.getElementById('loading-information-modal')).hide(); });
+  const pairs = () => fresh.evaluate(() => {
+    const lines = Array.from(document.querySelectorAll('#loading-information-modal .dna-bases line'));
+    const out = [];
+    for (let i = 0; i < lines.length; i += 2) {
+      const [a, b] = [lines[i], lines[i + 1]];
+      out.push({ x: +a.getAttribute('x1'), x2: +b.getAttribute('x1'), top: +a.getAttribute('y1'), bases: [a, b].map(l => l.getAttribute('class').slice(-1).toUpperCase()).join('') });
+    }
+    return out;
+  });
+  await show();
+  await expect(loading).toBeVisible();
+  const first = await pairs();
+  expect(first).toHaveLength(30);
+  for (const p of first) {
+    expect(p.x2).toBe(p.x);
+    expect(['AT', 'TA', 'CG', 'GC']).toContain(p.bases);
+  }
+  // A moment later the same pairs are at the same places, with their ends moved
+  await expect.poll(async () => (await pairs()).filter((p, i) => Math.abs(p.top - first[i].top) > 1).length).toBeGreaterThan(10);
+  const later = await pairs();
+  expect(later.map(p => [p.x, p.bases])).toEqual(first.map(p => [p.x, p.bases]));
+  // Opened again, it has new bases (30 pairs alike by chance is one in 4^30)
+  await hide();
+  await expect(loading).toBeHidden();
+  await show();
+  await expect(loading).toBeVisible();
+  expect((await pairs()).map(p => p.bases)).not.toEqual(first.map(p => p.bases));
+  await hide();
+  // With reduced motion it stands still
+  await fresh.emulateMedia({ reducedMotion: 'reduce' });
+  await show();
+  await expect(loading).toBeVisible();
+  const still = await pairs();
+  await fresh.waitForTimeout(300);
+  expect((await pairs()).map(p => p.top)).toEqual(still.map(p => p.top));
+  await hide();
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
+});

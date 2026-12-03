@@ -952,7 +952,11 @@ td {
 .dna {
   --dna-strand-a: deepskyblue;
   --dna-strand-b: #1f5fa8;
-  --dna-pairs: #b0b0b0;
+  /* The bases in the Sequences view's colors (#514) */
+  --dna-a: #8dd38d;
+  --dna-c: #7fb3e6;
+  --dna-g: #ffd54f;
+  --dna-t: #f28482;
   display: block;
   margin: 40px auto;
   width: 360px;
@@ -962,7 +966,6 @@ td {
 }
 [data-bs-theme="dark"] .dna {
   --dna-strand-b: #8fb8f0;
-  --dna-pairs: #6c757d;
 }
 .dna path {
   fill: none;
@@ -979,9 +982,20 @@ td {
 .dna-strand-b {
   stroke: var(--dna-strand-b);
 }
-.dna-pairs {
-  stroke: var(--dna-pairs);
-  stroke-width: 2;
+.dna-bases line {
+  stroke-width: 3;
+}
+.dna-base-a {
+  stroke: var(--dna-a);
+}
+.dna-base-c {
+  stroke: var(--dna-c);
+}
+.dna-base-g {
+  stroke: var(--dna-g);
+}
+.dna-base-t {
+  stroke: var(--dna-t);
 }
 /* The backbone behind the base pairs is fainter, so the eye reads depth */
 .dna-back {

@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The loading dialog's double helix turns rather than slides: its base pairs, colored as random bases and their complements, stay in place while their ends follow the strands, with new bases each time it opens, and stand still with reduced motion (Fixes #514)
 - A first visit downloads about a fifth less (399 KB instead of 492 KB over a slow connection) and the page is ready about half a second sooner: the published site's own scripts and stylesheet are minified, file by file (Fixes #421)
 - Re-importing exported tables gives back what was exported: a node table's IDs are found by its `_id` column rather than its row numbers, the `'` that guards a cell against being read as a formula is removed again on import, and an all-gap sequence (a placeholder) is no sequence; the heatmap no longer exports an empty matrix before it has one (Fixes #180)
 - In Safari (WebKit), File > Recall no longer reports a ResizeObserver error, and the tree view's ruler no longer logs an invalid width (Refs #177)
