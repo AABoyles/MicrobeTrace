@@ -537,10 +537,13 @@ export function mount(root, ctx) {
     if ([[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => Math.hypot(x - cx, y - cy) < radius - 1)) return void c.fillRect(0, 0, w, h);
     const paint = target => {
       target.save();
+      // Space, with the globe in it under a faint glow of atmosphere (a shadow would not
+      // show on black) (#507)
+      target.fillStyle = SPACE;
+      target.fillRect(0, 0, w, h);
       target.fillStyle = OCEAN;
-      target.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      target.shadowColor = 'rgba(120, 170, 255, 0.45)';
       target.shadowBlur = Math.min(40, radius / 8);
-      target.shadowOffsetY = Math.min(12, radius / 30);
       target.beginPath();
       d3.geoPath(projection, target)(sphere);
       target.fill();

@@ -539,6 +539,29 @@ test('switching again mid-animation, and closing the view mid-animation, cause n
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });
 
+test('space behind the globe is dark in the light and the dark theme (#507)', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await set('map-projection', 'mercator');
+  await set('map-projection', 'globe');
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
+    // Zoomed out until the whole globe is in view, with space around it
+    await page.evaluate(() => temp.geoMap.fit());
+    for (let i = 0; i < 6; i++) await view().locator('button[title="Zoom Out"]').click();
+    await expect.poll(() => page.evaluate(() => temp.geoMap.projection.scale() * 2 < document.querySelector('canvas.map-canvas').clientHeight)).toBe(true);
+    await frames(page, 3);
+    const corners = await canvas().evaluate(c => {
+      const g = c.getContext('2d'), w = c.width, h = c.height;
+      return [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]].map(([x, y]) => Array.from(g.getImageData(x, y, 1, 1).data));
+    });
+    // Behind the globe's corners, whatever the theme
+    corners.forEach(([r, g, b]) => expect(r + g + b).toBeLessThan(60));
+  }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+});
+
 test('asks nothing of any other server, and nothing threw', () => {
   const origin = new URL(page.url()).origin;
   expect(requests.filter(url => !url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:'))).toEqual([]);
