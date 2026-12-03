@@ -19,7 +19,12 @@ const pane = () => view().locator('.left-pane');
 const widget = key => page.evaluate(key => session.style.widgets[key], key);
 const labels = () => page.evaluate(() => session.data.nodes.map(d => String(d._id)));
 
-const plot = () => view().locator('.heatmap-svg').evaluate(async el => {
+// The matrix is worked out in a worker, so the picture can come after the view opens (a slow
+// machine shows it): read the plot once it has its picture, not at a fixed moment, or the
+// reads find nothing to read.
+const plot = async () => {
+  await view().locator('.heatmap-svg .cells').waitFor();
+  return view().locator('.heatmap-svg').evaluate(async el => {
   const image = el.querySelector('.cells'), img = new Image();
   img.src = image.getAttribute('href');
   await img.decode();
@@ -34,9 +39,10 @@ const plot = () => view().locator('.heatmap-svg').evaluate(async el => {
     width: +el.getAttribute('width'),
     background: getComputedStyle(el.parentElement).backgroundColor
   };
-});
+  });
+};
 // The color of a cell, in the picture
-const cell = (row, column) => view().locator('.heatmap-svg .cells').evaluate(async (image, [row, column]) => {
+const cell = async (row, column) => view().locator('.heatmap-svg .cells').evaluate(async (image, [row, column]) => {
   const img = new Image();
   img.src = image.getAttribute('href');
   await img.decode();
