@@ -413,10 +413,12 @@ function ask(tool, message, args, signal) {
     pending.add(decline);
     allow.addEventListener('click', onAllow);
     deny.addEventListener('click', onDeny);
-    el.addEventListener('dialog-hidden', onHidden);
     if (signal) signal.addEventListener('abort', decline);
     el.addEventListener('dialog-shown', () => deny.focus(), { once: true }); // the safe choice first
     modal.show();
+    // (Listened for once it is open: asked again while the last answer's dialog is still
+    // fading out, show() ends that one first, and its dialog-hidden is not this answer)
+    el.addEventListener('dialog-hidden', onHidden);
   });
 }
 
