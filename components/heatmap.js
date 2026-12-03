@@ -234,15 +234,20 @@ export function mount(root, ctx) {
   root.querySelector('[name="export-filetype"]').addEventListener('change', e => { phylipOptions.hidden = e.target.value !== 'phylip'; });
   const phylipChoice = name => root.querySelector(`[name="${name}"]`).value;
 
+  // Until the matrix is computed there is nothing to write: say so, rather than save an empty
+  // file (as the CSV and Excel exports did, #180)
+  const noMatrix = () => {
+    if (labels.length) return false;
+    MT.toast.error('There is no distance matrix to export yet.');
+    return true;
+  };
+
   MT.svgExport(root, () => svg.node(), settings, {
     // The distances as the view has them, for the nodes shown, under the distance metric the
     // Files settings name. Names that had to change, and distances written as nan or inf, are said.
     // (The writers load when an export runs, not with the view (Refs #421))
     phylip: async filename => {
-      if (!labels.length) {
-        MT.toast.error('There is no distance matrix to export yet.');
-        return;
-      }
+      if (noMatrix()) return;
       const { writeMatrix, describeChanges } = await import('../src/formats/phylip-write.js');
       const strict = phylipChoice('phylip-names') === 'strict';
       const out = writeMatrix(labels, matrix, { layout: phylipChoice('phylip-layout'), strict });
@@ -255,10 +260,7 @@ export function mount(root, ctx) {
     // has no word for a distance that is not a number or infinite, so those are written as
     // missing, and said to be.
     nexus: async filename => {
-      if (!labels.length) {
-        MT.toast.error('There is no distance matrix to export yet.');
-        return;
-      }
+      if (noMatrix()) return;
       const { writeDistances, describeChanges: nexusChanges } = await import('../src/formats/nexus.js');
       const out = writeDistances(labels, matrix);
       MT.exportBlob(out.text, 'text/plain', filename + '.nex');
@@ -266,8 +268,12 @@ export function mount(root, ctx) {
       if (out.special) notes.push(`${intl.count(out.special)} distance${out.special === 1 ? ' has' : 's have'} no comparable sites or ${out.special === 1 ? 'is' : 'are'} saturated, and ${out.special === 1 ? 'is' : 'are'} written as missing ("?").`);
       (out.changed.length || out.special ? MT.toast.warning : MT.toast.success)(notes.filter(Boolean).join(' '));
     },
-    csv: filename => MT.exportBlob(MT.toCSV(table()), 'text/csv', filename + '.csv'),
+    csv: filename => {
+      if (noMatrix()) return;
+      MT.exportBlob(MT.toCSV(table()), 'text/csv', filename + '.csv');
+    },
     xlsx: async filename => {
+      if (noMatrix()) return;
       await MT.loadLibrary('xlsx');
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(table()), 'Distances');

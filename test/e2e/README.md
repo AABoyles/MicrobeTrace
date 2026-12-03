@@ -49,6 +49,8 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | File | Covers |
 |---|---|
 | `smoke.spec.js` | The smoke tests, in Chromium, Firefox and WebKit (#177): the page loads, the fixture network draws with WebGL, every view opens without errors, the WebAssembly engine gives the golden TN93 distances, a stash is recalled, a saved session opens again, and the service worker takes control |
+| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, each exported from its view, loaded into a fresh page and compared value by value with what went out |
+| `old-sessions.spec.js` | Sessions saved by earlier releases (#180), from `fixtures/sessions/` (format 0 from 2019, format 1 from v0.8.0, format 2): each opens with every node and value it holds, shows the network it showed then, opens every view, and saves and opens again in today's format |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |

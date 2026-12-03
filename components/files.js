@@ -585,7 +585,8 @@ export function mount(root, app) {
   }
 
   // Chooses the fields named for what they hold, or the next column, in the
-  // file's selects for a file of the given type
+  // file's selects for a file of the given type. The last name of a list that the file has
+  // wins. A node table MicrobeTrace exported names its IDs _id, after its index column (#180)
   function matchHeaders(file, selects, headers, type) {
     if (file.field1) {
       //#291 restore to previous variable selection if available
@@ -593,7 +594,7 @@ export function mount(root, app) {
       return;
     }
     const names = [
-      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
+      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['_id', 'ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
       type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
       ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
     ];
@@ -1540,6 +1541,10 @@ export function mount(root, app) {
     }
     MT.addNodeField('seq');
     const nodes = app.session.data.nodes;
+    // A sequence of nothing but gaps is no sequence: it is what a node without one is given below,
+    // so a node table exported with those gaps reads back as it went out, rather than as a node
+    // whose every distance is unknown (#180)
+    for (const d of nodes) if (d.seq && !/[^-]/.test(d.seq)) d.seq = '';
     const subset = nodes.filter(d => d.seq);
     const align = get('align-sw');
     if (align) await chooseReference(subset);
