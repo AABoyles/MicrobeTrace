@@ -110,16 +110,17 @@ jobs:
       - name: Install system dependencies (browsers already cached)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps firefox webkit
-      # Mesa's software OpenGL, for Firefox's WebGL on a runner with no GPU (#177)
+      # Mesa's software OpenGL and a virtual display, for Firefox's WebGL on a runner with no GPU (#177)
       - name: Install software OpenGL
-        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libglx-mesa0
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libglx-mesa0 xvfb
       # Against the site as published (_site/, its scripts minified, #421), which the
       # Chromium shards don't test: they serve the repository
       - name: Run the smoke tests
         env:
           E2E_FAIL_ON_FLAKY: ${{ github.event_name == 'schedule' && '1' || '' }}
           E2E_SITE: '1'
-        run: npm run test:e2e:browsers -- --reporter=list,blob
+        # Under a virtual display: headless Firefox finds no OpenGL without one, so no WebGL (#177)
+        run: xvfb-run -a npm run test:e2e:browsers -- --reporter=list,blob
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

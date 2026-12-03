@@ -26,6 +26,10 @@ npm run test:e2e:browsers
 E2E_SITE=1 npm run test:e2e:browsers   # as CI runs them, against the published build
 ```
 
+Firefox needs a display for WebGL: with none (a server, or CI), headless Firefox finds no OpenGL
+and the network can't draw. Run it under a virtual one, as CI does: `xvfb-run -a npm run
+test:e2e:browsers`.
+
 To use a Chromium that's already installed instead, point `PLAYWRIGHT_CHROMIUM_EXECUTABLE` at
 it. WebGL runs in software (SwiftShader), so no GPU is needed.
 
