@@ -196,7 +196,7 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
       <div class="form-group row">
         <div class="col-12">
           <div class="alert alert-warning alert-dismissible" role="alert">
-            <p>These settings are experimental and may change or misbehave. <strong>Generate</strong> adds random, made-up sequences to your data, so do not use it with real data you will report. Each made-up sequence descends from an earlier one, and its <code>parent</code> and <code>generation</code> columns record that true family tree, to compare with the tree or network you infer.</p>
+            <p>These settings are experimental and may change or misbehave. <strong>Generate</strong> adds random, made-up sequences to your data, so do not use it with real data you will report. Each made-up sequence descends from an earlier one, and its <code>parent</code> and <code>generation</code> columns record that true family tree, to compare with the tree or network you infer. It can also make up who each case is, where they live and when they were exposed, diagnosed and treated, in <code>generatedData.csv</code>: cases mostly live where the case that infected them does, and are exposed after them.</p>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>
         </div>
@@ -208,6 +208,23 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
         </div>
         <div class="col">
           <button type="button" class="btn btn-light btn-sm col generate-sequences">Sequences</button>
+        </div>
+      </div>
+      <div class="form-group row generate-data" role="group" aria-labelledby="generate-data-label">
+        <div class="col-4" id="generate-data-label">With made-up</div>
+        <div class="col-8">
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="generate-demographics" data-setting="generate-demographics">
+            <label class="form-check-label" for="generate-demographics">Demographics</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="generate-places" data-setting="generate-places">
+            <label class="form-check-label" for="generate-places">Places</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="generate-dates" data-setting="generate-dates">
+            <label class="form-check-label" for="generate-dates">Dates</label>
+          </div>
         </div>
       </div>
       <div class="form-group row" title="Would you like to attempt to infer the direction of your links?">

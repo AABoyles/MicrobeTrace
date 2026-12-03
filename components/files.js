@@ -896,18 +896,20 @@ export function mount(root, app) {
   // isn't a whole number from 1 to MT.maxGeneratedSequences is refused
   const generateCountError = count => Number.isInteger(count) && count >= 1 && count <= MT.maxGeneratedSequences ? null :
     `Generate makes from 1 to ${intl.count(MT.maxGeneratedSequences)} sequences. Enter a whole number in that range.`;
-  const isGenerated = name => /^generatedNodes(-\d+)?\.csv$/.test(name);
+  const isGenerated = name => /^generated(Nodes(-\d+)?|Data)\.csv$/.test(name);
+  // What Generate makes up to go with the sequences, as its checkboxes say (#513)
+  const generatedData = () => ({ demographics: !!get('generate-demographics'), places: !!get('generate-places'), dates: !!get('generate-dates') });
   // Resolves [{name, blob}]: the generated sequences, a node file of CSV each.
   // They are made in a worker (#473), and the Generate button shows how far it
   // has got and can't be pressed again until they are done.
   const generateButton = $('.generate-sequences');
-  const generatedFiles = async count => {
+  const generatedFiles = async (count, data = generatedData()) => {
     generateButton.disabled = true;
     generateButton.setAttribute('aria-busy', 'true');
     const progress = fraction => { generateButton.textContent = `Generating (${Math.round(100 * fraction)}%)`; };
     progress(0);
     try {
-      return await MT.generateSeqs('gen-' + app.session.meta.readyTime + '-', count, { onProgress: progress });
+      return await MT.generateSeqs('gen-' + app.session.meta.readyTime + '-', count, { onProgress: progress, data });
     } finally {
       generateButton.disabled = false;
       generateButton.removeAttribute('aria-busy');
@@ -1873,11 +1875,13 @@ export function mount(root, app) {
     },
     // Adds generated random sequences as the Generate button does (in several
     // files if there are many), replacing those generated before; throws a
-    // count the button refuses. Resolves the files' descriptions.
-    async generate(count) {
+    // count the button refuses. data ({ demographics, places, dates }) is what to
+    // make up with them, as the button's checkboxes say when not given (#513).
+    // Resolves the files' descriptions.
+    async generate(count, data) {
       const error = generateCountError(count);
       if (error) throw new Error(error);
-      const files = await generatedFiles(count);
+      const files = await generatedFiles(count, data ? { ...generatedData(), ...data } : generatedData());
       const contents = await Promise.all(files.map(f => f.blob.text()));
       app.session.files.filter(f => isGenerated(f.rawName || f.name)).forEach(f => api.remove(f.name));
       return files.map((f, i) => api.add({ name: f.name, extension: 'csv', contents: contents[i] }));

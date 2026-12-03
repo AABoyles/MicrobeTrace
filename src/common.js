@@ -135,6 +135,10 @@ MT.defaultWidgets = {
   "heatmap-order": "loaded", // or "cluster", "tree" or "similarity" (#375)
   "heatmap-variable": "", // a numeric link field; empty is the network's distance metric (#376)
   "infer-directionality-false": true,
+  // What Generate makes up to go with its sequences (#513)
+  "generate-demographics": false,
+  "generate-places": false,
+  "generate-dates": false,
   "link-color": "#a6cee3",
   "link-color-table-name-sort": "ASC",
   "link-color-table-counts-sort": "DESC",

@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Generate can make up data to go with its sequences, in generatedData.csv: demographics (as in the Bubbles demo), places (a city, state and coordinates, mostly those of the case that infected them) and dates (risk, exposure after the infecting case, interview, treatment), chosen by checkboxes under Generate or the generate_sequences tool's demographics, places and dates (Fixes #513)
 - Bubbles grouped by a variable give each group room for its size, so one big group no longer covers its neighbours or traps their bubbles: bubbles pass through other groups on the way to their own, groups too big to sit side by side become bands across the view, the bubbles stay in sight, and each header stays over its group (Fixes #512)
 - The loading dialog's double helix turns rather than slides: its base pairs, colored as random bases and their complements, stay in place while their ends follow the strands, with new bases each time it opens, and stand still with reduced motion (Fixes #514)
 - A first visit downloads about a fifth less (399 KB instead of 492 KB over a slow connection) and the page is ready about half a second sooner: the published site's own scripts and stylesheet are minified, file by file (Fixes #421)
