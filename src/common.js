@@ -168,6 +168,9 @@ MT.defaultWidgets = {
   "threshold-sweep-from": null,
   "threshold-sweep-to": null,
   "threshold-sweep-step": null,
+  // The detailed layers, drawn where geodata/ is installed (#504)
+  "map-admin1-show": false,
+  "map-cities-show": true,
   "map-counties-show": false,
   "map-countries-show": true,
   "map-field-lat": "None",
@@ -184,6 +187,9 @@ MT.defaultWidgets = {
   "map-node-show": true,
   "map-node-tooltip-variable": "_id",
   "map-node-transparency": 0,
+  "map-railways-show": false,
+  "map-rivers-show": true,
+  "map-roads-show": false,
   "map-projection": "mercator", // or "albers-usa", or "globe"
   "map-shade": "none", // or the regions to shade by their counts: "countries", "states" or "counties"
   "map-shade-color-high": "#800026",

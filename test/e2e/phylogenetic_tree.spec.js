@@ -243,3 +243,51 @@ test('a tree 5,000 levels deep reaches the directions worker', async () => {
   });
   expect(flips).toEqual([1, 0]);
 });
+
+// Colored by generation, a tree of generated sequences looked scrambled (#496). The tree
+// was right and so was the drawing: neighbor joining's root is only where it stopped, and
+// the Tree type places leaves by their number of branches from it. This checks the drawing:
+// each leaf is in its own node's color, at its own depth in the computed tree (found here
+// by its ID, apart from the drawing), and still is when rerooted at the first sequence.
+test('each leaf is drawn in its node color at its depth in the tree, rerooted too (#496)', async ({ browser }) => {
+  const page = await browser.newPage(), errors = watchErrors(page);
+  await open(page);
+  await page.evaluate(() => { document.querySelector('.generate-number').value = 60; document.querySelector('.generate-sequences').click(); });
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length === 60 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.evaluate(() => { MT.settings.set('tree-animation-on', false); MT.settings.set('tree-type', 'tree'); MT.settings.set('node-color-variable', 'generation'); });
+  await launchView(page, 'phylogenetic_tree');
+  const view = page.locator('.lm_content:has(button[title="Export Phylogenetic Tree"])');
+  await expect.poll(() => view.locator('g.tidytree-node-leaf circle').count(), { timeout: 60000 }).toBe(60);
+  // For each leaf drawn: whether its color is its node's, and its x and its depth (in
+  // branches) in the tree as computed, or rerooted at rootId
+  const drawn = rootId => page.evaluate(rootId => {
+    const nodes = new Map(session.data.nodes.map(d => [d._id, d]));
+    const tree = rootId ? temp.tree.clone().getDescendant(rootId).reroot() : temp.tree;
+    const depth = id => { let k = 0; for (let b = tree.getDescendant(id); b && b.parent; b = b.parent) k++; return k; };
+    const color = c => { const p = document.createElement('div'); p.style.color = c; return p.style.color; };
+    return Array.from(document.querySelectorAll('g.tidytree-node-leaf')).map(g => {
+      const id = d3.select(g).datum().data.id, node = nodes.get(id);
+      const x = Number(g.getAttribute('transform').match(/translate\(([^,]+)/)[1]);
+      return { id, colored: g.querySelector('circle').style.fill === color(temp.style.nodeColorMap(node.generation)), x, depth: depth(id) };
+    });
+  }, rootId);
+  // (The Tree type spaces depths evenly, so x is a fixed multiple of the depth)
+  const check = leaves => {
+    expect(new Set(leaves.map(d => d.id)).size).toBe(leaves.length);
+    expect(leaves.filter(d => !d.colored).map(d => d.id)).toEqual([]);
+    const step = Math.max(...leaves.map(d => d.x)) / Math.max(...leaves.map(d => d.depth));
+    for (const d of leaves) expect(Math.abs(d.x - d.depth * step), d.id).toBeLessThan(0.01);
+  };
+  await expect.poll(async () => (await drawn()).every(d => d.colored)).toBe(true);
+  check(await drawn());
+  const first = await page.evaluate(() => session.data.nodes.find(d => Number(d.generation) === 0)._id);
+  await view.locator(`g.tidytree-node-leaf circle[title="${first}"]`).dispatchEvent('contextmenu');
+  await view.locator('.tree-context-menu button', { hasText: 'Set As Root' }).click();
+  // (The new root is drawn where its leaf was, so it stays in the list, at depth 0)
+  await expect.poll(async () => (await drawn(first)).find(d => d.id === first).x).toBe(0);
+  check(await drawn(first));
+  expect(errors).toEqual([]);
+  await page.close();
+});
