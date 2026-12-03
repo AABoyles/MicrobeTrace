@@ -167,7 +167,10 @@ test('the version is written into the page, so startup does not fetch package.js
   await page.waitForFunction(() => typeof layout !== 'undefined');
   const { version } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
   // (The published site, E2E_SITE, names the commit after it)
-  await expect(page.locator('#version')).toHaveText(new RegExp('^' + version.replace(/\./g, '\\.') + '( \\([0-9a-f]{7}\\))?$'));
+  await expect(page.locator('#version')).toHaveAttribute('data-version', version);
+  const shown = await page.locator('#version').textContent();
+  const commit = shown.startsWith(version + ' (') ? shown.slice(version.length) : '';
+  expect(shown === version || /^ \([0-9a-f]{7}\)$/.test(commit), shown).toBe(true);
   expect(await page.evaluate(() => MT.manifest.version)).toBe(version);
   // The worker registers once the page has loaded, and installs without the page fetching package.json
   await page.evaluate(() => navigator.serviceWorker.ready);

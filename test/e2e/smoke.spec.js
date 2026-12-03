@@ -59,7 +59,9 @@ test('every view opens and draws without errors', async ({ page }) => {
     await launchView(page, view);
     await viewsReady(page);
     const root = page.locator('.lm_content').filter({ has: page.locator(selector) });
-    await expect(root.first(), view).toBeVisible();
+    // (Some draw in a worker, slowly in software rendering, as on CI's runners: the
+    // alignment took more than the default 20 s in WebKit there)
+    await expect(root.first(), view).toBeVisible({ timeout: 60000 });
     if (view !== 'network') await closeView(page, view);
     expect(errors, view).toEqual([]);
   }
