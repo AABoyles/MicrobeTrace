@@ -11,6 +11,7 @@ npm ci
 npm test                                      # unit tests (node --test test/unit/*.test.js and *.test.mjs)
 npm run test:e2e                              # Playwright, Chromium only; starts its own server
 npm run test:e2e -- test/e2e/graph.spec.js   # one spec
+npm run test:e2e:browsers                     # smoke.spec.js in Firefox and WebKit (#177)
 npm run typecheck                             # tsc: app and workers, scripts (Node), service worker
 npm run lint                                  # ESLint; errors fail CI, and the warning count should stay at 0
 npm start                                     # http://localhost:5000 (builds dist/ first if missing)

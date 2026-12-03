@@ -20,6 +20,8 @@ const { writeBundles } = require('./bundle-names');
 const { usedIconNames, RUNTIME_ICONS } = require('./icon-names');
 const { packageDir, packagesIn, noticeBlock } = require('./legal-notices');
 const { cosmosPlugin } = require('./patch-cosmos');
+const { tidyTreePlugin } = require('./patch-tidytree');
+const { tabulatorPlugin } = require('./patch-tabulator');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -229,6 +231,9 @@ async function build(tmp) {
   for (const b of bundles) {
     const js = await buildWithNotices({
       entryPoints: [`scripts/entries/${b.name}.js`],
+      // TidyTree's ruler is given CSS lengths where WebKit refuses its attributes, and Tabulator
+      // redraws outside its ResizeObserver callbacks (#177)
+      plugins: [tidyTreePlugin, tabulatorPlugin],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
       logLevel: 'warning'
     }, path.join('dist', `bundle.${b.name}.js`));

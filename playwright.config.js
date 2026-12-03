@@ -36,14 +36,28 @@ module.exports = defineConfig({
     // would only add a first-load precache of every file to each test
     serviceWorkers: 'block',
     trace: 'on-first-retry',
-    actionTimeout: 20000,
-    launchOptions: {
-      // A Chromium other than Playwright's own, e.g. a preinstalled one
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
-      // WebGL (the 2D, 3D and Pixi views) without a GPU
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
-    }
+    actionTimeout: 20000
   },
+  // Every spec runs in Chromium. The smoke spec also runs in Firefox and WebKit (#177), for
+  // what differs between browsers: WebGL, the WebAssembly engine, workers, IndexedDB and the
+  // private file system, downloads and the service worker. `npm run test:e2e` runs Chromium
+  // only, so a clone needs just that browser; `npm run test:e2e:browsers` runs the other two.
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          // A Chromium other than Playwright's own, e.g. a preinstalled one
+          executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+          // WebGL (the 2D, 3D and Pixi views) without a GPU
+          args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+        }
+      }
+    },
+    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: 'smoke.spec.js' },
+    { name: 'webkit', use: { browserName: 'webkit' }, testMatch: 'smoke.spec.js' }
+  ],
   webServer: {
     // A fresh clone has no dist/ or sw.js: build them first (#325)
     command: 'node scripts/ensure-built.js && node server.js',

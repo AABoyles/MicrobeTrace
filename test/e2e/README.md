@@ -12,6 +12,17 @@ npm run test:e2e
 npm run test:e2e -- test/e2e/graph.spec.js   # one file
 ```
 
+### Other browsers
+
+Every spec runs in Chromium. `smoke.spec.js` also runs in Firefox and WebKit (#177), for what
+differs between browsers: WebGL, the WebAssembly engine, workers, IndexedDB and the private file
+system, downloads and the service worker. CI runs it in its own job beside the Chromium shards.
+
+```sh
+npx playwright install firefox webkit   # once
+npm run test:e2e:browsers
+```
+
 To use a Chromium that's already installed instead, point `PLAYWRIGHT_CHROMIUM_EXECUTABLE` at
 it. WebGL runs in software (SwiftShader), so no GPU is needed.
 
@@ -37,6 +48,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 
 | File | Covers |
 |---|---|
+| `smoke.spec.js` | The smoke tests, in Chromium, Firefox and WebKit (#177): the page loads, the fixture network draws with WebGL, every view opens without errors, the WebAssembly engine gives the golden TN93 distances, a stash is recalled, a saved session opens again, and the service worker takes control |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
