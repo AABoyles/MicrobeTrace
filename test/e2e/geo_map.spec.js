@@ -464,6 +464,104 @@ test('a session that had a globe and a choropleth opens the map as a shaded glob
   await expect.poll(total).toBe(300);
 });
 
+// Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
+const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
+const picture = () => canvas().evaluate(c => c.toDataURL());
+const flatAgain = async () => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await set('map-projection', 'mercator');
+  await settled();
+  await frames(page, 3);
+};
+// Samples what the view is drawing every animation frame, until the transition ends
+const watch = () => page.evaluate(() => new Promise(resolve => {
+  const seen = { steps: [], pictures: new Set(), globes: new Set() };
+  const tick = () => {
+    const t = temp.geoMap && temp.geoMap.transition;
+    if (t === null) return resolve({ steps: seen.steps, pictures: seen.pictures.size, globes: [...seen.globes] });
+    seen.steps.push(t);
+    seen.pictures.add(document.querySelector('canvas.map-canvas').toDataURL().length + ':' + t);
+    seen.globes.add(temp.geoMap.drawn.globe);
+    requestAnimationFrame(tick);
+  };
+  tick();
+}));
+
+test('switching to the globe animates in several frames, and ends where an instant switch does (#506)', async () => {
+  await flatAgain();
+  await set('map-projection', 'globe');
+  const run = await watch();
+  expect(run.pictures).toBeGreaterThan(3);
+  expect(run.steps.every((t, i) => i === 0 || t >= run.steps[i - 1])).toBe(true);
+  // (It is drawn as the blend until it ends)
+  expect(run.globes).toEqual([false]);
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  await frames(page, 3);
+  const animated = await picture();
+  await flatAgain();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await set('map-projection', 'globe');
+  expect(await page.evaluate(() => temp.geoMap.transition)).toBeNull();
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  await frames(page, 3);
+  expect(await picture()).toBe(animated);
+});
+
+test('projections animate between flat ones, and back from the globe (#506)', async () => {
+  await flatAgain();
+  await set('map-projection', 'albers-usa');
+  expect((await watch()).pictures).toBeGreaterThan(3);
+  await set('map-projection', 'globe');
+  await watch();
+  await set('map-projection', 'mercator');
+  expect((await watch()).pictures).toBeGreaterThan(3);
+  await expect.poll(async () => (await frame()).globe).toBe(false);
+  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
+});
+
+test('switching again mid-animation, and closing the view mid-animation, cause no errors (#506)', async () => {
+  await flatAgain();
+  const before = errors.length;
+  await set('map-projection', 'globe');
+  await frames(page, 4);
+  expect(await page.evaluate(() => temp.geoMap.transition)).not.toBeNull();
+  await set('map-projection', 'albers-usa');
+  await frames(page, 4);
+  await set('map-projection', 'mercator');
+  await settled();
+  await set('map-projection', 'globe');
+  await frames(page, 3);
+  await closeView(page, 'geo_map');
+  expect(await page.evaluate(() => temp.geoMap)).toBeUndefined();
+  await page.waitForTimeout(900);
+  expect(errors.slice(before)).toEqual([]);
+  await launchView(page, 'geo_map');
+  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
+});
+
+test('space behind the globe is dark in the light and the dark theme (#507)', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await set('map-projection', 'mercator');
+  await set('map-projection', 'globe');
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
+    // Zoomed out until the whole globe is in view, with space around it
+    await page.evaluate(() => temp.geoMap.fit());
+    for (let i = 0; i < 6; i++) await view().locator('button[title="Zoom Out"]').click();
+    await expect.poll(() => page.evaluate(() => temp.geoMap.projection.scale() * 2 < document.querySelector('canvas.map-canvas').clientHeight)).toBe(true);
+    await frames(page, 3);
+    const corners = await canvas().evaluate(c => {
+      const g = c.getContext('2d'), w = c.width, h = c.height;
+      return [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]].map(([x, y]) => Array.from(g.getImageData(x, y, 1, 1).data));
+    });
+    // Behind the globe's corners, whatever the theme
+    corners.forEach(([r, g, b]) => expect(r + g + b).toBeLessThan(60));
+  }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+});
+
 test('asks nothing of any other server, and nothing threw', () => {
   const origin = new URL(page.url()).origin;
   expect(requests.filter(url => !url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:'))).toEqual([]);
