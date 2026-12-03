@@ -104,6 +104,12 @@ _A directory for build scripts_
   names, imports and exports (#421); they were most of a first visit's download. Development serves
   them as written. `E2E_SITE=1 npm run test:e2e:browsers` tests this published build, as CI does.
 
+- [`fetch-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/fetch-geodata.js) -
+  Puts `geodata/` in place from this version's release archive (`microbetrace-<version>.tar.gz`)
+  instead of building it, so the data is made in one place only (the release workflow). The Docker
+  image runs it. It checks the archive against the SHA-256 digest GitHub records for the asset and
+  writes only plain files under the archive's `geodata/`. With no release for the version, no digest
+  or no network, it leaves the placeholder manifest and the map uses its base layer.
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
   states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,
