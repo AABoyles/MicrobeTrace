@@ -20,9 +20,6 @@ licence (Apache-2.0) is in `LICENSE`, and `NOTICE` gives the project's copyright
   (one under another package's `node_modules`) is listed with its own version. `vendor/bioseq.mjs`,
   `vendor/patristic.mjs` and `vendor/bx_distance_models.mjs` are copies of files, not builds, so the
   package is the one copied.
-- **Prebuilt code.** One input, `bootstrap.bundle.js` (which includes Popper), is a prebuilt file,
-  so esbuild sees it as a single file. The package inside it was found from the file's names, and
-  its version is the installed one, since the file does not state it.
 - **Copyright notices.** Every built or copied JavaScript file ends with a `/*! Third-party notices`
   comment that `scripts/legal-notices.js` writes (#439): each package inside the file, its version and
   licence, and the copyright line from its `LICENSE` file. esbuild's own `legalComments: 'eof'` is set
@@ -46,8 +43,7 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 
 | Library | Version | Licence | Upstream | Where it appears |
 |---|---|---|---|---|
-| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.js` (JS, with Popper below), `bundle.primary.<hash>.css` |
-| Popper (`@popperjs/core`, Bootstrap's peer dependency, inside `bundle.primary.<hash>.js`) | 2.11.8 | MIT | https://github.com/popperjs/popper-core | `bundle.primary.<hash>.js`. The version is the installed `@popperjs/core`; the copy inside the bundle has no version string, so it was not checked separately. |
+| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.js` (its tab, collapse, toast and alert scripts), `bundle.primary.<hash>.css` |
 | Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.<hash>.css` (its CSS, with font paths rewritten to `../fonts/`) |
 | golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css` (base and light theme CSS) |
 | tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css`. Embeds the two `@orchidjs` packages below. |

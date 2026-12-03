@@ -30,7 +30,7 @@ async function openSettings(tab) {
   await dialog().locator('.nav-link', { hasText: tab }).click();
 }
 async function closeSettings() {
-  await dialog().locator('.btn-close').click();
+  await dialog().locator('.modal-header .btn-close').click();
   await expect(dialog()).toBeHidden();
 }
 // Lets the last change stand as a step of its own, not part of the next one

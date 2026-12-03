@@ -42,7 +42,7 @@ test('the Save dialog’s Format menu shows its whole choice', async ({ browser 
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = watchErrors(page);
   await loadNetwork(page);
-  await page.evaluate(() => bootstrap.Modal.getOrCreateInstance(document.getElementById('session-save-modal')).show());
+  await page.evaluate(() => MT.dialog(document.getElementById('session-save-modal')).show());
   await waitForModal(page, '#session-save-modal');
   const select = page.locator('#save-file-format');
   await expect(select).toBeVisible();

@@ -254,7 +254,7 @@ export function mount(root, ctx) {
     const circle = leafCircles().find(c => c.getAttribute('tabindex') === '0' && c === document.activeElement) || null;
     openMenuAt(circle, e.currentTarget);
   });
-  // (Taken before Bootstrap's dropdown keys, which look for a toggle this menu doesn't have)
+  // (Taken in the capture phase, before the page's own keys: its Escape would close the pane)
   const menuKeys = e => {
     if (!menu.contains(e.target)) return;
     if (['ArrowDown', 'ArrowUp', 'Escape', 'Tab'].includes(e.key)) e.stopPropagation();

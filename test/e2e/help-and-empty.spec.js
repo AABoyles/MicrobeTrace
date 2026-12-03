@@ -82,7 +82,7 @@ test('Help opens the built-in help with no connection', async () => {
   for (const heading of ['Loading data', 'The views', 'Thresholds and links', 'Saving, stashing and exporting', 'Mouse and keyboard shortcuts']) {
     await expect(body.locator('h3', { hasText: heading })).toHaveCount(1);
   }
-  await page.locator('#help-modal .btn-close').click();
+  await page.locator('#help-modal .modal-header .btn-close').click();
   await page.context().setOffline(false);
 });
 
@@ -91,7 +91,7 @@ test('a link to the help on maps opens that section', async () => {
   await page.locator('a[data-help="help-maps"]').first().evaluate(a => a.click());
   await waitForModal(page, '#help-modal');
   await expect(page.locator('#help-maps')).toBeInViewport();
-  await page.locator('#help-modal .btn-close').click();
+  await page.locator('#help-modal .modal-header .btn-close').click();
 });
 
 test('nothing threw', () => {

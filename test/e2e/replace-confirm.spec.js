@@ -101,7 +101,7 @@ test('Cancel in Recall brings the Recall dialog back', async () => {
   await waitForModal(page, '#replace-modal');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
   await waitForModal(page, '#session-recall-modal');
-  await page.locator('#session-recall-modal .btn-close').click();
+  await page.locator('#session-recall-modal .modal-header .btn-close').click();
   await expect(page.locator('#session-recall-modal')).toBeHidden();
   expect(await startTime()).toBe(1);
 });

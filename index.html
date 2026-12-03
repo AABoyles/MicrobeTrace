@@ -147,7 +147,7 @@
     <a href='https://www.microsoft.com/edge'>Edge</a></p>
   </div>
 
-  <div id="licenseAgreement" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="licenseAgreementLabel">
+  <dialog id="licenseAgreement" class="modal fade" aria-labelledby="licenseAgreementLabel">
     <div class="modal-dialog modal-lg" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -169,9 +169,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="loading-information-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="loading-title">
+  <dialog id="loading-information-modal" class="modal fade" aria-labelledby="loading-title" data-nonmodal>
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -225,7 +225,7 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
   <main id="main-panel" class="pane-container pane-horizontal" tabindex="-1">
     <noscript class="container-fluid">
@@ -308,7 +308,7 @@
 
   <span id="tooltip"></span>
 
-  <div id="global-settings-modal" class="modal fade" tabindex="-1" role="dialog" data-bs-backdrop="false" aria-labelledby="global-settings-modal-title">
+  <dialog id="global-settings-modal" class="modal fade" aria-labelledby="global-settings-modal-title" data-nonmodal>
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -641,9 +641,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-save-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-save-modal-title">
+  <dialog id="session-save-modal" class="modal fade" aria-labelledby="session-save-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -686,9 +686,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="share-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="share-modal-title">
+  <dialog id="share-modal" class="modal fade" aria-labelledby="share-modal-title">
     <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -735,9 +735,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-stash-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-stash-modal-title">
+  <dialog id="session-stash-modal" class="modal fade" aria-labelledby="session-stash-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -759,9 +759,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div id="session-recall-modal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="session-recall-modal-title">
+  <dialog id="session-recall-modal" class="modal fade" aria-labelledby="session-recall-modal-title">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -778,9 +778,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div class="modal fade" id="help-modal" tabindex="-1" role="dialog" aria-labelledby="help-modal-title">
+  <dialog class="modal fade" id="help-modal" aria-labelledby="help-modal-title">
     <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -897,9 +897,9 @@
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
-  </div><!-- /.modal -->
+  </dialog>
 
-  <div class="modal fade" id="about-modal" tabindex="-1" role="dialog" aria-labelledby="aboutModalLabel">
+  <dialog class="modal fade" id="about-modal" aria-labelledby="aboutModalLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -954,9 +954,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="delete-everything-modal" tabindex="-1" role="dialog" aria-labelledby="deleteEverythingLabel">
+  <dialog class="modal fade" id="delete-everything-modal" aria-labelledby="deleteEverythingLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -973,9 +973,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="exit-modal" tabindex="-1" role="dialog" aria-labelledby="exitModalLabel">
+  <dialog class="modal fade" id="exit-modal" aria-labelledby="exitModalLabel">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -992,9 +992,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="replace-modal" tabindex="-1" role="dialog" aria-labelledby="replaceModalLabel" aria-describedby="replaceModalBody">
+  <dialog class="modal fade" id="replace-modal" aria-labelledby="replaceModalLabel" aria-describedby="replaceModalBody">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -1011,9 +1011,9 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="modal fade" id="recover-modal" tabindex="-1" role="dialog" aria-labelledby="recoverModalLabel" aria-describedby="recoverModalBody">
+  <dialog class="modal fade" id="recover-modal" aria-labelledby="recoverModalLabel" aria-describedby="recoverModalBody">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -1031,7 +1031,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="dist/bundle.primary.js" charset="utf-8"></script>
   <!-- Module scripts run in this order, so MT (src/mt.js) exists before the page script and the tools use it (#358) -->

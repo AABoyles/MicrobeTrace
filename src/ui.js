@@ -17,6 +17,7 @@
 // plain title as markup, and names come from the loaded files)
 
 import { html } from './trusted.js';
+import { dialog, showDialog, hideDialog, keepOnTop } from './dialogs.js';
 
 export function installUI(MT, env) {
 // A value as text in markup. The app builds no HTML from strings any more: markup is made with
@@ -63,18 +64,19 @@ MT.fillSelect = (select, fields, { prefix = "", label = "", none = false, select
 // Whether the user asked their system for less motion (#191)
 MT.reducedMotion = () => !!(env.matchMedia && env.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-// Closes a Bootstrap dialog by its id
-MT.hideModal = id => {
-  const modal = document.getElementById(id);
-  if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
-};
+// Dialogs (src/dialogs.js, on the browser's <dialog>, #490): MT.dialog(element, options)
+// gives an object with show, hide and toggle; showModal and hideModal open and close one by
+// its id
+MT.dialog = (el, options) => dialog(el, options);
+MT.showModal = (id, options) => showDialog(document.getElementById(id), options);
+MT.hideModal = id => hideDialog(document.getElementById(id));
 
 // Opens the global settings at their Styling tab
 const TAB_SHOW_DELAY_MS = 250;
 MT.showColorOptions = () => {
   bootstrap.Tab.getOrCreateInstance(document.getElementById("style-tab")).show();
   // The modal opens once the Styling tab has been shown (the tab's transition takes a moment)
-  setTimeout(() => bootstrap.Modal.getOrCreateInstance(document.getElementById("global-settings-modal")).show(), TAB_SHOW_DELAY_MS);
+  setTimeout(() => MT.showModal("global-settings-modal"), TAB_SHOW_DELAY_MS);
 };
 
 // Search works once there are nodes to search
@@ -222,8 +224,7 @@ MT.floatingTable = (wrapper, menu, { onHide, onCounts, onFrequencies, onSelect }
       openFrom(e.target, e.target.getBoundingClientRect());
     }
   });
-  // (Taken before Bootstrap's own dropdown keys, which look for a toggle this
-  // menu doesn't have)
+  // (Taken in the capture phase, before the keys of the page's menus and views)
   const menuKeys = e => {
     if (!menu.contains(e.target)) return;
     const list = items(), at = list.indexOf(document.activeElement);
@@ -400,6 +401,8 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
       container.className = 'mt-toast-container position-fixed bottom-0 end-0 p-3';
       container.style.zIndex = '9999';
       document.body.appendChild(container);
+      // (Above an open dialog, and usable there: an Undo may be for something done in it, #490)
+      keepOnTop(container);
     }
   }
 
