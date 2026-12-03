@@ -6,7 +6,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packSequences, unpackSequences, sequencesOf, shareSequences, canShare } from '../../src/shared-sequences.js';
+import { packSequences, unpackSequences, sequencesOf, shareSequences, shareProfile, canShare } from '../../src/shared-sequences.js';
+import { encodeProfiles, alleleDistances } from '../../src/alleles.js';
 import { load, computeLinks } from '../../workers/compute-links.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -71,4 +72,30 @@ test('the distance worker gives the same distances from packed sequences as from
   // And the links within thresholds
   const within = { ...message, thresholds: [0.05, 10] };
   assert.deepStrictEqual(computeLinks({ ...within, seqs: packSequences(seqs) }), computeLinks({ ...within, seqs }));
+});
+
+test('allele profiles are shared only where isolated, and give the same distances shared or copied (#500)', () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const rows = Array.from({ length: 30 }, (_, i) => ({
+    id: 'r' + i,
+    calls: Array.from({ length: 41 }, () => random() < 0.1 ? '' : String(1 + Math.floor(random() * 4)))
+  }));
+  const profile = encodeProfiles(rows, 41);
+  // Not isolated: the profile itself, to be copied as before
+  assert.strictEqual(shareProfile(profile, { crossOriginIsolated: false }), profile);
+  const shared = shareProfile(profile, { crossOriginIsolated: true });
+  assert.notStrictEqual(shared, profile);
+  for (const key of ['words', 'called', 'missing', 'missingStart']) {
+    assert.ok(shared[key].buffer instanceof SharedArrayBuffer, key);
+    assert.deepStrictEqual([...shared[key]], [...profile[key]], key);
+  }
+  assert.strictEqual(shared.n, profile.n);
+  assert.strictEqual(shared.stride, profile.stride);
+  for (const missing of ['pairwise', 'absolute']) {
+    const options = { rowStart: 3, rowEnd: 25, metrics: ['alleles', 'allele_fraction'], missing, minShared: 5 };
+    assert.deepStrictEqual(alleleDistances(shared, options), alleleDistances(profile, options));
+    const within = { ...options, thresholds: [8, 0.3] };
+    assert.deepStrictEqual(alleleDistances(shared, within), alleleDistances(profile, within));
+  }
 });

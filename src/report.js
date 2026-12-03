@@ -14,6 +14,7 @@
 // factsGatherer(MT, env) gathers the facts from the page. The page imports this module only when
 // a report is asked for (MT.reportFacts, in src/analysis-log.js), so it is not part of startup.
 import { cleanLog, parameterList, plural } from './analysis-log.js';
+import { textOf } from './file-source.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ESCAPES[c]);
@@ -49,8 +50,9 @@ export async function sha256(bytes) {
 }
 
 // A data file's facts: its name as the user gave it, its kind, size and hash
+// (A large file's text the page let go of is read back from its File, #502)
 export async function fileFacts(file) {
-  const bytes = contentBytes(file.contents);
+  const bytes = contentBytes(await textOf(file));
   return {
     name: typeof file.rawName === 'string' ? file.rawName : String(file.name ?? ''),
     kind: file.format ? String(file.format) : '',

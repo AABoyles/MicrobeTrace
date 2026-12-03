@@ -52,7 +52,8 @@
         <div class="dropdown-menu">
           <button type="button" id="NewTab" class="dropdown-item">New</button>
           <button type="button" id="OpenButton" class="dropdown-item">Open…</button><input type="file" class="d-none" id="OpenTab" tabindex="-1" aria-hidden="true" aria-label="Open a session file">
-          <button type="button" id="SaveDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-save-modal">Save… <span class="shortcut" data-key="S"></span></button>
+          <button type="button" id="SaveDataTab" class="dropdown-item">Save… <span class="shortcut" data-key="S"></span></button>
+          <button type="button" id="SaveAsTab" class="dropdown-item" hidden>Save As…</button>
           <button type="button" id="ShareDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#share-modal">Share Without Identifiers…</button>
           <div class="dropdown-divider"></div>
           <button type="button" id="StashDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-stash-modal">Stash in Browser…</button>
@@ -843,6 +844,7 @@
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>
             <li><strong>File, Save</strong> writes the whole session to a <code>.microbetrace</code> file you can open later (File, Open). Nothing is sent anywhere.</li>
+            <li>In Chrome, Edge and other Chromium browsers, Save asks where to put the file, and after that <strong>File, Save</strong> writes the same file again, with no dialog and no new download; <strong>Save As</strong> chooses another file. A session opened with File, Open is saved back to its own file in the same way. If MicrobeTrace is installed as an app, you can open <code>.microbetrace</code>, FASTA, CSV and other files with it from your computer's &ldquo;Open with&rdquo; menu. Other browsers download each save, as before.</li>
             <li><strong>Share Without Identifiers</strong> makes a copy of the session, or of the node and link lists, with random pseudonyms for the IDs (and a separate key file), chosen dates cut to a month or year, and chosen columns left out. It is not anonymisation: small populations, rare values, sequences and dates can still identify people.</li>
             <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Stashes of one dataset share one copy of its sequences, so each new stash takes little room. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace offers to restore the last session at startup.</li>
             <li><strong>File, Save</strong> with the format <strong>Analysis report</strong> writes a web page that records how the network was made: the data files (with their sizes and SHA-256 hashes, to check they are the files you meant), the settings, the counts, pictures of the views on screen and the analysis log. The log lists each launch, each session opened and each change to the metric, threshold, pruning, cluster size or timeline, and is saved with the session. Open the report in a browser and print it to make a PDF. It holds no script and works offline.</li>
@@ -865,7 +867,7 @@
           <h3 id="help-shortcuts" class="h6">Mouse and keyboard shortcuts</h3>
           <ul>
             <li><kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>&#8984;</kbd>+<kbd>F</kbd> on a Mac): search nodes by ID.</li>
-            <li><kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>&#8984;</kbd>+<kbd>S</kbd>): save.</li>
+            <li><kbd>Ctrl</kbd>+<kbd>S</kbd> (<kbd>&#8984;</kbd>+<kbd>S</kbd>): save. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>: save as, where the browser can save in place.</li>
             <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>&#8984;</kbd>+<kbd>Z</kbd>): undo the last change to a setting or to the selection (Edit, Undo). <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes it. Loading data can't be undone, and opening or starting a session clears what could be.</li>
             <li>Network view, with the view focused: arrow keys move between nodes, <kbd>N</kbd> and <kbd>P</kbd> step through them, <kbd>L</kbd> follows links, <kbd>Enter</kbd> selects, <kbd>G</kbd> selects a node's neighbours (press again to take in the nodes one more link out), <kbd>F</kbd> pins, <kbd>M</kbd> opens the node menu, <kbd>Esc</kbd> clears, and <kbd>?</kbd> lists the keys.</li>
           </ul>

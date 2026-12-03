@@ -28,16 +28,16 @@ function build() {
   a.session.messages = [IDS[0]];
   return a;
 }
-const share = (a, options) => {
-  const saved = JSON.parse(a.MT.sessionJSON());
+const share = async (a, options) => {
+  const saved = JSON.parse(await a.MT.sessionJSON());
   const sharer = createSharer(options, { nodes: saved.data.nodes, links: a.MT.getVisibleLinks() });
   return { saved, sharer, out: sharer.session(saved) };
 };
 
-test('every ID becomes one random pseudonym, in nodes, links, distances, sources and the rest', () => {
+test('every ID becomes one random pseudonym, in nodes, links, distances, sources and the rest', async () => {
   const a = build();
-  const before = a.MT.sessionJSON();
-  const { sharer, out } = share(a, { drop: ['name'], dates: { onset: 'month' } });
+  const before = await a.MT.sessionJSON();
+  const { sharer, out } = await share(a, { drop: ['name'], dates: { onset: 'month' } });
   const text = JSON.stringify(out);
   for (const id of IDS) assert.ok(!text.includes(JSON.stringify(id)), 'leaked ' + id);
   assert.ok(!text.includes('patient-Anna') && !text.includes('Smith') && !text.includes('alert(1)'));
@@ -57,13 +57,13 @@ test('every ID becomes one random pseudonym, in nodes, links, distances, sources
   assert.deepStrictEqual(out.files, []);
   assert.deepStrictEqual(out.messages, []);
   // The live session is not touched
-  assert.strictEqual(a.MT.sessionJSON(), before);
+  assert.strictEqual(await a.MT.sessionJSON(), before);
   assert.strictEqual(a.session.data.nodes[0]._id, IDS[0]);
 });
 
-test('the shared session opens again, with the same links', () => {
+test('the shared session opens again, with the same links', async () => {
   const a = build();
-  const { out, sharer } = share(a, { drop: ['name'] });
+  const { out, sharer } = await share(a, { drop: ['name'] });
   const b = loadApp({ 'link-sort-variable': 'tn93', 'link-threshold': 0.5 });
   b.ctx.session.data = b.MT.dataSkeleton();
   b.MT.session.restoreData(JSON.parse(JSON.stringify(out)).data);

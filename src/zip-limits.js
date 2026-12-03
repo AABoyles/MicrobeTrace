@@ -4,6 +4,8 @@
 // are checked against a cap before any entry is read. JSZip itself fails an entry whose real
 // size differs from the declared one, so a zip that lies about its size is refused too, though
 // only after inflating; the declared size is what stops the honest bomb early.
+import * as intl from './format.js';
+
 export const MAX_ZIP_ENTRY_BYTES = 256 * 1024 * 1024;
 export const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 10000;
@@ -20,7 +22,7 @@ export function declaredSize(entry) {
 // whose size cannot be told is refused, since the cap could not be kept.
 export function zipProblem(name, entries, limits = {}) {
   const { entry = MAX_ZIP_ENTRY_BYTES, total = MAX_ZIP_TOTAL_BYTES, count = MAX_ZIP_ENTRIES } = limits;
-  if (entries.length > count) return '"' + name + '" has too many files in it (' + entries.length.toLocaleString() + '; at most ' + count.toLocaleString() + ').';
+  if (entries.length > count) return '"' + name + '" has too many files in it (' + intl.count(entries.length) + '; at most ' + intl.count(count) + ').';
   let sum = 0;
   for (const e of entries) {
     const size = declaredSize(e);

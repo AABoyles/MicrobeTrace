@@ -16,11 +16,13 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 import { db } from './db.js';
+import * as intl from './format.js';
 import { isSupported as isOpfsSupported } from './opfs-support.js';
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
 import { MTGraph } from './graph.js';
-import { shareSequences } from './shared-sequences.js';
+import { shareSequences, shareProfile } from './shared-sequences.js';
+import { releaseTexts } from './file-source.js';
 // The tree workers' flat arrays, shared with them (#369, #334)
 import * as MTFlatTree from '../workers/flat-tree.js';
 
@@ -477,8 +479,10 @@ MT.computePairwise = async ({ ids, metrics, worker, message = {}, origin, name =
     const done = splits.slice(1).map(() => 0);
     const report = () => MT.progress(progress, done.reduce((a, b) => a + b, 0), done.length);
     report();
+    // Allele profiles, cross-origin isolated: shared with every worker rather than copied (#500)
+    const shared = workers > 1 && message.profile ? Object.assign({}, message, { profile: shareProfile(message.profile, env) }) : message;
     parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
-      MT.runWorker(worker, Object.assign({}, message, { metrics, thresholds, rowStart: splits[w], rowEnd }), { name })
+      MT.runWorker(worker, Object.assign({}, shared, { metrics, thresholds, rowStart: splits[w], rowEnd }), { name })
         .then(data => { done[w] = 1; report(); return data; })));
   }
 
@@ -582,8 +586,8 @@ MT.DM_MAX_NODES = 5000;
 MT.dmTooLargeMessage = (maxNodes = MT.DM_MAX_NODES) => {
   const n = env.session.data.nodes.length;
   if (n <= maxNodes) return null;
-  return 'The distance matrix of ' + n.toLocaleString() + ' nodes (' + (n * n / 1e6).toLocaleString(undefined, { maximumFractionDigits: 0 }) +
-    ' million cells) is too large to build; the limit is ' + maxNodes.toLocaleString() + ' nodes. Filter the data to fewer nodes to use it.';
+  return 'The distance matrix of ' + intl.count(n) + ' nodes (' + intl.number(n * n / 1e6, { maximumFractionDigits: 0 }) +
+    ' million cells) is too large to build; the limit is ' + intl.count(maxNodes) + ' nodes. Filter the data to fewer nodes to use it.';
 };
 
 // The distance matrix computed last, kept while the graph, the metric and the
@@ -652,7 +656,7 @@ MT.treeWarning = replaced => {
   if (!replaced) return null;
   const { infinite, missing, example, standIn } = replaced;
   const one = infinite + missing === 1;
-  const pairs = k => (k === 1 ? "1 pair" : k.toLocaleString() + " pairs") + (parts.length ? "" : " of sequences");
+  const pairs = k => (k === 1 ? "1 pair" : intl.count(k) + " pairs") + (parts.length ? "" : " of sequences");
   const parts = [];
   if (infinite) parts.push(pairs(infinite) + (infinite === 1 ? " has" : " have") + " an infinite distance");
   if (missing) parts.push(pairs(missing) + (missing === 1 ? " has" : " have") + " no distance");
@@ -779,7 +783,7 @@ MT.finishUp = async (oldSession) => {
   // Where the files just read disagree, say so, and offer to show where
   if (!oldSession) {
     const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
-    if (differ) MT.toast.warning(`${differ.toLocaleString()} node value${differ === 1 ? '' : 's'} differ between files. Click to review them.`, 15,
+    if (differ) MT.toast.warning(`${intl.count(differ)} node value${differ === 1 ? '' : 's'} differ between files. Click to review them.`, 15,
       clicked => { if (clicked) MT.launchView("conflicts"); }, { action: "Review" });
     MT.reportDateColumns(env.session.data.nodes, env.session.data.nodeFields);
   }
@@ -819,6 +823,9 @@ MT.finishUp = async (oldSession) => {
     MT.showStatistics();
     // A launch is logged once its network is built (an opened session logged itself, #453)
     if (!oldSession) MT.logLaunch();
+    // A large added file's text has been read, and is let go: a save or a stash reads it
+    // again from its File, so the page doesn't keep a copy of it while the session is open (#502)
+    releaseTexts(env.session.files);
     MT.events.emit("session-loaded");
     MT.updateAllViewNeeds();
   });
@@ -1194,7 +1201,7 @@ MT.networkCounts = () => {
 MT.updateStatistics = () => {
   if (!MT.settings.get("network-statistics-show")) return;
   const counts = MT.networkCounts();
-  const show = (id, n) => { document.getElementById(id).textContent = n.toLocaleString(); };
+  const show = (id, n) => { document.getElementById(id).textContent = intl.count(n); };
   show("numberOfSelectedNodes", counts.selected);
   show("numberOfNodes", counts.nodes);
   show("numberOfVisibleLinks", counts.links);

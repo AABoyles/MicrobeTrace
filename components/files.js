@@ -5,6 +5,7 @@
 // files, so VIEW_LIBRARIES.files in views.js stays a function (#339).
 
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
@@ -15,7 +16,7 @@ import { html } from '../src/trusted.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
-import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
+import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
 export function mount(root, app) {
@@ -174,7 +175,8 @@ export function mount(root, app) {
   // What the worker found a file to be, { kind, delimiter }, kept until its row is drawn
   const guesses = new WeakMap();
   // What a file is from its contents (see detectFormat), found in a worker for a large file
-  const guessOf = (file, options) => guesses.get(file) || detectFormat(file.contents, file.name, options);
+  // (A file whose text was let go after a launch is told apart by its start, #502)
+  const guessOf = (file, options) => guesses.get(file) || detectFormat(typeof file.contents === 'string' ? file.contents : headOf(file), file.name, options);
 
   async function processFile(rawfile) {
     const extension = rawfile.name.split('.').pop().toLowerCase();
@@ -465,7 +467,7 @@ export function mount(root, app) {
     const entries = trees.shown.slice();
     if (!entries.some(t => t.index === current)) entries.push({ index: current, name: '' });
     entries.sort((a, b) => a.index - b.index);
-    entries.forEach(t => select.append(new Option(`${(t.index + 1).toLocaleString()}${t.name ? '. ' + t.name : ''}`, String(t.index))));
+    entries.forEach(t => select.append(new Option(`${intl.count((t.index + 1))}${t.name ? '. ' + t.name : ''}`, String(t.index))));
     select.value = String(current);
     const choose = (index, from) => {
       if (index === current) return;
@@ -478,7 +480,7 @@ export function mount(root, app) {
     if (trees.shown.length < trees.count) {
       const number = document.createElement('input'), numberLabel = document.createElement('label');
       numberLabel.className = 'small mb-0';
-      numberLabel.textContent = `or tree number (1 to ${trees.count.toLocaleString()})`;
+      numberLabel.textContent = `or tree number (1 to ${intl.count(trees.count)})`;
       numberLabel.htmlFor = number.id = 'file-tree-' + (treeCount++);
       number.type = 'number';
       number.min = '1';
@@ -703,6 +705,7 @@ export function mount(root, app) {
 
   async function readFastas() {
     let data = [];
+    await restoreTexts(app.session.files); // (#502)
     // (A PHYLIP alignment is read as FASTA too (#304))
     for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
       data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? sourceFor(fasta, asFasta(fasta.contents)) : fasta.contents));
@@ -837,7 +840,7 @@ export function mount(root, app) {
       if (check('amino-acids') && isAA.test(seq) && !isDNA.test(seq)) log(id, 'amino acids');
       if (check('CIGAR') && isCIGAR.test(seq)) log(id, 'a CIGAR');
       if (check('malformed') && isMalformed.test(seq)) log(id, 'malformed');
-      if (check('length') && data.length >= 10 && seq && !isGaps.test(seq) && Math.abs(seq.replace(/-/g, '').length - median) > median * 0.2) log(id, 'an outlier in length (median ' + median.toLocaleString() + ')');
+      if (check('length') && data.length >= 10 && seq && !isGaps.test(seq) && Math.abs(seq.replace(/-/g, '').length - median) > median * 0.2) log(id, 'an outlier in length (median ' + intl.count(median) + ')');
     });
     return found;
   }
@@ -883,7 +886,7 @@ export function mount(root, app) {
   // (Both the Generate button and the generate_sequences tool.) A count that
   // isn't a whole number from 1 to MT.maxGeneratedSequences is refused
   const generateCountError = count => Number.isInteger(count) && count >= 1 && count <= MT.maxGeneratedSequences ? null :
-    `Generate makes from 1 to ${MT.maxGeneratedSequences.toLocaleString()} sequences. Enter a whole number in that range.`;
+    `Generate makes from 1 to ${intl.count(MT.maxGeneratedSequences)} sequences. Enter a whole number in that range.`;
   const isGenerated = name => /^generatedNodes(-\d+)?\.csv$/.test(name);
   // Resolves [{name, blob}]: the generated sequences, a node file of CSV each.
   // They are made in a worker (#473), and the Generate button shows how far it
@@ -1041,14 +1044,14 @@ export function mount(root, app) {
   function reportDistances(file, noColumn, missing, bad, example) {
     const name = shownName(file);
     if (noColumn) {
-      const text = `${name}: no distance column was chosen, so its ${noColumn.toLocaleString()} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
+      const text = `${name}: no distance column was chosen, so its ${intl.count(noColumn)} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
       message(' - ' + text);
       // A note beside the link threshold keeps this, which a toast did not (#426)
       MT.settings.set('unmeasured-note-dismissed', false);
     }
     const parts = [];
-    if (missing) parts.push(`${missing.toLocaleString()} link${missing === 1 ? ' has' : 's have'} an empty distance`);
-    if (bad) parts.push(`${bad.toLocaleString()} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
+    if (missing) parts.push(`${intl.count(missing)} link${missing === 1 ? ' has' : 's have'} an empty distance`);
+    if (bad) parts.push(`${intl.count(bad)} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
     if (!parts.length) return;
     message(` - ${name}: ${parts.join('; ')}. Such links are kept without a distance and are not shown by the link threshold.`);
     MT.toast.warning(`${name}: ${parts.join('; ')}. Such links are not shown by the link threshold; fix the values and load the file again.`);
@@ -1208,7 +1211,7 @@ export function mount(root, app) {
     const added = MT.session.addNodes(nodes, source);
     ctx.profiles.push({ loci: parsed.loci, profiles: parsed.profiles });
     MT.time('Allele Profile Parse', start);
-    message(` - Parsed ${added} New, ${nodes.length} Total Nodes from ${parsed.profiles.length.toLocaleString()} allele profiles over ${parsed.loci.length.toLocaleString()} loci.`);
+    message(` - Parsed ${added} New, ${nodes.length} Total Nodes from ${intl.count(parsed.profiles.length)} allele profiles over ${intl.count(parsed.loci.length)} loci.`);
     return true;
   }
 
@@ -1239,8 +1242,8 @@ export function mount(root, app) {
     const metric = MT.metricsFrom('profiles')[0], threshold = parseFloat(get('link-threshold'));
     let within = 0;
     if (metric === get('link-sort-variable')) app.session.data.graph.forEachValue(metric, v => { if (v <= threshold) within++; });
-    message(` - Compared ${rows.length.toLocaleString()} allele profiles over ${loci.length.toLocaleString()} loci: ${k.toLocaleString()} distances` +
-      (metric === get('link-sort-variable') ? `; ${within.toLocaleString()} links are within the link threshold (${threshold}).` : '.'));
+    message(` - Compared ${intl.count(rows.length)} allele profiles over ${intl.count(loci.length)} loci: ${intl.count(k)} distances` +
+      (metric === get('link-sort-variable') ? `; ${intl.count(within)} links are within the link threshold (${threshold}).` : '.'));
   }
 
   // The parsers below read a file with its format module (src/formats), which gives
@@ -1390,13 +1393,13 @@ export function mount(root, app) {
     message(` - Parsed ${o.nn} New, ${o.tn} Total Nodes from Distance Matrix.`);
     message(` - Parsed ${o.nl} New, ${o.tl} Total Links from Distance Matrix.`);
     if (o.unparseable) {
-      const text = `${shownName(file)}: ${o.unparseable.toLocaleString()} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${o.example}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
+      const text = `${shownName(file)}: ${intl.count(o.unparseable)} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${o.example}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
       message(' - ' + text);
       MT.toast.warning(text);
     }
     if (o.asymmetric) {
       const x = o.asymmetricExample;
-      const text = `${shownName(file)}: ${o.asymmetric.toLocaleString()} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${x.source}" and "${x.target}": ${x.first} and ${x.second}). The smaller distance was used.`;
+      const text = `${shownName(file)}: ${intl.count(o.asymmetric)} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${x.source}" and "${x.target}": ${x.first} and ${x.second}). The smaller distance was used.`;
       message(' - ' + text);
       MT.toast.warning(text);
     }
@@ -1443,6 +1446,8 @@ export function mount(root, app) {
       MT.toast.info('Still working. Large sets of sequences can take several minutes to align and compare. Cancel in the loading dialog stops the work and keeps your files listed.', 15);
     }, STILL_WORKING_MS);
 
+    // A large file's text, let go after the last launch, is read again from its File (#502)
+    await restoreTexts(app.session.files);
     const files = app.session.files.slice().sort((a, b) => loadRank(a.format) - loadRank(b.format));
     MT.session.resetSources();
 
@@ -1483,7 +1488,7 @@ export function mount(root, app) {
   // Merged, dropped and overwritten rows are said, not silent (#219)
   function reportMerges({ report, taken, linked }) {
     const unmatched = taken.size ? Array.from(linked).filter(id => !taken.has(id)).length : 0;
-    const plural = (n, one, many) => n.toLocaleString() + ' ' + (n === 1 ? one : many);
+    const plural = (n, one, many) => intl.count(n) + ' ' + (n === 1 ? one : many);
     const notes = [];
     if (report.duplicates) notes.push(`${plural(report.duplicates, 'repeated ID was', 'repeated IDs were')} merged into the node with the same ID (the first row's values are kept, and later rows fill in its blanks)`);
     if (report.blanks) notes.push(`${plural(report.blanks, 'row with a blank ID was', 'rows with a blank ID were')} skipped`);
@@ -1519,7 +1524,7 @@ export function mount(root, app) {
     }
     // Where files disagree about nodes, say so (the top file's values are used)
     const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
-    if (differ) message(` - ${differ.toLocaleString()} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
+    if (differ) message(` - ${intl.count(differ)} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
     if (!app.session.meta.anySequences) {
       await computeProfiles(ctx);
       await checkLinkCount();
@@ -1556,7 +1561,7 @@ export function mount(root, app) {
     }
     const blank = MT.uninformativeSequences(subset, get('ambiguity-resolution-strategy'));
     if (blank.length) {
-      const text = `${blank.length.toLocaleString()} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
+      const text = `${intl.count(blank.length)} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
       message(' - ' + text);
       MT.toast.warning(text, 15);
     }
@@ -1568,7 +1573,7 @@ export function mount(root, app) {
     const threshold = parseFloat(get('link-threshold'));
     let within = 0;
     app.session.data.graph.forEachValue(get('default-distance-metric'), v => { if (v <= threshold) within++; });
-    message(` - Computed ${k.toLocaleString()} distances between sequences; ${within.toLocaleString()} links are within the link threshold (${threshold}).`);
+    message(` - Computed ${intl.count(k)} distances between sequences; ${intl.count(within)} links are within the link threshold (${threshold}).`);
     const also = MT.computedMetrics().slice(1);
     if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
     // (After the sequences', so that profiles of other nodes are kept as links beside them)
@@ -1609,7 +1614,7 @@ export function mount(root, app) {
     const always = shown - k;
     const suggested = suggestThreshold(values, limit, always);
     const linksAt = x => always + countAtMost(values, rounding(x));
-    message(` - ${shown.toLocaleString()} links are within the link threshold, more than the ${limit.toLocaleString()} that draw quickly.`);
+    message(` - ${intl.count(shown)} links are within the link threshold, more than the ${intl.count(limit)} that draw quickly.`);
 
     const byId = id => document.getElementById(id);
     const box = byId('too-many-links'), input = byId('too-many-links-threshold'), count = byId('too-many-links-count');
@@ -1643,12 +1648,12 @@ export function mount(root, app) {
     [box, lower, all].forEach(el => { el.hidden = true; });
     if (choice === 'cancel' || MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
     if (choice === 'all') {
-      message(` - Drawing all ${shown.toLocaleString()} links, as asked.`);
+      message(` - Drawing all ${intl.count(shown)} links, as asked.`);
       return;
     }
     const chosen = parseFloat(input.value);
     settings.set('link-threshold', chosen);
-    message(` - Lowered the link threshold to ${chosen}, which shows ${linksAt(chosen).toLocaleString()} links.`);
+    message(` - Lowered the link threshold to ${chosen}, which shows ${intl.count(linksAt(chosen))} links.`);
     // The new threshold is applied a frame later (MT.updateNetwork); that is let
     // happen before the network is put together, rather than during it
     await new Promise(resolve => setTimeout(resolve, 150));
@@ -1773,6 +1778,8 @@ export function mount(root, app) {
     };
   };
   const api = {
+    // Adds Files as dropping them on the view does (files opened from the desktop, #493)
+    addFiles: files => processFiles(files),
     // Adds a file ({name, contents, extension?, format?, field1?, field2?,
     // field3?}) as the view does, returning its description
     add(file) {

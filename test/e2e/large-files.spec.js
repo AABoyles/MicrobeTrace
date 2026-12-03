@@ -87,7 +87,7 @@ test('a 14 MB link list is added without holding the page, and parsed from its F
   expect(await page.evaluate(() => self.workerMessages)).toEqual([{ worker: 'detect-format.js', file: true }]);
   // The text is kept whole, as read (and saved with the session)
   expect(await pageSha()).toBe(sha(linkText));
-  expect(await page.evaluate(() => JSON.parse(MT.sessionJSON()).files[0].contents.length)).toBe(linkText.length);
+  expect(await page.evaluate(async () => JSON.parse(await MT.sessionJSON()).files[0].contents.length)).toBe(linkText.length);
   // Its preview shows its first rows
   await row.locator('.file-preview summary').click();
   await expect(row.locator('.file-preview th')).toHaveText(['source', 'target', 'distance']);
@@ -130,5 +130,49 @@ test('a small file is told apart on the page, and its parser still gets the File
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   expect(await page.evaluate(() => self.workerMessages.filter(m => m.worker === 'parse-fasta.js'))).toEqual([{ worker: 'parse-fasta.js', file: true }]);
+  expect(errors).toEqual([]);
+});
+
+// Once launched, a large file's text is let go: the page keeps its File, and a save reads the
+// text back from it, so the saved session holds the file whole as before (#502)
+test('a large file\'s text is let go after a launch, and read from its File to save and relaunch', async () => {
+  test.setTimeout(180000);
+  await page.goto('/index.html');
+  await page.waitForFunction(() => self.MT && document.querySelector('#file-table'));
+  await page.setInputFiles('#data-files', fastaFile);
+  await expect(page.locator('#file-table .file-table-row label:has(> input:checked)')).toHaveText('FASTA');
+  await page.click('#launch');
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', SEQS, { timeout: 90000 });
+  await page.waitForFunction(() => session.files[0].contents === undefined);
+  const text = fs.readFileSync(fastaFile, 'utf8');
+
+  // Saved with the Save dialog: the text is there, and the page still does not keep it
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('#session-save-modal')).toBeVisible();
+  await page.locator('#save-file-name').fill('lazy');
+  await page.locator('#save-file-compress').uncheck();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save-data').click()]);
+  const savedPath = path.join(dir, 'lazy.microbetrace');
+  fs.copyFileSync(await download.path(), savedPath);
+  const saved = JSON.parse(fs.readFileSync(savedPath, 'utf8'));
+  expect(sha(saved.files[0].contents)).toBe(sha(text));
+  expect(await page.evaluate(() => session.files[0].contents)).toBeUndefined();
+
+  // The Files view again: its row is drawn from the start kept, and launching reads the text back
+  await page.evaluate(() => MT.launchView('files'));
+  const row = page.locator('#file-table .file-table-row');
+  await expect(row.locator('label:has(> input:checked)')).toHaveText('FASTA');
+  await page.evaluate(() => { self.workerMessages = []; });
+  await page.click('#launch');
+  await page.waitForFunction(() => self.workerMessages.some(m => m.worker === 'parse-fasta.js'), null, { timeout: 90000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && session.files[0].contents === undefined, SEQS, { timeout: 90000 });
+  expect(await page.evaluate(() => self.workerMessages.filter(m => m.worker === 'parse-fasta.js'))).toEqual([{ worker: 'parse-fasta.js', file: true }]);
+
+  // The saved file opens as any session does, with its text inline
+  await page.goto('/index.html');
+  await page.waitForFunction(() => self.MT && document.querySelector('#file-table'));
+  await page.setInputFiles('#OpenTab', savedPath);
+  await page.waitForFunction(n => session.data.nodes.length === n, SEQS, { timeout: 90000 });
+  expect(await pageSha()).toBe(sha(text));
   expect(errors).toEqual([]);
 });

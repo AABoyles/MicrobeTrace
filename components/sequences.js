@@ -3,6 +3,7 @@
 // globals; MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import * as intl from '../src/format.js';
 import { html } from '../src/trusted.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
 
@@ -137,7 +138,7 @@ export function mount(root, ctx) {
     const out = writeAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })), { strict });
     MT.exportBlob(out.text, 'text/plain', filename + '.phy');
     const notes = [describeChanges(out.changed, strict)];
-    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    if (out.padded) notes.push(`${intl.count(out.padded)} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
     const text = notes.filter(Boolean).join(' ');
     if (text) MT.toast.warning(text);
   };
@@ -148,8 +149,8 @@ export function mount(root, ctx) {
     const out = nexusAlignment(sequences().map(d => ({ id: d._id, seq: d.seq })));
     MT.exportBlob(out.text, 'text/plain', filename + '.nex');
     const notes = [nexusChanges(out.changed)];
-    if (out.padded) notes.push(`${out.padded.toLocaleString()} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
-    if (out.replaced) notes.push(`${out.replaced.toLocaleString()} character${out.replaced === 1 ? '' : 's'} Nexus would misread became "?".`);
+    if (out.padded) notes.push(`${intl.count(out.padded)} sequence${out.padded === 1 ? ' was' : 's were'} shorter than the longest and padded with "-".`);
+    if (out.replaced) notes.push(`${intl.count(out.replaced)} character${out.replaced === 1 ? '' : 's'} Nexus would misread became "?".`);
     const text = notes.filter(Boolean).join(' ');
     if (text) MT.toast.warning(text);
   };

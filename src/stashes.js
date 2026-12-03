@@ -13,7 +13,9 @@
 // ("stored" comes first, so the reference can be found without parsing the whole stash.)
 // The file is JSON: { format, version, ids, seqs, files }, with each node's _id and seq
 // (null when it has none) in node order, and each file's text contents (null for a
-// spreadsheet's bytes, which stay in the stash).
+// spreadsheet's bytes, which stay in the stash). A large file whose text the page has let go
+// (src/file-source.js, #502) is read from its File only when the file is written: until then
+// its File stands for its text, so an unchanged session is still compared without reading it.
 //
 // - When OPFS is missing, or writing the file fails (the quota, say), the stash is inline,
 //   as before, and both forms are read. A session saved to a file is always inline
@@ -33,6 +35,7 @@
 
 import { db as pageDb } from './db.js';
 import { gzip, gunzipText } from './gzip.js';
+import { releasedBlob, readText } from './file-source.js';
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 
 export const STASH_KEY = /^stash-(\d+)-([\s\S]*)$/;
@@ -66,9 +69,11 @@ export function splitSession(target) {
     return rest;
   });
   const strippedFiles = files.map((file, i) => {
-    if (!file || typeof file.contents !== 'string') { texts[i] = null; return file; }
+    // A file whose text the page let go (#502) gives its File, read only when written
+    const blob = releasedBlob(file);
+    if (!file || (!blob && typeof file.contents !== 'string')) { texts[i] = null; return file; }
     any = true;
-    texts[i] = file.contents;
+    texts[i] = blob || file.contents;
     const rest = Object.assign({}, file);
     rest.contents = undefined;
     return rest;
@@ -214,18 +219,21 @@ export function createStashes({ db = pageDb, env = globalThis, subdirectory = SU
   const withLock = fn => env.navigator && env.navigator.locks ? env.navigator.locks.request(LOCK, () => fn()) : Promise.resolve().then(fn);
 
   // The text of a stash of `target`, writing its sequences' file first when it is new.
-  // `stringify` turns a session into text (MT.sessionJSON). Resolves to { text, stored },
+  // `stringify` turns a session into text (MT.sessionJSON), or resolves to it. Resolves to { text, stored },
   // stored being the file's name, or null when the stash is inline.
   async function stashText(target, stringify) {
     const { stripped, parts } = splitSession(target);
-    if (!stripped || !isSupported(env)) return { text: stringify(target), stored: null };
+    if (!stripped || !isSupported(env)) return { text: await stringify(target), stored: null };
     let name;
     try {
       const files = await store();
       if (last && sameParts(last.parts, parts) && await files.exists(last.name)) {
         name = last.name;
       } else {
-        const bytes = new TextEncoder().encode(partsText(parts));
+        // (A file the page let go of is compared by its File, and read only here, #502)
+        const texts = [];
+        for (const text of parts.files) texts.push(typeof text === 'string' || text === null ? text : (await readText(text)).text);
+        const bytes = new TextEncoder().encode(partsText(Object.assign({}, parts, { files: texts })));
         name = await contentName(bytes, env);
         if (!(await files.exists(name))) {
           if (!(await hasRoom(bytes.byteLength, env))) throw new Error('There is not enough storage left for the sequences.');
@@ -236,10 +244,10 @@ export function createStashes({ db = pageDb, env = globalThis, subdirectory = SU
     } catch (error) {
       // As before #469: the whole session, inline
       console.warn('Couldn\'t store the sequences apart, so the stash holds them:', error);
-      return { text: stringify(target), stored: null };
+      return { text: await stringify(target), stored: null };
     }
     stripped.stored.sequences = name;
-    return { text: stringify(stripped), stored: name };
+    return { text: await stringify(stripped), stored: name };
   }
 
   return {

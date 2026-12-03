@@ -17,8 +17,8 @@ test.beforeAll(async ({ browser }) => {
   // The earlier run: this session as saved (with its computed distances in
   // the compact form of #414), at a lower threshold, without one node, and with
   // a node that is gone now
-  ({ earlier, dropped } = await page.evaluate(() => {
-    const saved = JSON.parse(MT.sessionJSON());
+  ({ earlier, dropped } = await page.evaluate(async () => {
+    const saved = JSON.parse(await MT.sessionJSON());
     saved.style.widgets['link-threshold'] = parseFloat(saved.style.widgets['link-threshold']) / 3;
     const dropped = saved.data.nodes.find(d => d.seq)._id;
     saved.data.nodes = saved.data.nodes.filter(d => d._id !== dropped);

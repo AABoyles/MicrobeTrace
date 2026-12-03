@@ -8,14 +8,15 @@
 // one pseudonym map and one key, which separate exports could not, and the warning that this is
 // not anonymisation has one place to be read.
 import { createSharer, keyRows } from './pseudonymise.js';
+import * as intl from './format.js';
 
 // Fields that always stay, as the data can't be read back without them
 const KEPT = new Set(['_id', 'index', 'source', 'target']);
 
 // The text of the files for the options chosen: { files: [{ name, content, type }], key, stats }.
-// content is text; a sheet is made by the caller (see makeFiles), so this stays testable.
-export function shareData(MT, options) {
-  const saved = JSON.parse(MT.sessionJSON());
+// Resolves to it (the session's text is, #502). content is text; a sheet is made by the caller (see makeFiles), so this stays testable.
+export async function shareData(MT, options) {
+  const saved = JSON.parse(await MT.sessionJSON());
   const nodes = saved.data.nodes;
   const links = MT.getVisibleLinks();
   const sharer = createSharer(options.transform, { nodes, links });
@@ -93,7 +94,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
   // of its own, to be kept apart from what is shared.
   MT.shareWithoutIdentifiers = async (name, options = read()) => {
     const clean = MT.cleanFilename(name, ['zip', 'csv', 'xlsx', 'microbetrace']);
-    const made = shareData(MT, options);
+    const made = await shareData(MT, options);
     const files = [];
     if (options.session) { MT.syncLayout(); files.push([clean + '.microbetrace', made.session]); }
     for (const kind of ['nodes', 'links']) {
@@ -141,7 +142,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
     modal('share-modal').hide();
     MT.shareWithoutIdentifiers(byId('share-file-name').value, options).then(result => {
       MT.toast.success('Saved ' + result.files.join(', ') + (options.transform.rename ? '. Keep the key file apart from what you share.' : '.'));
-      if (result.unreadableDates) MT.toast.warning(result.unreadableDates.toLocaleString() + ' date value' + (result.unreadableDates === 1 ? ' was' : 's were') + ' not readable as dates, so they were left out.');
+      if (result.unreadableDates) MT.toast.warning(intl.count(result.unreadableDates) + ' date value' + (result.unreadableDates === 1 ? ' was' : 's were') + ' not readable as dates, so they were left out.');
     }, error => {
       console.error(error);
       MT.toast.error(error && error.tooLarge ? error.message : 'The files couldn\'t be made.');

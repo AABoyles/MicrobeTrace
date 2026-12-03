@@ -80,8 +80,8 @@ test('a session of 5,000 sequences saves, stashes and reopens', { tag: '@slow' }
   expect(stashed.warned).toBe(false);
 
   // Saving makes the text; reopening it gives the same network
-  const size = await page.evaluate(() => {
-    window.savedText = MT.sessionText('microbetrace');
+  const size = await page.evaluate(async () => {
+    window.savedText = await MT.sessionText('microbetrace');
     return window.savedText.length;
   });
   // About 5.3 characters a pair (67 million for the 12.5 million pairs; the rest is

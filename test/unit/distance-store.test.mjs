@@ -105,7 +105,7 @@ test('a worker writes its run of rows, per metric, as computing every pair gives
   const files = new Map();
   const directory = { async getFileHandle(name) { if (!files.has(name)) files.set(name, fakeSyncFile()); return files.get(name).handle; } };
   const message = { seqs, metrics: ['tn93', 'snps'], mode: 'skip', fraction: 0.05, rowStart: 1, rowEnd: 4, files: ['a', 'b'] };
-  assert.deepStrictEqual(await storeDistances(message, directory), { stored: true });
+  assert.deepStrictEqual(await storeDistances(message, directory), { stored: true, encodings: ['f32', 'f32'] });
   const expected = computeLinks({ seqs, metrics: ['tn93', 'snps'], mode: 'skip', rowStart: 1, rowEnd: 4 });
   ['a', 'b'].forEach((f, m) => {
     const got = new Float32Array(files.get(f).bytes.buffer);

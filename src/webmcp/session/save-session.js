@@ -18,7 +18,7 @@ export default {
   confirm: args => args.download ? 'Download the session (' + (args.format || 'microbetrace') + ') as a file' + (args.filename ? ' named ' + quote(args.filename) : '') + ' to this computer.' : null,
   execute: async (args) => {
     const format = args.format || 'microbetrace';
-    const data = sessionText(format);
+    const data = await sessionText(format);
     const result = { format, characters: data.length };
     // The Save dialog's name unless given
     if (args.download) result.downloaded = await self.MT.saveSession({ format, name: args.filename, compress: !!args.compress, data });

@@ -172,7 +172,7 @@ test('the search options show when they are on, however they were set', async ()
 test('the File menu starts with New, says where stashes go, and shows its shortcut', async () => {
   const items = await openMenu('File');
   const labels = await items.locator('.dropdown-item').allInnerTexts();
-  expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', 'Share Without Identifiers…', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
+  expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', ...(await page.evaluate(() => 'showSaveFilePicker' in self) ? ['Save As…'] : []), 'Share Without Identifiers…', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
   await expect(items.locator('#SaveDataTab .shortcut')).toHaveText('Ctrl+S');
   await closeMenu();
 });

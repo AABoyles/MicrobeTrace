@@ -69,7 +69,7 @@ test('stashes share one copy of the sequences, and recall them', async ({ page }
   expect(files[0]).toMatch(/^sha256-[0-9a-f]{64}$/);
   // Each stash holds the rest of the session and a reference, not the sequences
   const texts = await stashTexts(page);
-  const inline = await page.evaluate(() => MT.sessionJSON().length);
+  const inline = await page.evaluate(async () => (await MT.sessionJSON()).length);
   // (Not the first, which is the reference, kept with the session)
   const aSequence = await page.evaluate(() => session.data.nodes.find(d => d.seq !== session.data.reference && d.seq !== session.data.consensus).seq);
   for (const text of Object.values(texts)) {
@@ -194,7 +194,7 @@ test('a stash is stored as gzip when that helps, and a stash from before is stil
   // A stash written by an earlier version is a plain string, with its sequences inside
   await page.evaluate(async () => {
     const { db } = await import('/src/db.js');
-    await db.setItem('stash-1-legacy', MT.sessionJSON());
+    await db.setItem('stash-1-legacy', await MT.sessionJSON());
   });
   await newSession(page);
   await openRecall(page);

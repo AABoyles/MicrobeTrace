@@ -3,6 +3,7 @@
 // stay globals; MT, the session and temp come from ctx.
 
 import { html } from '../src/trusted.js';
+import * as intl from '../src/format.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -10,7 +11,7 @@ export function mount(root, ctx) {
   const $ = selector => root.querySelector(selector);
   const lists = { clusters: $('.waterfall-clusters'), nodes: $('.waterfall-nodes'), links: $('.waterfall-links') };
   const meta = ['index', 'id', 'visible', 'degree', '_diff', 'seq', 'cluster', 'directed', 'source', 'target'];
-  const format = value => typeof value === 'number' ? value.toLocaleString() : value;
+  const format = value => typeof value === 'number' ? intl.count(value) : value;
   // Lines of text, with a line break between each
   const lines = texts => texts.flatMap((text, i) => i ? [document.createElement('br'), text] : [text]);
   const details = item => lines(Object.keys(item).filter(k => !meta.includes(k)).map(k => MT.titleize(k) + ': ' + format(item[k])));
@@ -47,12 +48,12 @@ export function mount(root, ctx) {
     // Single nodes aren't listed (they've no links to show): say how many
     const singles = ctx.session.data.clusters.filter(c => c.visible && c.nodes === 1).length;
     $('.waterfall-skipped').hidden = !singles;
-    $('.waterfall-skipped').textContent = singles === 1 ? '1 cluster of a single node isn’t listed.' : `${singles.toLocaleString()} clusters of a single node aren’t listed.`;
+    $('.waterfall-skipped').textContent = singles === 1 ? '1 cluster of a single node isn’t listed.' : `${intl.count(singles)} clusters of a single node aren’t listed.`;
     if (!clusters.some(c => c.id === cluster)) cluster = undefined;
     clusters.forEach(c => {
       item(lists.clusters, c.id, c.nodes, lines([`Links: ${c.links}`,
-        `Links per Node: ${c.links_per_node.toLocaleString()}`,
-        `Average Distance: ${c.mean_genetic_distance.toLocaleString()}`]), chosen => {
+        `Links per Node: ${intl.count(c.links_per_node)}`,
+        `Average Distance: ${intl.count(c.mean_genetic_distance)}`]), chosen => {
         cluster = chosen ? c.id : undefined;
         node = undefined;
         showNodes();
