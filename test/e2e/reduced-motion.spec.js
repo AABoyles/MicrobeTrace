@@ -17,35 +17,24 @@ const style = (selector, property) => page.evaluate(([selector, property]) => {
   const el = document.querySelector(selector);
   return getComputedStyle(el)[property];
 }, [selector, property]);
+// The loading dialog's double helix (#393)
+const loader = () => page.evaluate(() => {
+  const s = getComputedStyle(document.querySelector('#loading-information-modal .dna-helix'));
+  return [s.animationName, s.animationIterationCount];
+});
 
 test('by default the main panel transitions and the loader loops', async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await page.evaluate(() => MT.reducedMotion())).toBe(false);
   expect(await style('#main-panel', 'transitionDuration')).toBe('0.5s');
-  expect(await page.evaluate(() => {
-    const el = document.createElement('div');
-    el.className = 'ele';
-    document.body.appendChild(el);
-    const s = getComputedStyle(el);
-    const out = [s.animationName, s.animationIterationCount];
-    el.remove();
-    return out;
-  })).toEqual(['run', 'infinite']);
+  expect(await loader()).toEqual(['dna-turn', 'infinite']);
 });
 
 test('with reduced motion there are no transitions or looping animations', async () => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.evaluate(() => MT.reducedMotion())).toBe(true);
   expect(parseFloat(await style('#main-panel', 'transitionDuration'))).toBeLessThan(0.001);
-  expect(await page.evaluate(() => {
-    const el = document.createElement('div');
-    el.className = 'ele';
-    document.body.appendChild(el);
-    const s = getComputedStyle(el);
-    const out = [s.animationName, s.animationIterationCount];
-    el.remove();
-    return out;
-  })).toEqual(['none', '1']);
+  expect(await loader()).toEqual(['none', '1']);
 });
 
 test('the bubbles are settled as soon as they are drawn', async () => {
