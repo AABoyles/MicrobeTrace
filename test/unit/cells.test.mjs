@@ -4,7 +4,8 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import { typeCell, typeRow } from '../../workers/cells.js';
+import Papa from 'papaparse';
+import { typeCell, typeRow, unescapeCell } from '../../workers/cells.js';
 
 test('numbers, booleans and empty cells are typed as Papa Parse types them', () => {
   assert.strictEqual(typeCell('5'), 5);
@@ -33,4 +34,24 @@ test('a code with a leading zero keeps it (#410)', () => {
 test('typeRow types every cell but the ID columns', () => {
   const row = typeRow({ id: '007', target: '1E3', zip: '02139', n: '5', note: '' }, ['id', 'target']);
   assert.deepStrictEqual(row, { id: '007', target: '1E3', zip: '02139', n: 5, note: null });
+});
+
+test('a cell escaped by an export comes back as it went out (#180)', () => {
+  assert.strictEqual(unescapeCell("'-----ACGT"), '-----ACGT');
+  assert.strictEqual(unescapeCell(`'=HYPERLINK("x")`), '=HYPERLINK("x")');
+  for (const c of ['+', '@', '\t', '\r']) assert.strictEqual(unescapeCell("'" + c + 'x'), c + 'x');
+  // Only the ' an export adds: others are the cell's own
+  assert.strictEqual(unescapeCell("'quoted'"), "'quoted'");
+  assert.strictEqual(unescapeCell("it's"), "it's");
+  assert.strictEqual(unescapeCell(5), 5);
+  // Unescaped, a code is typed as it would have been, and an ID column is unescaped but not typed
+  const row = typeRow({ id: "'-01", seq: "'--AC", n: "'-5", note: "'@me" }, ['id', 'seq']);
+  assert.deepStrictEqual(row, { id: '-01', seq: '--AC', n: -5, note: '@me' });
+});
+
+test('every value written by the CSV escape reads back the same (#180)', () => {
+  const values = ['-----ACGT', '=1+1', '+44 20', '@home', '\tx', '-01', 'plain', "it's"];
+  const csv = Papa.unparse([values], { escapeFormulae: /^[=+\-@\t\r]/ });
+  const back = Papa.parse(csv).data[0].map(unescapeCell);
+  assert.deepStrictEqual(back, values);
 });

@@ -1,3 +1,4 @@
+// @ts-check
 // The names of the built bundles (#355). Each bundle is written as dist/bundle.NAME.HASH.js
 // (or .css), where HASH is a short sha256 of its content. A name then always means the same
 // bytes, so the server can send it as immutable and the service worker can keep it across

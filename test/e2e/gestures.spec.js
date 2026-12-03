@@ -4,8 +4,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -60,6 +58,7 @@ test('a legend has an options button that opens its menu, and Escape returns', a
 });
 
 test('F2, Enter and the menu rename a legend value; Escape cancels', async () => {
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'cluster'));
   const cell = page.locator('#node-color-table-wrapper td[data-value]').first();
   await cell.focus();
   await page.keyboard.press('F2');

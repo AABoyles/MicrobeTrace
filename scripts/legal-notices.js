@@ -1,3 +1,4 @@
+// @ts-check
 // Copyright notices for the third-party code in a built file (#439). The licences of D3 (ISC),
 // Tabulator (MIT), d3-sankey (BSD-3-Clause), TidyTree, alignment-viewer, patristic and bioseq
 // (Apache-2.0) ask that the notice travel with every copy. Their sources keep it in a LICENSE

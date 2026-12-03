@@ -1,3 +1,4 @@
+// @ts-check
 import { serve, textOf } from './serve.js';
 
 // Reads a VCF file (variant calls, one line per site and one column per sample) into one

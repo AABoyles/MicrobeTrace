@@ -1,3 +1,4 @@
+// @ts-check
 import init, { SequenceSet } from '../vendor/bx_distance_models.mjs';
 import { debugTime, serve } from './serve.js';
 import { openStore } from '../src/opfs-store.js';

@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -18,6 +16,23 @@ const view = () => page.locator('.lm_content:has(button[title="Export Gantt"])')
 const pane = () => view().locator('.left-pane');
 const rows = () => pane().locator('.gantt-date');
 const bars = () => view().locator('svg .gantt-chart rect');
+// Each test gets a fresh view: reopened with no dates chosen (so it picks the first field of
+// dates), every node visible, and its settings pane closed. So a test passes alone, and does
+// its own setup instead of relying on the tests before it.
+test.beforeEach(async () => {
+  await closeView(page, 'gantt');
+  await page.evaluate(() => {
+    MT.settings.set('gantt-dates', undefined);
+    session.data.nodes.forEach(d => { d.visible = true; });
+  });
+  await launchView(page, 'gantt');
+  await expect(rows().first()).toBeAttached();
+});
+const openPane = async () => {
+  await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeVisible();
+};
+
 const visibleDated = () => page.evaluate(() => session.data.nodes.filter(d => d.visible && d.date).length);
 
 test('opens on the first field of dates, drawn', async () => {
@@ -41,8 +56,7 @@ test('row labels stay readable, and rows scroll rather than shrink (#429)', asyn
 });
 
 test('without dates it says what to choose, and adding a date draws a bar per node that has it', async () => {
-  await view().locator('.settings-toggle').click();
-  await expect(pane()).toBeVisible();
+  await openPane();
   await rows().first().locator('a[title="Remove this date"]').click();
   await expect(rows()).toHaveCount(0);
   await expect(bars()).toHaveCount(0);
@@ -54,6 +68,7 @@ test('without dates it says what to choose, and adding a date draws a bar per no
 });
 
 test('dates take their colours from the colour-blind-safe palette (#294)', async () => {
+  await openPane();
   const colour = () => rows().last().locator('input[type=color]').inputValue();
   expect(await rows().first().locator('input[type=color]').inputValue()).toBe('#0072b2');
   await pane().locator('button', { hasText: 'Add Date' }).click();
@@ -63,6 +78,7 @@ test('dates take their colours from the colour-blind-safe palette (#294)', async
 });
 
 test('a date\'s color and transparency apply to its bars', async () => {
+  await openPane();
   await rows().first().locator('input[type=color]').evaluate(el => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect(bars().first()).toHaveAttribute('fill', '#ff0000');
   await rows().first().locator('input[type=range]').fill('0.2');
@@ -83,6 +99,9 @@ test('redraws when nodes are hidden', async () => {
 });
 
 test('reopening the view restores the dates', async () => {
+  await openPane();
+  await rows().first().locator('input[type=color]').evaluate(el => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect(bars().first()).toHaveAttribute('fill', '#ff0000');
   await closeView(page, 'gantt');
   await launchView(page, 'gantt');
   await expect(rows()).toHaveCount(1);
@@ -100,7 +119,7 @@ test('exports a PNG', async () => {
 test('removing a date removes its bars', async () => {
   // With dates to draw, the reopened view starts with its settings closed
   await expect(pane()).toBeHidden();
-  await view().locator('.settings-toggle').click();
+  await openPane();
   await rows().first().locator('a[title="Remove this date"]').click();
   await expect(rows()).toHaveCount(0);
   await expect(bars()).toHaveCount(0);

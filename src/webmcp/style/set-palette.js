@@ -1,3 +1,4 @@
+// @ts-check
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { T, strList, toHex, KINDS, legend, refreshTable } from './helpers.js';

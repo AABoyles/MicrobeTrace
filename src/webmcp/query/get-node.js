@@ -1,3 +1,4 @@
+// @ts-check
 import { requireData, nodeById } from '../core.js';
 import { RO, MT_, MAX_ALL_EDGES, nodeOut, seqProps, adjacency, neighborsOf, neighborRows } from './helpers.js';
 

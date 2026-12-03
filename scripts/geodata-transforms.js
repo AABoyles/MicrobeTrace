@@ -1,3 +1,4 @@
+// @ts-check
 // The geometry scripts/build-geodata.js does (#504), kept apart so the unit tests can run it on a
 // tiny fixture without the network: simplifying lines (Douglas-Peucker), cutting lines and
 // polygons to a tile's box, winding polygons the way d3 fills them, rounding, and cutting a layer

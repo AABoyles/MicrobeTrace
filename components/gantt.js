@@ -1,3 +1,4 @@
+// @ts-check
 // The gantt view, loaded as an ES module by src/views.js (#339). Library globals (d3)
 // stay globals; MT, the session and temp come from ctx.
 import { MTDates } from '../src/dates.js';
@@ -30,6 +31,7 @@ export function mount(root, ctx) {
   // (over the rows and their labels, down to the view's bottom edge)
   const axisBackground = xAxis.append('rect').attr('class', 'axis-background').attr('y', 0).attr('height', margin.bottom + 10);
   [xAxis, hover, hoverBox].forEach(g => g.raise());
+  /** @type {(whole?: boolean) => void} */
   let placeAxis = () => {};
   scroller.addEventListener('scroll', () => placeAxis());
   // Rows are never shorter than their labels, which are 12px: more rows than fit scroll rather than shrink (#429)
@@ -167,16 +169,16 @@ export function mount(root, ctx) {
           <div class="col-4">Transparency</div>
           <div class="col-8"><input type="range" class="form-range" name="transparency" aria-label="Transparency" min="0" max="1" step="0.01"></div>
         </div>`);
-      const field = name => row.querySelector(`[name="${name}"]`);
+      const field = name => /** @type {HTMLInputElement} */ (row.querySelector(`[name="${name}"]`));
       ['start', 'end'].forEach(name => MT.fillSelect(field(name), ctx.session.data.nodeFields, { none: true }));
       field('start').value = date.start;
       field('end').value = date.end;
       field('color').value = date.color;
       field('transparency').value = date.transparency;
-      field('start').addEventListener('change', e => update(i, { start: e.target.value }));
-      field('end').addEventListener('change', e => update(i, { end: e.target.value }));
-      field('color').addEventListener('input', e => update(i, { color: e.target.value }));
-      field('transparency').addEventListener('input', e => update(i, { transparency: parseFloat(e.target.value) }));
+      field('start').addEventListener('change', e => update(i, { start: /** @type {HTMLInputElement} */ (e.target).value }));
+      field('end').addEventListener('change', e => update(i, { end: /** @type {HTMLInputElement} */ (e.target).value }));
+      field('color').addEventListener('input', e => update(i, { color: /** @type {HTMLInputElement} */ (e.target).value }));
+      field('transparency').addEventListener('input', e => update(i, { transparency: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) }));
       row.querySelector('a').addEventListener('click', e => {
         e.preventDefault();
         setDates(dates().filter((d, j) => j !== i));

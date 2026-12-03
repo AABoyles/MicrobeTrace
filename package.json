@@ -39,12 +39,13 @@
     "cache": "node scripts/build-sw.js",
     "site": "node scripts/build-site.js",
     "pretest": "node scripts/ensure-built.js",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.sw.json",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/unit/*.test.js\" \"test/unit/*.test.mjs\"",
     "precoverage": "node scripts/ensure-built.js",
     "coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-include=\"workers/**\" --test-coverage-lines=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"test/unit/*.test.js\" \"test/unit/*.test.mjs\"",
     "lint": "eslint .",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:browsers": "playwright test --project=firefox --project=webkit",
     "update": "npm update && npm run bundle && npm run cache"
   },
   "directories": {
@@ -57,6 +58,7 @@
     "@cosmos.gl/graph": "^3.6.0",
     "@e965/xlsx": "0.20.3",
     "@playwright/test": "^1.64.0",
+    "@types/node": "^26.6.11",
     "alignment-viewer": "^0.5.0",
     "axe-core": "^4.14.0",
     "bioseq": "^0.2.0",

@@ -7,8 +7,6 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const { watchErrors, open } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const seqs = path.join(__dirname, 'fixtures', 'seqs.fasta');
 
 async function launch(page, storage) {
@@ -26,6 +24,19 @@ const within = (page, threshold) => page.evaluate(threshold => {
   return n;
 }, threshold);
 const storedUpTo = page => page.evaluate(() => (MT.settings.get('link-stored-thresholds') || {}).tn93);
+
+// What the first test leaves on disk and in `saved`, made again on a page of its own so the
+// tests after it pass when run alone (#177).
+async function seed(context) {
+  const p = await context.newPage();
+  await open(p);
+  await p.evaluate(async () => (await import('/src/opfs-store.js')).deleteAppDirectory());
+  await launch(p, 'threshold');
+  await expect.poll(() => p.evaluate(() => MT.storedLinksAvailable('tn93')), { timeout: 60000 }).toBe(true);
+  const json = await p.evaluate(() => MT.sessionJSON());
+  await p.close();
+  return json;
+}
 
 // One context, so its pages share the browser's storage, as a user's tabs do
 let context, page, expected, saved;
@@ -79,6 +90,7 @@ test('raising the threshold shows the links stored on disk, with no warning', as
 });
 
 test('loading the same sequences again reads the links from disk', async () => {
+  await seed(context);
   const errors = watchErrors(page);
   await open(page);
   await page.evaluate(() => {
@@ -99,6 +111,7 @@ test('loading the same sequences again reads the links from disk', async () => {
 });
 
 test('a session opened again finds its stored distances, and goes on without them once they are gone', async () => {
+  saved = await seed(context);
   const errors = watchErrors(page);
   await open(page);
   // As saved at 0.015, before the threshold was raised

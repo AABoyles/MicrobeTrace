@@ -5,8 +5,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -41,6 +39,8 @@ test('the layout stops once it has settled', async () => {
 });
 
 test('a settled network reads nothing back from the GPU, however often it is asked', async () => {
+  // Settled first, as the test before this one waits for, so this passes alone (#177)
+  await page.waitForFunction(() => !temp.network.graph.isSimulationRunning, null, { timeout: 45000 });
   const before = await page.evaluate(() => [window.readbacks, temp.network.readbacks]);
   // Idle frames
   await frames(page, 30);

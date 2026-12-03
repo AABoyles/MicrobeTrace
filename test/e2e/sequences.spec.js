@@ -4,8 +4,6 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, ids;
 const nodeIds = () => page.evaluate(() => session.data.nodes.map(d => d._id));
 test.beforeAll(async ({ browser }) => {
@@ -23,6 +21,12 @@ const canvases = () => view().locator('canvas.alignment');
 const size = () => canvases().first().evaluate(c => [c.width, c.height]);
 const sequences = () => page.evaluate(() => session.data.nodes.filter(d => d.seq).length);
 
+// Opens the settings pane unless it is open, so each test can run alone
+async function openPane() {
+  if (!await pane().isVisible()) await view().locator('button[title="Sequences Settings"]').click();
+  await expect(pane()).toBeVisible();
+}
+
 test('draws one row per sequence', async () => {
   await expect(canvases()).toHaveCount(1);
   const [, height] = await size();
@@ -30,8 +34,7 @@ test('draws one row per sequence', async () => {
 });
 
 test('the cell size redraws the alignment, once', async () => {
-  await view().locator('button[title="Sequences Settings"]').click();
-  await expect(pane()).toBeVisible();
+  await openPane();
   const [width] = await size();
   await pane().locator('input[data-setting="sequences-cell-height"]').fill('6');
   await expect.poll(async () => (await size())[1]).toBe(await sequences() * 6);
@@ -41,6 +44,7 @@ test('the cell size redraws the alignment, once', async () => {
 });
 
 test('characters can be hidden', async () => {
+  await openPane();
   await pane().locator('label', { hasText: 'Hide' }).click();
   expect(await page.evaluate(() => session.style.widgets['sequences-show-chars'])).toBe(false);
   await expect(canvases()).toHaveCount(1);
@@ -51,6 +55,9 @@ test("drawing leaves the nodes' ids alone", async () => {
 });
 
 test('reopening the view restores its settings', async () => {
+  await openPane();
+  await pane().locator('input[data-setting="sequences-cell-height"]').fill('6');
+  await expect.poll(async () => (await size())[1]).toBe(await sequences() * 6);
   await closeView(page, 'sequences');
   await launchView(page, 'sequences');
   await expect.poll(async () => (await size())[1]).toBe(await sequences() * 6);

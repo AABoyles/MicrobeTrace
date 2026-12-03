@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Builds the map's detailed geodata (#504) into geodata/: provinces and states worldwide, cities,
 // rivers, lakes, roads, railways, and finer land, coasts and borders, from Natural Earth (public
 // domain), simplified and cut into tiles for each zoom level. The map view loads the tiles it

@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, waitForModal, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, call, fails;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -34,6 +32,9 @@ test('the View menu opens another copy of a view that is open', async () => {
 });
 
 test('the network, files and conflicts open once: the menu brings them to the front', async () => {
+  // The copies of the Map an earlier test opened through the menu, laid out directly so this one passes alone (#177)
+  await page.evaluate(() => MT.loadLayout({ type: 'stack', content: [{ type: 'network' }, { type: 'geo_map' }, { type: 'geo_map', instance: 2 }] }));
+  await expect.poll(ids).toEqual(['network', 'geo_map', 'geo_map@2']);
   await menu('Network');
   await expect.poll(() => page.evaluate(() => document.querySelector('.lm_tab.lm_active .lm_title').textContent)).toBe('Network');
   expect(await ids()).toEqual(['network', 'geo_map', 'geo_map@2']);
@@ -88,6 +89,8 @@ test('no two elements on the page share an ID, and labels and dialogs find their
 });
 
 test('the export dialog of a second copy is its own', async () => {
+  await page.evaluate(() => MT.loadLayout({ type: 'stack', content: [{ type: 'heatmap' }, { type: 'heatmap', instance: 2 }] }));
+  await expect.poll(ids).toEqual(['heatmap', 'heatmap@2']);
   await page.evaluate(() => MT.launchView('heatmap@2'));
   const id = await (await root('heatmap@2')).evaluate(el => el.querySelector('.view-controls [data-bs-toggle="modal"]').dataset.bsTarget);
   await (await root('heatmap@2')).evaluate(el => el.querySelector('.view-controls [data-bs-toggle="modal"]').click());
@@ -103,6 +106,8 @@ test('the layout and each copy’s settings are saved and reopened', async () =>
   await expect.poll(ids).toEqual(['geo_map', 'geo_map@2', 'network']);
   const saved = { type: 'stack', content: [{ type: 'geo_map' }, { type: 'geo_map', instance: 2 }, { type: 'network' }] };
   await expect.poll(() => page.evaluate(() => session.layout)).toEqual(saved);
+  // The second copy's own setting, as the test of the copies' settings left it
+  await page.evaluate(() => MT.settings.set('map-projection@2', 'globe'));
   // The first closes, and the second keeps its number and settings
   await page.evaluate(() => layout.contentItems.find(i => MT.viewId(i) === 'geo_map').remove());
   await expect.poll(() => page.evaluate(() => session.layout)).toEqual({ type: 'stack', content: saved.content.slice(1) });

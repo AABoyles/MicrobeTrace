@@ -1,3 +1,4 @@
+// @ts-check
 import { parseMatrix } from '../vendor/patristic.mjs';
 import { fromBranch, transfer } from './flat-tree.js';
 import { debugTime, serve } from './serve.js';

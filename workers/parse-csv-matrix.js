@@ -1,3 +1,4 @@
+// @ts-check
 import Papa from '../vendor/papaparse.mjs';
 import { debugTime, serve, textOf } from './serve.js';
 import { parseDistance } from '../src/distance-value.js';

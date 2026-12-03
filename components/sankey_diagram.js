@@ -1,3 +1,4 @@
+// @ts-check
 // The Sankey diagram view, loaded as an ES module by src/views.js (#339). Library globals (d3, d3Sankey)
 // stay globals; MT and the session come from ctx.
 
@@ -54,7 +55,7 @@ export function mount(root, ctx) {
       const empty = value => MT.valueLabel(value) != value; // eslint-disable-line eqeqeq -- a value may be a number whose label is its text
       const sizes = d3.rollup(items, v => v.length, d => d[variable] + '');
       Array.from(sizes.keys())
-        .sort((a, b) => empty(a) - empty(b) || a.localeCompare(b, undefined, { numeric: true }))
+        .sort((a, b) => Number(empty(a)) - Number(empty(b)) || a.localeCompare(b, undefined, { numeric: true }))
         .forEach(value => {
           index.set(column + '\u0000' + value, nodes.length);
           nodes.push({ index: nodes.length, column, label: MT.valueLabel(value), variable: MT.titleize(variable), fixedValue: sizes.get(value) });

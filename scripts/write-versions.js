@@ -1,3 +1,4 @@
+// @ts-check
 // Records which version of each bundled library dist/ and vendor/ were built
 // from (#200), so a deployed copy can be checked when an advisory lands.
 //

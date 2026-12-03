@@ -6,8 +6,6 @@ const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, viewsReady, openExport, enableWebMCP, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, earlier, dropped;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -33,6 +31,22 @@ test.afterAll(() => page.close());
 const view = () => page.locator('.lm_content:has(.cluster-changes-view)');
 const statuses = () => view().locator('.tabulator-row .tabulator-cell[tabulator-field="status"]').allTextContents();
 
+// Compares with the earlier session as a file
+async function compareWithFile() {
+  await view().locator('.cluster-changes-file').setInputFiles({ name: 'last-week.microbetrace', mimeType: 'application/json', buffer: Buffer.from(earlier) });
+  await expect(view().locator('.cluster-changes-label')).toHaveText(/^Compared with last-week\.microbetrace, saved /);
+}
+// Compares, unless a comparison has been made, for the tests that work on its result
+async function ensureCompared() {
+  if (await page.evaluate(() => session.data.nodeFields.includes('cluster_change'))) return;
+  await compareWithFile();
+}
+// The earlier session as a stash
+const stashEarlier = () => page.evaluate(async json => {
+  const { db } = await import('/src/db.js');
+  await db.setItem('stash-' + Date.UTC(2026, 10, 1) + '-Last month', json);
+}, earlier);
+
 test('before a comparison it says what to choose', async () => {
   await expect(view().locator('.cluster-changes-note')).toBeVisible();
   await expect(view().locator('.cluster-changes-result')).toBeHidden();
@@ -41,8 +55,7 @@ test('before a comparison it says what to choose', async () => {
 
 test('a session file is compared at its own saved threshold, without replacing this session', async () => {
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, edges: session.data.graph.edgeCount, visible: session.data.graph.visibleCount }));
-  await view().locator('.cluster-changes-file').setInputFiles({ name: 'last-week.microbetrace', mimeType: 'application/json', buffer: Buffer.from(earlier) });
-  await expect(view().locator('.cluster-changes-label')).toHaveText(/^Compared with last-week\.microbetrace, saved /);
+  await compareWithFile();
   await expect(view().locator('.cluster-changes-thresholds')).toContainText('(its own saved threshold)');
   await expect(view().locator('.cluster-changes-summary')).toContainText('1 node new to the data, 1 no longer in it.');
   // At a third of the threshold the earlier clusters were smaller: they have grown or merged since
@@ -64,6 +77,7 @@ test('a session file is compared at its own saved threshold, without replacing t
 });
 
 test('at this session\'s threshold, the same clusters are unchanged', async () => {
+  await ensureCompared();
   await view().locator('.cluster-changes-at input[value="current"]').check();
   await expect(view().locator('.cluster-changes-thresholds')).toContainText('(this session\'s threshold)');
   await expect.poll(async () => {
@@ -77,6 +91,7 @@ test('at this session\'s threshold, the same clusters are unchanged', async () =
 });
 
 test('the network can be colored by the change, and the table exported', async () => {
+  await ensureCompared();
   await view().getByRole('button', { name: 'Color Nodes by Change' }).click();
   expect(await page.evaluate(() => MT.settings.get('node-color-variable'))).toBe('cluster_change');
   const modal = await openExport(page, view(), 'Export the table of changes');
@@ -91,10 +106,7 @@ test('the network can be colored by the change, and the table exported', async (
 });
 
 test('a stash can be compared too, and a file that is not a session is refused', async () => {
-  await page.evaluate(async json => {
-    const { db } = await import('/src/db.js');
-    await db.setItem('stash-' + Date.UTC(2026, 10, 1) + '-Last month', json);
-  }, earlier);
+  await stashEarlier();
   await view().locator('.cluster-changes-open').hover();
   await expect(view().locator('.cluster-changes-stash option', { hasText: 'Last month' })).toHaveCount(1);
   await view().locator('.cluster-changes-stash').selectOption({ label: await view().locator('.cluster-changes-stash option', { hasText: 'Last month' }).textContent() });
@@ -108,6 +120,7 @@ test('a stash can be compared too, and a file that is not a session is refused',
 });
 
 test('the compare_clusters tool compares with a stash, and the view shows it', async () => {
+  await stashEarlier();
   const tools = webmcp(page);
   const result = await tools.call('compare_clusters', { name: 'Last month', threshold: 'current' });
   expect(result.comparedWith).toBe('Last month');

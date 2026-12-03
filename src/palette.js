@@ -1,3 +1,4 @@
+// @ts-check
 // Palettes: the colors and shapes a session gives the values of each field, saved as a small JSON
 // file with no data in it, so that one palette can color the next dataset (#451).
 //

@@ -1,3 +1,4 @@
+// @ts-check
 // Measures four ways to keep a count metric's distances on disk (#501): Float32 as now, integers
 // (Uint16, with NaN and Infinity as reserved values), and each of those in independent gzip frames
 // (zlib here, as CompressionStream would in a browser). Reports size, write time (encoding and

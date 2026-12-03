@@ -1,3 +1,4 @@
+// @ts-check
 // The interface is light or dark as the user chose in Settings (Light, Dark, or
 // System, the default), and with System follows the operating system as it
 // changes (#427). The views' background follows it too (src/common.js). The
@@ -16,7 +17,7 @@
   apply();
   dark.addEventListener('change', apply);
   // Settings tells us of a new choice (it can't be read back if storage is blocked)
-  window.addEventListener('microbetrace-theme', e => { choice = e.detail; apply(); });
+  window.addEventListener('microbetrace-theme', e => { choice = /** @type {CustomEvent} */ (e).detail; apply(); });
 })();
 
 // On GitHub Pages we can't send a frame-ancestors header, so any site could

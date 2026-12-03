@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // Flags each node's nearest neighbors: its shortest link, and any other within

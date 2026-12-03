@@ -13,8 +13,6 @@ const fs = require('fs');
 const os = require('os');
 const { watchErrors, open, launchView, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 // The times are only logged by default: software WebGL (GitHub's runners, or a
 // busy workstation) has taken the same redraw from 0.2 s to over 21 s, so an
 // absolute budget would fail on load alone. Set BENCH_STRICT=1 to enforce the
@@ -90,7 +88,8 @@ const front = view => page.evaluate(view => {
   item.parent.setActiveComponentItem(item, true);
 }, view);
 
-test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async () => {
+// Loads the sequences and waits for the network to be drawn; how long that took
+async function load() {
   await open(page);
   await page.setInputFiles('#data-files', fasta);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
@@ -98,12 +97,21 @@ test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async ()
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0, null, { timeout: 60000 });
-  results.loadMs = Date.now() - start;
+  return Date.now() - start;
+}
+// The tests after the first need the sequences loaded, and load them themselves when run alone (#177)
+async function ensureLoaded() {
+  if (!(await page.evaluate(() => typeof session !== 'undefined' && session.data.clusters.length > 0))) await load();
+}
+
+test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async () => {
+  results.loadMs = await load();
   expect(await page.evaluate(() => session.data.graph.edgeCount)).toBe(N * (N - 1) / 2);
   underBudget('loading', results.loadMs, 20000);
 });
 
 test('a threshold change redraws the network once, within its time budget', { tag: '@slow' }, async () => {
+  await ensureLoaded();
   // The load's own redraws (the layout starts spreading as it's shown) must
   // finish before the count starts. No event marks that, so this waits until
   // no redraw has come for 30 frames (#443).
@@ -127,6 +135,7 @@ test('a threshold change redraws the network once, within its time budget', { ta
 });
 
 test('laying out, the network reads positions back only to keep the layout in view', { tag: '@slow' }, async () => {
+  await ensureLoaded();
   // Zoomed (as a user would), it's no longer kept in view
   const box = await page.locator('.network-view').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -139,6 +148,7 @@ test('laying out, the network reads positions back only to keep the layout in vi
 });
 
 test('behind another view, the network neither simulates nor reads positions back', { tag: '@slow' }, async () => {
+  await ensureLoaded();
   await launchView(page, 'table');
   await front('table');
   await expect.poll(() => page.evaluate(() => temp.network.paused)).toBe(true);
@@ -151,6 +161,7 @@ test('behind another view, the network neither simulates nor reads positions bac
 });
 
 test('opening a view takes under 5 seconds', { tag: '@slow' }, async () => {
+  await ensureLoaded();
   const start = Date.now();
   await launchView(page, 'graph');
   await page.waitForFunction(() => document.querySelector('.graph-svg .bar'), null, { timeout: 30000 });

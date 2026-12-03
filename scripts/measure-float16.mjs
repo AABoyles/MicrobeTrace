@@ -1,3 +1,4 @@
+// @ts-check
 // Measures what storing distances as Float16 instead of Float32 would change (#485): the links at the
 // usual thresholds, the clusters they make, the threshold sweep, nearest neighbours and the minimum
 // spanning tree, and the bytes saved. It changes nothing in the app.
@@ -93,6 +94,10 @@ function nearest(n, values) {
 const pct = (a, b) => (b ? (100 * a / b).toFixed(4) + '%' : '0');
 const rows = [];
 
+/**
+ * @param {string} name
+ * @param {{ n: number, values: Float64Array, thresholds: number[], integer?: boolean }} data
+ */
 function measure(name, { n, values, thresholds, integer }) {
   const pairs = values.length;
   const v32 = Float32Array.from(values), v16 = Float16Array.from(values);

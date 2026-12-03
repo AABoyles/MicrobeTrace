@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, page } from '../core.js';
 import { RO, P, scopeSchema, nodeOut, visibleSet, edgeList, linkOut, summarizeValues } from './helpers.js';
 

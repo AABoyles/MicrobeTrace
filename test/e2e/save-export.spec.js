@@ -7,8 +7,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { confirmReplace, watchErrors, open, fixtures, launchView, closeView, waitForModal, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors, alerts = 0;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();

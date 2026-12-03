@@ -9,8 +9,6 @@ const zlib = require('zlib');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, confirmReplace, waitForModal, fixtures } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 // In-memory FileSystemFileHandles, and pickers that return them
 const stubPickers = () => {
   self.fileAccess = { saves: [], opens: 0, handles: [], cancelNext: false, permission: 'granted' };
@@ -63,13 +61,15 @@ const saveDialog = async (page, name, compress) => {
 const fileMenu = page => page.locator('.nav-item.dropdown', { has: page.locator('#SaveDataTab') });
 
 test.describe('where the browser can save in place', () => {
-  let page, errors, downloads = 0;
+  let page, errors, sessionText, downloads = 0;
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     await page.addInitScript(stubPickers);
     errors = watchErrors(page);
     page.on('download', () => downloads++);
     await loadNetwork(page, { filePickers: true });
+    // The loaded session as a file would hold it, for the tests that open one
+    sessionText = await page.evaluate(async () => { MT.syncLayout(); return MT.sessionJSON(); });
   });
   test.afterAll(() => page.close());
 
@@ -99,19 +99,22 @@ test.describe('where the browser can save in place', () => {
   });
 
   test('Save As picks a new file, and a compressed one is saved again compressed (#483)', async () => {
+    // (Whatever was saved before is kept: how often each file was written must not change)
+    const writesBefore = await page.evaluate(() => self.fileAccess.handles.map(h => h.writes));
     await saveDialog(page, 'packed', true);
     await expect(page.locator('body')).toContainText('Saved as packed.microbetrace.gz');
     expect(await page.evaluate(() => self.fileAccess.saves.at(-1))).toEqual({
       suggestedName: 'packed.microbetrace.gz', id: 'microbetrace-session',
       types: [{ description: 'Compressed MicrobeTrace session', accept: { 'application/gzip': ['.gz'] } }]
     });
-    expect(await page.evaluate(() => self.fileAccess.handles[1].bytes.slice(0, 2).join())).toBe('31,139');
+    const packed = writesBefore.length;
+    expect(await page.evaluate(i => self.fileAccess.handles[i].bytes.slice(0, 2).join(), packed)).toBe('31,139');
     await page.keyboard.press('Control+s');
-    await page.waitForFunction(() => self.fileAccess.handles[1].writes === 2);
-    expect(await page.evaluate(() => self.fileAccess.handles[1].bytes.slice(0, 2).join())).toBe('31,139');
-    JSON.parse(await handleText(page, 1));
+    await page.waitForFunction(i => self.fileAccess.handles[i].writes === 2, packed);
+    expect(await page.evaluate(i => self.fileAccess.handles[i].bytes.slice(0, 2).join(), packed)).toBe('31,139');
+    JSON.parse(await handleText(page, packed));
     // The first file is no longer the one saved to
-    expect(await page.evaluate(() => self.fileAccess.handles[0].writes)).toBe(3);
+    expect(await page.evaluate(n => self.fileAccess.handles.slice(0, n).map(h => h.writes), packed)).toEqual(writesBefore);
     expect(downloads).toBe(0);
   });
 
@@ -151,12 +154,14 @@ test.describe('where the browser can save in place', () => {
   });
 
   test('files opened from the desktop: a session opens, and data files go to the Files view', async () => {
+    // Nothing is loaded, as after a new session
+    await page.evaluate(() => MT.reset());
     const fasta = fs.readFileSync(fixtures[0]);
     await page.evaluate(bytes => self.launchConsumer({ files: [self.fakeHandle('seqs.fasta', new Uint8Array(bytes))] }), Array.from(fasta));
     await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
     await expect(page.locator('#file-table .file-table-row label:has(> input:checked)')).toHaveText('FASTA');
 
-    const text = await handleText(page, 0); // (mine.microbetrace, saved above)
+    const text = sessionText;
     await page.evaluate(bytes => self.launchConsumer({ files: [self.fakeHandle('desk.microbetrace', new Uint8Array(bytes))] }), Array.from(Buffer.from(text)));
     // (Nothing is loaded, so nothing is asked: the listed file goes with the session it replaces)
     await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });

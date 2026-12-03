@@ -5,8 +5,6 @@ const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -15,6 +13,32 @@ test.beforeAll(async ({ browser }) => {
   await launchView(page, 'graph');
 });
 test.afterAll(() => page.close());
+
+// Each test starts from the same graph: the view reopened with its settings pane showing, the
+// default settings, no node coloring and the default link threshold. So a test passes alone,
+// and sets what it needs itself instead of relying on the tests before it.
+test.beforeEach(async () => {
+  // Any other graphs an old session opened go too, and the timeline's hiding of nodes
+  await page.evaluate(() => {
+    layout.contentItems.filter(i => i.componentType !== 'network').forEach(i => i.remove());
+    MT.settings.set('node-timeline-variable', 'None');
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.evaluate(() => {
+    const defaults = Object.entries(MT.defaultWidgets).filter(([k]) => k.startsWith('graph-'));
+    // The dataset first: choosing it resets the variables
+    defaults.sort(([a]) => (a === 'graph-data' ? -1 : 0)).forEach(([k, v]) => MT.settings.set(k, v));
+    for (const [id, value] of [['node-color-variable', 'None'], ['link-threshold', '0.015'], ['background-color', '#ffffff']]) {
+      const el = /** @type {HTMLInputElement} */ (document.getElementById(id));
+      if (el.value !== value) { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+  });
+  // Reopened, so the view chooses its variables again (the defaults for them are null)
+  await launchView(page, 'graph');
+  await expect.poll(async () => (await graph()).x).toBe('TN93');
+  if (!(await pane().isVisible())) await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeVisible();
+});
 
 const view = () => page.locator('.lm_content:has(.graph-plot)').first();
 const pane = () => view().locator('.left-pane');
@@ -51,6 +75,9 @@ test('draws a histogram of the links’ distances by default, in the colors of t
 
 test('the settings pane opens and closes', async () => {
   const toggle = view().locator('.settings-toggle');
+  // (Each test starts with the pane open: start from it closed)
+  await toggle.click();
+  await expect(pane()).toBeHidden();
   await toggle.click();
   await expect.poll(() => pane().evaluate(el => getComputedStyle(el).left)).toBe('0px');
   await toggle.click();
@@ -73,6 +100,7 @@ test('choosing a dataset and a variable redraws, and is saved', async () => {
 });
 
 test('bars run across, or up', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-x': 'degree' });
   await label('Bars').click();
   await expect.poll(async () => (await graph()).y).toBe('Degree');
   expect(await widget('graph-horizontal')).toBe(true);
@@ -82,6 +110,7 @@ test('bars run across, or up', async () => {
 });
 
 test('counts can be on a log scale, where a bar of one still shows', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-x': 'degree' });
   await label('Log').click();
   await expect.poll(() => view().locator('.axis--y .tick text').first().textContent()).toBe('1');
   expect(await view().locator('rect.bar').evaluateAll(els => Math.min(...els.map(el => +el.getAttribute('height'))))).toBeGreaterThan(1);
@@ -90,6 +119,7 @@ test('counts can be on a log scale, where a bar of one still shows', async () =>
 });
 
 test('coloring nodes by a variable stacks the bars, the smaller groups at the bottom (#242)', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-x': 'degree' });
   await setColor('node', 'group');
   await expect.poll(async () => (await graph()).groups).toBe(5);
   const g = await graph();
@@ -102,6 +132,7 @@ test('coloring nodes by a variable stacks the bars, the smaller groups at the bo
 });
 
 test('dates are counted by calendar period, and undated nodes are said to be left out', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-x': 'degree' });
   await pane().getByLabel('X Variable').selectOption('date');
   const dated = await page.evaluate(() => session.data.nodes.filter(d => MT.parseDate(d.date)).length);
   await expect.poll(async () => (await graph()).total).toBe(dated);
@@ -116,6 +147,7 @@ test('dates are counted by calendar period, and undated nodes are said to be lef
 });
 
 test('a bar chart counts each value of a variable', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-x': 'degree' });
   await pane().getByLabel('Type').selectOption('bar');
   await pane().getByLabel('X Variable').selectOption('state');
   await expect.poll(async () => (await graph()).bars.map(b => b.title)).toEqual(
@@ -127,6 +159,7 @@ test('a bar chart counts each value of a variable', async () => {
 });
 
 test('a variable with very many values draws the most common, and says so', async () => {
+  await set({ 'graph-data': 'nodes', 'graph-type': 'bar', 'graph-x': 'state' });
   await pane().getByLabel('X Variable').selectOption('_id');
   await expect.poll(async () => (await graph()).bars.length).toBe(200);
   expect((await graph()).note).toBe('110 more values not shown');
@@ -136,7 +169,7 @@ test('a variable with very many values draws the most common, and says so', asyn
 });
 
 test('a line plot counts along a variable, a line for each color', async () => {
-  await set({ 'graph-type': 'line', 'graph-x': 'date' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'line', 'graph-x': 'date' });
   await expect(view().locator('path.line')).toHaveCount(1);
   await setColor('node', 'group');
   // (The nodes with no group are undated)
@@ -146,7 +179,7 @@ test('a line plot counts along a variable, a line for each color', async () => {
 });
 
 test('a wind rose wraps columns around a center, one for each value it’s stratified by', async () => {
-  await set({ 'graph-type': 'rose', 'graph-x': 'state', 'graph-stratify': 'None' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'rose', 'graph-x': 'state', 'graph-stratify': 'None' });
   await expect(view().locator('.rose')).toHaveCount(1);
   expect((await graph()).total).toBe(310);
   await pane().getByLabel('Stratify By').selectOption('group');
@@ -160,7 +193,7 @@ test('a wind rose wraps columns around a center, one for each value it’s strat
 });
 
 test('a scatterplot places each item by two variables, which can be dates or text', async () => {
-  await set({ 'graph-type': 'scatter', 'graph-x': 'degree', 'graph-y': 'cluster' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'scatter', 'graph-x': 'degree', 'graph-y': 'cluster' });
   await expect.poll(async () => (await graph()).points).toBe(310);
   expect([(await graph()).x, (await graph()).y]).toEqual(['Degree', 'Cluster']);
   await set({ 'graph-x': 'date', 'graph-y': 'state' });
@@ -170,7 +203,7 @@ test('a scatterplot places each item by two variables, which can be dates or tex
 });
 
 test('a scatterplot zooms with the wheel, pans by dragging, by keys, and resets (#450)', async () => {
-  await set({ 'graph-type': 'scatter', 'graph-x': 'degree', 'graph-y': 'cluster' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'scatter', 'graph-x': 'degree', 'graph-y': 'cluster' });
   await expect.poll(async () => (await graph()).points).toBe(310);
   const svg = view().locator('.graph-svg');
   const xTicks = async () => (await view().locator('.axis--x .tick text').allTextContents()).map(t => +t.replace(/,/g, ''));
@@ -202,7 +235,9 @@ test('a scatterplot zooms with the wheel, pans by dragging, by keys, and resets 
   await page.keyboard.press('-');
   await expect.poll(span).toBeGreaterThan(zoomedSpan / 1.5);
   // A redraw for another setting keeps where it was
-  const kept = await span();
+  // (The zoom from the key may still be easing: wait for the ticks to stop changing)
+  let kept = await span();
+  await expect.poll(async () => { const was = kept; kept = await span(); return was === kept; }).toBe(true);
   await set({ 'graph-horizontal': true });
   await expect.poll(span).toBeCloseTo(kept, 5);
   await set({ 'graph-horizontal': false });
@@ -223,7 +258,7 @@ test('a scatterplot zooms with the wheel, pans by dragging, by keys, and resets 
 });
 
 test('a line plot zooms along its dates only, and histograms do not zoom (#450)', async () => {
-  await set({ 'graph-type': 'line', 'graph-x': 'date' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'line', 'graph-x': 'date' });
   await expect(view().locator('path.line')).toHaveCount(1);
   const ticks = () => view().locator('.axis--x .tick text').allTextContents();
   const yTicks = () => view().locator('.axis--y .tick text').allTextContents();
@@ -241,7 +276,7 @@ test('a line plot zooms along its dates only, and histograms do not zoom (#450)'
 });
 
 test('pointing at a point says what it is', async () => {
-  await set({ 'graph-y': 'degree' });
+  await set({ 'graph-data': 'nodes', 'graph-type': 'scatter', 'graph-x': 'date', 'graph-y': 'degree' });
   await expect.poll(async () => (await graph()).points).toBe(300);
   const point = view().locator('circle.point').last();
   // (Clear of the settings pane)
@@ -251,7 +286,7 @@ test('pointing at a point says what it is', async () => {
 });
 
 test('a distance that isn’t a number is left out, and said to be', async () => {
-  await set({ 'graph-data': 'links', 'graph-x': 'cluster', 'graph-y': 'distance' });
+  await set({ 'graph-data': 'links', 'graph-type': 'scatter', 'graph-x': 'cluster', 'graph-y': 'distance' });
   // (Only the 10 links of the link list have the field)
   await expect.poll(async () => (await graph()).points).toBe(10);
   expect((await graph()).note).toBe('289 links with no Distance not shown');
@@ -262,6 +297,7 @@ test('a distance that isn’t a number is left out, and said to be', async () =>
 
 test('more than 2,000 points are drawn as a picture, and still export under the CSP (#252)', async () => {
   // (Nearly every pair of the 300 sequences is within 1)
+  await set({ 'graph-data': 'links', 'graph-type': 'scatter', 'graph-x': 'cluster', 'graph-y': 'tn93' });
   await setThreshold(1);
   await expect.poll(async () => (await graph()).points).toBeGreaterThan(40000);
   await expect(view().locator('circle.point')).toHaveCount(0);
@@ -330,7 +366,13 @@ test('with nothing to draw, it says so', async () => {
 });
 
 test('the graph follows the panel size', async () => {
-  const before = (await graph()).width;
+  // With the settings pane closed: open beside the plot, it takes the width its own size would
+  // give the plot, which is another thing than following the panel
+  await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeHidden();
+  // (Wait for the width to settle)
+  let before = (await graph()).width;
+  await expect.poll(async () => { const was = before; before = (await graph()).width; return was === before; }).toBe(true);
   await page.setViewportSize({ width: 1000, height: 900 });
   await expect.poll(async () => (await graph()).width).toBeLessThan(before - 200);
   await page.setViewportSize({ width: 1400, height: 900 });

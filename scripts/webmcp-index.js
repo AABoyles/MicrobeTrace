@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Writes src/webmcp/tool-index.js (#351): the name, title, group and flags of every
 // WebMCP tool. MTWebMCP.list() gives these while WebMCP is off, so the page can
 // describe the tools without fetching their modules. Run it after adding, removing,
@@ -59,7 +60,7 @@ if (require.main === module) {
   if (!fs.existsSync(indexPath)) fs.writeFileSync(indexPath, "export default [];\n");
   // Some tool modules read self.MT when they load, to build schemas; the index needs only names,
   // titles and flags, so a stand-in MT with the few values read at load time is enough
-  globalThis.self = { MT: { maxGeneratedSequences: 250000, distanceMetrics: {} }, session: null, layout: { contentItems: [] }, temp: {} };
+  /** @type {any} */ (globalThis).self = { MT: { maxGeneratedSequences: 250000, distanceMetrics: {} }, session: null, layout: { contentItems: [] }, temp: {} };
   // Loads the tools the way the page does, with WebMCP on so list() gives the full entries
   const { MTWebMCP } = require("../src/webmcp.js");
   const { groups } = require("../src/webmcp/index.js");

@@ -1,3 +1,4 @@
+// @ts-check
 // A hash of everything scripts/bundle.js reads besides node_modules (#345): the
 // lockfile, the build scripts, the entry modules and the PostCSS config.
 // bundle.js records it in dist/versions.json and ensure-built.js compares against
@@ -12,7 +13,7 @@ const root = path.join(__dirname, "..");
 
 const FILES = ["package-lock.json", "postcss.config.js", "scripts/bundle.js",
   "scripts/minify-css.js", "scripts/write-versions.js", "scripts/inputs-hash.js", "scripts/bundle-names.js", "scripts/icon-names.js",
-  "scripts/legal-notices.js", "scripts/patch-cosmos.js"];
+  "scripts/legal-notices.js", "scripts/patch-cosmos.js", "scripts/patch-tidytree.js", "scripts/patch-tabulator.js"];
 const DIRECTORIES = ["scripts/entries"];
 
 // Paths use "/" whatever the platform, so the hash is the same on Windows (#328).

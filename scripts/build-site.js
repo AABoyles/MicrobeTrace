@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Copies exactly the files the deployed app needs into _site/, for the GitHub
 // Pages deploy (#196). Everything else in the repository (tests, docs, build
 // scripts, server and Docker files) stays out of the public site.
@@ -23,6 +24,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { promisify } = require("util");
 const { execFileSync } = require("child_process");
+const esbuild = require("esbuild");
 const { appFiles, importsOf, root } = require("./build-sw.js");
 // The published index.html names each bundle by its hashed file name (#355), so a browser can cache
 // the bundle for good (withBundleNames, bundle-names.js). The committed one keeps the plain names.
@@ -141,6 +143,21 @@ function publishedIndex(html, manifest) {
   return withViewPreload(withModulePreloads(withVersion(withBundleNames(html, manifest), appVersion(), buildCommit()), startupModules()));
 }
 
+// The app's own scripts and stylesheet, as published: without their comments and spaces (#421). They are most
+// of what a first visit downloads (about 290 KB of 495 KB, compressed), more than the libraries'
+// bundle, because they are served as written. Each file is minified on its own, with no bundling,
+// so the modules, their import paths and the preloads above stay as they are, and development
+// serves the source as it is. Names are kept: renaming them saves about 4% more, and would
+// change what a stack trace or a function's name says. Unlike a bundle, nothing is left out.
+// src/main.css is minified too: it blocks the first paint. Nothing is lowered for older browsers.
+const MINIFIED = /^(src|components|workers)\/.+\.(m?js|css)$/;
+function minifyFile(code, file) {
+  const options = file.endsWith(".css")
+    ? { loader: /** @type {const} */ ("css"), minify: true }
+    : { loader: /** @type {const} */ ("js"), minifyWhitespace: true, minifySyntax: true };
+  return esbuild.transformSync(code, { ...options, legalComments: "none", sourcefile: file }).code;
+}
+
 // Text compresses well; images, fonts (woff2 is already compressed) and anything this
 // small don't gain enough to be worth a second request path
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|csv|svg|txt|wasm|nwk|fas|microbetrace)$/i;
@@ -175,7 +192,7 @@ async function compressSite(dir, files) {
   return targets;
 }
 
-module.exports = { siteFiles, publishedPackageJson, compressSite, startupModules, withModulePreloads, withViewPreload, withVersion, appVersion, publishedIndex };
+module.exports = { siteFiles, publishedPackageJson, compressSite, minifyFile, MINIFIED, startupModules, withModulePreloads, withViewPreload, withVersion, appVersion, publishedIndex };
 
 async function main() {
   const args = process.argv.slice(2);
@@ -197,6 +214,7 @@ async function main() {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     if (file === "package.json") fs.writeFileSync(dest, publishedPackageJson(path.join(root, file)));
     else if (file === "index.html") fs.writeFileSync(dest, publishedIndex(fs.readFileSync(path.join(root, file), "utf8"), manifest));
+    else if (MINIFIED.test(file)) fs.writeFileSync(dest, minifyFile(fs.readFileSync(path.join(root, file), "utf8"), file));
     else fs.copyFileSync(path.join(root, file), dest);
   }
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");

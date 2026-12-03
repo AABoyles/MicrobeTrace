@@ -4,6 +4,10 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- A first visit downloads about a fifth less (399 KB instead of 492 KB over a slow connection) and the page is ready about half a second sooner: the published site's own scripts and stylesheet are minified, file by file (Fixes #421)
+- Re-importing exported tables gives back what was exported: a node table's IDs are found by its `_id` column rather than its row numbers, the `'` that guards a cell against being read as a formula is removed again on import, and an all-gap sequence (a placeholder) is no sequence; the heatmap no longer exports an empty matrix before it has one (Fixes #180)
+- In Safari (WebKit), File > Recall no longer reports a ResizeObserver error, and the tree view's ruler no longer logs an invalid width (Refs #177)
+- Every app, worker and build script file is type-checked, not 14 of them (Fixes #433)
 - Dialogs and menus are the browser's own `<dialog>` and popover instead of Bootstrap's: dialogs dim and lock the page natively, Escape closes each one (the license excepted) and the focus returns to what opened it, menus are no longer clipped by views, and the first download is about 13 KB smaller without Bootstrap's modal and dropdown scripts and Popper (Fixes #490)
 - The Sequences alignment is drawn again, or says it could not be, when the browser silently drops its drawing under load and leaves it blank (Fixes #510)
 - Switching the map's projection now animates (about three quarters of a second, instantly with reduced motion) (Fixes #506)

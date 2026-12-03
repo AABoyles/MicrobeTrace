@@ -4,8 +4,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, waitForModal, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -54,9 +52,11 @@ test("a toggle group's chosen option is marked in the primary color", async () =
   expect(on.fontWeight).toBe('500');
   expect(on.backgroundColor).not.toBe(off.backgroundColor);
   expect(on.backgroundColor).not.toBe('rgb(211, 212, 213)');
+  await closeSettings();
 });
 
 test('settings labels have room enough not to wrap', async () => {
+  await openSettings('Filtering');
   const label = settings().locator('label', { hasText: 'Minimum Cluster Size' });
   const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
   expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);

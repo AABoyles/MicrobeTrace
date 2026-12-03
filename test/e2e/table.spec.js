@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -52,6 +50,7 @@ test('the table starts below its toolbar, however many columns are chosen', asyn
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
   const height = () => view().locator('.view-controls').evaluate(el => el.offsetHeight);
   const before = await height();
+  const start = (await table()).columns;
   // More columns in a narrow window, so the picker wraps onto more lines
   await page.setViewportSize({ width: 700, height: 900 });
   const extra = ['Lat', 'Lon', 'State', 'Index'];
@@ -60,7 +59,7 @@ test('the table starts below its toolbar, however many columns are chosen', asyn
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
   for (const title of extra) await removeColumn(title);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Origin', 'Date', 'Group']);
+  await expect.poll(async () => (await table()).columns).toEqual(start);
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
 });
 

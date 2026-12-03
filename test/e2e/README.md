@@ -12,6 +12,24 @@ npm run test:e2e
 npm run test:e2e -- test/e2e/graph.spec.js   # one file
 ```
 
+### Other browsers
+
+Every spec runs in Chromium. `smoke.spec.js` also runs in Firefox and WebKit (#177), for what
+differs between browsers: WebGL, the WebAssembly engine, workers, IndexedDB and the private file
+system, downloads and the service worker. CI runs it in its own job beside the Chromium shards,
+against the site as published (`_site/`, with the app's scripts minified, #421): with `E2E_SITE`
+set, the tests build `_site/` and serve that rather than the repository.
+
+```sh
+npx playwright install firefox webkit   # once
+npm run test:e2e:browsers
+E2E_SITE=1 npm run test:e2e:browsers   # as CI runs them, against the published build
+```
+
+Firefox needs a display for WebGL: with none (a server, or CI), headless Firefox finds no OpenGL
+and the network can't draw. Run it under a virtual one, as CI does: `xvfb-run -a npm run
+test:e2e:browsers`.
+
 To use a Chromium that's already installed instead, point `PLAYWRIGHT_CHROMIUM_EXECUTABLE` at
 it. WebGL runs in software (SwiftShader), so no GPU is needed.
 
@@ -21,6 +39,17 @@ Spec files run in parallel: half the machine's cores locally, two workers with `
 `E2E_WORKERS` changes that (`E2E_WORKERS=4`, `E2E_WORKERS=25%`). Each test has its own browser
 context, so its own storage; the tests in one file still run in order. A spec must not depend on
 another file having run first.
+
+No spec runs in serial mode (#177, checked by `test/unit/e2e-specs.test.mjs`). Many share one
+page from `beforeAll`, but when a test fails, Playwright starts a fresh worker that runs
+`beforeAll` again and carries on with the next test, and a retry runs the failed test alone. So a
+test must pass on its own, after `beforeAll` and nothing else: it opens the views and sets the
+settings it needs rather than relying on the test above. Steps that only make sense in order
+belong in one test, each a `test.step`. To check a test on its own, run it by its line:
+
+```sh
+npx playwright test test/e2e/graph.spec.js:60
+```
 
 Tests that take a long time and check performance or large inputs more than behaviour are
 tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
@@ -37,6 +66,9 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 
 | File | Covers |
 |---|---|
+| `smoke.spec.js` | The smoke tests, in Chromium, Firefox and WebKit (#177): the page loads, the fixture network draws with WebGL, every view opens without errors, the WebAssembly engine gives the golden TN93 distances, a stash is recalled, a saved session opens again, and the service worker takes control |
+| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, each exported from its view, loaded into a fresh page and compared value by value with what went out |
+| `old-sessions.spec.js` | Sessions saved by earlier releases (#180), from `fixtures/sessions/` (format 0 from 2019, format 1 from v0.8.0, format 2): each opens with every node and value it holds, shows the network it showed then, opens every view, and saves and opens again in today's format |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |

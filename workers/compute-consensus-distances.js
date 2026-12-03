@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // Each sequence's number of differences from the consensus: a site counts when

@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // Flags the links of the minimum spanning tree plus the near-ties allowed by

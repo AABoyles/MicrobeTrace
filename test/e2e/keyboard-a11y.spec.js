@@ -6,8 +6,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, viewsReady } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -150,19 +148,21 @@ test('a toast has a close button, and an action button when it offers one', asyn
 });
 
 test('a timed toast waits while the pointer or focus is in it', async () => {
+  // (The timers are 3 s, not 1: on a busy machine the page can take longer than a second to
+  // let the pointer reach a toast, right after it loaded, and the toast has gone by then)
   // (A timed notice first, above it, as the clock: once it has gone, the
   // held one has outlasted its own timer)
-  await page.evaluate(() => { MT.toast.info('Hover probe', 1); MT.toast.success('Held notice', 1); });
+  await page.evaluate(() => { MT.toast.info('Hover probe', 3); MT.toast.success('Held notice', 3); });
   const toast = page.locator('.mt-toast-container .toast', { hasText: 'Held notice' });
   await expect(toast).toBeVisible();
   await toast.hover();
-  // A timed notice (1 s) is gone once the probe is: the pointer must keep this one
+  // A timed notice (3 s) is gone once the probe is: the pointer must keep this one
   await expect(page.locator('.mt-toast-container .toast', { hasText: 'Hover probe' })).toBeHidden();
   await expect(toast).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(toast).toBeHidden();
 
-  await page.evaluate(() => { MT.toast.info('Focus probe', 1); MT.toast.success('Focused notice', 1); });
+  await page.evaluate(() => { MT.toast.info('Focus probe', 3); MT.toast.success('Focused notice', 3); });
   const focused = page.locator('.mt-toast-container .toast', { hasText: 'Focused notice' });
   await expect(focused).toBeVisible();
   await focused.getByRole('button', { name: 'Dismiss notification' }).focus();

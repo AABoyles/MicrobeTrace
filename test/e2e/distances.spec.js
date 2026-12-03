@@ -10,8 +10,6 @@ const fs = require('fs');
 const os = require('os');
 const { watchErrors, open, waitForModal, confirmReplace } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const fixtures = ['seqs.fasta', 'links.csv', 'nodes.csv'].map(f => path.join(__dirname, 'fixtures', f));
 const saved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-distances-')), 'distances.microbetrace');
 
@@ -43,6 +41,24 @@ async function launch(page) {
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
+}
+// Launches with SNPs and K2P also computed, unless the network is already up, so that a test
+// that needs it doesn't depend on the ones before it having launched
+async function ensureLaunched() {
+  if (await page.evaluate(() => session.data.clusters.length > 0)) return;
+  await set('distance-metrics-also', ['snps', 'k2p']);
+  await launch(page);
+}
+// Saves the session to the file the session tests read, with the keyboard shortcut
+async function saveSession() {
+  await page.keyboard.press('Control+s');
+  await waitForModal(page, '#session-save-modal');
+  const modal = page.locator('#session-save-modal');
+  await modal.locator('#save-file-name').fill('distances');
+  await modal.locator('#save-file-compress').uncheck();
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('#save-data').click()]);
+  fs.copyFileSync(await download.path(), saved);
+  await expect(modal).toBeHidden();
 }
 // The sum and count of a link field's values
 const total = (page, field) => page.evaluate(field => {
@@ -79,6 +95,7 @@ test('Also Compute offers every metric but the distance metric, with any ambigui
 });
 
 test('launching computes each metric for every pair, under its own name', async () => {
+  await set('distance-metrics-also', ['snps', 'k2p']);
   await launch(page);
   const pairs = await page.evaluate(() => session.data.graph.densePairs);
   expect(pairs).toBeGreaterThan(40000);
@@ -101,6 +118,7 @@ test('launching computes each metric for every pair, under its own name', async 
 });
 
 test('each metric has the values computing it alone gives', async ({ browser }) => {
+  await ensureLaunched();
   // (This page's layout waits, so as not to slow the other's)
   await page.evaluate(() => temp.network.graph.pause());
   const alone = await browser.newPage();
@@ -120,19 +138,21 @@ test('each metric has the values computing it alone gives', async ({ browser }) 
 });
 
 test('the network filters on any metric, each with its own threshold', async () => {
+  await ensureLaunched();
   const onTn93 = await visibleLinks();
   expect(await get('link-threshold')).toBe(0.015);
   // SNPs starts at its own default, a count of sites
   await set('link-sort-variable', 'snps');
   await expect.poll(() => get('link-threshold')).toBe(16);
   await expect(page.locator('#link-threshold')).toHaveAttribute('step', '1');
-  const onSnps = await visibleLinks();
   const within = await page.evaluate(() => {
     let n = 0;
     session.data.graph.forEachValue('snps', v => { if (v <= 16) n++; });
     return n;
   });
-  expect(onSnps).toBe(within);
+  // (The links follow the threshold a moment after the setting changes)
+  await expect.poll(visibleLinks).toBe(within);
+  const onSnps = await visibleLinks();
   expect(onSnps).not.toBe(onTn93);
   // A threshold set for one is kept for it
   await set('link-threshold', 8);
@@ -148,15 +168,10 @@ test('the network filters on any metric, each with its own threshold', async () 
 });
 
 test('the metrics, and the one filtered on, are saved with the session', async () => {
+  await ensureLaunched();
   await set('link-sort-variable', 'snps');
-  await page.keyboard.press('Control+s');
-  await waitForModal(page, '#session-save-modal');
-  const modal = page.locator('#session-save-modal');
-  await modal.locator('#save-file-name').fill('distances');
-  await modal.locator('#save-file-compress').uncheck();
-  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('#save-data').click()]);
-  fs.copyFileSync(await download.path(), saved);
-  await expect(modal).toBeHidden();
+  await set('link-threshold', 8);
+  await saveSession();
   const before = await total(page, 'k2p');
 
   // (Until the file is read, the session open is the one saved)
@@ -182,6 +197,11 @@ test('the metrics, and the one filtered on, are saved with the session', async (
 });
 
 test('a session from before keeps filtering on its distances', async () => {
+  // It is made from the session saved above, so save one if that test didn't run
+  if (!fs.existsSync(saved)) {
+    await ensureLaunched();
+    await saveSession();
+  }
   // As sessions were saved: the distance metric's values as distance, and no
   // other metrics
   const old = JSON.parse(fs.readFileSync(saved, 'utf8'));

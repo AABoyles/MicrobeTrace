@@ -1,3 +1,4 @@
+// @ts-check
 // The "Share Without Identifiers" dialog (#458): File > Share Without Identifiers makes a copy
 // of the session (and, if asked, the node and link lists) with IDs replaced by random
 // pseudonyms, some date fields cut to a month or a year and some columns left out, plus a key

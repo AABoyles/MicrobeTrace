@@ -1,3 +1,4 @@
+// @ts-check
 // View lifecycle: the layout, panels, panes, mounting and what views need.
 //
 // Views register and mount, open and launch, park and place their panels in the
@@ -227,6 +228,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show')) return;
   Array.from(openPanes.keys()).forEach(close => close());
 }, true);
+/** @param {any} button @param {any} pane @param {boolean} [open] @param {{ push?: any, beside?: any, resize?: any }} [options] */
 MT.paneToggle = (button, pane, open = false, { push, beside, resize } = {}) => {
   const root = pane.parentElement;
   let aside = false;

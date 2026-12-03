@@ -5,8 +5,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -15,10 +13,15 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => page.close());
 
-const chooseTheme = async value => {
+// Opens the Styling tab unless the theme choice is already showing, so each test can run alone
+const showThemeChoice = async () => {
+  if (await page.locator('#theme-choice').isVisible()) return;
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#global-settings-modal #style-tab').click();
+};
+const chooseTheme = async value => {
+  await showThemeChoice();
   await page.locator('#theme-choice').selectOption(value);
 };
 const theme = () => page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'));
@@ -39,6 +42,7 @@ test('with motion allowed the theme change runs in a view transition and applies
 test('with reduced motion the same change applies with no transition', async () => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => { window.transitions = 0; });
+  await showThemeChoice();
   await page.locator('#theme-choice').selectOption('light');
   expect(await theme()).toBe('light');
   await page.locator('#theme-choice').selectOption('dark');
@@ -49,6 +53,7 @@ test('with reduced motion the same change applies with no transition', async () 
 test('without startViewTransition the change still applies', async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(() => { document.startViewTransition = undefined; });
+  await showThemeChoice();
   await page.locator('#theme-choice').selectOption('light');
   expect(await theme()).toBe('light');
   await page.locator('#theme-choice').selectOption('dark');

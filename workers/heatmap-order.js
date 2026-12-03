@@ -1,3 +1,4 @@
+// @ts-check
 import { serve } from './serve.js';
 
 // Row orders for the heatmap (#375). Each function takes the n by n distance matrix as a flat

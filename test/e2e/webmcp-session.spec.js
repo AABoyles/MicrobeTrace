@@ -4,8 +4,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open, webmcp } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 const fixture = name => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
 
 let page, errors, tools;
@@ -23,6 +21,21 @@ test.afterAll(() => page.close());
 const call = (name, args) => tools.call(name, args);
 const fails = (name, args) => tools.fails(name, args);
 
+// Each test starts from what it needs, not from what an earlier one left, so
+// it passes alone (#177): a new session, then the three fixture files, then
+// (for the tests that need a loaded network) a launch.
+const reset = () => call('new_session', { confirm: true });
+const addFixtures = async () => {
+  await reset();
+  await call('add_file', { name: 'links.csv', contents: fixture('links.csv') });
+  await call('add_file', { name: 'nodes.csv', contents: fixture('nodes.csv') });
+  await call('add_file', { name: 'seqs.fasta', contents: fixture('seqs.fasta') });
+};
+const launchFixtures = async () => {
+  await addFixtures();
+  await call('launch');
+};
+
 test('defines the session tools', async () => {
   const names = await page.evaluate(() => MTWebMCP.list().map(t => t.name));
   for (const n of ['add_file', 'list_pending_files', 'update_pending_file', 'remove_pending_file', 'reorder_pending_files',
@@ -33,6 +46,7 @@ test('defines the session tools', async () => {
 });
 
 test('adds files with detected headers and column choices', async () => {
+  await reset();
   let r = await call('add_file', { name: 'links.csv', contents: fixture('links.csv') });
   expect(r.added).toMatchObject({ format: 'link', field1: 'source', field2: 'target', field3: 'distance' });
   expect(r.added.headers).toEqual(['source', 'target', 'distance', 'contact']);
@@ -47,6 +61,7 @@ test('adds files with detected headers and column choices', async () => {
 });
 
 test('validates names and columns', async () => {
+  await addFixtures();
   expect(await fails('add_file', { name: 'links.csv', contents: 'a,b\n1,2' })).toMatch(/already added/);
   expect(await fails('add_file', { name: 'x.csv', contents: 'a,b\n1,2', source: 'nope' })).toMatch(/no column named "nope".*\["a","b"\]/);
   expect(await call('list_pending_files').then(r => r.pendingFiles.length)).toBe(3);
@@ -55,6 +70,7 @@ test('validates names and columns', async () => {
 });
 
 test('updates, reorders and removes pending files', async () => {
+  await addFixtures();
   let r = await call('update_pending_file', { name: 'links.csv', source: 'TARGET', target: 'Source' });
   expect(r.updated).toMatchObject({ field1: 'target', field2: 'source' });
   r = await call('update_pending_file', { name: 'links.csv', source: 'contact', target: 'contact' });
@@ -104,6 +120,7 @@ test('gets and sets loading options', async () => {
 });
 
 test('audits and excludes sequences', async () => {
+  await addFixtures();
   let r = await call('audit_sequences');
   expect(r.sequences).toBe(300);
   r = await call('exclude_sequences', { ids: ['S5'] });
@@ -113,6 +130,7 @@ test('audits and excludes sequences', async () => {
 });
 
 test('launches and summarizes', async () => {
+  await addFixtures();
   const r = await call('launch');
   expect(r).toMatchObject({ loaded: true, nodes: 310 });
   expect(r.clusters).toBeGreaterThan(0);
@@ -126,6 +144,7 @@ test('launches and summarizes', async () => {
 });
 
 test('saves the session and reopens it', async () => {
+  await launchFixtures();
   const json = await call('get_session_json');
   expect(json.characters).toBeGreaterThan(1000);
   const bare = await call('save_session', { returnContents: false });
@@ -145,6 +164,7 @@ test('saves the session and reopens it', async () => {
 });
 
 test('stashes, lists, recalls and deletes', async () => {
+  await launchFixtures();
   const stash = await call('stash_session', { name: 'tool stash' });
   expect(stash.name).toBe('tool stash');
   expect((await call('list_stashes')).stashes.map(s => s.name)).toContain('tool stash');
@@ -165,6 +185,7 @@ test('autostash', async () => {
 });
 
 test('new session requires confirmation', async () => {
+  await launchFixtures();
   expect(await fails('new_session', {})).toMatch(/confirm/);
   expect(await page.evaluate(() => session.data.nodes.length)).toBeGreaterThan(0);
   await call('new_session', { confirm: true });

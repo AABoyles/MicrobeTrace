@@ -92,7 +92,10 @@ _A directory for build scripts_
   It names the page's bundles by their hashed names in the published `index.html` (#355). The committed
   `index.html` keeps the plain names. It also preloads the Files view's HTML, and writes the version
   and commit into Help > About's `<span id="version">`, so startup doesn't fetch `package.json` (#421);
-  the development server writes the version in too.
+  the development server writes the version in too. It minifies the app's own scripts (`src/`,
+  `components/`, `workers/`) and `src/main.css` one file at a time as it copies them, keeping their
+  names, imports and exports (#421); they were most of a first visit's download. Development serves
+  them as written. `E2E_SITE=1 npm run test:e2e:browsers` tests this published build, as CI does.
 
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and

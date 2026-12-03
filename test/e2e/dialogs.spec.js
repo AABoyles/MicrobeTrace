@@ -5,12 +5,15 @@
 const { test, expect } = require('@playwright/test');
 const { fixtures, watchErrors, waitForModal, launchView } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
+// The tests share a page with the license accepted, so each runs alone (#177)
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
+  await page.goto('/index.html');
+  await waitForModal(page, '#licenseAgreement');
+  await page.click('#acceptAgreement');
+  await expect(page.locator('#licenseAgreement')).toBeHidden();
 });
 test.afterAll(() => page.close());
 
@@ -18,7 +21,10 @@ const toggle = name => page.locator('nav .dropdown-toggle', { hasText: name });
 const menuOf = name => toggle(name).locator('xpath=following-sibling::div[contains(@class, "dropdown-menu")]');
 const focusedId = () => page.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.textContent.trim()));
 
-test('the license is modal and stays open on Escape', async () => {
+test('the license is modal and stays open on Escape', async ({ browser }) => {
+  // Its own page, since the shared one has accepted the license already
+  const page = await browser.newPage();
+  const pageErrors = watchErrors(page);
   await page.goto('/index.html');
   await waitForModal(page, '#licenseAgreement');
   const license = page.locator('#licenseAgreement');
@@ -32,6 +38,8 @@ test('the license is modal and stays open on Escape', async () => {
   await expect(license).toBeVisible();
   await page.click('#acceptAgreement');
   await expect(license).toBeHidden();
+  expect(pageErrors).toEqual([]);
+  await page.close();
 });
 
 // The dialogs the menus open: each one's item, and the menu's button gets the focus back

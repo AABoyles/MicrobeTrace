@@ -1,3 +1,4 @@
+// @ts-check
 // UI helpers: modals, search, tables, sortable lists, tooltips and toasts.
 //
 // Modals, the color options shortcut, search, tables and multi-select, sortable
@@ -45,6 +46,7 @@ MT.titleize = title => {
 // a field named by a loaded file (a session's, say) can't add any (#204).
 //   none: a "None" option first; selected: the value(s) to select;
 //   append: add to the options already there, rather than replace them
+/** @param {any} select @param {any} fields @param {{ prefix?: string, label?: string, none?: boolean, selected?: any, append?: boolean }} [options] */
 MT.fillSelect = (select, fields, { prefix = "", label = "", none = false, selected, append = false } = {}) => {
   const chosen = [].concat(selected === undefined ? [] : selected).map(String);
   const doc = select.ownerDocument;
@@ -81,7 +83,7 @@ MT.showColorOptions = () => {
 
 // Search works once there are nodes to search
 MT.enableSearch = enabled => {
-  ['search', 'search-field'].forEach(id => { document.getElementById(id).disabled = !enabled; });
+  ['search', 'search-field'].forEach(id => { /** @type {HTMLInputElement} */ (document.getElementById(id)).disabled = !enabled; });
 };
 
 // Turns a <select multiple> into a searchable menu of removable choices (Tom
@@ -137,6 +139,7 @@ MT.table = (element, options) => {
   return table;
 };
 
+/** @param {any} select @param {{ max?: number }} [options] */
 MT.multiSelect = (select, { max } = {}) => {
   const label = select.labels && select.labels[0];
   const name = select.getAttribute('aria-label') || (label ? label.textContent.trim() : select.title);
@@ -186,6 +189,7 @@ MT.multiSelect = (select, { max } = {}) => {
 // the value's cell, or null when the menu wasn't opened on a row). onHide hides
 // the table. Tables sit in their view's panel dock (MT.panelDock); dragging one
 // moves it from its place there. Returns a function that disconnects it.
+/** @param {any} wrapper @param {any} menu @param {{ onHide?: Function, onCounts?: Function, onFrequencies?: Function, onSelect?: Function }} [options] */
 MT.floatingTable = (wrapper, menu, { onHide, onCounts, onFrequencies, onSelect } = {}) => {
   const handle = wrapper.querySelector('.draghandle');
   let opener = null, row = null;
@@ -234,7 +238,7 @@ MT.floatingTable = (wrapper, menu, { onHide, onCounts, onFrequencies, onSelect }
       list[(at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
     } else if (e.key === ' ') {
       e.preventDefault();
-      document.activeElement.click();
+      /** @type {HTMLElement} */ (document.activeElement).click();
     } else if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.key === 'Escape') e.preventDefault();
       closeMenu();
@@ -328,7 +332,7 @@ MT.sortButton = () => {
   button.setAttribute('role', 'button');
   button.className = 'icon-action table-control ms-1';
   button.title = 'Sort';
-  button.contentEditable = false; // inside an editable header
+  button.contentEditable = 'false'; // inside an editable header
   button.append(html`<span class="bi bi-arrow-down-up"></span>`);
   return button;
 };
@@ -370,8 +374,8 @@ MT.sortable = (element, options) => {
 MT.tooltip = (content, event) => {
   const tooltip = document.getElementById('tooltip');
   if (content == null) {
-    tooltip.style.opacity = 0;
-    tooltip.style.zIndex = -1;
+    tooltip.style.opacity = '0';
+    tooltip.style.zIndex = '-1';
     return;
   }
   if (content instanceof Node) tooltip.replaceChildren(content);
@@ -379,8 +383,8 @@ MT.tooltip = (content, event) => {
   else tooltip.textContent = content;
   tooltip.style.left = (event.clientX + 8) + 'px';
   tooltip.style.top = (event.clientY + 18) + 'px';
-  tooltip.style.zIndex = 1001;
-  tooltip.style.opacity = 1;
+  tooltip.style.zIndex = '1001';
+  tooltip.style.opacity = '1';
 };
 
 // Shows the parts of a page that need the internet
@@ -464,7 +468,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     // The message and the action button dismiss the toast, and the callback
     // is told whether that is why it closed, as alertify's was; the close
     // button is a dismissal that isn't an answer
-    el.addEventListener('click', function (e) { clicked = !e.target.closest('.toast-close'); });
+    el.addEventListener('click', function (e) { clicked = !/** @type {Element} */ (e.target).closest('.toast-close'); });
     el.addEventListener('hidden.bs.toast', function () {
       if (callback && !callbackFired) {
         callbackFired = true;
@@ -550,7 +554,8 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     });
   };
   document.addEventListener('focusin', function (e) {
-    var el = e.target.closest && e.target.closest('[data-mt-name]');
+    var target = /** @type {Element} */ (e.target);
+    var el = target.closest && target.closest('[data-mt-name]');
     if (!el) return hideTip();
     var visible = false;
     try { visible = el.matches(':focus-visible'); } catch { visible = true; }
@@ -561,7 +566,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
       tip.setAttribute('role', 'tooltip');
       document.body.appendChild(tip);
     }
-    tip.textContent = el.dataset.mtName;
+    tip.textContent = /** @type {HTMLElement} */ (el).dataset.mtName;
     tip.hidden = false;
     var box = el.getBoundingClientRect();
     var below = box.bottom + 6;

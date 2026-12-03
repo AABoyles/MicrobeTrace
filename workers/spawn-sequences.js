@@ -1,3 +1,4 @@
+// @ts-check
 import { debugTime, serve } from './serve.js';
 
 // Random sequences that evolve (#472): the Generate button's node files. Each new
@@ -96,6 +97,10 @@ function writeNumber(out, offset, n) {
 // The generated node files as bytes (CSV: id, seq, parent, generation), each of
 // perFile rows. options: { idPrefix, count, reference (the root's sequence), rate, seed,
 // perFile }. onProgress(done, total) is told now and then how far it has got.
+/**
+ * @param {{ idPrefix?: string, count: number, reference: string, rate: number, seed?: number, perFile?: number }} options
+ * @param {(done: number, total: number) => void} [onProgress]
+ */
 export function spawnSequences({ idPrefix = 'gen-', count, reference, rate, seed = 1, perFile = Infinity }, onProgress = () => {}) {
   const r01 = random(seed);
   const root = field(String(reference));

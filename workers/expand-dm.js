@@ -1,3 +1,4 @@
+// @ts-check
 import { serve } from './serve.js';
 
 // Takes the condensed upper triangle of the distances (NaN where there's no

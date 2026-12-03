@@ -1,0 +1,17 @@
+source,target,distance,contact
+S0,S1,0,work
+S3,S8,0.001,household
+S6,S15,0.002,work
+S9,S22,0.003,household
+S12,S29,0.004,work
+S15,S36,0.005,household
+X0,S0,0.001,work
+X1,S1,0.001,work
+X2,S2,0.001,work
+X3,S3,0.001,work
+X4,S4,0.001,work
+X5,S5,0.001,work
+X6,S6,0.001,work
+X7,S7,0.001,work
+X8,S8,0.001,work
+X9,S9,0.001,work

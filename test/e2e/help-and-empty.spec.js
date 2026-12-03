@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { fixtures, watchErrors, waitForModal, open } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -57,6 +55,7 @@ test('views with no data at all say so, and offer the demo', async () => {
 });
 
 test('a view that lacks one kind of data says what it needs', async () => {
+  await start(page);
   await page.evaluate(() => MT.launchView('files'));
   await page.setInputFiles('#data-files', fixtures.filter(f => /links/.test(f)));
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1);
@@ -74,6 +73,7 @@ test('a view that lacks one kind of data says what it needs', async () => {
 });
 
 test('Help opens the built-in help with no connection', async () => {
+  await start(page);
   await page.context().setOffline(true);
   await page.locator('nav .dropdown-toggle', { hasText: 'Help' }).click();
   await page.locator('#HelpTab').click();
@@ -87,6 +87,7 @@ test('Help opens the built-in help with no connection', async () => {
 });
 
 test('a link to the help on maps opens that section', async () => {
+  await start(page);
   await expect(page.locator('#help-modal')).toBeHidden();
   await page.locator('a[data-help="help-maps"]').first().evaluate(a => a.click());
   await waitForModal(page, '#help-modal');

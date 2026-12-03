@@ -5,8 +5,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -108,6 +106,8 @@ test('the arrow keys move to the nearest node that way', async () => {
 test('L follows the focused node’s links, closest first', async () => {
   const i = await withLinks(2);
   expect(i).toBeGreaterThanOrEqual(0);
+  // (The keys go to the network, so it has the page's focus)
+  await network().focus();
   await page.evaluate(i => temp.network.focus(i), i);
   const from = await focusedId(), neighbours = await linked(i);
   await expect(live()).toContainText(`${neighbours.length} link${neighbours.length === 1 ? '' : 's'}: `);

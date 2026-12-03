@@ -1,3 +1,4 @@
+// @ts-check
 // The Graph view (#366): nodes, links or clusters as a histogram, bars, a line, a
 // scatterplot or wind roses, drawn with d3. What it counts is worked out in
 // src/charts.js. Library globals (d3) stay globals; MT, the session and temp
@@ -182,7 +183,9 @@ export function mount(root, ctx) {
   // Whether a horizontal axis's categories are too wide to be read level
   const turned = (labels, width) => characters(labels) * 7 > width / Math.max(1, labels.length);
 
-  function drawAxis(side, scale, { title, kind, grid, period, whole }) {
+  /** @param {any} side @param {any} scale @param {{ title: string, kind: string, grid?: boolean, period?: any, whole?: boolean }} axisSpec */
+  function drawAxis(side, scale, axisSpec) {
+    const { title, kind, grid, period, whole } = axisSpec;
     const x = side === 'x', length = x ? frame.width : frame.height;
     const axis = x ? d3.axisBottom(scale) : d3.axisLeft(scale);
     const g = svg.append('g').attr('class', 'axis axis--' + side)

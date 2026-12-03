@@ -1,3 +1,4 @@
+// @ts-check
 // MicrobeTrace service worker (#194). Lets the app load offline and updates it
 // without surprises: a new version is fetched in the background, waits until
 // the user agrees (the page asks, then sends SKIP_WAITING), and only then
@@ -10,8 +11,12 @@
 // (replaced by `npm run cache`: the cache name and the list of files to precache)
 // END GENERATED
 
+// The worker's global scope, typed as a service worker's (registration, clients, skipWaiting),
+// which the webworker lib's `self` lacks (#433). It is the same object as `self`.
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
+
 const PREFIX = "microbetrace-";
-const scope = self.registration.scope;
+const scope = sw.registration.scope;
 const INDEX = new URL("index.html", scope).href;
 
 // A bundle's name holds a hash of its content (dist/bundle.NAME.HASH.js, #355), so the same
@@ -24,7 +29,7 @@ const HASHED = /\/dist\/bundle\.[a-z]+\.[0-9a-f]{10}\.(js|css)$/;
 // The older caches' copies of this version's bundles, as a map from URL to response
 const olderBundles = () => caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(name => caches.open(name).then(older =>
-    Promise.all([...bundleUrls].map(url => older.match(url).then(hit => hit && [url, hit])))))))
+    Promise.all([...bundleUrls].map(url => older.match(url).then(hit => hit && /** @type {[string, Response]} */ ([url, hit]))))))))
   .then(lists => new Map(lists.flat().filter(Boolean)))
   .catch(() => new Map());
 
@@ -32,7 +37,7 @@ const olderBundles = () => caches.keys()
 // The other files are cached by the fetch handler below the first time they are
 // fetched, and a new version fetches again the ones the old version had cached (warm,
 // run when it activates).
-self.addEventListener("install", event => {
+sw.addEventListener("install", event => {
   // Revalidate every file with the server ("no-cache"), so a stale copy can't be frozen into the
   // new version, but take the HTTP cache's copy when the server says it is current (#421): on a
   // first visit the page has just downloaded most of the shell, and fetching it all again
@@ -65,14 +70,14 @@ const warm = cache => caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(name => caches.open(name).then(previous => previous.keys()))))
   .then(lists => {
     const urls = new Set(lists.flat().map(request => request.url));
-    const wanted = [...urls].filter(url => url.startsWith(self.location.origin) && !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
+    const wanted = [...urls].filter(url => url.startsWith(sw.location.origin) && !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
     return Promise.all(wanted.map(url => cache.match(url).then(hit => hit ||
       fetch(new Request(url, { cache: "reload" })).then(response => response.ok && response.type === "basic" ? cache.put(url, response) : null))));
   })
   .catch(() => {});
 
-self.addEventListener("message", event => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+sw.addEventListener("message", event => {
+  if (event.data && event.data.type === "SKIP_WAITING") sw.skipWaiting();
 });
 
 // Files cached on first use that are data, not code (the map boundaries in data/
@@ -87,16 +92,16 @@ const CARRIED = /\/(data|demo)\/|\/geodata\/[^/]+\//;
 
 const GEODATA_MANIFEST = /\/geodata\/manifest\.json$/;
 
-self.addEventListener("activate", event => {
+sw.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => keys.filter(k => k.startsWith(PREFIX) && k !== CACHE))
       .then(old => caches.open(CACHE).then(cache =>
         Promise.all(old.map(name => caches.open(name).then(previous => previous.keys().then(requests =>
           Promise.all(requests.filter(r => CARRIED.test(new URL(r.url).pathname) || bundleUrls.has(r.url)).map(r =>
-            cache.match(r).then(hit => hit || previous.match(r).then(response => response && cache.put(r, response)))))))))
+            cache.match(r).then(hit => { if (!hit) return previous.match(r).then(response => response && cache.put(r, response)); })))))))
         // Take over first, so the page reloads without waiting on the warm-up
-        .then(() => self.clients.claim())
+        .then(() => sw.clients.claim())
         .then(() => warm(cache))
         .then(() => Promise.all(old.map(k => caches.delete(k))))))
   );
@@ -143,9 +148,9 @@ const withAddedHeaders = response => {
 // Everything else from this origin: cache first, since the cache holds one
 // consistent version (replaced as a whole on update); files not precached (the
 // other views, the lazy libraries, data/, demo/) are fetched, then kept for next time.
-self.addEventListener("fetch", event => {
+sw.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET" || !request.url.startsWith(self.location.origin)) return;
+  if (request.method !== "GET" || !request.url.startsWith(sw.location.origin)) return;
   if (request.headers.has("range")) return;
 
   if (request.mode === "navigate") {

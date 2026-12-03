@@ -3,8 +3,6 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -27,6 +25,24 @@ const tables = () => view().locator('.tabulator').evaluateAll(els => els.flatMap
 }));
 const distinct = field => page.evaluate(field => new Set(session.data.nodes.map(d => d[field])).size, field);
 
+// Each test opens the pane and makes the variables it needs unless an earlier
+// one has, so it passes alone (#177). (The pane stays "visible" to Playwright
+// while slid out of sight, so the button's active class says if it is open.)
+async function ensurePane() {
+  const button = view().locator('.view-controls button').first();
+  if (!await button.evaluate(b => b.classList.contains('active'))) await button.click();
+  await expect(pane()).toBeVisible();
+}
+async function ensureTwoVariables() {
+  await ensurePane();
+  if (await selectors().count() < 2) {
+    await pane().locator('button', { hasText: 'Add Variable' }).click();
+    await expect(selectors()).toHaveCount(2);
+    await selectors().nth(1).selectOption('node group');
+    await expect.poll(async () => (await tables()).map(t => t.title)).toEqual(['Node Cluster', 'Node Group']);
+  }
+}
+
 test('opens with node clusters', async () => {
   await expect.poll(async () => (await tables()).length).toBe(1);
   const [t] = await tables();
@@ -47,8 +63,7 @@ test('numbers sort as numbers', async () => {
 });
 
 test('a variable can be added and changed', async () => {
-  await view().locator('.view-controls button').first().click();
-  await expect(pane()).toBeVisible();
+  await ensurePane();
   await pane().locator('button', { hasText: 'Add Variable' }).click();
   await expect(selectors()).toHaveCount(2);
   await selectors().nth(1).selectOption('node group');
@@ -57,12 +72,14 @@ test('a variable can be added and changed', async () => {
 });
 
 test('removing a variable removes its table', async () => {
+  await ensureTwoVariables();
   await pane().locator('li .aggregation-remove').first().click();
   await expect(selectors()).toHaveCount(1);
   await expect.poll(async () => (await tables()).map(t => t.title)).toEqual(['Node Group']);
 });
 
 test('link variables count the visible links', async () => {
+  await ensurePane();
   await selectors().nth(0).selectOption('link contact');
   await expect.poll(async () => (await tables())[0].total).toBe(299);
   // (The network follows a moment after the change, the tables redrawn then)

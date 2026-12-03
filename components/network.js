@@ -1,3 +1,4 @@
+// @ts-check
 // The network view, loaded as an ES module by src/views.js (#339). Library globals (d3, Cosmos)
 // stay globals. MT, the session and temp come from the ctx that mount is given; the
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
@@ -25,11 +26,12 @@ const isNumber = a => typeof a === 'number';
 
 // The scripts that load cosmos.gl, once however many networks are opened
 function loadCosmos() {
-  self.cosmosLoading = self.cosmosLoading || new Promise((resolve, reject) => {
-    if (self.Cosmos) return resolve();
+  const w = /** @type {any} */ (self);
+  w.cosmosLoading = w.cosmosLoading || new Promise(/** @param {(value?: any) => void} resolve */ (resolve, reject) => {
+    if (w.Cosmos) return resolve();
     const script = document.createElement('script');
     script.src = scriptURL('vendor/cosmos.min.js');
-    script.onload = resolve;
+    script.onload = () => resolve();
     script.onerror = reject;
     document.head.appendChild(script);
   });
@@ -1031,7 +1033,7 @@ function polygonTableHeader(view, header, counts, frequencies) {
   const title = app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
   const nameHeader = document.createElement('th');
   nameHeader.className = 'p-1';
-  nameHeader.contentEditable = true;
+  nameHeader.contentEditable = 'true';
   nameHeader.textContent = title;
   const nameSort = sortLink();
   nameSort.addEventListener('click', () => {
@@ -1067,8 +1069,8 @@ function sortedPolygonValues(view, aggregates) {
   const values = Object.keys(aggregates);
   if (view.get('polygon-color-table-counts-sort') === 'ASC') values.sort((a, b) => aggregates[a] - aggregates[b]);
   else if (view.get('polygon-color-table-counts-sort') === 'DESC') values.sort((a, b) => aggregates[b] - aggregates[a]);
-  if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => a - b);
-  else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => b - a);
+  if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => Number(a) - Number(b));
+  else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => Number(b) - Number(a));
   return values;
 }
 
@@ -1076,7 +1078,7 @@ function sortedPolygonValues(view, aggregates) {
 // remap applies the new transparency
 function editPolygonTransparency(view, i, e, remap) {
   const wrapper = document.getElementById('color-transparency-wrapper');
-  const slider = document.getElementById('color-transparency');
+  const slider = /** @type {HTMLInputElement} */ (document.getElementById('color-transparency'));
   Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
   slider.value = app.session.style.polygonAlphas[i];
   slider.addEventListener('change', () => {
@@ -1099,10 +1101,10 @@ function polygonTableRow(view, values, i, { aggregates, total, counts, frequenci
   if (frequencies) row.append(html`<td>${intl.count((aggregates[value] / total))}</td>`);
   row.append(html`<td><input type="color">${app.MT.transparencyButton()}</td>`);
   // (Set as a property: the color comes from the session, and could be markup)
-  row.querySelector('input').value = app.temp.style.polygonColorMap(value);
+  /** @type {HTMLInputElement} */ (row.querySelector('input')).value = app.temp.style.polygonColorMap(value);
   app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
   row.querySelector('input').addEventListener('change', e => {
-    app.session.style.polygonColors.splice(i, 1, e.target.value);
+    app.session.style.polygonColors.splice(i, 1, /** @type {HTMLInputElement} */ (e.target).value);
     remap();
     drawOverlays(view);
   });
@@ -1112,7 +1114,7 @@ function polygonTableRow(view, values, i, { aggregates, total, counts, frequenci
   const name = row.querySelector('td');
   app.MT.renamable(name);
   name.addEventListener('focusout', () => {
-    name.contentEditable = false;
+    name.contentEditable = 'false';
     app.session.style.polygonValueNames[value] = name.textContent;
     app.MT.nameRow(row, name.textContent);
   });
@@ -1941,7 +1943,7 @@ function subscribeSettings(view, floaters) {
 // Creates the graph once cosmos.gl has loaded, and publishes the handle that
 // other code and tests use
 function startGraph(view, handle) {
-  self.cosmosLoading.then(() => {
+  /** @type {any} */ (self).cosmosLoading.then(() => {
     if (view.destroyed) return;
     createGraph(view);
     // For other code and tests: the live graph and what its indices mean

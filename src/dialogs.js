@@ -1,3 +1,4 @@
+// @ts-check
 // Dialogs and menus on the browser's own <dialog> and popover, in place of Bootstrap's
 // Modal and Dropdown (#490).
 //
@@ -206,7 +207,7 @@ function finishHide(el, state) {
   } else if (focused && focused.isConnected && doc().activeElement !== focused) {
     // The focus had already gone on (to the next dialog): the browser's own return of
     // the focus, on close, doesn't take it back
-    focused.focus();
+    /** @type {HTMLElement} */ (focused).focus();
   }
   el.dispatchEvent(new CustomEvent('dialog-hidden'));
 }

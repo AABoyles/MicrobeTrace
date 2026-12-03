@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Writes sw.js, the service worker (#194), from scripts/sw.template.js: the
 // template's generated block is filled in with the app shell to precache (#343) and the cache name.
 // sw.js is not committed (#325), so this runs wherever the app is built

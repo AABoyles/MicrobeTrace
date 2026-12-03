@@ -1,3 +1,4 @@
+// @ts-check
 // The Files view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
 // from the ctx that mount is given (called `app` here, because the load code below has its own
 // `ctx`); library globals (XLSX) stay globals; the format, aligner and storage modules are imported. The
@@ -10,7 +11,7 @@ import { zipProblem } from '../src/zip-limits.js';
 import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
 import { MTAlignerScoring } from '../src/aligner.js';
-import { formatByName, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
+import { formatByName as formatDescriptor, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines } from '../src/formats/shared.js';
@@ -19,6 +20,11 @@ import { isBytes } from '../src/file-bytes.js';
 import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
 import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
+// The format modules' shapes differ (some load a reader, some convert to text), so a format is
+// treated as dynamic here (#433).
+/** @param {string} name @returns {any} */
+const formatByName = name => formatDescriptor(name);
+
 export function mount(root, app) {
   const { MT, settings } = app;
 
@@ -27,6 +33,7 @@ export function mount(root, app) {
   // and when a long read says it is still working
   const MODAL_WAIT_MS = 5000, STILL_WORKING_MS = 20000;
 
+  /** @returns {any} */
   const $ = selector => root.querySelector(selector);
   const $$ = selector => Array.from(root.querySelectorAll(selector));
   const get = key => settings.get(key);
@@ -35,10 +42,11 @@ export function mount(root, app) {
   const table = $('#file-table');
   const launchButton = $('#launch');
   const number = selector => parseFloat($(selector).value);
+  /** @type {Record<string, string>} */
   const alignerInputs = { match: '.aligner-match', mismatch: '.aligner-mismatch', gapOpen: '.aligner-gap-open', gapExtend: '.aligner-gap-extend', band: '.aligner-band' };
   const alignerCosts = () => Object.fromEntries(Object.keys(alignerInputs).map(k => [k, number(alignerInputs[k])]));
   // The aligner's {match, gap} scores; the preview and the launch both use these
-  const alignerScoring = () => MTAlignerScoring(alignerCosts());
+  const alignerScoring = () => MTAlignerScoring(/** @type {any} */ (alignerCosts()));
   const show = (elements, visible) => [].concat(elements).forEach(el => { el.hidden = !visible; });
 
   const dropZone = $('.drop-zone-group');
@@ -356,7 +364,7 @@ export function mount(root, app) {
         <summary class="small">Preview the first rows</summary>
         <div class="file-preview-body overflow-auto" tabindex="0" role="region"></div>
       </details>`;
-    markup.querySelectorAll('input[type="radio"]').forEach(input => { input.checked = input.value === kind; });
+    /** @type {NodeListOf<HTMLInputElement>} */ (markup.querySelectorAll('input[type="radio"]')).forEach(input => { input.checked = input.value === kind; });
     return markup;
   }
 
@@ -577,7 +585,8 @@ export function mount(root, app) {
   }
 
   // Chooses the fields named for what they hold, or the next column, in the
-  // file's selects for a file of the given type
+  // file's selects for a file of the given type. The last name of a list that the file has
+  // wins. A node table MicrobeTrace exported names its IDs _id, after its index column (#180)
   function matchHeaders(file, selects, headers, type) {
     if (file.field1) {
       //#291 restore to previous variable selection if available
@@ -585,7 +594,7 @@ export function mount(root, app) {
       return;
     }
     const names = [
-      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
+      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['_id', 'ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
       type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
       ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
     ];
@@ -636,7 +645,7 @@ export function mount(root, app) {
     treesFor.set(file, trees);
     showTrees(row, file, trees);
     if (!trees) listTreesLater(file, kind);
-    const previewBox = row.querySelector('.file-preview');
+    const previewBox = /** @type {HTMLDetailsElement} */ (row.querySelector('.file-preview'));
     // (Filled when opened, and again when it is reopened, after the kind may have changed)
     previewBox.addEventListener('toggle', () => { if (previewBox.open) fillPreview(row, file, kindOf(), headers); });
     rowOf.set(file, row);
@@ -644,7 +653,7 @@ export function mount(root, app) {
     const fields = Array.from(row.querySelectorAll('.file-field'));
     const selects = fields.map(f => f.querySelector('select'));
     selects.forEach(select => MT.fillSelect(select, headers, { none: true }));
-    const kindOf = () => row.querySelector(`input[name="${group}"]:checked`).value;
+    const kindOf = () => /** @type {HTMLInputElement} */ (row.querySelector(`input[name="${group}"]:checked`)).value;
     bindFileActions(row, file);
 
     function update() {
@@ -1479,7 +1488,7 @@ export function mount(root, app) {
     const settled = await Promise.allSettled(files.map(file => parseFile(file, ctx)));
     const thrown = settled.find(result => result.status === 'rejected');
     if (thrown) throw thrown.reason;
-    if (settled.some(result => result.value === false)) return; // a file failed and said so
+    if (settled.some(result => result.status === 'fulfilled' && result.value === false)) return; // a file failed and said so
     if (MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
     reportMerges(ctx);
     return processSequences(ctx);
@@ -1532,6 +1541,10 @@ export function mount(root, app) {
     }
     MT.addNodeField('seq');
     const nodes = app.session.data.nodes;
+    // A sequence of nothing but gaps is no sequence: it is what a node without one is given below,
+    // so a node table exported with those gaps reads back as it went out, rather than as a node
+    // whose every distance is unknown (#180)
+    for (const d of nodes) if (d.seq && !/[^-]/.test(d.seq)) d.seq = '';
     const subset = nodes.filter(d => d.seq);
     const align = get('align-sw');
     if (align) await chooseReference(subset);
@@ -1616,6 +1629,7 @@ export function mount(root, app) {
     const linksAt = x => always + countAtMost(values, rounding(x));
     message(` - ${intl.count(shown)} links are within the link threshold, more than the ${intl.count(limit)} that draw quickly.`);
 
+    /** @returns {any} */
     const byId = id => document.getElementById(id);
     const box = byId('too-many-links'), input = byId('too-many-links-threshold'), count = byId('too-many-links-count');
     const lower = byId('too-many-links-lower'), all = byId('too-many-links-all'), cancel = byId('loading-cancel');

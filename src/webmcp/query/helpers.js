@@ -1,3 +1,4 @@
+// @ts-check
 import { fail, requireData, pick, filter, sort, schemas } from '../core.js';
 import { MTWebMCP } from '../../webmcp.js';
 
@@ -54,8 +55,14 @@ export function selectNodes(args) {
   return filter(nodes, args.filter, args.match);
 }
 
+/** @typedef {{ fields?: string[], sequences?: string, maxSequenceLength?: number }} NodeOutOptions */
+
 // A plain, JSON-friendly copy of a node. sequences: 'none' (default: gives
 // seq_length instead), 'truncated' or 'full'.
+/**
+ * @param {any} node
+ * @param {NodeOutOptions} [options]
+ */
 export function nodeOut(node, { fields, sequences = 'none', maxSequenceLength = 60 } = {}) {
   const names = fields && fields.length ? fields : Object.keys(node).filter(k => k !== 'seq' && typeof node[k] !== 'function');
   const out = {};
@@ -224,6 +231,10 @@ export function inferType(values, field) {
   return distinct <= 20 ? 'categorical' : 'text';
 }
 
+/**
+ * @param {any[]} values
+ * @param {{ field?: string, top?: number, bins?: number }} [options]
+ */
 export function summarizeValues(values, { field, top = 20, bins = 10 } = {}) {
   let present = values.filter(v => !isEmpty(v) && !(typeof v === 'string' && v === 'null'));
   // Saturated distances are Infinity (#281): they'd make the field non-numeric
@@ -306,6 +317,10 @@ export function neighborsOf(ids, depth, scope) {
   return out;
 }
 
+/**
+ * @param {any[]} rows
+ * @param {{ scope?: string, includeNode?: boolean, nodeFields?: string[], linkFields?: string[], limit?: number }} options
+ */
 export function neighborRows(rows, { includeNode, nodeFields, linkFields, limit }) {
   requireData();
   const vis = visibleSet();

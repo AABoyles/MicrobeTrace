@@ -6,8 +6,6 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
 
-test.describe.configure({ mode: 'serial' });
-
 let page, errors;
 const requests = [];
 test.beforeAll(async ({ browser }) => {
@@ -95,6 +93,9 @@ test('transparency applies to nodes and links', async () => {
 });
 
 test('jitter moves the nodes, and reroll moves them again', async () => {
+  // The settings pane, as the test above leaves it open
+  if (!await pane().isVisible()) await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeVisible();
   const s0 = () => page.evaluate(() => temp.geoMap.at('S0'));
   await set('map-node-jitter', 1);
   await expect.poll(async () => (await s0())[0]).not.toBe(30);
@@ -207,6 +208,9 @@ test('shades each state by its count of nodes, from the State field, under a leg
 });
 
 test('shading follows the colors, and the nodes shown', async () => {
+  // Shaded by state, as the test above leaves it
+  await set('map-shade', 'states');
+  await expect.poll(total).toBe(300);
   const georgia = () => page.evaluate(() => {
     const ramp = d3.scaleLinear().domain([0, 0.5, 1]).range(['low', 'medium', 'high'].map(l => MT.settings.get('map-shade-color-' + l)));
     const r = temp.geoMap.regions;
@@ -297,7 +301,9 @@ test('the globe faces its nodes, turns when dragged, and autorotates', async () 
 });
 
 test('the globe turns quickly with every county shaded, and draws the same once still (#508)', async () => {
-  // (Still a globe, from the test before)
+  // A globe, as the test before leaves it
+  await set('map-projection', 'globe');
+  await expect.poll(async () => (await frame()).globe).toBe(true);
   await set('map-counties-show', true);
   await set('map-shade', 'counties');
   await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('counties');
@@ -377,6 +383,8 @@ test('the map follows the panel size', async () => {
 });
 
 test('reopening the view restores its settings', async () => {
+  // A globe shaded by state, as the tests above leave it
+  await set('map-projection', 'globe');
   await set('map-shade', 'states');
   await closeView(page, 'geo_map');
   expect(await page.evaluate(() => temp.geoMap)).toBeUndefined();
@@ -389,6 +397,9 @@ test('reopening the view restores its settings', async () => {
 
 for (const [filetype, filename] of [['geojson', 'map-test.geojson'], ['png', 'map-test.png']]) {
   test(`exports ${filetype}`, async () => {
+    // Shaded by state, as the tests above leave it
+    await set('map-shade', 'states');
+    await expect.poll(total).toBe(300);
     const modal = await openExport(page, view(), 'Export Map');
     await modal.getByPlaceholder('Filename').fill('map-test');
     await modal.locator('select').selectOption(filetype);

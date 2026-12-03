@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-check
 // Builds what the app loads but the repository doesn't hold (#325): dist/, fonts/
 // and vendor/ (npm run bundle), and sw.js (npm run cache). Run by
 // `npm start` and by the Playwright web server, so a fresh clone works after

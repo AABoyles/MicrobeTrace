@@ -1,3 +1,4 @@
+// @ts-check
 import { serve } from './serve.js';
 
 // Draws the alignment of the sequences (uppercase strings, all of them rows of
