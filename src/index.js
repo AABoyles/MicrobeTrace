@@ -34,6 +34,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const on = (id, type, fn) => byId(id).addEventListener(type, fn);
   const modal = (id, options) => bootstrap.Modal.getOrCreateInstance(byId(id), options);
 
+  // A dialog opened while the loading dialog lingers after a load (for a moment, its work done)
+  // would lose its focus: Bootstrap focuses the new dialog before it moves the focus trap, so the
+  // loading dialog's trap takes focus back, and then drops it on the page as it closes, taking the
+  // new dialog's trap with it. So the loading dialog closes first, and the other opens after it (#177).
+  const loading = byId("loading-information-modal");
+  document.addEventListener("show.bs.modal", e => {
+    const dialog = /** @type {HTMLElement} */ (e.target);
+    if (dialog === loading) { delete loading.dataset.done; return; }
+    if (!loading.classList.contains("show") || loading.dataset.done !== "true") return;
+    e.preventDefault();
+    loading.addEventListener("hidden.bs.modal", () => bootstrap.Modal.getOrCreateInstance(dialog).show(), { once: true });
+    MT.hideModal("loading-information-modal");
+  });
+
   // The link in the notice shown when the stylesheets don't load
   byId("reload-link").addEventListener("click", e => { e.preventDefault(); location.reload(); });
 

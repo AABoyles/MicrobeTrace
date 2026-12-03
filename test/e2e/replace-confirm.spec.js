@@ -16,8 +16,6 @@ test.beforeAll(async ({ browser }) => {
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   nodes = await page.evaluate(() => session.data.nodes.length);
-  // Let the launch settle: a dialog opened right after it does not get focus when this runs first
-  await frames(page, 60);
   saved = await page.evaluate(() => { MT.syncLayout(); return JSON.stringify(session); });
 });
 test.afterAll(() => page.close());
@@ -124,6 +122,40 @@ test('with nothing loaded, there is nothing to lose, so there is no question', a
   await open(fresh);
   await fresh.setInputFiles('#OpenTab', file);
   await fresh.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent === '' + n, nodes, { timeout: 60000 });
+  await expect(fresh.locator('#replace-modal')).toBeHidden();
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
+});
+
+// Launch's loading dialog stays a moment after the network appears. A dialog opened then used to
+// lose focus to it, and then to the page once it closed, with Tab no longer kept in the dialog
+test('a dialog opened right after Launch keeps the focus, and keeps Tab in it', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  await fresh.setInputFiles('#data-files', [links]);
+  await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(1);
+  await fresh.click('#launch');
+  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  // (Still open, with nothing left to do)
+  await expect(fresh.locator('#loading-information-modal')).toHaveClass(/\bshow\b/);
+  await fresh.setInputFiles('#OpenTab', file);
+  await waitForModal(fresh, '#replace-modal');
+  await expect(fresh.locator('#loading-information-modal')).toBeHidden();
+  const focused = () => fresh.evaluate(() => {
+    const el = document.activeElement;
+    return document.getElementById('replace-modal').contains(el) ? 'dialog' : el === document.body ? 'none' : el.tagName + '#' + el.id;
+  });
+  expect(await focused()).toBe('dialog');
+  // Tab never reaches the page behind it. (Past the last button it leaves the page for the
+  // browser's own controls, as in any dialog, and the next Tab brings it back)
+  for (let i = 0; i < 6; i++) {
+    await fresh.keyboard.press('Tab');
+    expect(['dialog', 'none'], `after ${i + 1} Tabs`).toContain(await focused());
+  }
+  await fresh.keyboard.press('Tab');
+  expect(await focused()).toBe('dialog');
+  await fresh.keyboard.press('Escape');
   await expect(fresh.locator('#replace-modal')).toBeHidden();
   expect(freshErrors).toEqual([]);
   await fresh.close();

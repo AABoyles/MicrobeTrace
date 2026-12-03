@@ -889,6 +889,10 @@ MT.finishUp = async (oldSession) => {
     state.interval = setInterval(state.tick, 60000);
   });
   document.querySelectorAll(".hideForHIVTrace").forEach(el => /** @type {HTMLElement} */ (el).style.display = "flex");
+  // The loading dialog stays a moment longer, its work done: a dialog opened now closes it first
+  // (src/index.js)
+  const loading = document.getElementById("loading-information-modal");
+  if (loading) loading.dataset.done = "true";
   setTimeout(() => {
     let files = env.layout.contentItems.find(item => item.componentType === "files");
     if (files) files.remove();
