@@ -353,8 +353,10 @@ MT.generatedSubstitutionRate = 0.0045;
 // the reference (or a random sequence when there is none) and each of the others a
 // descendant of one before it. Each row names its parent and generation, the
 // true genealogy. The worker's seed is drawn from MT.r01, so seeding that fixes
-// the output. onProgress(fraction) hears how far it has got.
-MT.generateSeqs = async (idPrefix, count, { onProgress } = /** @type {any} */ ({})) => {
+// the output. onProgress(fraction) hears how far it has got. data ({ demographics,
+// places, dates }) adds generatedData.csv, made-up data about each case that follows
+// the genealogy (#513).
+MT.generateSeqs = async (idPrefix, count, { onProgress, data } = /** @type {any} */ ({})) => {
   const start = Date.now();
   const reference = typeof env.session.data.reference === "string" ? env.session.data.reference : "";
   const length = reference.length || MT.generatedSeedLength;
@@ -362,11 +364,13 @@ MT.generateSeqs = async (idPrefix, count, { onProgress } = /** @type {any} */ ({
   const message = {
     idPrefix, count, reference, length, perFile,
     rate: MT.generatedSubstitutionRate,
-    seed: Math.floor(MT.r01() * 4294967296) | 0
+    seed: Math.floor(MT.r01() * 4294967296) | 0,
+    data: data || null
   };
-  const { files } = await MT.runWorker("workers/spawn-sequences.js", message, { name: "The sequence generator", onProgress });
+  const { files, data: made } = await MT.runWorker("workers/spawn-sequences.js", message, { name: "The sequence generator", onProgress });
   MT.time('Sequence spawn', start);
-  return files.map((blob, i) => ({ name: files.length === 1 ? "generatedNodes.csv" : `generatedNodes-${i + 1}.csv`, blob }));
+  const out = files.map((blob, i) => ({ name: files.length === 1 ? "generatedNodes.csv" : `generatedNodes-${i + 1}.csv`, blob }));
+  return made ? [...out, { name: "generatedData.csv", blob: made }] : out;
 };
 
 // Puts aligned sequences (nodes with _seq and _padding) on the reference's

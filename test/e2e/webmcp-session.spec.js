@@ -251,6 +251,13 @@ test('generates as the Generate button does: up to 250,000, in several files whe
   r = await call('generate_sequences', { count: 4 });
   expect(r.pendingFiles.map(f => f.name)).toEqual(['generatedNodes.csv']);
   await page.evaluate(limit => { MT.generatedFileChars = limit; }, limit);
+  // With made-up data (#513): its own file, replaced like the sequences, and none when not asked
+  r = await call('generate_sequences', { count: 6, places: true, dates: true });
+  expect(r.pendingFiles.map(f => f.name)).toEqual(['generatedNodes.csv', 'generatedData.csv']);
+  expect(r.pendingFiles[1].format).toBe('node');
+  expect(r.pendingFiles[1].headers).toEqual(['id', 'City', 'State', 'latitude', 'longitude', 'riskBegins', 'exposureDate', 'interviewDate', 'treatmentBegins', 'treatmentEnds', 'riskEnds']);
+  r = await call('generate_sequences', { count: 6 });
+  expect(r.pendingFiles.map(f => f.name)).toEqual(['generatedNodes.csv']);
 });
 
 test('adds an excel file as base64 and a session by file name', async () => {

@@ -170,6 +170,116 @@ export function spawnSequences({ idPrefix = 'gen-', count, reference, rate, seed
   return { files: buffers, parents: g.parents, generations: g.generations, substitutions: g.mutStart };
 }
 
+// Made-up data about each generated case, to go with its sequence (#513): who they are, where
+// they live and when things happened, from the logic of the Bubbles demo's made-up patients
+// (github.com/AABoyles/Bubbles, spawnData.R). It follows the true genealogy where that would be
+// true of an outbreak: a case usually lives where the one who infected them does, and is exposed
+// after them. Nothing here describes anyone real.
+
+// [value, weight] lists, as spawnData.R draws them
+const AGES = [['13-19', 1675], ['20-29', 14740], ['30-39', 9943], ['40-49', 6490], ['50-59', 4882], ['60+', 1930]];
+const RACES = [['White', 10329], ['Hispanic/Latinx', 9750], ['Black', 17450], ['American Indian/Alaska Native', 243],
+  ['Asian', 969], ['Pacific Islander', 48], ['Multiple', 871]];
+const REGIONS = [['South', 16.8], ['Northeast', 11.2], ['West', 10.2], ['Midwest', 7.5]];
+const CARE = [['In HIV Care', 73], ['Not In HIV Care', 27]];
+// Cities by census region: [city, state, latitude, longitude]
+const CITIES = {
+  South: [['Atlanta', 'Georgia', 33.749, -84.388], ['Houston', 'Texas', 29.76, -95.37], ['Miami', 'Florida', 25.762, -80.192],
+    ['Dallas', 'Texas', 32.777, -96.797], ['Washington', 'District of Columbia', 38.907, -77.037], ['Charlotte', 'North Carolina', 35.227, -80.843],
+    ['Nashville', 'Tennessee', 36.163, -86.781], ['New Orleans', 'Louisiana', 29.951, -90.072], ['Baltimore', 'Maryland', 39.29, -76.612]],
+  Northeast: [['New York', 'New York', 40.713, -74.006], ['Philadelphia', 'Pennsylvania', 39.953, -75.165], ['Boston', 'Massachusetts', 42.36, -71.059],
+    ['Newark', 'New Jersey', 40.736, -74.172], ['Pittsburgh', 'Pennsylvania', 40.441, -79.996]],
+  West: [['Los Angeles', 'California', 34.052, -118.244], ['San Francisco', 'California', 37.775, -122.419], ['Seattle', 'Washington', 47.606, -122.332],
+    ['Phoenix', 'Arizona', 33.448, -112.074], ['Denver', 'Colorado', 39.739, -104.99], ['Las Vegas', 'Nevada', 36.17, -115.14]],
+  Midwest: [['Chicago', 'Illinois', 41.878, -87.63], ['Detroit', 'Michigan', 42.331, -83.046], ['Minneapolis', 'Minnesota', 44.978, -93.265],
+    ['St. Louis', 'Missouri', 38.627, -90.199], ['Columbus', 'Ohio', 39.961, -82.999], ['Indianapolis', 'Indiana', 39.768, -86.158]]
+};
+// How often a case lives in the same city as the one who infected them
+const SAME_CITY = 0.75;
+// The first case's exposure; the others' follow it down the genealogy
+const FIRST_EXPOSURE = Date.UTC(2015, 0, 1);
+const DAY = 86400000;
+
+export const DATA_COLUMNS = {
+  demographics: ['Age at Diagnosis', 'Sex at Birth', 'Gender', 'Race/Ethnicity', 'Region', 'Transmission Category', 'Care'],
+  places: ['City', 'State', 'latitude', 'longitude'],
+  dates: ['riskBegins', 'exposureDate', 'interviewDate', 'treatmentBegins', 'treatmentEnds', 'riskEnds']
+};
+
+const pick = (choices, r01) => {
+  let total = 0;
+  for (const [, w] of choices) total += w;
+  let at = r01() * total;
+  for (const [value, w] of choices) if ((at -= w) < 0) return value;
+  return choices[choices.length - 1][0];
+};
+const between = (lo, hi, r01) => lo + (hi - lo) * r01();
+const isoDay = ms => new Date(Math.round(ms / DAY) * DAY).toISOString().slice(0, 10);
+
+// The data file's text, in parts (a Blob takes them as they are): a row per case, its id as
+// spawnSequences writes it, and the columns of the kinds asked for ({ demographics, places,
+// dates }). parents is the genealogy (-1 for the first case), each case after its parent.
+/**
+ * @param {{ idPrefix?: string, parents: ArrayLike<number>, demographics?: boolean, places?: boolean, dates?: boolean, seed?: number }} options
+ * @returns {string[]}
+ */
+export function spawnData({ idPrefix = 'gen-', parents, demographics = false, places = false, dates = false, seed = 1 }) {
+  const r01 = random(seed ^ 0x2545f491);
+  const count = parents.length;
+  const columns = ['id', ...(demographics ? DATA_COLUMNS.demographics : []), ...(places ? DATA_COLUMNS.places : []), ...(dates ? DATA_COLUMNS.dates : [])];
+  const text = value => /[",\r\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+  const city = new Int32Array(count), region = new Array(count), exposure = new Float64Array(count);
+  const allCities = Object.entries(CITIES).flatMap(([r, list]) => list.map(c => [r, c]));
+  const parts = [columns.map(text).join(',') + '\n'];
+  let rows = [];
+  for (let i = 0; i < count; i++) {
+    const p = parents[i];
+    const row = [text(idPrefix + i)];
+    // Where: the city of the one who infected them, mostly; else one in a region drawn by its weight
+    if (p >= 0 && r01() < SAME_CITY) city[i] = city[p];
+    else {
+      const r = pick(REGIONS, r01), list = CITIES[r];
+      const c = list[Math.floor(r01() * list.length)];
+      city[i] = allCities.findIndex(([, d]) => d === c);
+    }
+    region[i] = allCities[city[i]][0];
+    if (demographics) {
+      const sex = r01() < 0.81 ? 'Male' : 'Female';
+      const gender = sex === 'Male' ? (r01() < 0.02125 ? 'Trans Woman' : 'Cis Man') : (r01() < 0.015 ? 'Trans Man' : 'Cis Woman');
+      const msm = sex === 'Male' && r01() < 0.8645, pwid = r01() < 0.09;
+      const category = msm && pwid ? 'MSM who Inject Drugs' : msm ? 'MSM' : pwid ? 'People who Inject Drugs' : r01() > 0.01 ? 'Heterosexual' : 'Other';
+      // (The region is where they live, so it agrees with the places when those are made too)
+      row.push(pick(AGES, r01), sex, gender, pick(RACES, r01), region[i], category, pick(CARE, r01));
+    }
+    if (places) {
+      const [name, state, lat, lon] = /** @type {[string, string, number, number]} */ (allCities[city[i]][1]);
+      // A little apart within the city, so they don't sit on one point
+      row.push(text(name), text(state), between(lat - 0.15, lat + 0.15, r01).toFixed(4), between(lon - 0.15, lon + 0.15, r01).toFixed(4));
+    }
+    if (dates) {
+      // Exposed some weeks to a year and a half after the one who infected them; risk from up
+      // to three years before, interviewed (diagnosed) one to 24 months after exposure,
+      // treated within two months of that, treatment over for about a third of them, and risk
+      // ending around the interview
+      exposure[i] = p < 0 ? FIRST_EXPOSURE : exposure[p] + between(21, 540, r01) * DAY;
+      const riskBegins = exposure[i] - between(0, 3 * 365, r01) * DAY;
+      const interview = exposure[i] + between(30, 730, r01) * DAY;
+      const treatment = interview + between(0, 60, r01) * DAY;
+      const treatmentEnds = r01() < 0.35 ? isoDay(treatment + between(30, 900, r01) * DAY) : '';
+      const riskEnds = Math.max(exposure[i] + DAY, interview + between(-60, 365, r01) * DAY);
+      row.push(isoDay(riskBegins), isoDay(exposure[i]), isoDay(interview), isoDay(treatment), treatmentEnds, isoDay(riskEnds));
+    }
+    rows.push(row.join(','));
+    // (In parts of 10,000 rows: hundreds of thousands make one string longer than it need be)
+    if (rows.length === 10000) {
+      parts.push(rows.join('\n') + '\n');
+      rows = [];
+    }
+  }
+  if (rows.length) parts.push(rows.join('\n') + '\n');
+  return parts;
+}
+
 // A random root of length bases, when there is no reference to start from
 export function randomRoot(length, seed) {
   const r01 = random(seed ^ 0x5bd1e995);
@@ -179,15 +289,19 @@ export function randomRoot(length, seed) {
 }
 
 // message: as spawnSequences, with length (for a random root) when there is no
-// reference. Replies { files: [Blob] }, after { progress } (0 to 1) as it goes.
+// reference, and data ({ demographics, places, dates }) for the made-up data to go with them.
+// Replies { files: [Blob], data: Blob or null }, after { progress } (0 to 1) as it goes.
 export function handle(message, post) {
   const start = Date.now();
   const reference = message.reference || randomRoot(message.length, message.seed);
-  const { files } = spawnSequences({ ...message, reference }, (done, total) => post({ progress: done / total }));
+  const { files, parents } = spawnSequences({ ...message, reference }, (done, total) => post({ progress: done / total }));
   // Blobs go to the page by reference, not copied, and become files as they are
   const blobs = files.map(bytes => new Blob([bytes], { type: 'text/csv' }));
+  const kinds = message.data || {};
+  const data = kinds.demographics || kinds.places || kinds.dates ?
+    new Blob(spawnData({ idPrefix: message.idPrefix, parents, ...kinds, seed: message.seed }), { type: 'text/csv' }) : null;
   debugTime('Sequence spawn', start);
-  post({ files: blobs });
+  post({ files: blobs, data });
 }
 
 serve(handle);

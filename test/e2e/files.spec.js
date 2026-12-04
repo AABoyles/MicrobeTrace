@@ -175,3 +175,42 @@ test('launching builds the network', async () => {
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(310);
   expect(errors).toEqual([]);
 });
+
+// Made-up data to go with the generated sequences (#513): a second node file, its cases keyed
+// by the sequences' ids, which the map, the timeline and the other views can use
+test('generated sequences can come with made-up demographics, places and dates', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  const filesView = fresh.locator('.lm_content:has(#file-table)').first();
+  await filesView.locator('button[title="Files Settings"]').click();
+  const settings = filesView.locator('.left-pane');
+  await settings.locator('.nav-link', { hasText: 'Experimental' }).click();
+  for (const name of ['Demographics', 'Places', 'Dates']) {
+    const box = settings.getByLabel(name, { exact: true });
+    await expect(box).not.toBeChecked();
+    await box.check();
+  }
+  expect(await fresh.evaluate(() => ['demographics', 'places', 'dates'].map(k => session.style.widgets['generate-' + k]))).toEqual([true, true, true]);
+  await settings.locator('input.generate-number').fill('40');
+  await settings.locator('button', { hasText: 'Sequences' }).click();
+  const fileRows = fresh.locator('#file-table .file-table-row');
+  await expect(fileRows).toHaveCount(2);
+  await expect(fileRows.filter({ hasText: 'generatedData.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
+  await fresh.click('#launch');
+  await fresh.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  const nodes = await fresh.evaluate(() => session.data.nodes.map(d => ({ id: d._id, seq: !!d.seq, state: d.State, lat: d.latitude, sex: d['Sex at Birth'], exposure: d.exposureDate })));
+  // Every case has its sequence and its made-up data, joined by id
+  for (const d of nodes) {
+    expect(d.seq, d.id).toBe(true);
+    expect(typeof d.state, d.id).toBe('string');
+    expect(Number(d.lat), d.id).toBeGreaterThan(24);
+    expect(['Male', 'Female'], d.id).toContain(d.sex);
+    expect(d.exposure, d.id).toBeTruthy();
+  }
+  // The map finds the coordinates and states by their names
+  const found = await fresh.evaluate(() => MT.detectLocationFields());
+  expect(found).toMatchObject({ lat: 'latitude', lon: 'longitude', state: 'State' });
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
+});

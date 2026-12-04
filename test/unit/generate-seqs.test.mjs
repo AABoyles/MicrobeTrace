@@ -3,7 +3,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import { spawnSequences, spawnGenealogy, poisson, random, randomRoot, handle } from '../../workers/spawn-sequences.js';
+import { spawnSequences, spawnGenealogy, poisson, random, randomRoot, handle, spawnData, DATA_COLUMNS } from '../../workers/spawn-sequences.js';
 
 const decoder = new TextDecoder();
 
@@ -151,4 +151,86 @@ test('the worker replies with a blob per file, after progress', async () => {
   const seqs = rows(await Promise.all(last.files.map(async b => new Uint8Array(await b.arrayBuffer()))));
   assert.strictEqual(seqs.length, 300);
   assert.strictEqual(seqs[0].seq.length, 100, 'a random root of the length asked for, with no reference');
+});
+
+// The made-up data about each case (#513), parsed: a header and a row per case
+const dataRows = parts => {
+  const lines = parts.join('').split('\n');
+  assert.strictEqual(lines.pop(), '');
+  // (Values with commas are quoted: "St. Louis" has none, "Washington" none; parse the plain CSV)
+  const split = line => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g).slice(0, -1).map(f => f.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"'));
+  const header = split(lines.shift());
+  return { header, rows: lines.map(line => Object.fromEntries(split(line).map((v, i) => [header[i], v]))) };
+};
+
+test('made-up data has the columns asked for, a row per case, with the ids the sequences have (#513)', () => {
+  const g = spawnGenealogy(500, 100, 0.01, random(3));
+  const all = dataRows(spawnData({ idPrefix: 'gen-', parents: g.parents, demographics: true, places: true, dates: true, seed: 3 }));
+  assert.deepStrictEqual(all.header, ['id', ...DATA_COLUMNS.demographics, ...DATA_COLUMNS.places, ...DATA_COLUMNS.dates]);
+  assert.strictEqual(all.rows.length, 500);
+  assert.deepStrictEqual(all.rows.slice(0, 3).map(r => r.id), ['gen-0', 'gen-1', 'gen-2']);
+  for (const kind of ['demographics', 'places', 'dates']) {
+    const one = dataRows(spawnData({ parents: g.parents, [kind]: true, seed: 3 }));
+    assert.deepStrictEqual(one.header, ['id', ...DATA_COLUMNS[kind]], kind);
+  }
+  // The same seed makes the same data
+  assert.deepStrictEqual(spawnData({ parents: g.parents, places: true, seed: 3 }), spawnData({ parents: g.parents, places: true, seed: 3 }));
+});
+
+test('made-up demographics follow the Bubbles demo\'s weights, and agree with each other', () => {
+  const g = spawnGenealogy(20000, 10, 0.01, random(5));
+  const { rows } = dataRows(spawnData({ parents: g.parents, demographics: true, places: true, seed: 5 }));
+  const share = (field, value) => rows.filter(r => r[field] === value).length / rows.length;
+  assert.ok(Math.abs(share('Sex at Birth', 'Male') - 0.81) < 0.02);
+  assert.ok(Math.abs(share('Care', 'In HIV Care') - 0.73) < 0.02);
+  assert.ok(Math.abs(share('Age at Diagnosis', '20-29') - 14740 / 39660) < 0.02);
+  for (const r of rows) {
+    assert.ok(r['Sex at Birth'] === 'Male' ? ['Cis Man', 'Trans Woman'].includes(r.Gender) : ['Cis Woman', 'Trans Man'].includes(r.Gender), r.id);
+    if (r['Sex at Birth'] === 'Female') assert.ok(!r['Transmission Category'].startsWith('MSM'), r.id);
+    assert.ok(['South', 'Northeast', 'West', 'Midwest'].includes(r.Region), r.id);
+  }
+});
+
+test('made-up places mostly follow the case that infected them, and are real cities\' coordinates', () => {
+  const g = spawnGenealogy(5000, 10, 0.01, random(7));
+  const { rows } = dataRows(spawnData({ parents: g.parents, places: true, seed: 7 }));
+  let same = 0;
+  for (let i = 1; i < rows.length; i++) if (rows[i].City === rows[g.parents[i]].City) same++;
+  // 75% copy the parent's city, and some of the rest draw it again by chance
+  assert.ok(same / (rows.length - 1) > 0.72 && same / (rows.length - 1) < 0.85, String(same / rows.length));
+  for (const r of rows) {
+    const [lat, lon] = [Number(r.latitude), Number(r.longitude)];
+    assert.ok(lat > 24 && lat < 49 && lon > -125 && lon < -66, r.id);
+    assert.ok(r.State.length > 3, r.id);
+  }
+});
+
+test('made-up dates follow the genealogy: exposed after the case that infected them, and in order', () => {
+  const g = spawnGenealogy(3000, 10, 0.01, random(11));
+  const { rows } = dataRows(spawnData({ parents: g.parents, dates: true, seed: 11 }));
+  const day = text => Date.parse(text + 'T00:00:00Z');
+  assert.strictEqual(rows[0].exposureDate, '2015-01-01');
+  let ended = 0;
+  rows.forEach((r, i) => {
+    for (const f of DATA_COLUMNS.dates) if (f !== 'treatmentEnds' || r[f]) assert.match(r[f], /^\d{4}-\d\d-\d\d$/, `${r.id} ${f}`);
+    if (i) assert.ok(day(r.exposureDate) > day(rows[g.parents[i]].exposureDate), r.id);
+    assert.ok(day(r.riskBegins) <= day(r.exposureDate), r.id);
+    assert.ok(day(r.exposureDate) < day(r.interviewDate), r.id);
+    assert.ok(day(r.interviewDate) <= day(r.treatmentBegins), r.id);
+    assert.ok(day(r.riskEnds) > day(r.exposureDate), r.id);
+    if (r.treatmentEnds) {
+      ended++;
+      assert.ok(day(r.treatmentEnds) > day(r.treatmentBegins), r.id);
+    }
+  });
+  assert.ok(ended / rows.length > 0.3 && ended / rows.length < 0.4);
+});
+
+test('the worker adds the data when asked, and not otherwise', async () => {
+  const run = message => { const replies = []; handle({ idPrefix: 'w-', count: 50, length: 30, rate: 0.01, seed: 2, ...message }, r => replies.push(r)); return replies.pop(); };
+  assert.strictEqual(run({}).data, null);
+  assert.strictEqual(run({ data: { demographics: false, places: false, dates: false } }).data, null);
+  const { rows, header } = dataRows([await run({ data: { dates: true } }).data.text()]);
+  assert.deepStrictEqual(header, ['id', ...DATA_COLUMNS.dates]);
+  assert.deepStrictEqual(rows.map(r => r.id), Array.from({ length: 50 }, (_, i) => 'w-' + i));
 });
