@@ -11,7 +11,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, launchView, frames } = require('./helpers');
+const { watchErrors, open, launchView } = require('./helpers');
 
 // The times are only logged by default: software WebGL (GitHub's runners, or a
 // busy workstation) has taken the same redraw from 0.2 s to over 21 s, so an
@@ -112,22 +112,21 @@ test(`loading ${N} sequences takes under 20 seconds`, { tag: '@slow' }, async ()
 
 test('a threshold change redraws the network once, within its time budget', { tag: '@slow' }, async () => {
   await ensureLoaded();
-  // The load's own redraws (the layout starts spreading as it's shown) must
-  // finish before the count starts. No event marks that, so this waits until
-  // no redraw has come for 30 frames (#443).
-  await expect.poll(async () => {
-    const seen = results.renders;
-    await frames(page, 30);
-    return results.renders === seen;
-  }, { timeout: 30000 }).toBe(true);
+  // The load's own redraws must finish before the count starts. No event marks
+  // that, so this waits until none has come for 2 seconds (#443). It counted
+  // frames, but with 2,000 nodes laying out on software WebGL a frame took over
+  // a second on CI, and 30 of them outlasted the wait every night.
+  await expect.poll(() => Date.now() - lastRender, { timeout: 30000 }).toBeGreaterThanOrEqual(2000);
   results.renders = 0;
   const start = Date.now();
   await page.evaluate(() => MT.settings.set('link-threshold', 0.02));
   await expect.poll(() => results.renders).toBe(1);
   results.thresholdMs = lastRender - start;
   // No second redraw may follow it: this waits a fixed time for one to show up
-  // (a redraw is an event with no end to wait on; a minute of frames stands in)
-  await frames(page, 60);
+  // (a redraw is an event with no end to wait on). Redraws are batched in a
+  // microtask (renderSoon), so a second one would come well within the time;
+  // it's wall-clock time, not frames, for the same reason as above.
+  await page.waitForTimeout(3000);
   results.rendersPerChange = results.renders;
   expect(results.rendersPerChange).toBe(1);
   expect(await page.evaluate(() => temp.network.links.length)).toBe(await page.evaluate(() => MT.getVisibleLinks().length));

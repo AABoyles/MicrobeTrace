@@ -285,8 +285,10 @@ test('the network follows the panel size with reduced motion', async () => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   try {
     await set('link-length', 0.07 + Math.random() * 0.01); // reheats the layout through startLayout
-    await page.waitForTimeout(1800);
-    expect(await page.evaluate(() => temp.network.graph.isSimulationRunning)).toBe(false);
+    // Held still 1.5 s after it starts. Polled rather than a fixed wait, which a
+    // busy CI runner outlasted: the nightly run, which fails on a flaky test, did
+    // most nights
+    await expect.poll(() => page.evaluate(() => temp.network.graph.isSimulationRunning)).toBe(false);
     const width = () => view().locator('canvas').first().evaluate(c => c.getBoundingClientRect().width);
     const before = await width();
     await page.setViewportSize({ width: 1000, height: 900 });

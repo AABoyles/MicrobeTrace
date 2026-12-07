@@ -123,13 +123,19 @@ export function mount(root, ctx) {
 
 
   // The toolbar grows when the chosen columns wrap onto more lines: keep the
-  // table below it
+  // table below it. On the next frame: moving the table from inside the observer
+  // resized the table Tabulator observes as the notifications were delivered,
+  // which WebKit reported as an uncaught "ResizeObserver loop" error (#177, as #431)
   const controls = $('.view-controls');
+  let belowFrame = 0;
   const belowControls = new ResizeObserver(() => {
-    const top = controls.offsetTop + controls.offsetHeight + 8;
-    if (grid.style.paddingTop === top + 'px') return;
-    grid.style.paddingTop = top + 'px';
-    built.then(() => table.redraw());
+    cancelAnimationFrame(belowFrame);
+    belowFrame = requestAnimationFrame(() => {
+      const top = controls.offsetTop + controls.offsetHeight + 8;
+      if (grid.style.paddingTop === top + 'px') return;
+      grid.style.paddingTop = top + 'px';
+      built.then(() => table.redraw());
+    });
   });
   belowControls.observe(controls);
 
@@ -160,6 +166,7 @@ export function mount(root, ctx) {
       stop.forEach(fn => fn());
       clearTimeout(dataTimer);
       belowControls.disconnect();
+      cancelAnimationFrame(belowFrame);
       if (columnsMenu) columnsMenu.destroy();
       table.destroy();
     }
