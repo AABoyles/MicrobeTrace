@@ -192,7 +192,7 @@ MT.defaultWidgets = {
   "map-node-transparency": 0,
   "map-railways-show": false,
   "map-rivers-show": true,
-  "map-roads-show": false,
+  "map-roads-show": true,
   "map-projection": "mercator", // or "globe"
   "map-shade": "none", // or the regions to shade by their counts: "countries" or "states"
   "map-shade-color-high": "#800026",
