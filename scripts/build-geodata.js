@@ -9,7 +9,7 @@
 // unpacks it. Without it the map draws the outlines in data/ alone.
 //
 //   node scripts/build-geodata.js [--out geodata] [--source DIR] [--max-level N] [--force]
-//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, counties.csv and zipcodes.csv)
+//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, counties.csv, zipcodes.csv and cities.csv)
 //
 // The Natural Earth files are downloaded from the release named in NE_VERSION (GitHub's copy of
 // the GeoJSON), checked against the SHA-256 recorded below, and kept in .cache/natural-earth/ so a
@@ -20,8 +20,8 @@
 //
 // --base remakes the small outlines the map draws without geodata (and that MT.placeFinders
 // places nodes by, src/loading.js) from Natural Earth's 1:50m countries and states, and the points
-// of the US counties and ZIP codes from the Census Bureau's gazetteer (CENSUS), so their source is
-// known (data/README.md). Their names are checked against the ones the app has always
+// of the US counties and ZIP codes from the Census Bureau's gazetteer (CENSUS), and the cities
+// nodes are placed by name from the GeoNames snapshot (#520), so their source is known (data/README.md). Their names are checked against the ones the app has always
 // matched (OLD_COUNTRY_NAMES below are kept as aliases), so saved sessions place their nodes as before.
 const fs = require("fs");
 const path = require("path");
@@ -53,12 +53,20 @@ const FILES = {
 };
 // GeoNames' cities of 15,000 people or more (or seats of government), as its cities15000.zip
 // held them on the date given: the cities15000.txt inside, gzipped (gzip -9n), kept as a release
-// asset because GeoNames keeps no old versions to download.
+// asset because GeoNames keeps no old versions to download. With them, the names of the states
+// and provinces their admin1 codes refer to (admin1CodesASCII.txt), kept the same way (#520).
+const GEONAMES_RELEASE = "https://github.com/AABoyles/MicrobeTrace/releases/download/data-geonames-2026-12-13/";
 const GEONAMES = {
   date: "2026-12-13",
-  url: "https://github.com/AABoyles/MicrobeTrace/releases/download/data-geonames-2026-12-13/cities15000-2026-12-13.txt.gz",
+  url: GEONAMES_RELEASE + "cities15000-2026-12-13.txt.gz",
   file: "cities15000-2026-12-13.txt.gz",
   sha256: "96dfd01b067345de4f772123d35e3e22d9650af7734c37d2a038012e39652d0f",
+  admin1: {
+    date: "2026-12-14",
+    url: GEONAMES_RELEASE + "admin1CodesASCII-2026-12-14.txt.gz",
+    file: "admin1CodesASCII-2026-12-14.txt.gz",
+    sha256: "b98d7cc76191fe600ade0dd59a591fc9271f419b3927444583f89102b8751672",
+  },
 };
 
 // A feature's min_zoom is the web map zoom at which Natural Earth suggests showing it. A tile of
@@ -168,9 +176,15 @@ function mergeCities(naturalEarth, geonames) {
   return { type: "FeatureCollection", features: naturalEarth.concat(extra) };
 }
 
+// A GeoNames file of the snapshot, as text
+async function geonames(file, options) {
+  const buffer = await download(file.url, file.file, file.sha256, options.source || path.join(root, ".cache/geonames"), options);
+  return zlib.gunzipSync(buffer).toString("utf8");
+}
+
 async function citySources(options) {
   const naturalEarth = await source("ne_10m_populated_places_simple", options);
-  const text = zlib.gunzipSync(await download(GEONAMES.url, GEONAMES.file, GEONAMES.sha256, options.source || path.join(root, ".cache/geonames"), options)).toString("utf8");
+  const text = await geonames(GEONAMES, options);
   const merged = mergeCities(naturalEarth.features, geonamesCities(text));
   console.log("cities: " + naturalEarth.features.length + " from Natural Earth, " + (merged.features.length - naturalEarth.features.length) + " more from GeoNames");
   return merged;
@@ -412,6 +426,55 @@ function baseZipcodes(rows) {
   return ["zipcode,_lat,_lon", ...lines].join("\n") + "\n";
 }
 
+// The cities nodes can be placed by name (#520), as data/cities.csv: each of GeoNames' cities with
+// its country (the id countries.json gives it), its state or province by name, and, where the
+// division's GeoNames code is letters (the USPS code in the US: CA), that code. `names` are other
+// names it goes by, |-separated: its ASCII spelling, and for a city of 100,000 people or more the
+// short, capitalized Latin-script names GeoNames lists (Bombay, Londres), each new once accents,
+// case and punctuation are set aside. Codes (BOS, NYC), names with digits, and the lowercase
+// transliterations GeoNames also lists (hu for Shanghai) are left out: they would be taken for
+// other places. So is a name that is another place beside it (North Springfield, Springfield's).
+// The largest cities come first.
+const CITY_ALTERNATES_FROM = 100000;
+const NEIGHBOUR = /^(north|south|east|west|new|old|upper|lower|great|little)\b/i;
+function baseCities(citiesText, admin1Text, countries) {
+  const admin1 = new Map();
+  for (const line of admin1Text.split("\n")) {
+    const c = line.split("\t");
+    if (c.length >= 3 && c[0]) admin1.set(c[0], c[1]);
+  }
+  // GeoNames' two-letter country codes, to the ids of countries.json
+  // (Natural Earth counts some territories as part of their country, as countries.json does)
+  const country = new Map(Object.entries({ GF: "GUF", GP: "FRA", MQ: "FRA", RE: "FRA", YT: "FRA", BQ: "NLD", CC: "AUS", CX: "AUS", SJ: "NOR", GI: "GBR" }));
+  for (const f of countries.features) {
+    const p = f.properties, id = p.ISO_A3 && p.ISO_A3 !== "-99" ? p.ISO_A3 : p.ADM0_A3;
+    for (const code of [p.ISO_A2_EH, p.ISO_A2]) if (code && code !== "-99" && !country.has(code)) country.set(code, id);
+  }
+  const rows = [], unmatched = new Set();
+  for (const line of citiesText.split("\n")) {
+    const c = line.split("\t");
+    if (c.length < 15 || GEONAMES_SKIP.has(c[7])) continue;
+    const lat = Number(c[4]), lon = Number(c[5]), population = Number(c[14]) || 0;
+    if (!c[1] || !isFinite(lat) || !isFinite(lon)) continue;
+    const seen = new Set([plainName(c[1])]);
+    const fresh = name => {
+      const plain = plainName(name);
+      if (!plain || seen.has(plain)) return false;
+      seen.add(plain);
+      return true;
+    };
+    const alternates = population >= CITY_ALTERNATES_FROM ? c[3].split(",") : [];
+    const names = [c[2], ...alternates.filter(n => n.length <= 30 && /^[\x20-\x7e\u00c0-\u024f]+$/.test(n) && !/\d/.test(n) && !/^[A-Z]{2,4}$/.test(n) && /^\p{Lu}.{2}/u.test(n) && !(NEIGHBOUR.test(n) && !NEIGHBOUR.test(c[1])))].filter(n => n && fresh(n));
+    if (!country.has(c[8])) unmatched.add(c[8]);
+    rows.push({ name: c[1], names: names.join("|"), country: country.get(c[8]) || "", state: admin1.get(c[8] + "." + c[10]) || "",
+      code: /^[A-Z]+$/.test(c[10]) ? c[10] : "", population, _lat: round(lat, 3), _lon: round(lon, 3) });
+  }
+  if (unmatched.size) console.log("cities: no country in countries.json for " + [...unmatched].sort().join(" "));
+  rows.sort((a, b) => b.population - a.population || a.name.localeCompare(b.name));
+  const lines = rows.map(r => [r.name, r.names, r.country, r.state, r.code, r.population, r._lat, r._lon].map(csvCell).join(","));
+  return ["name,names,country,state,code,population,_lat,_lon", ...lines].join("\n") + "\n";
+}
+
 async function buildBase(options) {
   const countries = await source("ne_50m_admin_0_countries", options);
   const admin1 = await source("ne_50m_admin_1_states_provinces", options);
@@ -428,6 +491,7 @@ async function buildBase(options) {
   };
   writeCSV("counties.csv", baseCounties(gazetteer(await census("counties", options))));
   writeCSV("zipcodes.csv", baseZipcodes(gazetteer(await census("zipcodes", options))));
+  writeCSV("cities.csv", baseCities(await geonames(GEONAMES, options), await geonames(GEONAMES.admin1, options), countries));
 }
 
 // The manifest of a folder with no detailed data: the page asks for geodata/manifest.json, and a
@@ -455,4 +519,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };

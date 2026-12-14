@@ -3,10 +3,11 @@
 Reference geodata that MicrobeTrace loads at runtime through `MT.getMapData` (`src/loading.js`).
 Every file is fetched from `data/` by name, and the service worker caches it (`sw.js`).
 
-`countries.json` and `states.json` are made from Natural Earth (public domain), and
-`counties.csv` and `zipcodes.csv` from the US Census Bureau's gazetteer (public domain), by
-`node scripts/build-geodata.js --base` (#504), which downloads the pinned files, checks each
-one's SHA-256 and writes them. Each entry says what it is made from.
+`countries.json` and `states.json` are made from Natural Earth (public domain),
+`counties.csv` and `zipcodes.csv` from the US Census Bureau's gazetteer (public domain), and
+`cities.csv` from GeoNames (CC BY 4.0), by `node scripts/build-geodata.js --base` (#504, #520),
+which downloads the pinned files, checks each one's SHA-256 and writes them. Each entry says what
+it is made from.
 
 These files are the map's base layer: what it draws, and places nodes by, with nothing else
 installed. The detailed layers (provinces and states worldwide, cities, rivers, lakes, roads,
@@ -21,6 +22,7 @@ contributions made to it. It doesn't say anything about the geodata in this dire
 
 | File | Contents | Source | Licence | Used by | History |
 |---|---|---|---|---|---|
+| `cities.csv` | The cities of GeoNames' `cities15000` (15,000 people or more), largest first, 31,820 rows. Columns: `name`; `names` (other names the city goes by, `|`-separated: its ASCII spelling and, for cities of 100,000 people or more, short Latin-script names such as Bombay or Londres); `country` (its `id` in `countries.json`); `state` (its state or province, by name); `code` (the state's code where GeoNames' is letters, such as the USPS code CA); `population`; and a point in the city (`_lat`, `_lon`). | GeoNames `cities15000` (snapshot of 2026-12-13) and `admin1CodesASCII.txt` (snapshot of 2026-12-14), both kept as assets of this repository's release `data-geonames-2026-12-13`, because GeoNames keeps no old copies. | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); credit GeoNames. | `MT.placeFinders` in `src/loading.js`, which places nodes by their City field. | Added for #520. |
 | `counties.csv` | The US counties and county equivalents of the 50 states, DC and Puerto Rico: FIPS code (`fips`), state (`state`, its USPS code), name (`name`, as "Autauga County"), and a point inside each (`_lat`, `_lon`). 3,222 counties, then 2 rows for counties since renamed (Shannon County, SD, now Oglala Lakota, 46113; Wade Hampton Census Area, AK, now Kusilvak, 02270), at their new counties' points. | US Census Bureau, 2025 Gazetteer Files, counties (`2025_Gaz_counties_national.zip`): `GEOID`, `USPS`, `NAME`, and the internal point `INTPTLAT`/`INTPTLONG`, rounded to 3 decimal places. | Public domain (a work of the US government). | `MT.placeFinders` in `src/loading.js`, which places nodes by county FIPS code, or by name within their state. | Replaced `counties.json` (3,221 county polygons of unrecorded source, added in `d80920f`), with the map's county outlines and county shading, which were the only uses of its polygons. That file lacked 28 counties (Baltimore city and Fairfax County, VA among them) and had some points hundreds of kilometres off. Its Connecticut counties, replaced by nine planning regions in 2022, and Alaska's Valdez-Cordova Census Area, split in two in 2019, are no longer found. |
 | `countries.json` | GeoJSON, 243 country polygons (with French Guiana apart from France, as the file before it had it). Properties: `name` (Natural Earth's `ADMIN`), `aliases` (its other names for the country, and the names the file before it used where they differ: Guinea Bissau, Macedonia, Swaziland, West Bank), `_lat`, `_lon` (Natural Earth's label point); each feature's `id` is its ISO 3166-1 alpha-3 code (Natural Earth's `ADM0_A3` where it has none). | Natural Earth v5.1.2, 1:50m Admin 0 Countries (`ne_50m_admin_0_countries`), simplified to 0.04° and rounded to 2 decimal places. | Public domain (https://www.naturalearthdata.com/about/terms-of-use/). | `components/geo_map.js` (the land, borders and shading) and `MT.placeFinders` (placing nodes by country name, alias or ISO code). | Added in `d80920f`. Minified in `3dcb8ed`. Remade from Natural Earth for #504; the 180 names of the old file are all still found (`test/unit/base-places.test.mjs`). |
 | `states.json` | GeoJSON, 52 polygons: the 50 US states, the District of Columbia and Puerto Rico. Properties: `name`, `usps` (the USPS code, Natural Earth's `postal`; PR for Puerto Rico, which had none before), `_lat`, `_lon` (Natural Earth's label point). | Natural Earth v5.1.2: the United States' rows of 1:50m Admin 1 States and Provinces (`ne_50m_admin_1_states_provinces`), and Puerto Rico from 1:50m Admin 0 Countries, where Natural Earth has it; simplified to 0.01° and rounded to 3 decimal places. | Public domain. | `components/geo_map.js` (state outlines and shading) and `MT.placeFinders` (placing nodes by state name or USPS code). | Added in `d80920f`. Minified in `3dcb8ed`. Remade from Natural Earth for #504 (the detailed `admin1` layer draws every country's provinces; this file stays for placing and shading without it); the 52 names and codes of the old file are all still found (`test/unit/base-places.test.mjs`). |
@@ -28,6 +30,7 @@ contributions made to it. It doesn't say anything about the geodata in this dire
 
 ## Notes
 
+- `cities.csv` holds a point for each city (GeoNames' coordinates), not its area.
 - `counties.csv` and `zipcodes.csv` hold points, not boundaries. Each point is the Census
   Bureau's internal point, which lies inside its area (a centroid may not).
 - `data/zipcodes.json`, which `zipcodes.csv` replaced, is still in the git history, before

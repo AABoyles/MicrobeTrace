@@ -607,7 +607,7 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
 
 // Placing nodes on a map. The kinds of location field, from the least
 // precise to the most: a node takes the most precise location it has.
-MT.locationKinds = ['country', 'state', 'county', 'zipcode'];
+MT.locationKinds = ['country', 'state', 'county', 'city', 'zipcode'];
 
 // Names a column of places or coordinates is likely to have, by kind, once
 // lowercased and stripped of anything but letters and digits (#425). The
@@ -617,6 +617,7 @@ const LOCATION_NAMES = {
   lon: ['lon', 'long', 'lng', 'longitude', 'londd', 'londec', 'londeg', 'xcoord'],
   zipcode: ['zipcode', 'zip', 'zip5', 'postalcode', 'postal', 'postcode', 'zcta'],
   county: ['county', 'countyfips', 'countyname', 'fips', 'fipscode', 'countycode'],
+  city: ['city', 'cityname', 'town', 'municipality', 'locality'],
   state: ['state', 'stateabbr', 'statecode', 'statename', 'usstate', 'province', 'st'],
   country: ['country', 'countrycode', 'countryname', 'nation']
 };
@@ -645,7 +646,7 @@ MT.looksLikeLocation = (kind, nodes, name) => {
 };
 
 // The node fields likely to hold each kind of location: an object of kind
-// (country, state, county, zipcode, lat, lon) to the field's name. Found by
+// (country, state, county, city, zipcode, lat, lon) to the field's name. Found by
 // name and by whether the values look right, so a "zip" column of text is
 // not taken for ZIP codes. Latitude and longitude come together or not at all.
 MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.session.data.nodes) => {
@@ -670,14 +671,15 @@ MT.pickLocationFields = (settings, prefix) => {
 
 // What each node is at, by kind of location: an object of functions, one for
 // each kind whose field is chosen, each taking a node and returning the
-// country or state (a GeoJSON feature) or county or zipcode (a row of
-// counties.csv or zipcodes.csv) it names, or undefined. field(kind) is the node field holding
-// that kind of location, or null. A county (a row of counties.csv) is matched by its
+// country or state (a GeoJSON feature) or county, city or zipcode (a row of
+// counties.csv, cities.csv or zipcodes.csv) it names, or undefined. field(kind) is the node field
+// holding that kind of location, or null. A county (a row of counties.csv) is matched by its
 // FIPS code, or by name within the node's state. The map places nodes with these, and shades
 // regions by them.
 MT.placeFinders = async field => {
   const files = {
-    countries: field('country') && 'countries.json',
+    countries: (field('country') || field('city')) && 'countries.json',
+    cities: field('city') && 'cities.csv',
     states: (field('state') || field('county')) && 'states.json',
     counties: field('county') && 'counties.csv',
     zipcodes: field('zipcode') && 'zipcodes.csv'
@@ -727,6 +729,7 @@ MT.placeFinders = async field => {
       };
     }
   }
+  if (data.cities) find.city = cityFinder(data.cities, data.countries, field);
   if (data.zipcodes) {
     const i = index(data.zipcodes, z => [z.zipcode]);
     // 2139 is 02139, whose leading zero was lost on the way (#410)
@@ -737,6 +740,52 @@ MT.placeFinders = async field => {
   }
   return find;
 };
+
+// A name as places are matched by it: no accents, case, spaces or punctuation (#520)
+const plainPlace = name => String(name == null ? '' : name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+// The city a node names (#520), a row of cities.csv, or undefined. Its name may carry what it is
+// in after commas ("Springfield, IL", "Paris, France"), and the node's state and country fields
+// narrow it too: each must be the city's country (by any name countries.json knows, or its code),
+// its state or province (by name, or its code where that is letters: IL), or the city is not the
+// one meant. A place none of the cities is in (a code the files don't have, a typo) narrows nothing. Of the cities left, one going by that name comes before one that only has it among
+// its other names, and then the largest wins: Paris alone is the one in France.
+function cityFinder(cities, countries, field) {
+  const byName = new Map();
+  const add = (name, row, rank) => {
+    const key = plainPlace(name);
+    if (!key) return;
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push([row, rank]);
+  };
+  cities.forEach(row => {
+    add(row.name, row, 0);
+    if (typeof row.names === 'string' && row.names) row.names.split('|').forEach(name => add(name, row, 1));
+  });
+  // A country's every name, and its code, to its id
+  const countryIds = new Map();
+  if (countries) countries.features.forEach(f => [f.id, f.properties.name, ...(Array.isArray(f.properties.aliases) ? f.properties.aliases : [])]
+    .forEach(name => { const key = plainPlace(name); if (key && !countryIds.has(key)) countryIds.set(key, f.id); }));
+  const states = new Set(cities.flatMap(row => [plainPlace(row.state), plainPlace(row.code)]));
+  const isIn = (row, place) => {
+    const key = plainPlace(place);
+    if (!key || (!countryIds.has(key) && !states.has(key))) return true;
+    return countryIds.get(key) === row.country || plainPlace(row.state) === key || plainPlace(row.code) === key;
+  };
+  return d => {
+    const value = d[field('city')];
+    if (value == null || value === '' || typeof value === 'object') return;
+    const [name, ...within] = String(value).split(',');
+    const also = ['state', 'country'].map(kind => field(kind) && d[field(kind)]).filter(v => v != null && typeof v !== 'object');
+    const matches = (byName.get(plainPlace(name)) || []).filter(([row]) => [...within, ...also].every(place => isIn(row, place)));
+    let best;
+    for (const match of matches) {
+      if (!best || match[1] < best[1] || (match[1] === best[1] && Number(match[0].population) > Number(best[0].population))) best = match;
+    }
+    return best && best[0];
+  };
+}
 
 // Where each of `nodes` is, as a Map of _id to [lat, lon]: the most precise
 // place it has (see MT.locationKinds), or its latitude and longitude. field is

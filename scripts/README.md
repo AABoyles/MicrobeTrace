@@ -106,10 +106,12 @@ _A directory for build scripts_
   places of [GeoNames](https://www.geonames.org/)' `cities15000` (CC BY 4.0) that Natural Earth
   lacks. GeoNames republishes it daily and keeps no old copies, so the build downloads a dated copy
   (`GEONAMES`: the `cities15000.txt` inside the zip, gzipped with `gzip -9n`) from this repository's
-  release `data-geonames-DATE`, checks its SHA-256 and keeps it in `.cache/geonames/`. To update it,
-  download `cities15000.zip` from https://download.geonames.org/export/dump/, gzip its text file
-  that way, publish it in a new release tagged `data-geonames-DATE` (`package.yml` packages no
-  release tagged `data-`), and change `GEONAMES` to match. Each layer is simplified for
+  release `data-geonames-DATE`, checks its SHA-256 and keeps it in `.cache/geonames/`. The release
+  has two files, `cities15000-DATE.txt.gz` and `admin1CodesASCII-DATE.txt.gz`, both gzipped with
+  `gzip -9n`; `GEONAMES.admin1` holds the second one's URL and SHA-256. To update them, download
+  `cities15000.zip` and `admin1CodesASCII.txt` from https://download.geonames.org/export/dump/, gzip
+  their text files that way, publish both in a new release tagged `data-geonames-DATE` (`package.yml`
+  packages no release tagged `data-`), and change `GEONAMES` and `GEONAMES.admin1` to match. Each layer is simplified for
   each zoom level and cut into tiles 180/2^z degrees square (`geodata-transforms.js`, the geometry;
   the tile scheme is `src/geodata.js`'s, which the page uses to find them), written as
   `geodata/<version>/<layer>/<z>/<x>/<y>.json`, with `geodata/manifest.json` naming the version and,
@@ -120,7 +122,8 @@ _A directory for build scripts_
   map has without it, `data/countries.json` and `data/states.json` from Natural Earth, and the
   points it places nodes by county and ZIP code, `data/counties.csv` and `data/zipcodes.csv`,
   from the US Census Bureau's gazetteer (each file pinned by its SHA-256 in `CENSUS`, kept in
-  `.cache/census/`; `read-zip.js` unpacks them), see `data/README.md`.
+  `.cache/census/`; `read-zip.js` unpacks them), and `data/cities.csv` from GeoNames' two files
+  (pinned in `GEONAMES` and `GEONAMES.admin1`), see `data/README.md`.
   The Pages deploy and the release archives (`package.yml`) build it, cached on the scripts' hash;
   someone deploying a release just unpacks the archive. Without it (a fresh clone), `ensure-built.js`
   and `build-site.js` write a placeholder `geodata/manifest.json`, and the map draws its base

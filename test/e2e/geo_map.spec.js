@@ -499,7 +499,7 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
     session.data.nodes.forEach(d => { d.zip = d === first ? 2139 : 'nowhere'; });
     return first._id;
   });
-  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'zipcode'];
+  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'zipcode'];
   const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
   for (const kind of kinds) await set('map-field-' + kind, 'None');
   await set('map-field-zipcode', 'zip');
@@ -523,6 +523,29 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
   await set('map-field-zipcode', 'None');
   await set('map-field-zipcode', 'zip');
   await expect(note).toHaveText(`None of the ${n} nodes could be placed on the map. Check the location fields under Data.`);
+  for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
+  await expect.poll(async () => (await nodes()).length).toBe(await placed());
+});
+
+test('places nodes by city name, telling same-named cities apart by state and by what follows a comma (#520)', async () => {
+  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'zipcode'];
+  const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+  await expect(pane().getByLabel('City', { exact: true })).toHaveCount(1);
+  const ids = await page.evaluate(() => {
+    const [a, b, c, ...rest] = MT.getVisibleNodes();
+    Object.assign(a, { town: 'Springfield', where: '' });
+    Object.assign(b, { town: 'Springfield, IL', where: '' });
+    Object.assign(c, { town: 'Springfield', where: 'Massachusetts' });
+    rest.forEach(d => Object.assign(d, { town: 'paris', where: '' }));
+    return [a, b, c, rest[0]].map(d => d._id);
+  });
+  for (const kind of kinds) await set('map-field-' + kind, 'None');
+  await set('map-field-state', 'where');
+  await set('map-field-city', 'town');
+  const at = id => page.evaluate(id => temp.geoMap.positions.get(id), id);
+  // The largest Springfield, Illinois's by the comma, Massachusetts's by the State field, and Paris, France
+  await expect.poll(() => Promise.all(ids.map(at))).toEqual([[37.215, -93.298], [39.802, -89.644], [42.101, -72.59], [48.853, 2.349]]);
+  await expect(view().locator('.map-unplaced')).toBeHidden();
   for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
   await expect.poll(async () => (await nodes()).length).toBe(await placed());
 });

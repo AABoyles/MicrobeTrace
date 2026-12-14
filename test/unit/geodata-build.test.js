@@ -229,3 +229,66 @@ test("the placeholder manifest reads as no detailed data, and never replaces a r
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// data/cities.csv (#520): GeoNames' cities, with the country ids of countries.json, states by name,
+// and the other names a large city goes by, kept only when they could not be taken for something else.
+function geonamesRow({ id = 1, name, ascii = name, alternates = "", lat = 10, lon = 20, code = "PPL", country, admin1 = "", population }) {
+  const c = new Array(19).fill("");
+  Object.assign(c, { 0: id, 1: name, 2: ascii, 3: alternates, 4: lat, 5: lon, 6: "P", 7: code, 8: country, 10: admin1, 14: population });
+  return c.join("\t");
+}
+const CITY_COUNTRIES = { type: "FeatureCollection", features: [
+  { properties: { ISO_A3: "USA", ADM0_A3: "USA", ISO_A2: "US", ISO_A2_EH: "US" } },
+  { properties: { ISO_A3: "FRA", ADM0_A3: "FRA", ISO_A2: "FR", ISO_A2_EH: "FR" } },
+  { properties: { ISO_A3: "-99", ADM0_A3: "NOR", ISO_A2: "-99", ISO_A2_EH: "NO" } },
+] };
+const CITY_ADMIN1 = "US.CA\tCalifornia\tCalifornia\t5332921\nUS.08\tColorado Region\tColorado Region\t1\nFR.11\tIle-de-France\tIle-de-France\t2\n";
+const cityRows = text => text.trim().split("\n").slice(1);
+
+test("baseCities lists the cities largest first, with their country, state and rounded position (#520)", () => {
+  const text = [
+    geonamesRow({ name: "Small", country: "US", admin1: "CA", population: 20000, lat: 1.23456, lon: -2.34567 }),
+    geonamesRow({ name: "Big", country: "FR", admin1: "11", population: 2000000 }),
+    geonamesRow({ name: "Gone", country: "US", code: "PPLX", population: 90000000 }),
+    geonamesRow({ name: "Reunion town", country: "RE", population: 50000 }),
+    geonamesRow({ name: "Fjord", country: "NO", population: 30000 }),
+  ].join("\n");
+  const out = build.baseCities(text, CITY_ADMIN1, CITY_COUNTRIES);
+  assert.strictEqual(out.split("\n")[0], "name,names,country,state,code,population,_lat,_lon");
+  assert.ok(out.endsWith("\n"));
+  const rows = cityRows(out);
+  assert.deepStrictEqual(rows, [
+    "Big,,FRA,Ile-de-France,,2000000,10,20",
+    "Reunion town,,FRA,,,50000,10,20",
+    "Fjord,,NOR,,,30000,10,20",
+    "Small,,USA,California,CA,20000,1.235,-2.346",
+  ]);
+});
+
+test("baseCities keeps a division's code for letters and leaves it empty for numbers (#520)", () => {
+  const text = [geonamesRow({ name: "A", country: "US", admin1: "CA", population: 3 }), geonamesRow({ name: "B", country: "US", admin1: "08", population: 2 })].join("\n");
+  assert.deepStrictEqual(cityRows(build.baseCities(text, CITY_ADMIN1, CITY_COUNTRIES)), ["A,,USA,California,CA,3,10,20", "B,,USA,Colorado Region,,2,10,20"]);
+});
+
+test("baseCities lists other names only for cities of 100,000 people or more, and only the safe ones (#520)", () => {
+  const alternates = ["Bombay", "Mumbay", "bombai", "Bom4", "BOM", "NYCC", "North Bombay", "Bombay2", "Bombày", "Bo", "Bombay Bombay Bombay Bombay Bombay", "Ｂombay", "Мумбаи"].join(",");
+  const city = (name, population, extra = {}) => geonamesRow({ name, ascii: name, alternates, country: "US", population, ...extra });
+  const big = cityRows(build.baseCities(city("Mumbai", 100000), "", CITY_COUNTRIES))[0].split(",")[1];
+  // Bombay and Mumbay stay; Bombày is the same as Bombay with its accent set aside; the lowercase,
+  // digit, code-like, "North", too short, too long and non-Latin ones go
+  assert.strictEqual(big, "Bombay|Mumbay");
+  assert.strictEqual(cityRows(build.baseCities(city("Mumbai", 99999), "", CITY_COUNTRIES))[0].split(",")[1], "");
+  // A city whose own name starts with North keeps its North alternates
+  const north = cityRows(build.baseCities(geonamesRow({ name: "North Town", ascii: "North Town", alternates: "North Town City,Northtowne", country: "US", population: 500000 }), "", CITY_COUNTRIES))[0];
+  assert.strictEqual(north.split(",")[1], "North Town City|Northtowne");
+  // An ASCII name that is the name without its accents is not listed again
+  const accent = cityRows(build.baseCities(geonamesRow({ name: "München", ascii: "Munchen", alternates: "Munchen,Munich,MUNICH", country: "US", population: 1000 }), "", CITY_COUNTRIES))[0];
+  assert.strictEqual(accent.split(",")[1], "");
+  const accent2 = cityRows(build.baseCities(geonamesRow({ name: "Zürich", ascii: "Zurich", alternates: "Zuerich,ZÜRICH", country: "US", population: 400000 }), "", CITY_COUNTRIES))[0];
+  assert.strictEqual(accent2.split(",")[1], "Zuerich");
+});
+
+test("baseCities quotes a cell with a comma in it (#520)", () => {
+  const out = build.baseCities(geonamesRow({ name: "Washington, D.C.", ascii: "Washington, D.C.", country: "US", population: 700000 }), "", CITY_COUNTRIES);
+  assert.strictEqual(cityRows(out)[0], '"Washington, D.C.",,USA,,,700000,10,20');
+});
