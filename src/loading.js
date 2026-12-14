@@ -612,7 +612,7 @@ const LOCATION_NAMES = {
 
 // Whether the values a column holds are plausible for a kind of location: most
 // of the non-empty ones among the first few hundred must look right. Names of
-// states, counties and countries are matched against the bundled outlines only
+// states, counties and countries are matched against the bundled files only
 // when they are drawn, so those kinds are accepted by name alone.
 const LOCATION_LOOKS = {
   lat: v => { const n = parseFloat(v); return isFinite(n) && Math.abs(n) <= 90; },
@@ -659,16 +659,16 @@ MT.pickLocationFields = (settings, prefix) => {
 
 // What each node is at, by kind of location: an object of functions, one for
 // each kind whose field is chosen, each taking a node and returning the
-// country, state or county (a GeoJSON feature) or zipcode (a row of
-// zipcodes.csv) it names, or undefined. field(kind) is the node field holding
-// that kind of location, or null. A county is matched by its FIPS code, or by
-// name within the node's state. The map places nodes with these, and shades
+// country or state (a GeoJSON feature) or county or zipcode (a row of
+// counties.csv or zipcodes.csv) it names, or undefined. field(kind) is the node field holding
+// that kind of location, or null. A county (a row of counties.csv) is matched by its
+// FIPS code, or by name within the node's state. The map places nodes with these, and shades
 // regions by them.
 MT.placeFinders = async field => {
   const files = {
     countries: field('country') && 'countries.json',
     states: (field('state') || field('county')) && 'states.json',
-    counties: field('county') && 'counties.json',
+    counties: field('county') && 'counties.csv',
     zipcodes: field('zipcode') && 'zipcodes.csv'
   };
   const data = {};
@@ -704,15 +704,15 @@ MT.placeFinders = async field => {
     };
     if (field('state')) find.state = state;
     if (data.counties) {
-      const counties = index(data.counties.features, f => [f.properties.fips]);
+      const counties = index(data.counties, c => [c.fips]);
       find.county = d => {
         const v = d[field('county')];
         const county = lookup(counties, v) || lookup(counties, fiveDigitCode(v));
         if (county || typeof v !== 'string' || !v) return county;
-        // Otherwise by name, within the node's state
+        // Otherwise by name ("Autauga County", or "Autauga"), within the node's state
         const s = state(d), name = v.toLowerCase();
-        return s && data.counties.features.find(c => c.properties.state === s.properties.usps &&
-          (c.properties.name.includes(name) || name.includes(c.properties.name)));
+        return s && data.counties.find(c => c.state === s.properties.usps && typeof c.name === 'string' &&
+          (c.name.toLowerCase().includes(name) || name.includes(c.name.toLowerCase())));
       };
     }
   }

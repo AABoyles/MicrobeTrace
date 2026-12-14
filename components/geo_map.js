@@ -53,12 +53,11 @@ export function mount(root, ctx) {
   const fieldKeys = [...MT.locationKinds, 'lat', 'lon'].map(kind => 'map-field-' + kind);
   const globe = () => settings.get('map-projection') === 'globe';
 
-  // The outlines, by name (countries, states, counties), once loaded. The
-  // countries are the land, so they always load.
+  // The outlines, by name (countries, states), once loaded. The countries
+  // are the land, so they always load.
   const maps = {};
   const needed = () => ['countries',
-    (settings.get('map-states-show') || settings.get('map-shade') === 'states') && 'states',
-    (settings.get('map-counties-show') || settings.get('map-shade') === 'counties') && 'counties'].filter(Boolean);
+    (settings.get('map-states-show') || settings.get('map-shade') === 'states') && 'states'].filter(Boolean);
   function loadMaps() {
     needed().filter(name => !maps[name]).forEach(name => MT.getMapData(name + '.json').then(data => {
       if (destroyed) return;
@@ -382,7 +381,6 @@ export function mount(root, ctx) {
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
       each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].count); } },
-    { id: 'counties', data: () => settings.get('map-counties-show') && maps.counties, stroke: () => OUTLINE, width: 0.4, flag: 'counties' },
     { id: 'states', data: () => settings.get('map-states-show') && maps.states, stroke: () => BORDER, width: 0.6, flag: 'states' },
     { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
@@ -628,7 +626,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, counties: false, regions: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, regions: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -645,8 +643,8 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, counties, regions, detail, named } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, counties, regions, detail, named } };
+        const { borders, graticule, states, regions, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, regions, detail, named } };
       }
     }
     const path = d3.geoPath(blend ? blend.projection : projection, c);
@@ -956,7 +954,7 @@ export function mount(root, ctx) {
     }),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
-    settings.subscribe(['map-countries-show', 'map-states-show', 'map-counties-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS], redraw),
+    settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS], redraw),
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter'], schedule),
     events.on('node-visibility', replace),

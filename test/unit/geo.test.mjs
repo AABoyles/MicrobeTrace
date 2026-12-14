@@ -86,10 +86,24 @@ test('a globe beside a map leaves the map as it was', () => {
 });
 
 test('a session with a choropleth shades the regions it shaded', () => {
+  const widgets = old({ 'choropleth-aggregate-as': 'countries', 'choropleth-aggregate-on': 'nation' });
+  upgradeMapSettings(widgets, ['choropleth']);
+  assert.strictEqual(widgets['map-shade'], 'countries');
+  assert.strictEqual(widgets['map-field-country'], 'nation');
+});
+
+test('a choropleth of counties places nodes by its field, and shades nothing, the county outlines being gone', () => {
   const widgets = old({ 'choropleth-aggregate-as': 'counties', 'choropleth-aggregate-on': 'fips' });
   upgradeMapSettings(widgets, ['choropleth']);
-  assert.strictEqual(widgets['map-shade'], 'counties');
+  assert.strictEqual(widgets['map-shade'], undefined);
   assert.strictEqual(widgets['map-field-county'], 'fips');
+  assert.strictEqual(widgets['map-field-state'], 'None', 'the county field isn\'t taken for the state field');
+});
+
+test('a map that shaded or drew counties does neither, in every copy of the view', () => {
+  const widgets = { 'map-shade': 'counties', 'map-shade@2': 'states', 'map-counties-show': true, 'map-counties-show@3': false, 'link-color': '#000000' };
+  assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), true);
+  assert.deepStrictEqual(widgets, { 'map-shade': 'none', 'map-shade@2': 'states', 'link-color': '#000000' });
 });
 
 test('the choropleth\'s field doesn\'t replace a field the map already had', () => {

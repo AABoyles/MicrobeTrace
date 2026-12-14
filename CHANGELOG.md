@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The map places nodes by county and ZIP code from the US Census Bureau's 2025 points (public domain), replacing files of unknown source: counties missing before (Baltimore city and Fairfax County, VA among them) are found, Shannon County, SD and Wade Hampton, AK still are under their old names, and Connecticut's planning regions replace its old counties. ZIP codes for PO boxes alone, single organizations and the military are no longer placed. The map no longer draws or shades counties, and a session that did opens unshaded; the county file is 126 kB instead of 2.8 MB
 - The map's Cities show about four times as many places (about 33,000), with GeoNames' cities of 15,000 people or more added to Natural Earth's, and its Highways show the major highways when zoomed all the way out, not only from a region's zoom in
 - The map's United States projection (Albers USA, with Alaska and Hawaii inset) is gone: the map is flat or a globe. Sessions saved with it open flat
 - Generate can make up data to go with its sequences, in generatedData.csv: demographics (as in the Bubbles demo), places (a city, state and coordinates, mostly those of the case that infected them) and dates (risk, exposure after the infecting case, interview, treatment), chosen by checkboxes under Generate or the generate_sequences tool's demographics, places and dates (Fixes #513)

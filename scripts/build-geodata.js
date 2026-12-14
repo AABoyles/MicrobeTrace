@@ -9,7 +9,7 @@
 // unpacks it. Without it the map draws the outlines in data/ alone.
 //
 //   node scripts/build-geodata.js [--out geodata] [--source DIR] [--max-level N] [--force]
-//   node scripts/build-geodata.js --base      (rewrites data/countries.json and data/states.json)
+//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, counties.csv and zipcodes.csv)
 //
 // The Natural Earth files are downloaded from the release named in NE_VERSION (GitHub's copy of
 // the GeoJSON), checked against the SHA-256 recorded below, and kept in .cache/natural-earth/ so a
@@ -19,14 +19,16 @@
 // manifest already has this version is skipped unless --force is given.
 //
 // --base remakes the small outlines the map draws without geodata (and that MT.placeFinders
-// places nodes by, src/loading.js) from Natural Earth's 1:50m countries and states, so their
-// source is known (data/README.md). Their names are checked against the ones the app has always
+// places nodes by, src/loading.js) from Natural Earth's 1:50m countries and states, and the points
+// of the US counties and ZIP codes from the Census Bureau's gazetteer (CENSUS), so their source is
+// known (data/README.md). Their names are checked against the ones the app has always
 // matched (OLD_COUNTRY_NAMES below are kept as aliases), so saved sessions place their nodes as before.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const zlib = require("zlib");
 const T = require("./geodata-transforms.js");
+const { readZip } = require("./read-zip.js");
 
 const root = path.join(__dirname, "..");
 // Shared with the page, so the tiles are where it looks for them
@@ -68,6 +70,14 @@ const minZoom = p => {
 };
 const byZoom = (p, z, deepest) => z >= deepest || minZoom(p) <= z + 3;
 const none = () => ({});
+
+// The US Census Bureau's gazetteer files the base layer's counties and ZIP codes are made from
+// (public domain), from the 2025 vintage, each pinned by its SHA-256 like Natural Earth's. They
+// give each county and ZIP Code Tabulation Area a point inside it.
+const CENSUS = {
+  counties: { url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_counties_national.zip", sha256: "4c90d0f805779923b5958ab13d0c1e9b99fe4932b786bfcf75dd739bb2dcb4ea" },
+  zipcodes: { url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_zcta_national.zip", sha256: "51516a4283bab5cd2376eec75609ddc4b363a18297e8adeeaac7b03cf7c84dbe" },
+};
 
 // The layers: where each comes from, the levels it has (from, to), which features each level
 // holds and which properties a tile keeps (src/geodata.js's LAYERS says which it may)
@@ -351,6 +361,57 @@ function baseStates(admin1, countries) {
   return { type: "FeatureCollection", features };
 }
 
+// A Census Bureau file (CENSUS), from --source, the cache or the network, checked against its hash
+const census = (name, options) => download(CENSUS[name].url, path.basename(CENSUS[name].url), CENSUS[name].sha256, options.source || path.join(root, ".cache/census"), options);
+
+// The rows of a gazetteer file (pipe-separated, with a header), from the zip archive holding it
+function gazetteer(zip) {
+  const files = Object.values(readZip(zip));
+  if (files.length !== 1) throw new Error("A gazetteer archive holds one file, not " + files.length);
+  const [header, ...lines] = files[0].toString("utf8").split(/\r?\n/).filter(line => line.trim());
+  const names = header.split("|").map(n => n.trim());
+  return lines.map(line => {
+    const cells = line.split("|");
+    return Object.fromEntries(names.map((n, i) => [n, (cells[i] || "").trim()]));
+  });
+}
+
+// Counties renamed, with new FIPS codes, since the file before: each old code and name gets a
+// row of its own at the county's point, so a node that uses them is still placed. (Connecticut's
+// eight counties, replaced by nine planning regions in 2022, and Alaska's Valdez-Cordova, split in
+// two in 2019, have no one county to stand for them.)
+const FORMER_COUNTIES = [
+  { fips: "02270", name: "Wade Hampton Census Area", now: "02158" },
+  { fips: "46113", name: "Shannon County", now: "46102" },
+];
+
+// A CSV cell: quoted if it holds a comma, a quote or a line break
+const csvCell = value => /[",\r\n]/.test(String(value)) ? '"' + String(value).replace(/"/g, '""') + '"' : String(value);
+
+// The counties (and county equivalents) of the states, DC and Puerto Rico, as data/counties.csv:
+// each one's FIPS code, state (its USPS code), name ("Autauga County") and gazetteer point, rounded
+// to 3 decimal places (about 100 m), by FIPS code, then the renamed counties' old codes.
+function baseCounties(rows) {
+  const counties = rows.filter(r => /^\d{5}$/.test(r.GEOID)).sort((a, b) => a.GEOID.localeCompare(b.GEOID))
+    .map(r => ({ fips: r.GEOID, state: r.USPS, name: r.NAME, _lat: round(Number(r.INTPTLAT), 3), _lon: round(Number(r.INTPTLONG), 3) }));
+  const byFips = new Map(counties.map(c => [c.fips, c]));
+  const former = FORMER_COUNTIES.map(f => {
+    const now = byFips.get(f.now);
+    if (!now) throw new Error("No county " + f.now + " for the former " + f.fips);
+    return { ...now, fips: f.fips, name: f.name };
+  });
+  const lines = [...counties, ...former].map(c => [c.fips, c.state, c.name, c._lat, c._lon].map(csvCell).join(","));
+  return ["fips,state,name,_lat,_lon", ...lines].join("\n") + "\n";
+}
+
+// The ZIP Code Tabulation Areas, each at its gazetteer point (3 decimal places), as data/zipcodes.csv
+// has them. A ZIP code with no area (one for PO boxes alone, or one organization) isn't among them.
+function baseZipcodes(rows) {
+  const lines = rows.filter(r => /^\d{5}$/.test(r.GEOID)).sort((a, b) => a.GEOID.localeCompare(b.GEOID))
+    .map(r => [r.GEOID, round(Number(r.INTPTLAT), 3), round(Number(r.INTPTLONG), 3)].join(","));
+  return ["zipcode,_lat,_lon", ...lines].join("\n") + "\n";
+}
+
 async function buildBase(options) {
   const countries = await source("ne_50m_admin_0_countries", options);
   const admin1 = await source("ne_50m_admin_1_states_provinces", options);
@@ -361,6 +422,12 @@ async function buildBase(options) {
   };
   write("countries.json", baseCountries(countries));
   write("states.json", baseStates(admin1, countries));
+  const writeCSV = (file, text) => {
+    fs.writeFileSync(path.join(root, "data", file), text);
+    console.log("data/" + file + ": " + (text.split("\n").length - 2) + " rows, " + (text.length / 1e3).toFixed(0) + " kB");
+  };
+  writeCSV("counties.csv", baseCounties(gazetteer(await census("counties", options))));
+  writeCSV("zipcodes.csv", baseZipcodes(gazetteer(await census("zipcodes", options))));
 }
 
 // The manifest of a folder with no detailed data: the page asks for geodata/manifest.json, and a
@@ -388,4 +455,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };

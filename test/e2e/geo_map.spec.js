@@ -141,14 +141,17 @@ test('redraws when the visible links change', async () => {
 });
 
 test('the outlines and gridlines can be shown and hidden', async () => {
-  await set('map-counties-show', true);
-  await expect.poll(async () => (await frame()).counties).toBe(true);
-  await set('map-counties-show', false);
+  await set('map-states-show', false);
+  await expect.poll(async () => (await frame()).states).toBe(false);
+  await set('map-states-show', true);
+  await expect.poll(async () => (await frame()).states).toBe(true);
   await set('map-countries-show', false);
   await set('map-graticule-show', true);
   await expect.poll(async () => (await frame()).graticule).toBe(true);
   expect((await frame()).borders).toBe(false);
-  expect((await frame()).counties).toBe(false);
+  // (Counties are no longer drawn: the map places nodes by county from their points alone)
+  await expect(pane().locator('[data-setting="map-counties-show"]')).toHaveCount(0);
+  await expect(pane().locator('#map-shade option[value="counties"]')).toHaveCount(0);
   await set('map-countries-show', true);
   await set('map-graticule-show', false);
   await expect.poll(async () => (await frame()).borders).toBe(true);
@@ -283,14 +286,14 @@ test('the globe faces its nodes, turns when dragged, and autorotates', async () 
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });
 
-test('the globe turns quickly with every county shaded, and draws the same once still (#508)', async () => {
+test('the globe turns quickly with every country shaded, and draws the same once still (#508)', async () => {
   // A globe, as the test before leaves it
   await set('map-projection', 'globe');
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await set('map-counties-show', true);
-  await set('map-shade', 'counties');
-  await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('counties');
-  await expect.poll(async () => (await frame()).counties).toBe(true);
+  await set('map-states-show', true);
+  await set('map-shade', 'countries');
+  await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('countries');
+  await expect.poll(async () => (await frame()).states).toBe(true);
   // A fingerprint of the canvas's pixels
   const pixels = () => page.evaluate(() => {
     const c = document.querySelector('canvas.map-canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -317,10 +320,11 @@ test('the globe turns quickly with every county shaded, and draws the same once 
   await expect.poll(async () => (await frame()).lod).toBe(0);
   const moving = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames.filter(f => f.lod > 0).map(f => f.ms).sort((a, b) => a - b); });
   expect(moving.length).toBeGreaterThan(5);
-  // Each frame projected the counties' 94,000 points afresh and built one path of them: 220
-  // to 260 ms on a laptop. Simplified, culled and projected by a matrix (src/map-layers.js),
-  // a moving frame takes under 10 ms there; a CI runner is about 3 times slower, so 60 ms
-  // leaves room, and the old drawing is far past it. (The first frame at a level of detail
+  // Each frame once projected the US counties' 94,000 points afresh and built one path of
+  // them: 220 to 260 ms on a laptop. Simplified, culled and projected by a matrix
+  // (src/map-layers.js), a moving frame took under 10 ms there; a CI runner is about 3 times
+  // slower, so 60 ms leaves room. (The county outlines are gone; the countries and states are
+  // what is drawn now.) (The first frame at a level of detail
   // simplifies the outlines, so the median is what's checked.)
   expect(moving[Math.floor(moving.length / 2)], 'the moving frames, ms: ' + moving.map(Math.round).join(', ')).toBeLessThan(60);
   // Still, it draws in full, just as a frame drawn afresh does; recoloring the nodes over the
@@ -334,8 +338,6 @@ test('the globe turns quickly with every county shaded, and draws the same once 
   await frames(page, 2);
   expect(await pixels()).toBe(still);
   await set('map-shade', 'none');
-  await set('map-counties-show', false);
-  await expect.poll(async () => (await frame()).counties).toBe(false);
 });
 
 test('GeoJSON files can be added as layers, and removed', async () => {
@@ -406,7 +408,7 @@ for (const [filetype, filename] of [['geojson', 'map-test.geojson'], ['png', 'ma
   });
 }
 
-test('says how many nodes could not be placed, and places ZIP codes that lost their leading zeros (#410)', async () => {
+test('says how many nodes could not be placed, and places ZIP codes that lost their leading zeros (#410) and counties', async () => {
   const note = view().locator('.map-unplaced');
   const visible = () => page.evaluate(() => MT.getVisibleNodes().length);
   const unplaced = async () => (await visible()) - (await placed());
@@ -426,7 +428,18 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
   const n = await visible();
   await expect(note).toHaveText(`${n - 1} of ${n} nodes couldn't be placed on the map: their locations are missing or not ones the map knows.`);
   await expect(note).toHaveAttribute('role', 'status');
-  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([42.365146, -71.101842]);
+  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([42.362, -71.102]);
+  // By county: a FIPS code that lost its zero, and a name within a state, at the county's point
+  await set('map-field-zipcode', 'None');
+  await page.evaluate(id => session.data.nodes.forEach(d => Object.assign(d, d._id === id ? { county: 6037 } : { county: 'Los Angeles', home: 'CA' })), id);
+  await set('map-field-state', 'home');
+  await set('map-field-county', 'county');
+  await expect(note).toBeHidden();
+  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([34.196, -118.262]);
+  expect(await page.evaluate(() => [...temp.geoMap.positions.values()].every(p => p[0] === 34.196 && p[1] === -118.262))).toBe(true);
+  await set('map-field-county', 'None');
+  await set('map-field-state', 'None');
+  await set('map-field-zipcode', 'zip');
   // None placed
   await page.evaluate(() => session.data.nodes.forEach(d => { d.zip = 'nowhere'; }));
   await set('map-field-zipcode', 'None');
@@ -459,17 +472,20 @@ test('a session that had a globe and a choropleth opens the map as a shaded glob
   await expect.poll(total).toBe(300);
 });
 
-test('a session saved with the retired United States projection opens flat', async () => {
+test('a session saved with the retired United States projection, shading counties, opens flat and unshaded', async () => {
   await closeView(page, 'geo_map');
   await page.evaluate(() => {
     const old = JSON.parse(JSON.stringify(session));
-    old.style.widgets['map-projection'] = 'albers-usa';
+    Object.assign(old.style.widgets, { 'map-projection': 'albers-usa', 'map-shade': 'counties', 'map-counties-show': true });
     old.layout = { type: 'row', content: [{ type: 'network' }, { type: 'geo_map' }] };
     MT.applySession(old);
   });
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
   expect(await get('map-projection')).toBe('mercator');
   await expect(view().locator('select[data-setting="map-projection"]')).toHaveValue('mercator');
+  expect(await get('map-shade')).toBe('none');
+  expect(await get('map-counties-show')).toBeUndefined();
+  await expect(view().locator('.map-legend')).toBeHidden();
   expect((await frame()).globe).toBe(false);
 });
 

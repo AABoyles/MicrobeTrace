@@ -175,7 +175,6 @@ MT.defaultWidgets = {
   // The detailed layers, drawn where geodata/ is installed (#504)
   "map-admin1-show": false,
   "map-cities-show": true,
-  "map-counties-show": false,
   "map-countries-show": true,
   "map-field-lat": "None",
   "map-field-lon": "None",
@@ -195,7 +194,7 @@ MT.defaultWidgets = {
   "map-rivers-show": true,
   "map-roads-show": false,
   "map-projection": "mercator", // or "globe"
-  "map-shade": "none", // or the regions to shade by their counts: "countries", "states" or "counties"
+  "map-shade": "none", // or the regions to shade by their counts: "countries" or "states"
   "map-shade-color-high": "#800026",
   "map-shade-color-low": "#ffffcc",
   "map-shade-color-medium": "#fd8d3c",

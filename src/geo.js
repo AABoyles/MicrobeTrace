@@ -1,7 +1,8 @@
 // @ts-check
 // Geography the map view needs that doesn't touch the page: putting GeoJSON polygons the
 // right way round for d3, and upgrading the settings of sessions saved when the map, the
-// globe and the choropleth were three views, or when the map had a United States projection.
+// globe and the choropleth were three views, or when the map had a United States projection or
+// drew and shaded counties.
 //
 // An ES module. d3 is the page's global: the primary bundle holds most of it, and the geo
 // bundle (#354) adds d3.geoArea and the other geography. The unit tests set it. rewind() needs
@@ -23,7 +24,7 @@ export function rewind(collection) {
 }
 
 // The kinds of region the map can shade, and the location field each is counted by
-export const SHADE_FIELDS = { countries: 'country', states: 'state', counties: 'county' };
+export const SHADE_FIELDS = { countries: 'country', states: 'state' };
 
 // A five-digit code (a ZIP code or a county's FIPS code) as the map's files write it,
 // or null if the value is no such code (#410). A spreadsheet's number cells, and CSV
@@ -55,13 +56,21 @@ const RETIRED = /^(globe|choropleth)-|^map-(basemap|satellite)-show$|^map-collap
 // become the shading's, and its field the map's field for that kind of region, if the map
 // had none. The old settings, and those of the tiles and marker clusters, are dropped.
 // A map drawn as the United States (Albers USA, since retired as too narrow for a tool used
-// worldwide) opens flat, in every copy of the view. Returns whether anything changed.
+// worldwide) opens flat, in every copy of the view. The county outlines are gone too (the map
+// places nodes by county from their points alone), so a map that shaded counties shades
+// nothing, and one that drew them doesn't. Returns whether anything changed.
 /* eslint-disable no-restricted-syntax -- a session upgrade, before anything subscribes (as #236 and #249 are) */
 export function upgradeMapSettings(widgets, views = []) {
   if (!widgets) return false;
-  const usa = Object.keys(widgets).filter(key => /^map-projection(@\d+)?$/.test(key) && widgets[key] === 'albers-usa');
+  const copies = name => Object.keys(widgets).filter(key => new RegExp('^' + name + '(@\\d+)?$').test(key));
+  const usa = copies('map-projection').filter(key => widgets[key] === 'albers-usa');
   usa.forEach(key => { widgets[key] = 'mercator'; });
-  if (!Object.keys(widgets).some(key => RETIRED.test(key))) return usa.length > 0;
+  const counties = copies('map-shade').filter(key => widgets[key] === 'counties');
+  counties.forEach(key => { widgets[key] = 'none'; });
+  const outlines = copies('map-counties-show');
+  outlines.forEach(key => delete widgets[key]);
+  const changed = usa.length + counties.length + outlines.length > 0;
+  if (!Object.keys(widgets).some(key => RETIRED.test(key))) return changed;
   const has = view => views.includes(view);
   const unset = key => [undefined, null, '', 'None'].includes(widgets[key]);
 
@@ -69,10 +78,12 @@ export function upgradeMapSettings(widgets, views = []) {
     if (widgets['choropleth-color-' + level] !== undefined) widgets['map-shade-color-' + level] = widgets['choropleth-color-' + level];
   });
   if (widgets['choropleth-transparency'] !== undefined) widgets['map-shade-transparency'] = widgets['choropleth-transparency'];
-  const regions = SHADE_FIELDS[widgets['choropleth-aggregate-as']] ? widgets['choropleth-aggregate-as'] : 'states';
-  const field = widgets['choropleth-aggregate-on'];
-  if (!unset('choropleth-aggregate-on') && unset('map-field-' + SHADE_FIELDS[regions])) widgets['map-field-' + SHADE_FIELDS[regions]] = field;
-  if (has('choropleth')) widgets['map-shade'] = regions;
+  // (A choropleth of counties gives the map its county field, to place nodes by, and no shading)
+  const as = widgets['choropleth-aggregate-as'];
+  const regions = as === 'counties' ? null : SHADE_FIELDS[as] ? as : 'states';
+  const fieldKey = 'map-field-' + (regions ? SHADE_FIELDS[regions] : 'county');
+  if (!unset('choropleth-aggregate-on') && unset(fieldKey)) widgets[fieldKey] = widgets['choropleth-aggregate-on'];
+  if (has('choropleth') && regions) widgets['map-shade'] = regions;
 
   if (has('globe') && !has('geo_map')) {
     GLOBE_KEYS.forEach(key => {

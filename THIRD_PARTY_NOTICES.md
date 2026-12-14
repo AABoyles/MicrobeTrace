@@ -197,8 +197,11 @@ The detailed layer's cities also include about 25,600 places from [GeoNames](htt
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Places Natural Earth already has are left out,
 along with neighbourhoods and historical places; nothing else is changed. Help > About credits GeoNames.
 GeoNames keeps no dated copies, so the file used is kept as an asset of this repository's release
-`data-geonames-2026-12-13`. `data/README.md` lists the files and what each is made from. The other files in
-`data/` (US counties and ZIP codes) are of unrecorded source; `data/README.md` says what is known.
+`data-geonames-2026-12-13`.
+
+The points of the US counties and ZIP codes (`data/counties.csv`, `data/zipcodes.csv`) are from the
+US Census Bureau's 2025 Gazetteer Files, which are in the public domain. `data/README.md` lists the
+files and what each is made from.
 
 ## Notes and open items
 
