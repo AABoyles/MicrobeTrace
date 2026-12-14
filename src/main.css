@@ -1307,6 +1307,31 @@ body.timeline-open #main-panel {
   outline: 2px solid var(--bs-primary);
   outline-offset: -2px;
 }
+/* The jitter slider's distances (#530), each under its place on the slider: the thumb's centre
+   runs from half its width (1rem, Bootstrap's) in from one end to as far in from the other, and
+   the slider goes from 10 m (-2) to 1,000 km (3), so each power of ten is a fifth of the way.
+   (Not 1,000 km at the end, which has no room in a narrow pane: the value says it there.) */
+.jitter-ticks {
+  position: relative;
+  height: 1rem;
+  margin: -0.25rem 0.5rem 0;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+}
+.jitter-ticks span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.jitter-ticks span:nth-child(1) { left: 20%; }
+.jitter-ticks span:nth-child(2) { left: 40%; }
+.jitter-ticks span:nth-child(3) { left: 60%; }
+.jitter-ticks span:nth-child(4) { left: 80%; }
+.jitter-value {
+  font-weight: 600;
+}
+
 /* The nodes and links, on a canvas of their own over the map's (#528): the pointer goes
    through to the map */
 .map-marks {

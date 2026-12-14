@@ -10,7 +10,7 @@
 // and asks nothing of any other server.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
-import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind } from '../src/geo.js';
+import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { html } from '../src/trusted.js';
@@ -109,7 +109,7 @@ export function mount(root, ctx) {
 
   // Where each node goes ([lat, lon], by _id), moved by the jitter setting
   let positions = new Map(), placeRequest = 0, fitted = false, framed = false, fitPending = false;
-  const jitter = MT.jitterer(() => settings.get('map-node-jitter'));
+  const jitter = MT.jitterer(() => settings.get('map-node-jitter-km'));
   const at = id => jitter.at(id, positions.get(id));
   const lonLat = id => { const [lat, lon] = at(id); return [lon, lat]; };
   async function place() {
@@ -1137,6 +1137,13 @@ export function mount(root, ctx) {
     jitter.reroll();
     schedule();
   });
+  // The jitter's distance in words, by the slider and to a screen reader (#530)
+  function showJitter() {
+    const text = jitterText(settings.get('map-node-jitter-km'));
+    $('.jitter-value').textContent = text;
+    $('[data-setting="map-node-jitter-km"]').setAttribute('aria-valuetext', text);
+  }
+  showJitter();
 
   // The user's GeoJSON files, each a layer over the outlines, lightly filled
   const userLayers = [];
@@ -1214,7 +1221,8 @@ export function mount(root, ctx) {
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
     // (These change only the nodes and links, drawn over the geography)
-    settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter'], schedule),
+    settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km'], schedule),
+    settings.subscribe('map-node-jitter-km', showJitter),
     events.on('node-visibility', replace),
     ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))
   ];

@@ -86,6 +86,31 @@ export function layoutViews(layout) {
   return typeof layout.type === 'string' ? [layout.type] : [];
 }
 
+// The map's jitter (#530): the setting is the farthest a node moves, in kilometres, as a power of
+// ten, from 10 m (-2, which is off) to 1,000 km (3), so the slider's first step moves nodes about
+// 10 m and each tick is ten times the last. (It was 2 to the setting in degrees, whose first step
+// moved them about 28 km.)
+export const JITTER_OFF = -2, JITTER_MAX = 3;
+// The farthest the setting moves a node, in km: 0 when off
+export function jitterKm(value) {
+  const v = value === null || value === '' ? NaN : Number(value);
+  return Number.isFinite(v) && v > JITTER_OFF ? Math.pow(10, Math.min(v, JITTER_MAX)) : 0;
+}
+// The setting as words: "Off", or "Up to 250 m", "Up to 1.5 km", "Up to 120 km"
+export function jitterText(value) {
+  const km = jitterKm(value);
+  if (!km) return 'Off';
+  const round = n => Number(n.toPrecision(2)).toLocaleString('en-US');
+  return 'Up to ' + (km < 1 ? round(km * 1000) + ' m' : round(km) + ' km');
+}
+// A place moved by `km` kilometres at an angle (radians): north and south by the degrees of
+// latitude, east and west by those of longitude, which shrink towards the poles. ([lat, lon])
+const KM_PER_DEGREE = 111.32;
+export function moved([lat, lon], km, angle) {
+  const north = km * Math.sin(angle) / KM_PER_DEGREE;
+  const east = km * Math.cos(angle) / (KM_PER_DEGREE * Math.max(Math.cos(lat * Math.PI / 180), 0.01));
+  return [Math.max(-90, Math.min(90, lat + north)), lon + east];
+}
 const GLOBE_KEYS = ['field-lat', 'field-lon', 'field-zipcode', 'field-county', 'field-state', 'field-country',
   'node-show', 'link-show', 'node-transparency', 'link-transparency', 'node-jitter', 'countries-show', 'graticule-show'];
 const RETIRED = /^(globe|choropleth)-|^map-(basemap|satellite)-show$|^map-collapsing-on$/;
@@ -101,10 +126,16 @@ const RETIRED = /^(globe|choropleth)-|^map-(basemap|satellite)-show$|^map-collap
 // places nodes by county from their points alone), so a map that shaded counties shades
 // nothing, and one that drew them doesn't. The states and the world's provinces, once two
 // settings, are one. Returns whether anything changed.
+// The jitter is a distance now (#530).
 /* eslint-disable no-restricted-syntax -- a session upgrade, before anything subscribes (as #236 and #249 are) */
 export function upgradeMapSettings(widgets, views = []) {
   if (!widgets) return false;
   const copies = name => Object.keys(widgets).filter(key => new RegExp('^' + name + '(@\\d+)?$').test(key));
+  // (After the rest, which may give the map the globe's jitter)
+  const changed = upgradeViews(widgets, views, copies);
+  return upgradeJitter(widgets, copies) || changed;
+}
+function upgradeViews(widgets, views, copies) {
   const usa = copies('map-projection').filter(key => widgets[key] === 'albers-usa');
   usa.forEach(key => { widgets[key] = 'mercator'; });
   const counties = copies('map-shade').filter(key => widgets[key] === 'counties');
@@ -143,4 +174,19 @@ export function upgradeMapSettings(widgets, views = []) {
   Object.keys(widgets).filter(key => RETIRED.test(key)).forEach(key => delete widgets[key]);
   return true;
 }
+// A session saved before #530 has map-node-jitter, 2 to which was the degrees a node could move:
+// it becomes map-node-jitter-km, about as far (a degree being about 111 km)
+function upgradeJitter(widgets, copies) {
+  const old = copies('map-node-jitter');
+  old.forEach(key => {
+    const v = Number(widgets[key]);
+    if (Number.isFinite(v) && v > -2) {
+      const km = Math.pow(2, v) * KM_PER_DEGREE;
+      widgets[key.replace('map-node-jitter', 'map-node-jitter-km')] = Math.round(Math.max(JITTER_OFF + 0.01, Math.min(JITTER_MAX, Math.log10(km))) * 100) / 100;
+    }
+    delete widgets[key];
+  });
+  return old.length > 0;
+}
+
 /* eslint-enable no-restricted-syntax */

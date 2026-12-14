@@ -101,14 +101,33 @@ test('jitter moves the nodes, and reroll moves them again', async () => {
   if (!await pane().isVisible()) await view().locator('.settings-toggle').click();
   await expect(pane()).toBeVisible();
   const s0 = () => page.evaluate(() => temp.geoMap.at('S0'));
-  await set('map-node-jitter', 1);
-  await expect.poll(async () => (await s0())[0]).not.toBe(30);
-  const first = await s0();
+  // How far S0 is from its place (30, -120), in km
+  const away = async () => { const [lat, lon] = await s0(); return page.evaluate(([lat, lon]) => 6371 * d3.geoDistance([-120, 30], [lon, lat]), [lat, lon]); };
   await pane().locator('a', { hasText: 'Nodes' }).click();
+  const slider = pane().locator('[data-setting="map-node-jitter-km"]');
+  const value = pane().locator('.jitter-value');
+  await expect(value).toHaveText('Off');
+  await expect(pane().locator('.jitter-ticks')).toHaveText('100 m1 km10 km100 km');
+  // Each clear of the next
+  const ticks = await pane().locator('.jitter-ticks span').evaluateAll(spans => spans.map(s => { const r = s.getBoundingClientRect(); return [r.left, r.right]; }));
+  ticks.slice(1).forEach(([left], i) => expect(left, 'tick ' + (i + 1)).toBeGreaterThan(ticks[i][1] + 2));
+  // The first step from off moves nodes a few metres (it was about 28 km, #530)
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(value).toHaveText('Up to 10 m');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Up to 10 m');
+  await expect.poll(async () => (await s0())[0]).not.toBe(30);
+  expect(await away()).toBeLessThanOrEqual(0.0103);
+  await set('map-node-jitter-km', 1);
+  await expect(value).toHaveText('Up to 10 km');
+  await expect.poll(away).toBeGreaterThan(0.0103);
+  expect(await away()).toBeLessThanOrEqual(10.01);
+  const first = await s0();
   await pane().locator('button', { hasText: 'Reroll' }).click();
   await expect.poll(async () => (await s0())[0]).not.toBe(first[0]);
-  await set('map-node-jitter', -2);
+  await set('map-node-jitter-km', -2);
   await expect.poll(s0).toEqual([30, -120]);
+  await expect(value).toHaveText('Off');
   await view().locator('.settings-toggle').click();
   await expect(pane()).toBeHidden();
 });

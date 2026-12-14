@@ -147,3 +147,11 @@ test('a session from before the tree\'s layout was one setting keeps the layout 
   assert.strictEqual(env.session.style.widgets['tree-layout'], null);
   assert.strictEqual(env.session.style.widgets['tree-mode'], 'square');
 });
+
+test('a style file from when the map\'s jitter was in degrees gets about the same distance (#530)', () => {
+  const { MT, env } = makeApp();
+  MT.applyStyle(style({ 'map-node-jitter': 1, 'map-projection': 'albers-usa' }));
+  assert.strictEqual(env.session.style.widgets['map-node-jitter-km'], 2.35);
+  assert.strictEqual(env.session.style.widgets['map-node-jitter'], undefined);
+  assert.strictEqual(env.session.style.widgets['map-projection'], 'mercator');
+});

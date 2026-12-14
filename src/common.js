@@ -195,7 +195,7 @@ MT.defaultWidgets = {
   "map-link-show": true,
   "map-link-tooltip-variable": "None",
   "map-link-transparency": 0,
-  "map-node-jitter": -2,
+  "map-node-jitter-km": -2, // the farthest a node moves, in km, as a power of ten: -2 is off, 3 is 1,000 km (#530)
   "map-node-show": true,
   "map-node-tooltip-variable": "_id",
   "map-node-transparency": 0,

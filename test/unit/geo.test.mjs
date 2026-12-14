@@ -8,7 +8,7 @@ import * as d3Geo from 'd3-geo';
 // src/geo.js reads d3.geoArea from the global, as the lazy geo bundle provides it (#354)
 const d3 = { ...d3Geo };
 globalThis.d3 = d3;
-const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict, ratePer100k, MIN_POPULATION } = await import('../../src/geo.js');
+const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict, ratePer100k, MIN_POPULATION, jitterKm, jitterText, moved, JITTER_OFF, JITTER_MAX } = await import('../../src/geo.js');
 
 const square = ring => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } });
 // A degree square, wound as d3 wants (clockwise on screen) and the other way
@@ -176,4 +176,56 @@ test('ratePer100k is nodes per 100,000 people, and null where the population is 
   assert.strictEqual(ratePer100k(1, 99999), null);
   [null, undefined, 0, -1, NaN, Infinity, '1000000'].forEach(p => assert.strictEqual(ratePer100k(5, p), null, String(p)));
   assert.strictEqual(ratePer100k(NaN, 1000000), null);
+});
+
+test('the jitter is a distance: 10 m to 1,000 km on a scale of powers of ten, off at the far left (#530)', () => {
+  assert.strictEqual(JITTER_OFF, -2);
+  assert.strictEqual(JITTER_MAX, 3);
+  assert.strictEqual(jitterKm(-2), 0);
+  [undefined, null, '', NaN, 'x', -5].forEach(v => assert.strictEqual(jitterKm(v), 0, String(v)));
+  // The slider's first step moves nodes about 10 m, not the 28 km it did
+  assert.ok(Math.abs(jitterKm(-1.99) - 0.0102) < 0.0001);
+  assert.ok(Math.abs(jitterKm(0) - 1) < 1e-12);
+  assert.ok(Math.abs(jitterKm(2) - 100) < 1e-9);
+  assert.strictEqual(jitterKm(9), 1000, 'no farther than 1,000 km');
+  assert.strictEqual(jitterText(-2), 'Off');
+  assert.strictEqual(jitterText(-1.99), 'Up to 10 m');
+  assert.strictEqual(jitterText(-1), 'Up to 100 m');
+  assert.strictEqual(jitterText(Math.log10(0.25)), 'Up to 250 m');
+  assert.strictEqual(jitterText(0), 'Up to 1 km');
+  assert.strictEqual(jitterText(Math.log10(1.5)), 'Up to 1.5 km');
+  assert.strictEqual(jitterText(Math.log10(123)), 'Up to 120 km');
+  assert.strictEqual(jitterText(3), 'Up to 1,000 km');
+});
+
+test('jitter moves a place that far on the ground, at any latitude (#530)', () => {
+  const km = ([lat1, lon1], [lat2, lon2]) => 6371 * d3Geo.geoDistance([lon1, lat1], [lon2, lat2]);
+  for (const lat of [0, 45, 70]) {
+    for (const angle of [0, Math.PI / 4, Math.PI / 2, 2]) {
+      const d = km([lat, 10], moved([lat, 10], 5, angle));
+      assert.ok(Math.abs(d - 5) < 0.05, lat + ' ' + angle + ': ' + d);
+    }
+  }
+  // Not past a pole
+  assert.strictEqual(moved([89.9, 0], 1000, Math.PI / 2)[0], 90);
+});
+
+test('a session\'s jitter in degrees (before #530) becomes about the same distance', () => {
+  // 2 to the setting was the degrees: 1 was 2 degrees, about 223 km
+  const widgets = { 'map-node-jitter': 1, 'map-node-jitter@2': -2, 'map-node-jitter@3': 4, 'map-node-jitter@4': -1.99 };
+  assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), true);
+  assert.strictEqual(widgets['map-node-jitter-km'], 2.35);
+  assert.ok(Math.abs(jitterKm(widgets['map-node-jitter-km']) - 2 * 111.32) < 2);
+  // Off stays off (the default), and 16 degrees is as far as the slider goes now
+  assert.strictEqual(widgets['map-node-jitter-km@2'], undefined);
+  assert.strictEqual(widgets['map-node-jitter-km@3'], 3);
+  assert.strictEqual(widgets['map-node-jitter-km@4'], 1.45);
+  assert.deepStrictEqual(Object.keys(widgets).filter(k => /^map-node-jitter(@|$)/.test(k)), []);
+  // The globe's jitter, given to the map, too
+  const globe = old({ 'globe-node-jitter': 0 });
+  upgradeMapSettings(globe, ['globe']);
+  assert.strictEqual(globe['map-node-jitter-km'], 2.05);
+  assert.strictEqual(globe['map-node-jitter'], undefined);
+  // Nothing to upgrade
+  assert.strictEqual(upgradeMapSettings({ 'map-node-jitter-km': 1 }, ['geo_map']), false);
 });

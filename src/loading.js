@@ -21,7 +21,7 @@ import { decodeFiles } from './file-bytes.js';
 import { sourceFor } from './file-source.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
-import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
+import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, jitterKm, moved } from './geo.js';
 import { upgradeGraphs } from './charts.js';
 import { parseInert } from './trusted.js';
 
@@ -240,6 +240,9 @@ MT.applyStyle = style => {
     // eslint-disable-next-line no-restricted-syntax -- session upgrade, before anything subscribes (#236)
     if (on) widgets[key] = on;
   });
+  // A style file saved before the map's settings changed (the jitter a distance, #530; the
+  // retired projection and outlines) gets them as a session does
+  if (style.widgets && typeof style.widgets === "object") upgradeMapSettings(style.widgets);
   env.session.style.widgets = Object.assign({}, MT.defaultWidgets, MT.safeWidgets(style.widgets));
   MT.createLinkColorMap();
   MT.createNodeColorMap();
@@ -794,18 +797,19 @@ MT.locateNodes = async (nodes, field) => {
   return positions;
 };
 
-// Random offsets for map positions, as the jitter setting (a power of 2, or
-// -2 for none) says. at(id, [lat, lon]) moves a position; reroll() picks new
-// offsets.
+// Random offsets for map positions, as the jitter setting (the farthest a node
+// moves, in km, as a power of ten, or -2 for none: see jitterKm, #530) says.
+// at(id, [lat, lon]) moves a position; reroll() picks new offsets.
 MT.jitterer = amount => {
   const offsets = new Map();
   return {
     at(id, [lat, lon]) {
-      const scale = amount() === -2 ? 0 : Math.pow(2, amount());
-      if (!scale) return [lat, lon];
+      // (The setting is a distance, #530: see jitterKm)
+      const km = jitterKm(amount());
+      if (!km) return [lat, lon];
       if (!offsets.has(id)) offsets.set(id, [MT.r01() * Math.PI * 2, MT.r01()]);
       const [theta, j] = offsets.get(id);
-      return [lat + scale * j * Math.sin(theta), lon + scale * j * Math.cos(theta)];
+      return moved([lat, lon], km * j, theta);
     },
     reroll: () => offsets.clear()
   };

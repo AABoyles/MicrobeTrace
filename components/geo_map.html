@@ -416,12 +416,17 @@
         <div class="col-4"><label for="map-node-transparency">Transparency</label></div>
         <div class="col-8"><input type="range" class="form-range" id="map-node-transparency" data-setting="map-node-transparency" min="0.00" max="1.00" step="0.01" value="0.00"></div>
       </div>
-      <div class="form-group row" title="How much randomness do you want to add to node locations?">
-        <div class="col-4">
-          <label for="map-node-jitter">Jitter</label>
+      <div class="form-group row" title="How far apart should nodes at the same place be moved, at most?">
+        <!-- (The slider the pane's width, for its distances to have room, #530) -->
+        <div class="col-12 d-flex align-items-center gap-2">
+          <label for="map-node-jitter-km">Jitter</label>
           <button type="button" class="btn btn-light btn-sm reroll-button">Reroll</button>
         </div>
-        <div class="col-8"><input type="range" class="form-range" id="map-node-jitter" data-setting="map-node-jitter" min="-2" max="4" step="0.01" value="-2" aria-describedby="map-node-jitter-help"><div id="map-node-jitter-help" class="form-text small">Moves nodes at the same place apart by up to 2<sup>value</sup> degrees. Far left is off.</div></div>
+        <div class="col-12">
+          <input type="range" class="form-range" id="map-node-jitter-km" data-setting="map-node-jitter-km" min="-2" max="3" step="0.01" value="-2" aria-describedby="map-node-jitter-help">
+          <div class="jitter-ticks" aria-hidden="true"><span>100 m</span><span>1 km</span><span>10 km</span><span>100 km</span></div>
+          <div id="map-node-jitter-help" class="form-text small"><output class="jitter-value" for="map-node-jitter-km">Off</output>. Moves nodes at the same place apart, each a random distance up to this. Far left is off.</div>
+        </div>
       </div>
       <div class="form-group row" title="What node data should be displayed as a tooltip for the node?">
         <div class="col-4"><label for="map-node-tooltip-variable">Tooltip</label></div>

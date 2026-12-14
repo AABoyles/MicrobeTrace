@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The map's Jitter is a distance: the slider goes from 10 m to 1,000 km, each power of ten an equal step, with 100 m, 1 km, 10 km and 100 km marked under it and the distance shown beside it ("Up to 2.5 km"). Its first step moved nodes about 28 km and now moves them about 10 m, and a node moves the same distance on the ground at any latitude. A session that set the jitter in degrees gets about the same distance (Fixes #530)
 - The map pans and zooms smoothly with large networks: with 10,000 nodes and 70,000 links a frame took about 7 seconds, and now takes about 50 ms. The nodes and links are drawn by the GPU, on a canvas of their own over the map, and each link is drawn on its own, which is ten times faster where there is no GPU (Fixes #528)
 - The map can shade countries and US states by nodes per 100,000 people instead of their counts (Shading > Measure): the legend and a region's tooltip give the rate, the count and the population, which come from Natural Earth (about 2019) and the US Census Bureau's 2025 estimates, and a region with no estimate or under 100,000 people is left unshaded (Fixes #525)
 - The map shades built-up areas faintly under its roads, shown by default, so a cluster is plainly in a city, and can show airports (crosses, named by IATA code) and ports (squares), both off by default, from Natural Earth's urban areas, airports and ports (public domain); they come with the detailed map data, adding about 12 MB to it (Fixes #524, Fixes #526)
