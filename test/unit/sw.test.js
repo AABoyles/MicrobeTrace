@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("node:vm");
-const { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { shellList, backgroundList, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
 const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
 const template = fs.readFileSync(templatePath, "utf8");
@@ -134,7 +134,7 @@ test("the worker ignores the query string for files, so variants don't pile up i
 test("the install revalidates the shell rather than downloading it again, after the page has loaded (#421)", () => {
   assert.match(template, /cache\.addAll\([^\n]*new Request\(url, \{ cache: "no-cache" \}\)/);
   const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
-  assert.match(index, /addEventListener\("load", register, \{ once: true \}\)/);
+  assert.match(index, /addEventListener\("load", \(\) => resolve\(register\(\)\), \{ once: true \}\)/);
 });
 
 // GitHub Pages can't send the headers that make the page cross-origin isolated, so the worker
@@ -207,4 +207,41 @@ test("the worker carries the map's tiles across updates, and fetches their manif
   assert.ok(!manifest.test("/geodata/ne-5.1.2-0123456789/land/3/4/2.json"));
   // Network first: the cache answers only when the fetch fails
   assert.match(template, /GEODATA_MANIFEST\.test\([^\n]*\{\s*event\.respondWith\(caches\.open\(CACHE\)\.then\(cache => fetch\(request\)/);
+});
+
+// The rest of the app is fetched in the background once the page has started (#531), so every
+// view opens offline. Every file the app can load is in the shell, in the background list, or left
+// out by name, so a new file can't be forgotten; the map's boundaries come along, its places don't.
+test("the shell and the background list are the whole app, with the map's boundaries (#531)", { skip }, () => {
+  const shell = shellList(), background = backgroundList();
+  const rendered = render(template);
+  const listed = JSON.parse(rendered.match(/const BACKGROUND = (\[[\s\S]*?\]);\n/)[1].replace(/,\s*\]$/, "]"));
+  assert.deepStrictEqual(listed, background);
+  for (const file of background) {
+    assert.ok(!shell.includes(file), file + " is in the shell and the background list");
+    assert.ok(fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile(), file + " is in the background list but missing");
+  }
+  for (const file of appFiles()) {
+    assert.ok(shell.includes(file) || background.includes(file) || NOT_BACKGROUND.includes(file), file + " is in neither list, and not left out by name");
+  }
+  for (const file of ["components/network.js", "components/geo_map.html", "vendor/cosmos.min.js", "src/places.js", "src/webmcp/index.js",
+    "dist/" + readBundles().xlsx.js, "dist/" + readBundles().table.css, ...MAP_BOUNDARIES]) {
+    assert.ok(background.includes(file), file + " is not fetched in the background");
+  }
+  for (const file of ["img/android-chrome-192x192.png", "package.json", "data/cities.csv", "data/zipcodes.csv", "data/districts.json"]) {
+    assert.ok(!background.includes(file), file + " is fetched in the background, but it is cached on first use");
+  }
+  assert.ok(!background.some(file => file.startsWith("geodata/") || file.startsWith("data/districts/")), "the detailed map data is fetched in the background");
+});
+
+test("the worker saves the rest when the page asks, not while it activates (#531)", () => {
+  assert.match(template, /data\.type === "SAVE_FOR_OFFLINE"/);
+  assert.match(template, /event\.waitUntil\(saveForOffline\(/);
+  assert.match(template, /new Request\(url, \{ cache: "no-cache", priority: "low" \}\)/);
+  // Warming on activate holds up the page's requests, so it leaves the background list to the page
+  assert.match(template, /!backgroundUrls\.has\(url\)/);
+  // A newer version's files must not go into this version's cache
+  assert.match(template, /const newerVersion = \(\) => !!\(sw\.registration\.installing \|\| sw\.registration\.waiting\);/);
+  const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
+  assert.match(index, /watchOffline\(byId\("offline-status"\), \{ registered, fromCache: hadController \}\)/);
 });

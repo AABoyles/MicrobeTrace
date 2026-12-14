@@ -3,4 +3,5 @@
 // The template is never run as it is: `npm run cache` replaces the block first.
 declare const CACHE: string;
 declare const PRECACHE: string[];
+declare const BACKGROUND: string[];
 declare const BUNDLES: string[];

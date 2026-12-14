@@ -787,6 +787,19 @@ body > .ts-dropdown {
 button.navbar-toggler {
   font-size: 1rem;
 }
+/* Where the app runs from: the network, or part or all of it saved in the browser's cache (#531).
+   The symbols are uncommon, so the fonts that have them are named first */
+.offline-status {
+  margin-left: 1rem;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "Apple Symbols", "DejaVu Sans", Symbola, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+  cursor: default;
+}
+.offline-status[data-state="complete"] {
+  color: var(--bs-body-color);
+}
 .development-version {
   margin-left: 2rem;
   padding: 0.125rem 0.375rem;

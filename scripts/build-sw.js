@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // @ts-check
 // Writes sw.js, the service worker (#194), from scripts/sw.template.js: the
-// template's generated block is filled in with the app shell to precache (#343) and the cache name.
+// template's generated block is filled in with the app shell to precache (#343), the rest of the
+// app to fetch in the background (#531) and the cache name.
 // sw.js is not committed (#325), so this runs wherever the app is built
 // (npm run cache, after npm run bundle, since dist/ is part of the list).
 //
@@ -52,9 +53,10 @@ function appFiles() {
 
 // The app shell (#343): what a first visit needs to start, and to add a file in the
 // Files view, which is what opens first. The worker fetches these when it installs, so
-// the app then loads offline. Everything else (the other views, the lazy library
-// bundles, cosmos.gl, the map data) is cached the first time it is fetched, so a first
-// visit downloads only what it uses and a view opened once still opens offline.
+// the app then loads offline. The rest of the app (the other views, the lazy library
+// bundles, cosmos.gl, the map's boundaries) is the background list below: the worker
+// fetches it once the page has started and is idle (#531), so a first visit starts with
+// only what it needs, and every view then opens offline too.
 //
 // The shell is spelled out, not "everything but a few files", so that a new file is
 // lazy until someone decides it is not. It is:
@@ -78,6 +80,24 @@ const SHELL_FILES = [
 ];
 const NOT_SHELL = ["vendor/cosmos.min.js"];
 const INSTALL_ICONS = ["img/android-chrome-192x192.png", "img/android-chrome-512x512.png", "img/maskable-512x512.png"];
+
+// The background list (#531): the rest of the app, fetched after startup so that every view
+// works offline, not only those opened once online. It is every file the app can load that the
+// shell lacks, so a new file is fetched in the background unless it is named here as left out:
+//   - the install icons, which only an install fetches;
+//   - package.json, which the page doesn't fetch (#421);
+// and the map's base layer from data/ (its outlines and names), without which the map view's
+// code would open offline on an empty map. The rest of data/ (the places nodes are placed by:
+// cities, counties, ZIP codes and districts, 5 MB) and the detailed map data in geodata/
+// (#504, 200 MB) stay cached on first use.
+const NOT_BACKGROUND = [...INSTALL_ICONS, "package.json"];
+const MAP_BOUNDARIES = ["data/countries.json", "data/states.json", "data/labels.json"];
+
+function backgroundList() {
+  const shell = new Set(shellList());
+  const rest = appFiles().filter(file => !shell.has(file) && !NOT_BACKGROUND.includes(file));
+  return [...rest, ...MAP_BOUNDARIES.filter(file => fs.existsSync(path.join(root, file)))].sort();
+}
 
 // The files index.html loads
 function pageFiles() {
@@ -144,6 +164,9 @@ function generatedBlock() {
     "const PRECACHE = [",
     ...shellList().map(file => "  " + JSON.stringify(file) + ","),
     "];",
+    "const BACKGROUND = [",
+    ...backgroundList().map(file => "  " + JSON.stringify(file) + ","),
+    "];",
     "const BUNDLES = [",
     ...bundleFiles().map(file => "  " + JSON.stringify(file) + ","),
     "];",
@@ -157,7 +180,7 @@ function render(source) {
   return source.slice(0, start) + generatedBlock() + source.slice(end + END.length);
 }
 
-module.exports = { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
+module.exports = { shellList, backgroundList, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
 
 if (require.main === module) {
   const next = render(fs.readFileSync(templatePath, "utf8"));

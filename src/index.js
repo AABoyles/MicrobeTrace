@@ -12,6 +12,7 @@ import { transition } from './view-transition.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
+import { watchOffline } from './offline.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { gzip } from './gzip.js';
@@ -136,12 +137,16 @@ document.addEventListener("DOMContentLoaded", () => {
           if (worker.state === "installed" && navigator.serviceWorker.controller) offerUpdate(worker);
         });
       });
+      return registration;
     }).catch(error => {
       console.error("Service Worker Registration failed with " + error);
     });
-    if (document.readyState === "complete") register();
-    else addEventListener("load", register, { once: true });
-  }
+    /** @type {Promise<ServiceWorkerRegistration | void>} */
+    const registered = document.readyState === "complete" ? register()
+      : new Promise(resolve => addEventListener("load", () => resolve(register()), { once: true }));
+    // Once registered and idle, the rest of the app is saved for offline use, and the menu bar shows how much is (#531)
+    watchOffline(byId("offline-status"), { registered, fromCache: hadController });
+  } else watchOffline(byId("offline-status"), { registered: null, fromCache: false });
 
   MT.resetSession();
   MT.createLayout();

@@ -64,8 +64,13 @@ _A directory for build scripts_
   filling in the precache list and cache name from the files that exist, so run it after
   `bundle`. The service worker's own code lives in the template. Only the app shell is
   precached (`shellList()`: `index.html` and what it loads, the modules those import, the
-  primary bundle, the Files view, workers, vendor, fonts and images); every other file, such as the
-  lazy library bundles and the other views, is cached the first time it is fetched (#343).
+  primary bundle, the Files view, workers, vendor, fonts and images, #343). The rest of the app
+  (`backgroundList()`: the other views, the lazy library bundles, cosmos.gl and the map's
+  boundaries in `data/`) is fetched by the worker once the page has started and asks, so every
+  view works offline, and the menu bar shows how much is saved (#531). Files in neither list (the
+  map's places in `data/`, the detailed map data in `geodata/`, the install icons) are cached the
+  first time they are fetched. A new file of the app goes in the background list unless
+  `NOT_BACKGROUND` names it.
   The cache name hashes all of the app's files, so a changed view is a new version too.
   The precache lists the bundles by their hashed names, and `BUNDLES` lists this version's bundles:
   on an update the new cache takes a bundle an older cache has, rather than fetching it again (#355).
