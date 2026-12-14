@@ -86,6 +86,39 @@ export function layoutViews(layout) {
   return typeof layout.type === 'string' ? [layout.type] : [];
 }
 
+// Whether a place ([lon, lat] in degrees) is within `angle` radians of `center` along the
+// sphere: d3.geoDistance(place, center) <= angle, as the dot product of the two as unit
+// vectors, which needs no stream. d3.geoDistance measures a line through geoLength's stream,
+// which took a quarter of a globe frame's time asked for each node and link (#533).
+export function within([lon0, lat0], angle) {
+  const r = Math.PI / 180, c0 = Math.cos(lat0 * r);
+  const cx = c0 * Math.cos(lon0 * r), cy = c0 * Math.sin(lon0 * r), cz = Math.sin(lat0 * r), limit = Math.cos(angle);
+  return ([lon, lat]) => {
+    const c = Math.cos(lat * r);
+    return c * Math.cos(lon * r) * cx + c * Math.sin(lon * r) * cy + Math.sin(lat * r) * cz >= limit;
+  };
+}
+
+// The point halfway along the great circle from s to t ([lon, lat] in degrees), as
+// d3.geoInterpolate(s, t)(0.5) gives it, without making an interpolator for each of a globe's
+// links every frame (#533)
+export function midway([lon0, lat0], [lon1, lat1]) {
+  const r = Math.PI / 180, c0 = Math.cos(lat0 * r), c1 = Math.cos(lat1 * r);
+  const x = c0 * Math.cos(lon0 * r) + c1 * Math.cos(lon1 * r), y = c0 * Math.sin(lon0 * r) + c1 * Math.sin(lon1 * r);
+  const z = Math.sin(lat0 * r) + Math.sin(lat1 * r);
+  return [Math.atan2(y, x) / r, Math.atan2(z, Math.hypot(x, y)) / r];
+}
+
+// Adds to a canvas path the curve d3.line().curve(d3.curveNatural) draws through three points
+// (a natural cubic spline: two Béziers, whose control points for three points are these), for
+// the globe's links, without d3.line's arrays and calls for each (#533)
+export function naturalCurve(c, [x0, y0], [x1, y1], [x2, y2]) {
+  const dx = x2 - x0, dy = y2 - y0;
+  c.moveTo(x0, y0);
+  c.bezierCurveTo((x0 + x1) / 2 - dx / 12, (y0 + y1) / 2 - dy / 12, x1 - dx / 6, y1 - dy / 6, x1, y1);
+  c.bezierCurveTo(x1 + dx / 6, y1 + dy / 6, (x1 + x2) / 2 + dx / 12, (y1 + y2) / 2 + dy / 12, x2, y2);
+}
+
 // The map's jitter (#530): the setting is the farthest a node moves, in kilometres, as a power of
 // ten, from 10 m (-2, which is off) to 1,000 km (3), so the slider's first step moves nodes about
 // 10 m and each tick is ten times the last. (It was 2 to the setting in degrees, whose first step

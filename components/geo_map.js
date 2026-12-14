@@ -10,7 +10,7 @@
 // and asks nothing of any other server.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
-import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText } from '../src/geo.js';
+import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText, midway, naturalCurve, within } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { html } from '../src/trusted.js';
@@ -679,17 +679,20 @@ export function mount(root, ctx) {
 
   // Where a place is on screen, or null when it's out of sight (behind the globe). On the flat
   // map, the copy of it that's in view, or (if none is) the one nearest.
+  // (Whether a point is on the side in sight is worked out by within, not d3.geoDistance, which
+  // is slow to ask for each node and link, #533)
   function screenOf() {
     if (blend) {
       const { projection: mixed, facing, angle } = blend;
-      return point => (facing && d3.geoDistance(point, facing) > angle) ? null : mixed(point);
+      const seen = facing && within(facing, angle);
+      return point => (seen && !seen(point)) ? null : mixed(point);
     }
     if (!globe()) return point => {
       const p = projection(point);
       return p && [wrapX(p[0]), p[1]];
     };
-    const facing = [-projection.rotate()[0], -projection.rotate()[1]];
-    return point => d3.geoDistance(point, facing) > Math.PI / 2 ? null : projection(point);
+    const seen = within([-projection.rotate()[0], -projection.rotate()[1]], Math.PI / 2);
+    return point => seen(point) ? projection(point) : null;
   }
 
   // The cities of the detailed layers (#504) in view, greater first ({ city, p }: the feature and
@@ -886,8 +889,9 @@ export function mount(root, ctx) {
         const color = colorVariable === 'None' ? linkColor : ctx.temp.style.linkColorMap(MT.linkColorValue(d, colorVariable));
         let group = groups.get(color);
         if (!group) groups.set(color, group = []);
-        // (On the globe, an arc through the middle of the great circle)
-        const points = frame.globe ? [a, screenAt(d3.geoInterpolate(s, t)(0.5)), b]
+        // (On the globe, an arc through the middle of the great circle, or a straight line if
+        // that's out of sight, as it can be for ends almost opposite each other)
+        const points = frame.globe ? [a, screenAt(midway(s, t)) || [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]
           : flat ? [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]] : [a, b];
         const link = { d, s, t, stroke: color, points };
         group.push(link);
@@ -895,26 +899,37 @@ export function mount(root, ctx) {
       });
       c.globalAlpha = frame.linkAlpha = 1 - settings.get('map-link-transparency');
       if (frame.globe) {
-        // Each an arc over the surface, under a dark casing, so light colors
-        // stand out from the sea
-        const swoosh = d3.line().curve(d3.curveNatural).context(c);
+        // Each an arc over the surface, under a dark casing, so light colors stand out from
+        // the sea. One path for the casing and one for each color, unlike the flat map's
+        // straight links (#528): a CPU strokes a curve at a time far slower than many at once.
+        // (The curve is d3.curveNatural's, drawn without d3.line, #533.)
         c.beginPath();
-        frame.links.forEach(l => swoosh(l.points));
+        frame.links.forEach(({ points: [a, m, b] }) => naturalCurve(c, a, m, b));
         c.lineWidth = 3.5;
         c.strokeStyle = 'rgba(0, 0, 0, 0.35)';
         c.stroke();
+        c.lineWidth = 2;
         groups.forEach((links, color) => {
           c.beginPath();
-          links.forEach(l => swoosh(l.points));
-          c.lineWidth = 2;
+          links.forEach(({ points: [a, m, b] }) => naturalCurve(c, a, m, b));
           c.strokeStyle = color;
           c.stroke();
         });
       } else if (blend) {
+        // Between projections, each link a curve through where the blend puts its ends and the
+        // middle of its great circle (#534): d3's geoPath bent each through the blend point by
+        // point, which took most of a second a frame with 70,000 links. One whose ends are more
+        // than half the view apart (crossing the antimeridian as the map flattens) still goes
+        // through geoPath, which cuts it there.
+        c.lineWidth = 1.5;
         groups.forEach((links, color) => {
           c.beginPath();
-          path({ type: 'MultiLineString', coordinates: links.map(l => [l.s, l.t]) });
-          c.lineWidth = 1.5;
+          links.forEach(l => {
+            const [a, b] = l.points;
+            const m = a && b && Math.abs(a[0] - b[0]) < w / 2 ? screenAt(midway(l.s, l.t)) : null;
+            if (m) naturalCurve(c, a, m, b);
+            else path({ type: 'LineString', coordinates: [l.s, l.t] });
+          });
           c.strokeStyle = color;
           c.stroke();
         });

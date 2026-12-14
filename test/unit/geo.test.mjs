@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import * as d3Geo from 'd3-geo';
+import * as d3Shape from 'd3-shape';
 
 // src/geo.js reads d3.geoArea from the global, as the lazy geo bundle provides it (#354)
 const d3 = { ...d3Geo };
 globalThis.d3 = d3;
-const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict, ratePer100k, MIN_POPULATION, jitterKm, jitterText, moved, JITTER_OFF, JITTER_MAX } = await import('../../src/geo.js');
+const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict, ratePer100k, MIN_POPULATION, jitterKm, jitterText, moved, JITTER_OFF, JITTER_MAX, within, midway, naturalCurve } = await import('../../src/geo.js');
 
 const square = ring => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } });
 // A degree square, wound as d3 wants (clockwise on screen) and the other way
@@ -228,4 +229,46 @@ test('a session\'s jitter in degrees (before #530) becomes about the same distan
   assert.strictEqual(globe['map-node-jitter'], undefined);
   // Nothing to upgrade
   assert.strictEqual(upgradeMapSettings({ 'map-node-jitter-km': 1 }, ['geo_map']), false);
+});
+
+// Points spread over the sphere, the same each run
+const places = (() => {
+  let seed = 11;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  return Array.from({ length: 400 }, () => [random() * 360 - 180, random() * 178 - 89]);
+})();
+
+test('within says what d3.geoDistance does, for the globe\'s side in sight (#533)', () => {
+  for (const angle of [0.3, Math.PI / 2, 2.5]) {
+    places.slice(0, 20).forEach(center => {
+      const seen = within(center, angle);
+      places.forEach(p => {
+        const d = d3Geo.geoDistance(p, center);
+        // (Not right at the edge, where rounding may go either way)
+        if (Math.abs(d - angle) > 1e-9) assert.strictEqual(seen(p), d <= angle, center + ' ' + p);
+      });
+    });
+  }
+});
+
+test('midway is the middle of the great circle, as d3.geoInterpolate gives it (#533)', () => {
+  for (let i = 0; i + 1 < places.length; i += 2) {
+    const [s, t] = [places[i], places[i + 1]];
+    assert.ok(d3Geo.geoDistance(midway(s, t), d3Geo.geoInterpolate(s, t)(0.5)) < 1e-12, s + ' ' + t);
+  }
+});
+
+test('naturalCurve draws what d3.line with d3.curveNatural does through three points (#533)', () => {
+  const recorder = () => {
+    const out = [];
+    return { out, moveTo: (...a) => out.push(['M', ...a]), lineTo: (...a) => out.push(['L', ...a]), bezierCurveTo: (...a) => out.push(['C', ...a]), closePath() {} };
+  };
+  for (let i = 0; i + 2 < places.length; i += 3) {
+    const points = places.slice(i, i + 3).map(([x, y]) => [x * 7, y * 5]);
+    const theirs = recorder(), ours = recorder();
+    d3Shape.line().curve(d3Shape.curveNatural).context(theirs)(points);
+    naturalCurve(ours, ...points);
+    assert.deepStrictEqual(ours.out.map(c => c[0]), theirs.out.map(c => c[0]));
+    theirs.out.forEach((c, k) => c.slice(1).forEach((v, j) => assert.ok(Math.abs(v - ours.out[k][j + 1]) < 1e-9, i + ': ' + v + ' ' + ours.out[k][j + 1])));
+  }
 });
