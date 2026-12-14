@@ -1,7 +1,7 @@
 // @ts-check
 // Geography the map view needs that doesn't touch the page: putting GeoJSON polygons the
 // right way round for d3, and upgrading the settings of sessions saved when the map, the
-// globe and the choropleth were three views.
+// globe and the choropleth were three views, or when the map had a United States projection.
 //
 // An ES module. d3 is the page's global: the primary bundle holds most of it, and the geo
 // bundle (#354) adds d3.geoArea and the other geography. The unit tests set it. rewind() needs
@@ -54,10 +54,14 @@ const RETIRED = /^(globe|choropleth)-|^map-(basemap|satellite)-show$|^map-collap
 // globe's settings, and a choropleth turns on the map's shading. The choropleth's colors
 // become the shading's, and its field the map's field for that kind of region, if the map
 // had none. The old settings, and those of the tiles and marker clusters, are dropped.
-// Returns whether anything changed.
+// A map drawn as the United States (Albers USA, since retired as too narrow for a tool used
+// worldwide) opens flat, in every copy of the view. Returns whether anything changed.
 /* eslint-disable no-restricted-syntax -- a session upgrade, before anything subscribes (as #236 and #249 are) */
 export function upgradeMapSettings(widgets, views = []) {
-  if (!widgets || !Object.keys(widgets).some(key => RETIRED.test(key))) return false;
+  if (!widgets) return false;
+  const usa = Object.keys(widgets).filter(key => /^map-projection(@\d+)?$/.test(key) && widgets[key] === 'albers-usa');
+  usa.forEach(key => { widgets[key] = 'mercator'; });
+  if (!Object.keys(widgets).some(key => RETIRED.test(key))) return usa.length > 0;
   const has = view => views.includes(view);
   const unset = key => [undefined, null, '', 'None'].includes(widgets[key]);
 

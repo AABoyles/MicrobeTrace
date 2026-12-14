@@ -194,7 +194,7 @@ MT.defaultWidgets = {
   "map-railways-show": false,
   "map-rivers-show": true,
   "map-roads-show": false,
-  "map-projection": "mercator", // or "albers-usa", or "globe"
+  "map-projection": "mercator", // or "globe"
   "map-shade": "none", // or the regions to shade by their counts: "countries", "states" or "counties"
   "map-shade-color-high": "#800026",
   "map-shade-color-low": "#ffffcc",

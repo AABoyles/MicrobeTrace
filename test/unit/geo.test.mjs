@@ -105,6 +105,12 @@ test('a session saved since changes nothing', () => {
   assert.strictEqual(JSON.stringify(widgets), before);
 });
 
+test('a map saved as the United States opens flat, in every copy of the view', () => {
+  const widgets = { 'map-projection': 'albers-usa', 'map-projection@2': 'albers-usa', 'map-projection@3': 'globe', 'link-color': '#000000' };
+  assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), true);
+  assert.deepStrictEqual(widgets, { 'map-projection': 'mercator', 'map-projection@2': 'mercator', 'map-projection@3': 'globe', 'link-color': '#000000' });
+});
+
 // ZIP codes and county FIPS codes that lost their leading zeros (#410)
 test('fiveDigitCode gives a five-digit code its leading zeros back', () => {
   assert.strictEqual(fiveDigitCode(2139), '02139');

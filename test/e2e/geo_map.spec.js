@@ -1,6 +1,6 @@
 // The map view, drawn with d3 on a canvas: placing nodes from coordinates and places, links,
-// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the United States and
-// globe projections, shading regions by their counts (the choropleth), user layers, export,
+// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the globe
+// projection, shading regions by their counts (the choropleth), user layers, export,
 // and sessions from when the globe and the choropleth were views of their own.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
@@ -241,23 +241,6 @@ test('shades countries, and turns shading off', async () => {
   await expect.poll(async () => (await frame()).regions).toBe(0);
 });
 
-test('the United States projection insets Alaska and Hawaii', async () => {
-  await set('map-projection', 'albers-usa');
-  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
-  const [anchorage, honolulu, kansas] = await page.evaluate(() => [[-149.9, 61.2], [-157.9, 21.3], [-98.5, 38.5]].map(p => temp.geoMap.projection(p)));
-  const box = await canvas().boundingBox();
-  // Both in view, below and left of the middle of the country
-  for (const p of [anchorage, honolulu]) {
-    expect(p).not.toBeNull();
-    expect(p[0]).toBeGreaterThan(0);
-    expect(p[0]).toBeLessThan(kansas[0]);
-    expect(p[1]).toBeGreaterThan(kansas[1]);
-    expect(p[1]).toBeLessThan(box.height);
-  }
-  // Places outside the United States are not drawn
-  expect(await page.evaluate(() => temp.geoMap.projection([2.35, 48.85]))).toBeNull();
-});
-
 test('the globe faces its nodes, turns when dragged, and autorotates', async () => {
   await expect(view().locator('button[title="Toggle Autorotation"]')).toBeHidden();
   await set('map-projection', 'globe');
@@ -476,6 +459,20 @@ test('a session that had a globe and a choropleth opens the map as a shaded glob
   await expect.poll(total).toBe(300);
 });
 
+test('a session saved with the retired United States projection opens flat', async () => {
+  await closeView(page, 'geo_map');
+  await page.evaluate(() => {
+    const old = JSON.parse(JSON.stringify(session));
+    old.style.widgets['map-projection'] = 'albers-usa';
+    old.layout = { type: 'row', content: [{ type: 'network' }, { type: 'geo_map' }] };
+    MT.applySession(old);
+  });
+  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
+  expect(await get('map-projection')).toBe('mercator');
+  await expect(view().locator('select[data-setting="map-projection"]')).toHaveValue('mercator');
+  expect((await frame()).globe).toBe(false);
+});
+
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
 const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
 const picture = () => canvas().evaluate(c => c.toDataURL());
@@ -523,12 +520,10 @@ test('switching to the globe animates in several frames, and ends where an insta
   expect(await picture()).toBe(animated);
 });
 
-test('projections animate between flat ones, and back from the globe (#506)', async () => {
+test('projections animate to the globe and back (#506)', async () => {
   await flatAgain();
-  await set('map-projection', 'albers-usa');
-  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await set('map-projection', 'globe');
-  await watch();
+  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await set('map-projection', 'mercator');
   expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await expect.poll(async () => (await frame()).globe).toBe(false);
@@ -545,7 +540,9 @@ test('switching again mid-animation, and closing the view mid-animation, cause n
     await new Promise(resolve => requestAnimationFrame(resolve));
     return temp.geoMap.transition;
   })).not.toBeNull();
-  await set('map-projection', 'albers-usa');
+  await set('map-projection', 'mercator');
+  await frames(page, 4);
+  await set('map-projection', 'globe');
   await frames(page, 4);
   await set('map-projection', 'mercator');
   await settled();

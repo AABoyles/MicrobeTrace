@@ -2,8 +2,8 @@
 // The map view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
 // from ctx; d3 is a global.
 //
-// It draws with d3 on a canvas: the world flat (Mercator), the United States with Alaska and
-// Hawaii inset, or a globe that turns, shaded to look round. Over the land go the regions
+// It draws with d3 on a canvas: the world flat (Mercator), or a globe that turns, shaded to
+// look round. Over the land go the regions
 // shaded by how many nodes they hold (a choropleth), the outlines, the user's GeoJSON, then
 // the links and nodes. It replaced three views drawn with Leaflet and d3: the map, the
 // choropleth and the globe. Everything it draws comes with MicrobeTrace, so it works offline
@@ -198,7 +198,7 @@ export function mount(root, ctx) {
   const newProjection = kind => kind === 'globe' ? d3.geoOrthographic().clipAngle(90).precision(0.3)
     // A flat map draws straight lines between the outlines' points, which are
     // close enough together; only the globe needs d3 to add points along its curves
-    : (kind === 'albers-usa' ? d3.geoAlbersUsa() : d3.geoMercator()).precision(0);
+    : d3.geoMercator().precision(0);
   function makeProjection() {
     const kind = currentKind = settings.get('map-projection');
     projection = newProjection(kind);
@@ -240,9 +240,7 @@ export function mount(root, ctx) {
 
   // Switching projections (#506): for TRANSITION ms each place is drawn between where the old
   // projection put it and where the new one does (as in Observable's "projection transitions"),
-  // through a d3 projection of its own whose raw function blends the two in pixels. It works
-  // for every pair, the United States' composite projection included, which has no raw function
-  // of its own. A globe's far side is clipped by a circle that grows from a hemisphere to the
+  // through a d3 projection of its own whose raw function blends the two in pixels. A globe's far side is clipped by a circle that grows from a hemisphere to the
   // whole sphere (or shrinks back) as the globe goes (or comes). The animation counts as a
   // gesture, so its frames are simplified, and the frame after it is drawn in full, under the
   // real projection, so it ends just where an instant switch does.
@@ -354,9 +352,8 @@ export function mount(root, ctx) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = Math.max(0.5, (x1 - x0) / 2), dy = Math.max(0.5, (y1 - y0) / 2);
     return points.concat([[cx - dx, cy - dy], [cx + dx, cy + dy]]);
   }
-  // What a flat projection shows with nothing to fit: the inhabited world, or the United States
-  const whole = () => ({ type: 'MultiPoint', coordinates: settings.get('map-projection') === 'albers-usa'
-    ? [[-124, 49], [-67, 45], [-80, 25], [-117, 32], [-160, 20], [-165, 65]] : [[-170, 72], [180, -56]] });
+  // What a flat projection shows with nothing to fit: the inhabited world
+  const whole = () => ({ type: 'MultiPoint', coordinates: [[-170, 72], [180, -56]] });
 
   // Drawing --------------------------------------------------------------------
 
@@ -579,8 +576,7 @@ export function mount(root, ctx) {
     c.restore();
   }
 
-  // Where a place is on screen, or null when it's out of sight (behind the globe, or outside
-  // the United States' insets)
+  // Where a place is on screen, or null when it's out of sight (behind the globe)
   function screenOf() {
     if (blend) {
       const { projection: mixed, facing, angle } = blend;
