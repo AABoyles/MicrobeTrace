@@ -1,5 +1,6 @@
 // The map view, drawn with d3 on a canvas: placing nodes from coordinates and places, links,
-// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the globe
+// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the flat map looping
+// round the antimeridian, the globe
 // projection, shading regions by their counts (the choropleth), user layers, export,
 // and sessions from when the globe and the choropleth were views of their own.
 const { test, expect } = require('@playwright/test');
@@ -182,6 +183,80 @@ test('the wheel, the buttons and the keyboard zoom, and dragging pans', async ()
   // Fit puts it back as it opened
   await view().locator('button[title="Fit to the Nodes"]').click();
   await expect.poll(k).toBe(1);
+});
+
+test('the flat map loops past 180 degrees, and zooms out no further than one world, so nothing shows twice', async () => {
+  const k = () => page.evaluate(() => temp.geoMap.transform.k);
+  const world = () => page.evaluate(() => 2 * Math.PI * temp.geoMap.projection.scale());
+  const once = async () => {
+    const ids = (await nodes()).map(n => n.id);
+    expect(ids.length).toBe(await placed());
+    expect(new Set(ids).size).toBe(ids.length);
+  };
+  const box = await canvas().boundingBox();
+  // Out until the world is as wide as the view, and no further
+  // (Each click's 250 ms zoom ends before the next, which would interrupt it)
+  for (let i = 0; i < 6; i++) {
+    await view().locator('button[title="Zoom Out"]').click();
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(world).toBeCloseTo(box.width, 0);
+  const least = await k();
+  await view().locator('button[title="Zoom Out"]').click();
+  await page.waitForTimeout(400);
+  expect(await k()).toBeCloseTo(least, 6);
+  await once();
+  // Dragged a world's width, a half at a time, the map has gone round once: everything is back
+  // where it was, the antimeridian in view on the way, and each node drawn once throughout
+  const before = await node('S0');
+  const [x, y] = await onPage(200, 400);
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width / 2, y, { steps: 8 });
+    await page.mouse.up();
+    await frames(page, 2);
+    expect((await frame()).worlds).toBe(2);
+    await once();
+  }
+  const after = await node('S0');
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+  // (Panning by whole worlds, at the end of each drag, keeps the transform within one world)
+  expect(Math.abs(await page.evaluate(() => temp.geoMap.transform.x))).toBeLessThan(await world());
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  await expect.poll(k).toBe(1);
+});
+
+test('fits nodes either side of the antimeridian together, their links going the short way', async () => {
+  const kept = await page.evaluate(() => session.data.nodes.map(d => [d.lat, d.lon]));
+  const replace = () => page.evaluate(() => { MT.settings.set('map-field-lat', 'None'); MT.settings.set('map-field-lat', 'lat'); });
+  // Fiji's side and Samoa's
+  await page.evaluate(() => session.data.nodes.forEach((d, i) => {
+    if (typeof d.lat !== 'number') return;
+    d.lat = -15 + (i % 5);
+    d.lon = i % 2 ? 178 + (i % 3) * 0.5 : -172 + (i % 3) * 0.5;
+  }));
+  await replace();
+  await expect.poll(() => page.evaluate(() => temp.geoMap.positions.get('S1')[1])).toBeGreaterThan(170);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  const box = await canvas().boundingBox();
+  await expect.poll(async () => (await frame()).worlds).toBe(2);
+  const drawnNodes = await nodes();
+  expect(drawnNodes.length).toBe(await placed());
+  // All in view, with room to spare: fitted the short way, about 10 degrees, not round the world
+  for (const n of drawnNodes) {
+    expect(n.x).toBeGreaterThan(0);
+    expect(n.x).toBeLessThan(box.width);
+  }
+  const lengths = await page.evaluate(() => temp.geoMap.drawn.links.map(l => Math.abs(l.points[1][0] - l.points[0][0])));
+  expect(lengths.length).toBeGreaterThan(0);
+  expect(Math.max(...lengths)).toBeLessThan(box.width);
+  await page.evaluate(kept => session.data.nodes.forEach((d, i) => { [d.lat, d.lon] = kept[i]; }), kept);
+  await replace();
+  await expect.poll(() => page.evaluate(() => temp.geoMap.positions.get('S0'))).toEqual([30, -120]);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  await expect.poll(async () => (await frame()).worlds).toBe(1);
 });
 
 test('choosing the State field alone places nodes at their states', async () => {

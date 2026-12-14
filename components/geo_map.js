@@ -220,6 +220,7 @@ export function mount(root, ctx) {
   const moving = () => gestures > 0 || !!spinner;
   const zoom = d3.zoom().on('start', () => { gestures++; }).on('end', () => {
     gestures = Math.max(0, gestures - 1);
+    recenterWorld();
     schedule();
   }).on('zoom', e => {
     const t = e.transform, source = e.sourceEvent;
@@ -236,6 +237,39 @@ export function mount(root, ctx) {
   const selection = d3.select(canvas).call(zoom);
   // (A transform set from code, as fitting does, without turning the globe)
   const setTransform = t => selection.call(zoom.transform, t);
+
+  // The flat map loops: past 180 degrees east is 180 west again. Its world is drawn as often as
+  // the view needs (twice where the antimeridian is in view), and each node, link and city
+  // where its copy is in view. Zooming out stops when the world is as wide as the view, so no
+  // place can be in view twice.
+  const worldWidth = () => 2 * Math.PI * projection.scale();
+  // The x of a place on the flat map, moved by whole worlds into the band centred on the view
+  // that is one world wide
+  const wrapX = x => {
+    const world = worldWidth(), left = (width - world) / 2;
+    return left + ((((x - left) % world) + world) % world);
+  };
+  // The fewest the zoom may go to: the world as wide as the view
+  const flatMinimum = () => width / (2 * Math.PI * base.scale);
+  // Limits zooming, and zooms in if the view (made wider, say) now shows more than one world
+  function capZoom() {
+    if (globe()) return;
+    const least = flatMinimum();
+    zoom.scaleExtent([least, Math.max(1, 1e7 / base.scale)]);
+    if (transform.k >= least) return;
+    // (About the middle of the view)
+    const f = least / transform.k, cx = width / 2, cy = height / 2;
+    setTransform(d3.zoomIdentity.translate(cx - (cx - transform.x) * f, cy - (cy - transform.y) * f).scale(least));
+  }
+  // Pans by whole worlds, which changes nothing in view, so the world drawn under the projection
+  // is the one in the middle of the view: done when a gesture ends (not during one, whose
+  // pointer is pinned to a place under the old transform) and before a projection changes.
+  function recenterWorld() {
+    if (globe() || blend || !width) return;
+    const world = worldWidth(), west = projection.translate()[0] - world / 2;
+    const n = Math.floor((width / 2 - west) / world);
+    if (n) setTransform(d3.zoomIdentity.translate(transform.x + n * world, transform.y).scale(transform.k));
+  }
 
   // Switching projections (#506): for TRANSITION ms each place is drawn between where the old
   // projection put it and where the new one does (as in Observable's "projection transitions"),
@@ -337,11 +371,27 @@ export function mount(root, ctx) {
       const features = counted.slice();
       if (points.length) features.push({ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: padded(points) } });
       const extent = [[MARGIN, MARGIN + 40], [Math.max(MARGIN + 1, width - MARGIN - room), height - MARGIN]];
-      projection.fitExtent(extent, features.length ? { type: 'FeatureCollection', features } : whole());
-      base = { scale: projection.scale(), translate: projection.translate() };
+      const target = features.length ? { type: 'FeatureCollection', features } : whole();
+      // Fitted turned to face the middle of what it fits, so places either side of the
+      // antimeridian (Fiji and Samoa) are fitted together, the short way; then the same fit
+      // unturned, the map looping to show them side by side
+      const [[west], [east]] = d3.geoBounds(target);
+      const middle = east >= west ? (west + east) / 2 : (west + east + 360) / 2;
+      projection.rotate([-middle, 0, 0]).fitExtent(extent, target);
+      let scale = projection.scale(), [tx, ty] = projection.translate();
+      tx -= scale * middle / DEGREES;
+      // No narrower than the view, zoomed about the middle of the fit
+      const least = width / (2 * Math.PI);
+      if (scale < least) {
+        const cx = (extent[0][0] + extent[1][0]) / 2, cy = (extent[0][1] + extent[1][1]) / 2, f = least / scale;
+        [scale, tx, ty] = [least, cx + (tx - cx) * f, cy + (ty - cy) * f];
+      }
+      projection.rotate([0, 0, 0]).scale(scale).translate([tx, ty]);
+      base = { scale, translate: [tx, ty] };
       // Out to the whole world, in to a street
-      zoom.scaleExtent([Math.min(1, width / (2 * Math.PI) / base.scale), Math.max(1, 1e7 / base.scale)]);
+      zoom.scaleExtent([flatMinimum(), Math.max(1, 1e7 / base.scale)]);
       setTransform(d3.zoomIdentity);
+      recenterWorld();
     }
     schedule();
   }
@@ -437,10 +487,6 @@ export function mount(root, ctx) {
     else c.fillRect(0, 0, w, h);
 
     const flat = !frame.globe && !blend, k = flat ? transform.k : 1;
-    if (flat) {
-      c.save();
-      c.transform(k, 0, 0, k, transform.x, transform.y);
-    }
     const draw = (spec, layer) => {
       if (spec.flag) frame[spec.flag] = spec.flag === 'regions' ? layer.size : true;
       if (spec.alpha) c.globalAlpha = spec.alpha();
@@ -472,7 +518,7 @@ export function mount(root, ctx) {
         c.stroke(layer.path(view));
       }
     };
-    layers.forEach(spec => {
+    const drawLayers = () => layers.forEach(spec => {
       const data = spec.data();
       if (!data) return;
       if (Array.isArray(data)) {
@@ -481,7 +527,19 @@ export function mount(root, ctx) {
       }
       else draw(spec, layerOf(data));
     });
-    if (flat) c.restore();
+    if (flat) {
+      // Each world that is in view: the one under the projection, and the one beside it
+      // where the antimeridian is in view
+      const world = worldWidth(), west = projection.translate()[0] - world / 2;
+      frame.worlds = 0;
+      for (let n = Math.floor(-west / world); world > 0 && west + n * world < w && frame.worlds < 3; n++) {
+        c.save();
+        c.transform(k, 0, 0, k, transform.x + n * world, transform.y);
+        drawLayers();
+        c.restore();
+        frame.worlds++;
+      }
+    } else drawLayers();
 
     // The cities, larger ones first, each named where its name has room. While the map moves
     // they're dots alone: placing the names is left for when it stops (#508).
@@ -574,14 +632,19 @@ export function mount(root, ctx) {
     c.restore();
   }
 
-  // Where a place is on screen, or null when it's out of sight (behind the globe)
+  // Where a place is on screen, or null when it's out of sight (behind the globe). On the flat
+  // map, the copy of it that's in view, or (if none is) the one nearest.
   function screenOf() {
     if (blend) {
       const { projection: mixed, facing, angle } = blend;
       return point => (facing && d3.geoDistance(point, facing) > angle) ? null : mixed(point);
     }
-    const facing = globe() ? [-projection.rotate()[0], -projection.rotate()[1]] : null;
-    return point => (facing && d3.geoDistance(point, facing) > Math.PI / 2) ? null : projection(point);
+    if (!globe()) return point => {
+      const p = projection(point);
+      return p && [wrapX(p[0]), p[1]];
+    };
+    const facing = [-projection.rotate()[0], -projection.rotate()[1]];
+    return point => d3.geoDistance(point, facing) > Math.PI / 2 ? null : projection(point);
   }
 
   // The cities of the detailed layers (#504): a dot each, and (with labels) its name beside it
@@ -626,7 +689,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, regions: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -643,8 +706,8 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, regions, detail, named } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, regions, detail, named } };
+        const { borders, graticule, states, regions, worlds, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, regions, worlds, detail, named } };
       }
     }
     const path = d3.geoPath(blend ? blend.projection : projection, c);
@@ -683,10 +746,32 @@ export function mount(root, ctx) {
           c.strokeStyle = color;
           c.stroke();
         });
-      } else {
+      } else if (blend) {
         groups.forEach((links, color) => {
           c.beginPath();
           path({ type: 'MultiLineString', coordinates: links.map(l => [l.s, l.t]) });
+          c.lineWidth = 1.5;
+          c.strokeStyle = color;
+          c.stroke();
+        });
+      } else {
+        // Straight, the short way round: to the copy of the far end nearest the near one. One
+        // that runs off an edge of the view goes on from the other, so it is drawn a world over
+        // too.
+        const world = worldWidth();
+        frame.links.forEach(l => {
+          const [a, b] = l.points;
+          l.points = [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]];
+        });
+        groups.forEach((links, color) => {
+          c.beginPath();
+          links.forEach(({ points: [a, b] }) => {
+            for (const shift of [0, -world, world]) {
+              if (Math.max(a[0], b[0]) + shift < 0 || Math.min(a[0], b[0]) + shift > w) continue;
+              c.moveTo(a[0] + shift, a[1]);
+              c.lineTo(b[0] + shift, b[1]);
+            }
+          });
           c.lineWidth = 1.5;
           c.strokeStyle = color;
           c.stroke();
@@ -758,6 +843,7 @@ export function mount(root, ctx) {
     }
     // The first time it has a size, it frames what it has
     if (fitPending || !framed) fit();
+    else capZoom();
     schedule();
   }
 
@@ -946,6 +1032,7 @@ export function mount(root, ctx) {
     settings.subscribe('map-projection', () => {
       // What the old projection showed (or, mid-transition, what the blend did), for the new one to start from
       const ready = framed && width && height && maps.countries && !fitPending;
+      if (currentKind !== 'globe') recenterWorld();
       const was = blend ? endOf(blend.projection, false) : endOf(projection, currentKind === 'globe');
       dropTransition();
       makeProjection();
