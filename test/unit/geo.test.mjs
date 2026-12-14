@@ -125,6 +125,18 @@ test('a map saved as the United States opens flat, in every copy of the view', (
   assert.deepStrictEqual(widgets, { 'map-projection': 'mercator', 'map-projection@2': 'mercator', 'map-projection@3': 'globe', 'link-color': '#000000' });
 });
 
+test('a map saved showing the world\'s provinces shows the states and provinces, in every copy of the view', () => {
+  const widgets = {
+    'map-states-show': false, 'map-admin1-show': true,
+    'map-states-show@2': false, 'map-admin1-show@2': false,
+    'map-admin1-show@3': true,
+    'map-states-show@4': true, 'map-admin1-show@4': false,
+  };
+  assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), true);
+  assert.deepStrictEqual(widgets, { 'map-states-show': true, 'map-states-show@2': false, 'map-states-show@3': true, 'map-states-show@4': true });
+  assert.strictEqual(upgradeMapSettings(widgets, ['geo_map']), false);
+});
+
 // ZIP codes and county FIPS codes that lost their leading zeros (#410)
 test('fiveDigitCode gives a five-digit code its leading zeros back', () => {
   assert.strictEqual(fiveDigitCode(2139), '02139');

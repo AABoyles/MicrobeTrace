@@ -58,7 +58,8 @@ const RETIRED = /^(globe|choropleth)-|^map-(basemap|satellite)-show$|^map-collap
 // A map drawn as the United States (Albers USA, since retired as too narrow for a tool used
 // worldwide) opens flat, in every copy of the view. The county outlines are gone too (the map
 // places nodes by county from their points alone), so a map that shaded counties shades
-// nothing, and one that drew them doesn't. Returns whether anything changed.
+// nothing, and one that drew them doesn't. The states and the world's provinces, once two
+// settings, are one. Returns whether anything changed.
 /* eslint-disable no-restricted-syntax -- a session upgrade, before anything subscribes (as #236 and #249 are) */
 export function upgradeMapSettings(widgets, views = []) {
   if (!widgets) return false;
@@ -69,7 +70,13 @@ export function upgradeMapSettings(widgets, views = []) {
   counties.forEach(key => { widgets[key] = 'none'; });
   const outlines = copies('map-counties-show');
   outlines.forEach(key => delete widgets[key]);
-  const changed = usa.length + counties.length + outlines.length > 0;
+  // One setting now shows the states and the world's provinces: a map that drew either draws both
+  const provinces = copies('map-admin1-show');
+  provinces.forEach(key => {
+    if (widgets[key] === true) widgets[key.replace('admin1', 'states')] = true;
+    delete widgets[key];
+  });
+  const changed = usa.length + counties.length + outlines.length + provinces.length > 0;
   if (!Object.keys(widgets).some(key => RETIRED.test(key))) return changed;
   const has = view => views.includes(view);
   const unset = key => [undefined, null, '', 'None'].includes(widgets[key]);

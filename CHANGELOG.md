@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The map's States and Provinces settings are one, States, shown by default: it draws the US states at any zoom and, zoomed in where the detailed map data is installed, every country's states and provinces, in the same lighter line. Sessions that showed provinces show them still
 - A new phylogenetic tree grows along its view's longer side: left to right in a view at least as wide as it is tall, top to bottom in a taller one. The layout is chosen once, when the tree is first drawn, and kept; a session that chose one keeps it
 - Every setting's control starts out showing the setting's default, and a test checks that it does: the link length slider shows the length in use (its default is now 0, which is the same 50 px), and the polygon color, the tree's branch distance and label sizes, the link threshold and the cluster growth windows no longer show other values until their view has opened. The tree's layout, branch mode, label and tooltip variables and the Sequences cell size have defaults, so a session that doesn't set them no longer leaves their controls blank
 - The flat map goes round instead of ending at 180°: drag past the Pacific and it carries on, places either side of the antimeridian (Fiji and Samoa) are fitted and linked together the short way, and it zooms out no further than the whole world, so no node is shown twice

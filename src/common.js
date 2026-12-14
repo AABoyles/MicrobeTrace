@@ -173,7 +173,6 @@ MT.defaultWidgets = {
   "threshold-sweep-to": null,
   "threshold-sweep-step": null,
   // The detailed layers, drawn where geodata/ is installed (#504)
-  "map-admin1-show": false,
   "map-cities-show": true,
   "map-countries-show": true,
   "map-field-lat": "None",
@@ -199,7 +198,7 @@ MT.defaultWidgets = {
   "map-shade-color-low": "#ffffcc",
   "map-shade-color-medium": "#fd8d3c",
   "map-shade-transparency": 0.3,
-  "map-states-show": true,
+  "map-states-show": true, // the US states, and zoomed in where geodata/ is installed, every country's provinces
   "network-friction": 0.4,
   "network-gravity": 0.05,
   "network-link-strength": 0.125,

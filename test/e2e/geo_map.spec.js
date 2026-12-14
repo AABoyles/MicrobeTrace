@@ -28,6 +28,9 @@ const get = key => page.evaluate(key => session.style.widgets[key], key);
 const nodes = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.nodes.map(n => ({ id: n.d._id, x: n.x, y: n.y, fill: n.fill, stroke: n.stroke })) : []);
 const links = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.links.length : 0);
 const frame = () => page.evaluate(() => { const { nodes, links, ...rest } = temp.geoMap.drawn; return { ...rest, nodes: nodes.length, links: links.length }; });
+// Whether states or provinces were drawn: the US states (data/states.json), or zoomed in where
+// geodata/ is built, the world's provinces, which have them too
+const outlined = async () => { const f = await frame(); return f.states || f.provinces; };
 const node = async id => (await nodes()).find(n => n.id === id);
 // The visible nodes with coordinates, and the visible links between them
 const placed = () => page.evaluate(() => session.data.nodes.filter(d => d.visible && typeof d.lat === 'number').length);
@@ -64,7 +67,7 @@ test('draws the links between placed nodes, and opens fitted to the nodes, clear
     expect(box.x + n.x).toBeLessThan(dock ? dock.x : box.x + box.width);
   }
   expect((await frame()).borders).toBe(true);
-  expect((await frame()).states).toBe(true);
+  expect(await outlined()).toBe(true);
 });
 
 test('nodes and links can be hidden and shown', async () => {
@@ -143,9 +146,9 @@ test('redraws when the visible links change', async () => {
 
 test('the outlines and gridlines can be shown and hidden', async () => {
   await set('map-states-show', false);
-  await expect.poll(async () => (await frame()).states).toBe(false);
+  await expect.poll(outlined).toBe(false);
   await set('map-states-show', true);
-  await expect.poll(async () => (await frame()).states).toBe(true);
+  await expect.poll(outlined).toBe(true);
   await set('map-countries-show', false);
   await set('map-graticule-show', true);
   await expect.poll(async () => (await frame()).graticule).toBe(true);
@@ -368,7 +371,7 @@ test('the globe turns quickly with every country shaded, and draws the same once
   await set('map-states-show', true);
   await set('map-shade', 'countries');
   await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('countries');
-  await expect.poll(async () => (await frame()).states).toBe(true);
+  await expect.poll(outlined).toBe(true);
   // A fingerprint of the canvas's pixels
   const pixels = () => page.evaluate(() => {
     const c = document.querySelector('canvas.map-canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;

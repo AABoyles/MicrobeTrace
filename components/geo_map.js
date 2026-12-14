@@ -28,7 +28,7 @@ const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
 const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449';
-const DETAIL_SETTINGS = ['map-admin1-show', 'map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
+const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
 
@@ -72,7 +72,8 @@ export function mount(root, ctx) {
   // arrives draws the map's geography again.
   const geodata = createGeodata({ onLoad: () => invalidate() });
   const detailLayers = () => ['land', 'lakes', settings.get('map-countries-show') && 'coastline', settings.get('map-countries-show') && 'borders',
-    ...['admin1', 'rivers', 'roads', 'railways', 'cities'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
+    settings.get('map-states-show') && 'admin1',
+    ...['rivers', 'roads', 'railways', 'cities'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
   // Says, once zoomed in far enough for detail, that there is none to show here
   function showDetailNote(view) {
     const hide = geodata.status !== 'missing' || !view || idealLevel(view.degreesPerPixel) < 2;
@@ -85,6 +86,9 @@ export function mount(root, ctx) {
   // The finer land and coasts stand in for the base outlines once every tile in view is in
   const fine = name => Boolean(detail[name] && detail[name].complete);
   const fineCoasts = () => settings.get('map-countries-show') && fine('coastline') && fine('borders');
+  // One setting shows states and provinces: the US states from data/states.json, until every
+  // tile of the world's provinces in view is in, which has them too
+  const fineStates = () => settings.get('map-states-show') && fine('admin1');
 
   // Where each node goes ([lat, lon], by _id), moved by the jitter setting
   let positions = new Map(), placeRequest = 0, fitted = false, framed = false, fitPending = false;
@@ -431,11 +435,11 @@ export function mount(root, ctx) {
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
       each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].count); } },
-    { id: 'states', data: () => settings.get('map-states-show') && maps.states, stroke: () => BORDER, width: 0.6, flag: 'states' },
+    { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => OUTLINE, width: 0.5, flag: 'states' },
     { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'border tiles', data: () => fineCoasts() && maps.countries && tiles('borders'), stroke: () => BORDER, width: 0.8 },
-    { id: 'admin1', data: () => tiles('admin1'), stroke: () => OUTLINE, width: 0.5 },
+    { id: 'admin1', data: () => fineStates() && tiles('admin1'), stroke: () => OUTLINE, width: 0.5, flag: 'provinces' },
     { id: 'rivers', data: () => tiles('rivers'), stroke: () => RIVER, widthOf: f => [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8 },
     { id: 'railways', data: () => tiles('railways'), stroke: () => RAIL, width: 0.7 },
     { id: 'roads', data: () => tiles('roads'), stroke: () => ROAD, widthOf: f => f.properties.rank === 1 ? 1.2 : 0.7 },
@@ -689,7 +693,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -706,8 +710,8 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, regions, worlds, detail, named } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, regions, worlds, detail, named } };
+        const { borders, graticule, states, provinces, regions, worlds, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, regions, worlds, detail, named } };
       }
     }
     const path = d3.geoPath(blend ? blend.projection : projection, c);

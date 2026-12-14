@@ -16,6 +16,8 @@ const SOURCES = {
   land: { kind: 'polygon', levels: [2, 4], features: [{ geometry: { type: 'Polygon', coordinates: island }, properties: {} }] },
   coastline: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: island[0] }, properties: {} }] },
   borders: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-40, 25], [-40, 35]] }, properties: {} }] },
+  // A province's border across the island, from the world's provinces (shown with the US states)
+  admin1: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-45, 30], [-35, 30]] }, properties: {} }] },
   rivers: { kind: 'line', levels: [0, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-44, 26], [-36, 34]] }, properties: { rank: 1 } }] },
   cities: { kind: 'point', levels: [0, 4], features: [
     { geometry: { type: 'Point', coordinates: [-40, 30] }, properties: { name: 'Fixtureville', rank: 0, population: 1000000 } },
@@ -110,7 +112,7 @@ test.describe('with the detailed data installed', () => {
       return ['land', 'coastline', 'rivers', 'cities'].every(name => d[name] && d[name].tiles > 0 && d[name].complete) && d.land.level >= 3;
     }, { timeout: 15000 }).toBe(true);
     // Only tiles that exist, from the folder the manifest names
-    for (const path of asked.filter(p => p !== 'manifest.json')) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|rivers|cities)\/\d\/\d+\/\d+\.json$/);
+    for (const path of asked.filter(p => p !== 'manifest.json')) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|rivers|cities)\/\d\/\d+\/\d+\.json$/);
     // The island is drawn in the land's color, where the base countries have only sea
     const [x, y] = await page.evaluate(() => temp.geoMap.projection([-39, 29]));
     const box = await view(page).locator('canvas.map-canvas').boundingBox();
@@ -151,6 +153,24 @@ test.describe('with the detailed data installed', () => {
     expect(moving.every(n => n === 0), moving.join(' ')).toBe(true);
     await expect.poll(async () => page.evaluate(() => temp.geoMap.drawn.named)).toBeGreaterThan(0);
     await page.evaluate(() => cancelAnimationFrame(self.namedWatch));
+  });
+
+  test('the US states give way to the world\'s provinces once their tiles in view are in, and go with them', async () => {
+    const drawn = () => page.evaluate(() => {
+      const { states, provinces, detail } = temp.geoMap.drawn;
+      return { states, provinces, complete: Boolean(detail.admin1 && detail.admin1.complete) };
+    });
+    // Zoomed out, below the provinces' first level, the US states are drawn
+    await zoomTo(page, [-40, 0], 360, true);
+    await expect.poll(drawn).toEqual({ states: true, provinces: false, complete: false });
+    await zoomTo(page, [-40, 30], 15);
+    await expect.poll(drawn, { timeout: 15000 }).toEqual({ states: false, provinces: true, complete: true });
+    // One setting hides both, and asks for no provinces
+    await page.evaluate(() => MT.settings.set('map-states-show', false));
+    await expect.poll(async () => ({ ...(await drawn()), asked: Boolean((await detail(page)).admin1) }))
+      .toEqual({ states: false, provinces: false, complete: false, asked: false });
+    await page.evaluate(() => MT.settings.set('map-states-show', true));
+    await expect.poll(drawn, { timeout: 15000 }).toEqual({ states: false, provinces: true, complete: true });
   });
 
   test('the cities and rivers can be turned off and on', async () => {
