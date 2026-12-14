@@ -510,8 +510,12 @@ export function mount(root, ctx) {
   // Draws the layers, the sea under them and (on the globe) the light over them
   function renderGeography(c, w, h, frame, view, screen) {
     // The detailed tiles for this view (#504)
+    // (None while the map animates between projections, whose frames project everything afresh:
+    // its built-up areas, roads, rivers and cities took each frame from about 30 ms to 60, and a
+    // slow machine had time for one frame of the 750 ms, #506. It's drawn as the base map until
+    // the animation ends, as the names are left out while the map moves, #508.)
     const shown = viewOf(projection, w, h);
-    detail = geodata.want(shown, detailLayers());
+    detail = blend ? {} : geodata.want(shown, detailLayers());
     if (screen) showDetailNote(shown);
     Object.entries(detail).forEach(([name, d]) => frame.detail[name] = { level: d.level, tiles: d.tiles.length, complete: d.complete });
     // The sea, and the land on it. The globe stands off the page on its shadow;
