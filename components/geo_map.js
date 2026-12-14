@@ -57,6 +57,9 @@ export function mount(root, ctx) {
   // big paths on the GPU stalled the page's frames for seconds on an NVIDIA
   // machine, and on the CPU a frame with every county takes about 20 ms
   const context = canvas.getContext('2d', { willReadFrequently: true });
+  // The nodes and links, drawn by the GPU over the map (#528; see render)
+  const marks = /** @type {HTMLCanvasElement} */ ($('.map-marks'));
+  const marksContext = /** @type {CanvasRenderingContext2D} */ (marks.getContext('2d'));
   let width = 0, height = 0, destroyed = false;
 
   const field = kind => {
@@ -844,23 +847,50 @@ export function mount(root, ctx) {
         geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, labels, spots, regions, worlds, detail, named } };
       }
     }
+    // On the screen the nodes and links go on a canvas of their own over the map's, which the
+    // GPU draws: the map's canvas is drawn by the CPU (see context), which took seconds a frame
+    // to draw 70,000 links, and the GPU a few milliseconds (#528). (Not copied onto the map's,
+    // which would read the GPU's picture back every frame. An image export draws them onto
+    // its own canvas, as it does the geography.)
+    if (screen) {
+      c = marksContext;
+      c.setTransform(marks.width / w, 0, 0, marks.height / h, 0, 0);
+      c.clearRect(0, 0, w, h);
+    }
     const path = d3.geoPath(blend ? blend.projection : projection, c);
 
     const screenAt = screenOf();
+    // Each node's place and its point on the screen, worked out once a frame, not again for
+    // each of its links (#528)
+    /** @type {Map<string, { place: [number, number], p: [number, number] | null }>} */
+    const located = new Map();
+    const locate = id => {
+      let found = located.get(id);
+      if (!found) {
+        const place = /** @type {[number, number]} */ (lonLat(id));
+        located.set(id, found = { place, p: screenAt(place) });
+      }
+      return found;
+    };
 
     if (settings.get('map-link-show')) {
       const colorVariable = settings.get('link-color-variable'), linkColor = settings.get('link-color');
       const groups = new Map();
+      // On the flat map, straight, the short way round: to the copy of the far end nearest the
+      // near one
+      const world = worldWidth(), flat = !frame.globe && !blend;
       MT.getVisibleLinks().forEach(d => {
         if (!positions.has(d.source) || !positions.has(d.target)) return;
-        const s = lonLat(d.source), t = lonLat(d.target);
-        const ends = [screenAt(s), screenAt(t)];
-        if (frame.globe && (!ends[0] || !ends[1])) return;
+        const from = locate(d.source), to = locate(d.target), s = from.place, t = to.place, a = from.p, b = to.p;
+        if (frame.globe && (!a || !b)) return;
         const color = colorVariable === 'None' ? linkColor : ctx.temp.style.linkColorMap(MT.linkColorValue(d, colorVariable));
-        if (!groups.has(color)) groups.set(color, []);
+        let group = groups.get(color);
+        if (!group) groups.set(color, group = []);
         // (On the globe, an arc through the middle of the great circle)
-        const link = { d, s, t, stroke: color, points: frame.globe ? [ends[0], screenAt(d3.geoInterpolate(s, t)(0.5)), ends[1]] : ends };
-        groups.get(color).push(link);
+        const points = frame.globe ? [a, screenAt(d3.geoInterpolate(s, t)(0.5)), b]
+          : flat ? [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]] : [a, b];
+        const link = { d, s, t, stroke: color, points };
+        group.push(link);
         frame.links.push(link);
       });
       c.globalAlpha = frame.linkAlpha = 1 - settings.get('map-link-transparency');
@@ -889,26 +919,24 @@ export function mount(root, ctx) {
           c.stroke();
         });
       } else {
-        // Straight, the short way round: to the copy of the far end nearest the near one. One
-        // that runs off an edge of the view goes on from the other, so it is drawn a world over
-        // too.
-        const world = worldWidth();
-        frame.links.forEach(l => {
-          const [a, b] = l.points;
-          l.points = [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]];
-        });
+        // A link that runs off an edge of the view goes on from the other, so it is drawn a
+        // world over too. Each is stroked on its own: a canvas the CPU draws (where the GPU
+        // isn't used, and in Firefox) took ten times as long to fill one path of every link of a
+        // color, whose edges cross each row of pixels thousands of times, as to draw them one
+        // by one; the GPU draws either about as fast (#528).
+        const shifts = [0, -world, world];
+        c.lineWidth = 1.5;
         groups.forEach((links, color) => {
-          c.beginPath();
+          c.strokeStyle = color;
           links.forEach(({ points: [a, b] }) => {
-            for (const shift of [0, -world, world]) {
+            for (const shift of shifts) {
               if (Math.max(a[0], b[0]) + shift < 0 || Math.min(a[0], b[0]) + shift > w) continue;
+              c.beginPath();
               c.moveTo(a[0] + shift, a[1]);
               c.lineTo(b[0] + shift, b[1]);
+              c.stroke();
             }
           });
-          c.lineWidth = 1.5;
-          c.strokeStyle = color;
-          c.stroke();
         });
       }
       c.globalAlpha = 1;
@@ -923,7 +951,7 @@ export function mount(root, ctx) {
       let lastFill = null, lastStroke = null, lastWidth = null;
       MT.getVisibleNodes().forEach(d => {
         if (!positions.has(d._id)) return;
-        const p = screenAt(lonLat(d._id));
+        const p = locate(d._id).p;
         if (!p) return;
         const fill = colorVariable === 'None' ? nodeColor : ctx.temp.style.nodeColorMap(d[colorVariable]);
         const edge = d.selected ? selected : '#000000', lineWidth = d.selected ? 2.5 : 1;
@@ -965,8 +993,8 @@ export function mount(root, ctx) {
     const ratio = window.devicePixelRatio || 1;
     width = w;
     height = h;
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
+    canvas.width = marks.width = Math.round(w * ratio);
+    canvas.height = marks.height = Math.round(h * ratio);
     if (globe()) {
       // The globe stays the same size against the view
       const rotation = projection.rotate();

@@ -459,6 +459,7 @@ test('the globe turns quickly with every country shaded, and draws the same once
   await expect.poll(outlined).toBe(true);
   // A fingerprint of the canvas's pixels
   const pixels = () => page.evaluate(() => {
+    // (The geography's: the nodes and links are drawn over it on a canvas of their own, #528)
     const c = document.querySelector('canvas.map-canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let hash = 0;
     for (let i = 0; i < data.length; i++) hash = (hash * 31 + data[i]) | 0;
@@ -701,7 +702,14 @@ test('a session saved with the retired United States projection, shading countie
 
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
 const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
-const picture = () => canvas().evaluate(c => c.toDataURL());
+// The map's canvas, and where the nodes and links went on the canvas over it (#528). (Not that
+// canvas's pixels: reading them moves it from the GPU to the CPU, whose edges differ by a shade.)
+const picture = () => page.evaluate(() => {
+  const at = p => p ? p.map(v => v.toFixed(3)).join(' ') : '-';
+  const { nodes, links } = temp.geoMap.drawn;
+  return [document.querySelector('canvas.map-canvas').toDataURL(), ...nodes.map(n => n.d._id + ' ' + at([n.x, n.y]) + ' ' + n.fill),
+    ...links.map(l => l.points.map(at).join(', ') + ' ' + l.stroke)].join('\n');
+});
 // Until no detail tile is loading, three frames after the last arrived: a picture taken before
 // then can miss the finer tiles a later one has, as the base files' load shifts the timing
 const tilesLoaded = () => expect.poll(() => page.evaluate(async () => {
