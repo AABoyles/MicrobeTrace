@@ -145,6 +145,12 @@ _A directory for build scripts_
   release. Run it to move to a newer release. `--api FILE` and `--from DIR` use a saved list and saved
   files instead of downloading them. `build-geodata.js --base` checks each file against its hash.
 
+- [`screenshots.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/screenshots.js) -
+  Makes the two screenshots `manifest.json` lists for Chrome's install dialog (#531),
+  `img/screenshot-wide.png` (1280x800, for desktops) and `img/screenshot-narrow.png` (720x1280, for
+  phones): the demo session with its nodes colored by transmission risk. Start a server, then
+  `node scripts/screenshots.js http://localhost:5000`; run it again when the app's look changes.
+
 - [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files
   view's drop zone is visible, first paint, the largest contentful paint, DOMContentLoaded and load,

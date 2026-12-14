@@ -94,6 +94,29 @@ test("the install icons are cached when first fetched, and the favicons are in t
   }
 });
 
+// Chrome's richer install dialog needs screenshots in the manifest: a wide one for desktops and one
+// without form_factor for phones (#531). Each is a PNG of the size the manifest gives, and like the
+// install icons only an install fetches them, so they are in neither the shell nor the background list.
+test("the manifest has a wide and a narrow screenshot of their stated sizes, cached only when fetched (#531)", { skip }, () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  const shots = manifest.screenshots || [];
+  assert.ok(shots.some(shot => shot.form_factor === "wide"), "no wide screenshot, for desktops");
+  assert.ok(shots.some(shot => shot.form_factor !== "wide"), "no narrow screenshot, for phones");
+  const shell = shellList(), background = backgroundList();
+  for (const shot of shots) {
+    assert.strictEqual(shot.type, "image/png");
+    assert.ok(shot.label, shot.src + " has no label");
+    const png = fs.readFileSync(path.join(root, shot.src));
+    assert.strictEqual(png.toString("latin1", 1, 4), "PNG", shot.src + " is not a PNG");
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    assert.strictEqual(shot.sizes, width + "x" + height, shot.src + " is " + width + "x" + height);
+    // Chrome's limits: each side 320 to 3840 pixels, the long side at most 2.3 times the short
+    assert.ok(Math.min(width, height) >= 320 && Math.max(width, height) <= 3840 && Math.max(width, height) / Math.min(width, height) <= 2.3);
+    assert.strictEqual(shot.form_factor === "wide", width > height, shot.src + "'s form_factor doesn't match its shape");
+    assert.ok(!shell.includes(shot.src) && !background.includes(shot.src), shot.src + " is fetched before an install asks for it");
+  }
+});
+
 test("the shell follows the modules index.html loads", { skip }, () => {
   assert.ok(importsOf("src/mt.js").includes("src/common.js"));
   assert.ok(importsOf("src/common.js").includes("src/views.js"));

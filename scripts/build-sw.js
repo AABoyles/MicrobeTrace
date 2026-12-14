@@ -67,8 +67,9 @@ function appFiles() {
 //   - workers/ and vendor/, bar cosmos.gl (the network view loads it when it opens): the
 //     Files view starts them to parse and compute as soon as it is given data;
 //   - fonts/, which the styles refer to, and img/ bar the install icons below.
-// The install icons (#353) are the manifest's: the browser fetches them only when the app is
-// installed, so they are left out of the shell and cached the first time they are fetched.
+// The install icons (#353) and screenshots (#531) are the manifest's: the browser fetches them only
+// to install the app, so they are left out of the shell and cached the first time they are fetched.
+// They are read from manifest.json, so one added there is left out too.
 // The favicons, the apple-touch-icon and any file index.html names stay in the shell.
 const SHELL_DIRS = ["fonts", "img", "workers", "vendor"];
 // The bundles are named here by their plain names and listed as their hashed names (#355, bundle-names.js).
@@ -79,12 +80,13 @@ const SHELL_FILES = [
   "dist/bundle.primary.js", "dist/bundle.primary.css", "dist/bundles.json", "components/files.html", "components/files.js"
 ];
 const NOT_SHELL = ["vendor/cosmos.min.js"];
-const INSTALL_ICONS = ["img/android-chrome-192x192.png", "img/android-chrome-512x512.png", "img/maskable-512x512.png"];
+const webManifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+const INSTALL_ICONS = [...(webManifest.icons || []), ...(webManifest.screenshots || [])].map(entry => path.posix.normalize(entry.src));
 
 // The background list (#531): the rest of the app, fetched after startup so that every view
 // works offline, not only those opened once online. It is every file the app can load that the
 // shell lacks, so a new file is fetched in the background unless it is named here as left out:
-//   - the install icons, which only an install fetches;
+//   - the install icons and screenshots, which only an install fetches;
 //   - package.json, which the page doesn't fetch (#421);
 // and the map's base layer from data/ (its outlines and names), without which the map view's
 // code would open offline on an empty map. The rest of data/ (the places nodes are placed by:
