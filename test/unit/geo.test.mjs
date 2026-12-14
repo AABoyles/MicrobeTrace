@@ -8,7 +8,7 @@ import * as d3Geo from 'd3-geo';
 // src/geo.js reads d3.geoArea from the global, as the lazy geo bundle provides it (#354)
 const d3 = { ...d3Geo };
 globalThis.d3 = d3;
-const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict } = await import('../../src/geo.js');
+const { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, plainDistrict, ratePer100k, MIN_POPULATION } = await import('../../src/geo.js');
 
 const square = ring => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } });
 // A degree square, wound as d3 wants (clockwise on screen) and the other way
@@ -166,4 +166,14 @@ test("the matching key drops accents, case, punctuation and a generic word at ei
   assert.strictEqual(plainDistrict("Cityview"), "cityview");
   assert.strictEqual(plainDistrict(""), "");
   assert.strictEqual(plainDistrict(null), "");
+});
+
+test('ratePer100k is nodes per 100,000 people, and null where the population is unknown or under the minimum (#525)', () => {
+  assert.strictEqual(MIN_POPULATION, 100000);
+  assert.strictEqual(ratePer100k(50, 1000000), 5);
+  assert.strictEqual(ratePer100k(0, 1000000), 0);
+  assert.strictEqual(ratePer100k(1, 100000), 1);
+  assert.strictEqual(ratePer100k(1, 99999), null);
+  [null, undefined, 0, -1, NaN, Infinity, '1000000'].forEach(p => assert.strictEqual(ratePer100k(5, p), null, String(p)));
+  assert.strictEqual(ratePer100k(NaN, 1000000), null);
 });

@@ -165,3 +165,27 @@ test('ZIP codes are found, with their leading zeros or without, and PO-box-only 
   assert.strictEqual(find.zipcode({ zip: '00501' }), undefined);
   assert.ok(zipcodes.length > 33000);
 });
+
+test('every US state has a Census population, and the countries have Natural Earth\'s (#525)', () => {
+  states.features.forEach(f => {
+    assert.ok(Number.isInteger(f.properties.population) && f.properties.population > 100000, f.properties.name);
+    assert.strictEqual(f.properties.populationYear, 2025);
+  });
+  const state = n => states.features.find(f => f.properties.name === n).properties.population;
+  assert.ok(state('California') > 38e6 && state('California') < 41e6);
+  assert.ok(state('Wyoming') < 700000);
+  assert.ok(state('Puerto Rico') > 3e6 && state('District of Columbia') > 600000);
+  const country = n => countries.features.find(f => f.properties.name === n).properties;
+  assert.ok(country('United States of America').population > 300e6);
+  assert.ok(country('Monaco').population < 100000);
+  assert.ok(country('India').population > 1.3e9);
+  // Unknown stays null (French Guiana is split from France with no figure of its own), never a made-up number
+  assert.strictEqual(country('French Guiana').population, null);
+  assert.strictEqual(country('French Guiana').populationYear, null);
+  countries.features.forEach(f => {
+    const { population, populationYear } = f.properties;
+    assert.ok(population === null || (Number.isFinite(population) && population > 0), f.properties.name);
+    assert.ok(population === null ? populationYear === null : populationYear >= 2010 && populationYear <= 2025, f.properties.name);
+  });
+  assert.ok(countries.features.filter(f => f.properties.population).length > 235);
+});

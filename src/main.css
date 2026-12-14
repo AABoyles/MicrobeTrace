@@ -1511,6 +1511,13 @@ body.timeline-open #main-panel {
   display: flex;
   justify-content: space-between;
 }
+/* What the per-person shading counts and where the populations come from (#525) */
+.map-legend .legend-note {
+  max-width: 16rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #495057;
+}
 
 /* How many nodes the map couldn't place (#410), over the map at the top */
 .map-unplaced {

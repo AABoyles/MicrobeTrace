@@ -105,6 +105,13 @@ const byRank = (p, z, deepest) => z >= deepest || (p.scalerank || 0) <= z + 4;
 const CENSUS = {
   counties: { url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_counties_national.zip", sha256: "4c90d0f805779923b5958ab13d0c1e9b99fe4932b786bfcf75dd739bb2dcb4ea" },
   zipcodes: { url: "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_zcta_national.zip", sha256: "51516a4283bab5cd2376eec75609ddc4b363a18297e8adeeaac7b03cf7c84dbe" },
+  // The US Census Bureau's state population estimates (Vintage 2025), which --base writes into
+  // data/states.json as each state's population (#525). Like the Natural Earth files, the download
+  // is checked against this SHA-256 and kept in .cache/census/. Census Bureau data products are works of
+  // the US federal government, which 17 U.S.C. 105 puts in the public domain; the Bureau's data terms
+  // of service (https://www.census.gov/data/developers/about/terms-of-service.html) are the page to
+  // check; it states no licence in text a script could read, so the notice is in THIRD_PARTY_NOTICES.md.
+  states: { url: "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/totals/NST-EST2025-ALLDATA.csv", sha256: "92188e29cb0a67dcf95afa7d6c47359409782f086478b70ea4128eb70e223ca9", column: "POPESTIMATE2025", year: 2025 },
 };
 
 // The layers: where each comes from, the levels it has (from, to), which features each level
@@ -269,6 +276,15 @@ async function download(url, file, expected, folder, options) {
   return buffer;
 }
 
+// The state totals file's rows: the column named by CENSUS.states.column, by state name (the
+// file has the nation, regions and divisions too, which no state is named after)
+function statePopulations(text) {
+  const [header, ...rows] = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).map(line => line.split(","));
+  const name = header.indexOf("NAME"), pop = header.indexOf(CENSUS.states.column), level = header.indexOf("SUMLEV");
+  if (name < 0 || pop < 0 || level < 0) throw new Error("The Census state file has no NAME, SUMLEV or " + CENSUS.states.column + " column");
+  return new Map(rows.filter(r => r[level] === "040").map(r => [r[name], Number(r[pop])]));
+}
+
 const tileScheme = { tileBounds: scheme.tileBounds, tileSize: scheme.tileSize, columns: scheme.columns, tilePixels: scheme.TILE_PIXELS };
 
 // Cuts one layer into its tiles and writes them; returns the manifest's entry and the sizes
@@ -375,12 +391,15 @@ function baseCountries(collection) {
       const inBox = polygon => polygon[0].every(([x, y]) => x >= split.box[0][0] && x <= split.box[1][0] && y >= split.box[0][1] && y <= split.box[1][1]);
       const polygons = T.partsOf(geometry, "polygon");
       geometry = { type: "MultiPolygon", coordinates: polygons.filter(q => !inBox(q)) };
-      features.push({ type: "Feature", id: split.id, properties: { name: split.name, aliases: [], _lat: split.label[1], _lon: split.label[0] },
+      // (No population: Natural Earth's figure for France may or may not include it, and none of ours is sourced)
+      features.push({ type: "Feature", id: split.id, properties: { name: split.name, aliases: [], _lat: split.label[1], _lon: split.label[0], population: null, populationYear: null },
         geometry: smallGeometry({ type: "MultiPolygon", coordinates: polygons.filter(inBox) }, baseCountry) });
     }
     const name = p.ADMIN;
     const aliases = [...new Set([p.NAME, p.NAME_LONG, p.BRK_NAME, ...(OLD_COUNTRY_NAMES[p.NAME] || [])])].filter(a => a && a !== name);
-    features.push({ type: "Feature", id, properties: { name, aliases, _lat: round(p.LABEL_Y), _lon: round(p.LABEL_X) }, geometry: smallGeometry(geometry, baseCountry) });
+    // POP_EST is -99 where Natural Earth has no estimate; those countries stay unknown (#525)
+    const known = Number.isFinite(p.POP_EST) && p.POP_EST > 0;
+    features.push({ type: "Feature", id, properties: { name, aliases, _lat: round(p.LABEL_Y), _lon: round(p.LABEL_X), population: known ? p.POP_EST : null, populationYear: known && p.POP_YEAR > 0 ? p.POP_YEAR : null }, geometry: smallGeometry(geometry, baseCountry) });
   }
   // An alias that is another country's name, or two countries', would place nodes in the wrong one
   const count = new Map();
@@ -390,15 +409,17 @@ function baseCountries(collection) {
   return { type: "FeatureCollection", features };
 }
 
-function baseStates(admin1, countries) {
+const statePopulation = (populations, name) => populations.has(name) ? { population: populations.get(name), populationYear: CENSUS.states.year } : { population: null, populationYear: null };
+
+function baseStates(admin1, countries, populations = new Map()) {
   const features = admin1.features.filter(f => f.properties.adm0_a3 === "USA").map(f => ({
     type: "Feature",
-    properties: { name: f.properties.name, usps: f.properties.postal, _lat: round(f.properties.latitude), _lon: round(f.properties.longitude) },
+    properties: { name: f.properties.name, usps: f.properties.postal, _lat: round(f.properties.latitude), _lon: round(f.properties.longitude), ...statePopulation(populations, f.properties.name) },
     geometry: smallGeometry(f.geometry),
   }));
   // Natural Earth has Puerto Rico as a country, not a state; the map always had it among the states
   const pr = countries.features.find(f => f.properties.ADM0_A3 === "PRI");
-  if (pr) features.push({ type: "Feature", properties: { name: "Puerto Rico", usps: "PR", _lat: round(pr.properties.LABEL_Y), _lon: round(pr.properties.LABEL_X) }, geometry: smallGeometry(pr.geometry) });
+  if (pr) features.push({ type: "Feature", properties: { name: "Puerto Rico", usps: "PR", _lat: round(pr.properties.LABEL_Y), _lon: round(pr.properties.LABEL_X), ...statePopulation(populations, "Puerto Rico") }, geometry: smallGeometry(pr.geometry) });
   features.sort((a, b) => a.properties.name.localeCompare(b.properties.name));
   return { type: "FeatureCollection", features };
 }
@@ -663,7 +684,7 @@ async function buildBase(options) {
     console.log("data/" + file + ": " + data.features.length + " features, " + (text.length / 1e3).toFixed(0) + " kB");
   };
   write("countries.json", baseCountries(countries));
-  write("states.json", baseStates(admin1, countries));
+  write("states.json", baseStates(admin1, countries, statePopulations((await census("states", options)).toString("utf8"))));
   const writeCSV = (file, text) => {
     fs.writeFileSync(path.join(root, "data", file), text);
     console.log("data/" + file + ": " + (text.split("\n").length - 2) + " rows, " + (text.length / 1e3).toFixed(0) + " kB");
@@ -704,4 +725,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, baseLabels, postcodeFiles, plainPostcode, geonamesCountries, interiorPoint, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, baseLabels, postcodeFiles, plainPostcode, geonamesCountries, interiorPoint, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, statePopulations, buildVersion, sha256 };

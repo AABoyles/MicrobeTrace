@@ -325,6 +325,54 @@ test('shades each state by its count of nodes, from the State field, under a leg
   await page.mouse.move(...await onPage(5, 5));
 });
 
+test('shades by nodes per 100,000 people (countries and states), and back to counts (#525)', async () => {
+  await set('map-shade', 'states');
+  await expect.poll(total).toBe(300);
+  await set('map-shade-measure', 'per100k');
+  const legend = view().locator('.map-legend');
+  await expect(legend.locator('.legend-title')).toHaveText('Cases per 100,000 people');
+  await expect(legend.locator('.legend-note')).toContainText('Each node counted as one case');
+  await expect(legend.locator('.legend-note')).toContainText('about 2019 for countries and 2025 for US states');
+  // Georgia's 60 nodes among 11 million people (Census Vintage 2025)
+  const georgia = () => page.evaluate(() => {
+    const r = temp.geoMap.regions.list.find(x => x.feature.properties.name === 'Georgia');
+    return { count: r.count, population: r.population, rate: r.rate, value: r.value, perPerson: temp.geoMap.regions.perPerson };
+  });
+  await expect.poll(async () => (await georgia()).perPerson).toBe(true);
+  const g = await georgia();
+  expect(g.count).toBe(60);
+  expect(g.population).toBeGreaterThan(10e6);
+  expect(g.rate).toBeCloseTo(60 / g.population * 100000, 9);
+  expect(g.value).toBe(g.rate);
+  const ends = await legend.locator('.legend-ends span').allTextContents();
+  expect(Number(ends[0])).toBe(0);
+  expect(Number(ends[1])).toBeGreaterThan(0);
+  expect(Number(ends[1])).toBeLessThan(60);
+  // The tooltip gives the count, the population and the rate
+  const kansas = await page.evaluate(() => temp.geoMap.projection([-98.5, 38.5]));
+  await page.mouse.move(...await onPage(...kansas));
+  await expect(page.locator('#tooltip')).toHaveText(/Kansas.*0 nodes.*population [\d,]+.*0 per 100,000/);
+  await page.mouse.move(...await onPage(5, 5));
+  // Countries too small to give a rate are left unshaded
+  await set('map-shade', 'countries');
+  await expect.poll(() => page.evaluate(() => temp.geoMap.regions.kind)).toBe('countries');
+  const small = await page.evaluate(() => {
+    const list = temp.geoMap.regions.list;
+    const get = n => list.find(r => r.feature.properties.name === n);
+    return { monaco: get('Monaco').value, monacoPopulation: get('Monaco').population, usa: get('United States of America').population };
+  });
+  expect(small.monaco).toBeNull();
+  expect(small.monacoPopulation).toBeLessThan(100000);
+  expect(small.usa).toBeGreaterThan(300e6);
+  // Back to counts
+  await set('map-shade-measure', 'count');
+  await set('map-shade', 'states');
+  await expect(legend.locator('.legend-title')).toHaveText('Nodes by State');
+  await expect(legend.locator('.legend-note')).toBeHidden();
+  expect(await legend.locator('.legend-ends span').allTextContents()).toEqual(['0', '60']);
+  expect((await regions()).find(r => r.name === 'Georgia').count).toBe(60);
+});
+
 test('shading follows the colors, and the nodes shown', async () => {
   // Shaded by state, as the test above leaves it
   await set('map-shade', 'states');
@@ -654,6 +702,12 @@ test('a session saved with the retired United States projection, shading countie
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
 const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
 const picture = () => canvas().evaluate(c => c.toDataURL());
+// Until no detail tile is loading, three frames after the last arrived: a picture taken before
+// then can miss the finer tiles a later one has, as the base files' load shifts the timing
+const tilesLoaded = () => expect.poll(() => page.evaluate(async () => {
+  for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+  return temp.geoMap.geodata.loading;
+})).toBe(0);
 const flatAgain = async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await set('map-projection', 'mercator');
@@ -687,14 +741,14 @@ test('switching to the globe animates in several frames, and ends where an insta
   // (It is drawn as the blend until it ends)
   expect(run.globes).toEqual([false]);
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await frames(page, 3);
+  await tilesLoaded();
   const animated = await picture();
   await flatAgain();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await set('map-projection', 'globe');
   expect(await page.evaluate(() => temp.geoMap.transition)).toBeNull();
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await frames(page, 3);
+  await tilesLoaded();
   expect(await picture()).toBe(animated);
 });
 

@@ -219,6 +219,8 @@ each country are in `data/districts.json`. The states and provinces the district
 Natural Earth (public domain). District boundaries from geoBoundaries (Runfola et al., 2020),
 www.geoboundaries.org, under each source's licence.
 
+The states' populations (`data/states.json`) are the US Census Bureau's Vintage 2025 state population estimates (https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/totals/NST-EST2025-ALLDATA.csv), a product of a US federal agency, which is not subject to copyright (17 U.S.C. 105); the Bureau's data terms of service page states no licence in text, so that reading is not confirmed.
+
 ## Notes and open items
 
 - The full text of each licence is in the package's `LICENSE` file in `node_modules`. Copies of

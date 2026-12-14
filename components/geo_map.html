@@ -5,6 +5,7 @@
   <div class="legend-title"></div>
   <div class="legend-ramp"></div>
   <div class="legend-ends"><span></span><span></span></div>
+  <div class="legend-note" hidden></div>
 </div>
 
 <div class="view-controls">
@@ -348,6 +349,15 @@
                     <option value="countries">Countries</option>
                     <option value="states">States</option>
                   </select><div id="map-shade-help" class="form-text small">Counts each region's nodes by the Country or State field on the Data tab.</div>
+                </div>
+              </div>
+              <div class="form-group row" title="Shade by the count of nodes, or by nodes per 100,000 people. Per person works for countries and US states only, and leaves unshaded any region with no population estimate or under 100,000 people.">
+                <div class="col-4"><label for="map-shade-measure">Measure</label></div>
+                <div class="col-8">
+                  <select id="map-shade-measure" class="form-select form-select-sm" data-setting="map-shade-measure" aria-describedby="map-shade-measure-help">
+                    <option value="count" selected>Count of nodes</option>
+                    <option value="per100k">Per 100,000 people</option>
+                  </select><div id="map-shade-measure-help" class="form-text small">Per 100,000 people counts each node as one case, so it is only the disease's rate if each row of your data is one person. It covers countries (populations about 2019) and US states (2025); a region with no estimate or under 100,000 people is left unshaded.</div>
                 </div>
               </div>
               <div class="form-group row" title="The colors of the fewest, the middle and the most nodes">

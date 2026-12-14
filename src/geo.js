@@ -26,6 +26,22 @@ export function rewind(collection) {
 // The kinds of region the map can shade, and the location field each is counted by
 export const SHADE_FIELDS = { countries: 'country', states: 'state' };
 
+// What the shading can be measured by: nodes in each region, or nodes per 100,000 people (#525)
+export const SHADE_MEASURES = ['count', 'per100k'];
+// A region with fewer people than this is left unshaded in the per-person measure: one node in
+// a micro-state would outshine a real outbreak
+export const MIN_POPULATION = 100000;
+// The measures that work for each kind of region: only countries and US states have populations
+export const MEASURED_BY_POPULATION = ['countries', 'states'];
+
+// Nodes per 100,000 people, or null where there is no rate to show: the population is unknown
+// (missing, zero or not a number) or under MIN_POPULATION
+export function ratePer100k(count, population) {
+  if (typeof population !== 'number' || !Number.isFinite(population) || population < MIN_POPULATION) return null;
+  const n = Number(count);
+  return Number.isFinite(n) ? n / population * 100000 : null;
+}
+
 // A five-digit code (a ZIP code or a county's FIPS code) as the map's files write it,
 // or null if the value is no such code (#410). A spreadsheet's number cells, and CSV
 // files saved before cells kept their leading zeros (workers/cells.js), turn 02139

@@ -204,6 +204,7 @@ MT.defaultWidgets = {
   "map-roads-show": true,
   "map-projection": "mercator", // or "globe"
   "map-shade": "none", // or the regions to shade by their counts: "countries" or "states"
+  "map-shade-measure": "count", // or "per100k": nodes per 100,000 people, for countries and states (#525)
   "map-shade-color-high": "#800026",
   "map-shade-color-low": "#ffffcc",
   "map-shade-color-medium": "#fd8d3c",

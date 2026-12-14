@@ -10,7 +10,7 @@
 // and asks nothing of any other server.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
-import { SHADE_FIELDS, rewind } from '../src/geo.js';
+import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { html } from '../src/trusted.js';
@@ -155,11 +155,18 @@ export function mount(root, ctx) {
       const region = by(d);
       if (region) counts.set(region, (counts.get(region) || 0) + 1);
     });
-    const list = data.features.map(feature => ({ feature, count: counts.get(feature) || 0 }));
-    const values = list.map(r => r.count);
+    // Per 100,000 people only where regions have populations (#525)
+    const perPerson = settings.get('map-shade-measure') === 'per100k' && MEASURED_BY_POPULATION.includes(kind);
+    const list = data.features.map(feature => {
+      const count = counts.get(feature) || 0, population = feature.properties.population;
+      return { feature, count, population: typeof population === 'number' ? population : null, year: feature.properties.populationYear || null,
+        rate: ratePer100k(count, population), value: perPerson ? ratePer100k(count, population) : count };
+    });
+    const values = list.map(r => r.value).filter(v => v != null);
     const name = field(SHADE_FIELDS[kind]);
-    regions = { kind, data, list, min: Math.min(...values), max: Math.max(...values),
-      title: name ? 'Nodes by ' + MT.titleize(name) : 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' };
+    regions = { kind, data, list, perPerson, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0,
+      title: !name ? 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' : perPerson ? 'Cases per 100,000 people' : 'Nodes by ' + MT.titleize(name),
+      note: perPerson ? `Each node counted as one case. Populations estimated about 2019 for countries and 2025 for US states; regions with no estimate or under ${intl.count(MIN_POPULATION)} people are not shaded.` : '' };
     showLegend();
     // Waits for a shading that holds nodes: one computed before the nodes are located has
     // none, and fitting to it would leave out the regions that come next (#443)
@@ -170,7 +177,9 @@ export function mount(root, ctx) {
     invalidate();
   }
   const ramp = () => d3.scaleLinear().domain([0, 0.5, 1]).range(['low', 'medium', 'high'].map(level => settings.get('map-shade-color-' + level)));
-  const regionColor = (color, count) => regions.max > regions.min ? color((count - regions.min) / (regions.max - regions.min)) : color(0);
+  // (Null where a region has no value to shade, so it gets no fill)
+  const regionColor = (color, value) => value == null ? null : regions.max > regions.min ? color((value - regions.min) / (regions.max - regions.min)) : color(0);
+  const shown = v => regions.perPerson ? intl.number(v, { maximumFractionDigits: 1 }) : String(v);
 
   // The legend of the shading: what's counted over the color ramp, with the
   // lowest and highest counts below it
@@ -181,8 +190,11 @@ export function mount(root, ctx) {
     legend.querySelector('.legend-title').textContent = regions.title;
     legend.querySelector('.legend-ramp').style.background = `linear-gradient(to right, ${[0, 0.5, 1].map(t => d3.rgb(color(t)).formatHex()).join(', ')})`;
     const [low, high] = legend.querySelectorAll('.legend-ends span');
-    low.textContent = regions.min;
-    high.textContent = regions.max;
+    low.textContent = shown(regions.min);
+    high.textContent = shown(regions.max);
+    const note = legend.querySelector('.legend-note');
+    note.textContent = regions.note;
+    note.hidden = !regions.note;
   }
   // The legend, as drawn into an exported image, at the bottom left
   function paintLegend(c, h) {
@@ -200,9 +212,9 @@ export function mount(root, ctx) {
     c.fillRect(x + 8, top + 24, w, 12);
     c.fillStyle = '#212529';
     c.font = '12px sans-serif';
-    c.fillText(regions.min + '', x + 8, top + 50);
+    c.fillText(shown(regions.min), x + 8, top + 50);
     c.textAlign = 'right';
-    c.fillText(regions.max + '', x + 8 + w, top + 50);
+    c.fillText(shown(regions.max), x + 8 + w, top + 50);
   }
 
   // The projection. A flat one is fitted to the data (base), and zooming and
@@ -450,7 +462,7 @@ export function mount(root, ctx) {
     { id: 'urban', data: () => tiles('urban'), fill: () => URBAN },
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
-      each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].count); } },
+      each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].value); } },
     { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => OUTLINE, width: 0.5, flag: 'states' },
     { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
@@ -516,7 +528,9 @@ export function mount(root, ctx) {
         for (let i = 0; i < layer.size; i++) {
           const shape = layer.featurePath(i, view);
           if (!shape) continue;
-          c.fillStyle = color(i);
+          const fill = color(i);
+          if (!fill) continue;
+          c.fillStyle = fill;
           c.fill(shape);
         }
       } else if (spec.fill) {
@@ -1010,6 +1024,14 @@ export function mount(root, ctx) {
 
   /** @returns {[number, number]} */
   const pointer = e => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+  // A region's name and count; in the per-person measure also its population and rate (#525)
+  function regionTip({ feature, count, population, year, rate }) {
+    const name = feature.properties.name;
+    if (!regions.perPerson) return html`<b>${name}</b>&nbsp;${intl.count(count)}`;
+    const people = population == null ? 'population unknown' : `population ${intl.count(population)}${year ? ' (about ' + year + ')' : ''}`;
+    const text = rate == null ? `${intl.count(count)} nodes, ${people}, no rate shown` : `${intl.count(count)} nodes, ${people}, ${intl.number(rate, { maximumFractionDigits: 1 })} per 100,000`;
+    return html`<b>${name}</b>&nbsp;${text}`;
+  }
   function showTooltip(e) {
     const found = hit(pointer(e));
     const text = (key, d) => {
@@ -1018,7 +1040,7 @@ export function mount(root, ctx) {
     };
     const content = found.node ? text('map-node-tooltip-variable', found.node)
       : found.link ? text('map-link-tooltip-variable', found.link)
-      : found.region ? html`<b>${found.region.feature.properties.name}</b>&nbsp;${found.region.count}` : '';
+      : found.region ? regionTip(found.region) : '';
     MT.tooltip(content || null, e);
     canvas.style.cursor = found.node ? 'pointer' : '';
   }
@@ -1159,6 +1181,7 @@ export function mount(root, ctx) {
       fit();
       if (ready && !MT.reducedMotion()) startTransition(was);
     }),
+    settings.subscribe('map-shade-measure', shade),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
