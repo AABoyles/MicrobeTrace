@@ -16,7 +16,7 @@ country under its own licence (#522), and are built by the same command from the
 
 These files are the map's base layer: what it draws, and places nodes by, with nothing else
 installed. The detailed layers (provinces and states worldwide, cities, rivers, lakes, roads,
-railways, and finer coasts and borders) are built into `geodata/` by `scripts/build-geodata.js`,
+railways, built-up areas, airports, ports, and finer coasts and borders) are built into `geodata/` by `scripts/build-geodata.js`,
 also from Natural Earth, with more cities from GeoNames (CC BY 4.0: Help > About credits it); they are not committed, and the release archives carry them (see
 `scripts/README.md`).
 

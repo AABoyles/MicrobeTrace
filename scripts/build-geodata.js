@@ -55,6 +55,10 @@ const FILES = {
   // For the names of the provinces and seas (#523)
   ne_10m_admin_1_states_provinces: "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
   ne_10m_geography_marine_polys: "53f865e8ffa966cdd402145c82c5cd14ee7ce974cd0eb9a3f59f03a4cfd2d66c",
+  // Airports, ports (#524) and built-up areas (#526)
+  ne_10m_airports: "28892a892f670f1cf654c62253c6169fdc2504b92c956addb4ac8224f50cebe0",
+  ne_10m_ports: "c5a5028f5187a5e1b9fe7f0fab99804a8be7482099a2365d404fb7e9dd6b5457",
+  ne_10m_urban_areas: "5136ffd816a9b28c0f295e6797b4c03eaa421be80d78b90f542db4a932dd4497",
 };
 // GeoNames' cities of 15,000 people or more (or seats of government), as its cities15000.zip
 // held them on the date given: the cities15000.txt inside, gzipped (gzip -9n), kept as a release
@@ -91,6 +95,9 @@ const minZoom = p => {
 };
 const byZoom = (p, z, deepest) => z >= deepest || minZoom(p) <= z + 3;
 const none = () => ({});
+// Airports and ports have no min_zoom, only a scalerank (2 for the greatest airports, up to 9):
+// the world view (level 0) has ranks 2 to 4, and each level one rank more (#524)
+const byRank = (p, z, deepest) => z >= deepest || (p.scalerank || 0) <= z + 4;
 
 // The US Census Bureau's gazetteer files the base layer's counties and ZIP codes are made from
 // (public domain), from the 2025 vintage, each pinned by its SHA-256 like Natural Earth's. They
@@ -104,6 +111,8 @@ const CENSUS = {
 // holds and which properties a tile keeps (src/geodata.js's LAYERS says which it may)
 const LAYERS = [
   { name: "land", file: "ne_10m_land", kind: "polygon", levels: [2, 6], keep: (p, z, d) => p.featurecla !== "Null island" && byZoom(p, z, d), properties: none },
+  // Built-up areas (#526), from MODIS imagery of 2002 to 2003: where people live, faintly
+  { name: "urban", file: "ne_10m_urban_areas", kind: "polygon", levels: [2, 6], keep: byZoom, properties: none },
   { name: "lakes", file: "ne_10m_lakes", kind: "polygon", levels: [2, 6], keep: byZoom, properties: none },
   { name: "coastline", file: "ne_10m_coastline", kind: "line", levels: [2, 6], keep: byZoom, properties: none },
   { name: "borders", file: "ne_10m_admin_0_boundary_lines_land", kind: "line", levels: [2, 6], keep: byZoom, properties: none },
@@ -124,6 +133,11 @@ const LAYERS = [
     // (one zoom fewer than the lines: a name takes more room than a line)
     keep: (p, z, d) => z >= d || minZoom(p) <= z + 2,
     properties: p => ({ name: String(p.name || ""), rank: p.scalerank || 0, population: p.pop_max || 0 }) },
+  // Airports, by their IATA code where they have one, and ports (#524)
+  { name: "airports", file: "ne_10m_airports", kind: "point", levels: [0, 4], keep: byRank,
+    properties: p => ({ name: String(p.name || ""), code: String(p.iata_code || "").trim(), rank: p.scalerank || 0 }) },
+  { name: "ports", file: "ne_10m_ports", kind: "point", levels: [0, 4], keep: byRank,
+    properties: p => ({ name: String(p.name || ""), rank: p.scalerank || 0 }) },
 ];
 
 // GeoNames ---------------------------------------------------------------------------------

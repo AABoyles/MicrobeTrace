@@ -18,6 +18,10 @@ const SOURCES = {
   borders: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-40, 25], [-40, 35]] }, properties: {} }] },
   // A province's border across the island, from the world's provinces (shown with the US states)
   admin1: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-45, 30], [-35, 30]] }, properties: {} }] },
+  // A built-up area in its northwest (#526), and an airport and a port (#524)
+  urban: { kind: 'polygon', levels: [2, 4], features: [{ geometry: { type: 'Polygon', coordinates: [[[-44.2, 32.6], [-42.8, 32.6], [-42.8, 33.8], [-44.2, 33.8], [-44.2, 32.6]]] }, properties: {} }] },
+  airports: { kind: 'point', levels: [0, 4], features: [{ geometry: { type: 'Point', coordinates: [-43, 27.5] }, properties: { name: 'Fixture International', code: 'FXI', rank: 2 } }] },
+  ports: { kind: 'point', levels: [0, 4], features: [{ geometry: { type: 'Point', coordinates: [-37.5, 31] }, properties: { name: 'Port Fixture', rank: 3 } }] },
   rivers: { kind: 'line', levels: [0, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-44, 26], [-36, 34]] }, properties: { rank: 1 } }] },
   cities: { kind: 'point', levels: [0, 4], features: [
     { geometry: { type: 'Point', coordinates: [-40, 30] }, properties: { name: 'Fixtureville', rank: 0, population: 1000000 } },
@@ -115,7 +119,7 @@ test.describe('with the detailed data installed', () => {
       return ['land', 'coastline', 'rivers', 'cities'].every(name => d[name] && d[name].tiles > 0 && d[name].complete) && d.land.level >= 3;
     }, { timeout: 15000 }).toBe(true);
     // Only tiles that exist, from the folder the manifest names
-    for (const path of asked.filter(p => p !== 'manifest.json' && !p.includes('/postcodes/'))) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|rivers|cities)\/\d\/\d+\/\d+\.json$/);
+    for (const path of asked.filter(p => p !== 'manifest.json' && !p.includes('/postcodes/'))) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|urban|rivers|cities|airports|ports)\/\d\/\d+\/\d+\.json$/);
     // The island is drawn in the land's color, where the base countries have only sea
     const [x, y] = await page.evaluate(() => temp.geoMap.projection([-39, 29]));
     const box = await view(page).locator('canvas.map-canvas').boundingBox();
@@ -198,6 +202,29 @@ test.describe('with the detailed data installed', () => {
       return [f.properties._lat, f.properties._lon];
     }), [52.461, -1.86]]);
     for (const [i, kind] of kinds.entries()) await page.evaluate(([key, value]) => MT.settings.set(key, value), ['map-field-' + kind, before[i]]);
+  });
+
+  test('built-up areas show by default, faintly under the lines, and airports and ports when turned on (#524, #526)', async () => {
+    await zoomTo(page, [-40, 0], 360, true);
+    await zoomTo(page, [-40, 30], 15);
+    await expect.poll(async () => { const d = await detail(page); return Boolean(d.urban && d.urban.complete && d.urban.tiles > 0); }, { timeout: 15000 }).toBe(true);
+    const pixel = lonLat => page.evaluate(([lon, lat]) => {
+      const [x, y] = temp.geoMap.projection([lon, lat]);
+      const canvas = document.querySelector('canvas.map-canvas');
+      const ratio = canvas.width / canvas.clientWidth;
+      return Array.from(canvas.getContext('2d').getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data.slice(0, 3));
+    }, lonLat);
+    expect(await pixel([-43.5, 33.2])).toEqual([0xe6, 0xdc, 0xcd]);
+    // Off by default, so nothing is asked for them
+    expect(Object.keys(await detail(page))).not.toContain('airports');
+    expect(Object.keys(await detail(page))).not.toContain('ports');
+    await page.evaluate(() => { MT.settings.set('map-airports-show', true); MT.settings.set('map-ports-show', true); });
+    await expect.poll(() => page.evaluate(() => temp.geoMap.drawn.spots), { timeout: 15000 })
+      .toEqual({ airports: { drawn: 1, named: 1 }, ports: { drawn: 1, named: 1 } });
+    await page.evaluate(() => { MT.settings.set('map-airports-show', false); MT.settings.set('map-ports-show', false); MT.settings.set('map-urban-show', false); });
+    await expect.poll(async () => Object.keys(await detail(page)).filter(k => ['urban', 'airports', 'ports'].includes(k))).toEqual([]);
+    await expect.poll(() => pixel([-43.5, 33.2])).toEqual([0xf4, 0xf2, 0xec]);
+    await page.evaluate(() => MT.settings.set('map-urban-show', true));
   });
 
   test('the cities and rivers can be turned off and on', async () => {

@@ -99,7 +99,7 @@ _A directory for build scripts_
 
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
-  states worldwide, cities, rivers, lakes, highways, railways, and finer land, coasts and borders,
+  states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,
   from [Natural Earth](https://www.naturalearthdata.com/) (public domain) at the version pinned in
   `NE_VERSION`. It downloads each GeoJSON file from that release, refuses one whose SHA-256 isn't
   the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. The cities layer adds the

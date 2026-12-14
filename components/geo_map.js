@@ -27,7 +27,13 @@ const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
-const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449';
+const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449', URBAN = '#e6dccd';
+// Airports and ports (#524): a symbol each (a cross for an airport's runways, a square for a
+// port), named where there is room, an airport by its IATA code
+const SPOTS = [
+  { layer: 'airports', color: '#6a3d9a', shape: 'cross', label: (/** @type {any} */ p) => p.code || p.name },
+  { layer: 'ports', color: '#1f5f8b', shape: 'square', label: (/** @type {any} */ p) => p.name },
+];
 // The names written on the map (#523), from data/labels.json, by kind: the setting that shows
 // them, and how they look. Seas are in a lighter italic, so they don't read as places.
 const LABELS = [
@@ -35,7 +41,7 @@ const LABELS = [
   { kind: 'provinces', setting: 'map-labels-states-show', font: '10px sans-serif', color: '#5d666c', halo: 'rgba(255, 255, 255, 0.85)' },
   { kind: 'seas', setting: 'map-labels-seas-show', font: 'italic 11px sans-serif', color: '#3f6f8c', halo: 'rgba(198, 215, 225, 0.9)' },
 ];
-const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
+const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show', 'map-urban-show', 'map-airports-show', 'map-ports-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
 
@@ -81,7 +87,7 @@ export function mount(root, ctx) {
   const geodata = createGeodata({ onLoad: () => invalidate() });
   const detailLayers = () => ['land', 'lakes', settings.get('map-countries-show') && 'coastline', settings.get('map-countries-show') && 'borders',
     settings.get('map-states-show') && 'admin1',
-    ...['rivers', 'roads', 'railways', 'cities'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
+    ...['urban', 'rivers', 'roads', 'railways', 'cities', 'airports', 'ports'].filter(name => settings.get('map-' + name + '-show'))].filter(Boolean);
   // Says, once zoomed in far enough for detail, that there is none to show here
   function showDetailNote(view) {
     const hide = geodata.status !== 'missing' || !view || idealLevel(view.degreesPerPixel) < 2;
@@ -440,6 +446,8 @@ export function mount(root, ctx) {
   const layers = [
     { id: 'land', data: () => !fine('land') && maps.countries, fill: () => LAND },
     { id: 'land tiles', data: () => tiles('land'), fill: () => LAND },
+    // Built-up areas (#526) on the land, under the lakes and every line
+    { id: 'urban', data: () => tiles('urban'), fill: () => URBAN },
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
       each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].count); } },
@@ -557,10 +565,13 @@ export function mount(root, ctx) {
     // states' and seas' names (#523), which keep clear of the cities' dots. While the map moves
     // there are no names, only the dots: placing them is left for when it stops (#508).
     const named = !(screen && moving()), at = screenOf();
+    // The airports and ports (#524) are named last, where there is room.
     const cities = cityPoints(tiles('cities'), at, w, h);
-    const taken = cities.map(({ p }) => [p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3]);
+    const spots = SPOTS.map(spec => ({ spec, points: cityPoints(tiles(spec.layer), at, w, h) }));
+    const taken = [...cities, ...spots.flatMap(s => s.points)].map(({ p }) => [p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]);
     if (named) frame.labels = drawLabels(c, at, w, h, taken);
     frame.named = drawCities(c, cities, w, h, named, taken);
+    frame.spots = drawSpots(c, spots, named, taken);
 
     // The globe's light: brighter toward the top left, darker at the rim. Its gradient takes
     // 5 ms to fill, so while the globe moves it's a picture, kept until the globe's size or
@@ -717,6 +728,48 @@ export function mount(root, ctx) {
     return drawn;
   }
 
+  // Draws the airports and ports (SPOTS, #524), each layer's points as cityPoints gives them: a
+  // symbol each, and (with labels) its name to the right where that overlaps nothing in `taken`.
+  // Names are drawn as text on the canvas, never as markup. Returns, by layer, how many it drew
+  // and how many it named.
+  function drawSpots(c, spots, labels, taken) {
+    /** @type {Record<string, { drawn: number, named: number }>} */
+    const out = {};
+    c.save();
+    c.font = '10px sans-serif';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    for (const { spec, points } of spots) {
+      const counts = out[spec.layer] = { drawn: points.length, named: 0 };
+      for (const { city: spot, p } of points) {
+        c.beginPath();
+        if (spec.shape === 'cross') {
+          c.moveTo(p[0] - 3.5, p[1]); c.lineTo(p[0] + 3.5, p[1]);
+          c.moveTo(p[0], p[1] - 3.5); c.lineTo(p[0], p[1] + 3.5);
+        } else c.rect(p[0] - 2.5, p[1] - 2.5, 5, 5);
+        c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        c.lineWidth = 4;
+        c.stroke();
+        c.strokeStyle = spec.color;
+        c.lineWidth = 1.8;
+        c.stroke();
+        const name = String(spec.label(spot.properties) || '');
+        if (!labels || !name) continue;
+        const box = [p[0] + 5, p[1] - 6, p[0] + 7 + c.measureText(name).width, p[1] + 6];
+        if (overlapsAny(box, taken)) continue;
+        taken.push(box);
+        counts.named++;
+        c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        c.lineWidth = 3;
+        c.strokeText(name, p[0] + 6, p[1]);
+        c.fillStyle = spec.color;
+        c.fillText(name, p[0] + 6, p[1]);
+      }
+    }
+    c.restore();
+    return out;
+  }
+
   // Draws the cities (see cityPoints): a dot each, and (with labels) its name beside it where that
   // overlaps no other name, nor a box in `taken`, which gets the names'. Names are drawn as text
   // on the canvas, never as markup. Returns how many it named.
@@ -756,7 +809,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, spots: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -773,8 +826,8 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, provinces, labels, regions, worlds, detail, named } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, labels, regions, worlds, detail, named } };
+        const { borders, graticule, states, provinces, labels, spots, regions, worlds, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, labels, spots, regions, worlds, detail, named } };
       }
     }
     const path = d3.geoPath(blend ? blend.projection : projection, c);

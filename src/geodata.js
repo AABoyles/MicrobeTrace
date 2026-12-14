@@ -94,6 +94,9 @@ export const LAYERS = {
   roads: { kind: 'line', properties: { rank: 'number' } },
   railways: { kind: 'line', properties: {} },
   cities: { kind: 'point', properties: { name: 'string', rank: 'number', population: 'number' } },
+  airports: { kind: 'point', properties: { name: 'string', code: 'string', rank: 'number' } },
+  ports: { kind: 'point', properties: { name: 'string', rank: 'number' } },
+  urban: { kind: 'polygon', properties: {} },
 };
 const GEOMETRIES = { polygon: ['Polygon', 'MultiPolygon'], line: ['LineString', 'MultiLineString'], point: ['Point', 'MultiPoint'] };
 const MAX_LEVEL = 12, MAX_FEATURES = 50000, MAX_POINTS = 2000000;
