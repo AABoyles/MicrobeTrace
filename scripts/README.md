@@ -102,13 +102,20 @@ _A directory for build scripts_
   states worldwide, cities, rivers, lakes, highways, railways, and finer land, coasts and borders,
   from [Natural Earth](https://www.naturalearthdata.com/) (public domain) at the version pinned in
   `NE_VERSION`. It downloads each GeoJSON file from that release, refuses one whose SHA-256 isn't
-  the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. Each layer is simplified for
+  the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. The cities layer adds the
+  places of [GeoNames](https://www.geonames.org/)' `cities15000` (CC BY 4.0) that Natural Earth
+  lacks. GeoNames republishes it daily and keeps no old copies, so the build downloads a dated copy
+  (`GEONAMES`: the `cities15000.txt` inside the zip, gzipped with `gzip -9n`) from this repository's
+  release `data-geonames-DATE`, checks its SHA-256 and keeps it in `.cache/geonames/`. To update it,
+  download `cities15000.zip` from https://download.geonames.org/export/dump/, gzip its text file
+  that way, publish it in a new release tagged `data-geonames-DATE` (`package.yml` packages no
+  release tagged `data-`), and change `GEONAMES` to match. Each layer is simplified for
   each zoom level and cut into tiles 180/2^z degrees square (`geodata-transforms.js`, the geometry;
   the tile scheme is `src/geodata.js`'s, which the page uses to find them), written as
   `geodata/<version>/<layer>/<z>/<x>/<y>.json`, with `geodata/manifest.json` naming the version and,
   as bit sets, which tiles exist. The version includes a hash of the scripts, so a changed build is
-  a new folder. It takes about ten seconds once downloaded; the whole is about 105 MB (165 MB on
-  disk) in about 22,000 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
+  a new folder. It takes about ten seconds once downloaded; the whole is about 109 MB in about
+  22,500 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
   `--layers a,b` build less, `--force` builds again. `--base` instead rewrites the base layer the
   map has without it, `data/countries.json` and `data/states.json` (see `data/README.md`).
   The Pages deploy and the release archives (`package.yml`) build it, cached on the scripts' hash;

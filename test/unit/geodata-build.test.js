@@ -163,6 +163,59 @@ test("every Natural Earth file the build reads has a pinned SHA-256 (#504)", () 
   for (const layer of build.LAYERS) assert.ok(scheme.LAYERS[layer.name], layer.name);
 });
 
+test("GeoNames' copy is pinned, and its cities file is read without the parts of cities or the places gone", () => {
+  assert.match(build.GEONAMES.sha256, /^[0-9a-f]{64}$/);
+  assert.match(build.GEONAMES.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(build.GEONAMES.url.endsWith("/data-geonames-" + build.GEONAMES.date + "/" + build.GEONAMES.file));
+  // geonameid, name, asciiname, alternatenames, latitude, longitude, class, code, country, cc2,
+  // admin1-4, population, ...
+  const row = (name, alt, lat, lon, code, population) => [1, name, name, alt, lat, lon, "P", code, "XX", "", "", "", "", "", population, "", "", "UTC", "2026-01-01"].join("\t");
+  const text = [row("Mumbai", "Bombay,Bambai", 19.07, 72.88, "PPLA", 12691836), row("Colaba", "", 18.91, 72.81, "PPLX", 50000),
+    row("Old Town", "", 1, 1, "PPLH", 20000), "too\tshort", ""].join("\n");
+  const cities = build.geonamesCities(text);
+  assert.deepStrictEqual(cities.map(c => c.properties.name), ["Mumbai"]);
+  assert.deepStrictEqual(cities[0].geometry.coordinates, [72.88, 19.07]);
+  assert.strictEqual(cities[0].properties.population, 12691836);
+  assert.ok(cities[0].properties.names.includes("Bombay"));
+});
+
+test("GeoNames adds the cities Natural Earth lacks, shown and ranked by their size", () => {
+  const point = (lon, lat) => ({ type: "Point", coordinates: [lon, lat] });
+  const naturalEarth = [
+    { type: "Feature", properties: { name: "Bombay", nameascii: "Bombay", scalerank: 0, min_zoom: 2, pop_max: 1 }, geometry: point(72.85, 19.02) },
+    { type: "Feature", properties: { name: "São Paulo", nameascii: "Sao Paulo", scalerank: 0, min_zoom: 2, pop_max: 1 }, geometry: point(-46.63, -23.55) },
+  ];
+  const g = (name, lon, lat, population, names = [name]) => ({ type: "Feature", properties: { name, names, population }, geometry: point(lon, lat) });
+  const merged = build.mergeCities(naturalEarth, [
+    g("Mumbai", 72.88, 19.07, 12e6, ["Mumbai", "Bombay"]), // the same city under another name
+    g("Sao Paulo", -46.4, -23.6, 12e6), // the same name, 25 km off
+    g("Thane", 72.97, 19.2, 1.8e6), // a city of its own, 20 km away
+    g("Guarulhos", -46.53, -23.46, 1.2e6),
+    g("Big", 10, 10, 3e5), g("Middling", 20, 20, 1.5e5), g("Small", 30, 30, 2e4),
+    g("Next door", 72.86, 19.03, 5e4), // within 3 km of Bombay, whatever its name
+  ]);
+  assert.strictEqual(merged.features.length, 2 + 5);
+  const by = Object.fromEntries(merged.features.slice(2).map(f => [f.properties.name, f.properties]));
+  assert.deepStrictEqual(Object.keys(by), ["Thane", "Guarulhos", "Big", "Middling", "Small"]);
+  assert.deepStrictEqual([by.Thane.min_zoom, by.Big.min_zoom, by.Middling.min_zoom, by.Small.min_zoom], [5, 6, 7, 9]);
+  assert.ok(Object.values(by).every(p => p.scalerank > 0), "named after Natural Earth's greatest cities");
+  // Through the layer, each is in the levels its size earns, and keeps what the page reads
+  const cities = build.LAYERS.find(l => l.name === "cities");
+  const at = (name, z) => cities.keep(by[name], z, 6);
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map(z => at("Thane", z)), [false, false, false, true, true, true, true]);
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map(z => at("Small", z)), [false, false, false, false, false, false, true]);
+  assert.deepStrictEqual(cities.properties(by.Thane), { name: "Thane", rank: 6, population: 1.8e6 });
+});
+
+test("zoomed out, the highways are the major ones alone", () => {
+  const roads = build.LAYERS.find(l => l.name === "roads");
+  const road = type => ({ featurecla: "Road", type, min_zoom: 3 });
+  assert.deepStrictEqual([0, 1, 2, 3].map(z => roads.keep(road("Major Highway"), z, 6)), [true, true, true, true]);
+  assert.deepStrictEqual([0, 1, 2, 3].map(z => roads.keep(road("Secondary Highway"), z, 6)), [false, false, false, true]);
+  assert.strictEqual(roads.keep({ featurecla: "Road", type: "Major Highway", min_zoom: 7 }, 0, 6), false);
+  assert.strictEqual(roads.keep({ featurecla: "Ferry", type: "Major Highway", min_zoom: 3 }, 0, 6), false);
+});
+
 test("the placeholder manifest reads as no detailed data, and never replaces a real one (#504)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "geodata-"));
   try {

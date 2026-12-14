@@ -190,7 +190,14 @@ The map's countries and US states (`data/countries.json`, `data/states.json`) an
 from [Natural Earth](https://www.naturalearthdata.com/) v5.1.2, which is in the public domain
 (https://www.naturalearthdata.com/about/terms-of-use/). Natural Earth asks for, but does not require,
 the credit "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.", which
-Help > About gives. `data/README.md` lists the files and what each is made from. The other files in
+Help > About gives.
+
+The detailed layer's cities also include about 25,600 places from [GeoNames](https://www.geonames.org/)
+(`cities15000`, as published on 2026-12-13), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Places Natural Earth already has are left out,
+along with neighbourhoods and historical places; nothing else is changed. Help > About credits GeoNames.
+GeoNames keeps no dated copies, so the file used is kept as an asset of this repository's release
+`data-geonames-2026-12-13`. `data/README.md` lists the files and what each is made from. The other files in
 `data/` (US counties and ZIP codes) are of unrecorded source; `data/README.md` says what is known.
 
 ## Notes and open items

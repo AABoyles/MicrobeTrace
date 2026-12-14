@@ -2,7 +2,8 @@
 // @ts-check
 // Builds the map's detailed geodata (#504) into geodata/: provinces and states worldwide, cities,
 // rivers, lakes, roads, railways, and finer land, coasts and borders, from Natural Earth (public
-// domain), simplified and cut into tiles for each zoom level. The map view loads the tiles it
+// domain), with more cities from GeoNames (CC BY 4.0), simplified and cut into tiles for each
+// zoom level. The map view loads the tiles it
 // needs for what it shows (src/geodata.js). geodata/ is built, not committed, like dist/; the
 // release archives carry it (.github/workflows/package.yml), so whoever deploys a release just
 // unpacks it. Without it the map draws the outlines in data/ alone.
@@ -12,7 +13,9 @@
 //
 // The Natural Earth files are downloaded from the release named in NE_VERSION (GitHub's copy of
 // the GeoJSON), checked against the SHA-256 recorded below, and kept in .cache/natural-earth/ so a
-// second build needs no network. --source reads them from a folder instead. A build whose
+// second build needs no network. --source reads them from a folder instead. GeoNames publishes
+// its cities anew every day, with no versions to pin, so the build reads a dated copy kept as an
+// asset of one of this repository's releases (GEONAMES), checked and cached the same way. A build whose
 // manifest already has this version is skipped unless --force is given.
 //
 // --base remakes the small outlines the map draws without geodata (and that MT.placeFinders
@@ -22,6 +25,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const T = require("./geodata-transforms.js");
 
 const root = path.join(__dirname, "..");
@@ -30,7 +34,7 @@ const scheme = require("../src/geodata.js");
 
 const NE_VERSION = "v5.1.2";
 const NE_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/" + NE_VERSION + "/geojson/";
-const ATTRIBUTION = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.";
+const ATTRIBUTION = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. Cities from GeoNames (geonames.org), CC BY 4.0.";
 // What each file must hash to (SHA-256): a download that doesn't is refused
 const FILES = {
   ne_10m_admin_0_boundary_lines_land: "74d9c16229c095fde65943a9919e337682f044bcebccb120764f38edf3b70f4a",
@@ -44,6 +48,15 @@ const FILES = {
   ne_10m_roads: "66a0c7b438e92fd124822cc5921cfa11042f48c294ade5e0f03f2c6640fd0248",
   ne_50m_admin_0_countries: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
   ne_50m_admin_1_states_provinces: "69a0e06e640b2d505858ae1cb63034e4677f3000b35a98e16312932b98c426b9",
+};
+// GeoNames' cities of 15,000 people or more (or seats of government), as its cities15000.zip
+// held them on the date given: the cities15000.txt inside, gzipped (gzip -9n), kept as a release
+// asset because GeoNames keeps no old versions to download.
+const GEONAMES = {
+  date: "2026-12-13",
+  url: "https://github.com/AABoyles/MicrobeTrace/releases/download/data-geonames-2026-12-13/cities15000-2026-12-13.txt.gz",
+  file: "cities15000-2026-12-13.txt.gz",
+  sha256: "96dfd01b067345de4f772123d35e3e22d9650af7734c37d2a038012e39652d0f",
 };
 
 // A feature's min_zoom is the web map zoom at which Natural Earth suggests showing it. A tile of
@@ -67,18 +80,91 @@ const LAYERS = [
   { name: "rivers", file: "ne_10m_rivers_lake_centerlines", kind: "line", levels: [0, 6], keep: byZoom,
     // (scalerank: 0 for the greatest rivers, up to 10 or so; drawn wider the lower it is)
     properties: p => ({ rank: Math.min(3, Math.max(1, Math.round((p.scalerank || 0) / 3))) }) },
-  { name: "roads", file: "ne_10m_roads", kind: "line", levels: [3, 6],
-    // The highways, not every road, and no ferries
-    keep: (p, z, d) => p.featurecla === "Road" && ["Major Highway", "Secondary Highway", "Beltway", "Bypass"].includes(p.type) && byZoom(p, z, d),
+  { name: "roads", file: "ne_10m_roads", kind: "line", levels: [0, 6],
+    // The highways, not every road, and no ferries. Zoomed out (below level 3) only the major
+    // highways Natural Earth shows soonest, so the whole world's network is there, if coarse.
+    keep: (p, z, d) => p.featurecla === "Road" && (z >= 3 ? ["Major Highway", "Secondary Highway", "Beltway", "Bypass"] : ["Major Highway"]).includes(p.type) && byZoom(p, z, d),
     properties: p => ({ rank: p.type === "Major Highway" ? 1 : 2 }) },
   { name: "railways", file: "ne_10m_railroads", kind: "line", levels: [3, 6],
     // No min_zoom here: scalerank (4 to 10) stands in for it
     keep: (p, z, d) => p.featurecla === "Railroad" && (z >= d || (p.scalerank || 0) <= z + 4), properties: none },
-  { name: "cities", file: "ne_10m_populated_places_simple", kind: "point", levels: [0, 6],
+  // Natural Earth's cities and GeoNames' others (citySources, below)
+  { name: "cities", file: "ne_10m_populated_places_simple", read: citySources, kind: "point", levels: [0, 6],
     // (one zoom fewer than the lines: a name takes more room than a line)
     keep: (p, z, d) => z >= d || minZoom(p) <= z + 2,
     properties: p => ({ name: String(p.name || ""), rank: p.scalerank || 0, population: p.pop_max || 0 }) },
 ];
+
+// GeoNames ---------------------------------------------------------------------------------
+
+// The GeoNames feature codes left out: parts of a city (a neighbourhood would crowd the city's
+// own name), and places historical, abandoned or destroyed
+const GEONAMES_SKIP = new Set(["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"]);
+
+// The places in GeoNames' cities file (tab-separated, its columns as its readme gives them) as
+// Points, with what merging and drawing them needs
+function geonamesCities(text) {
+  const features = [];
+  for (const line of text.split("\n")) {
+    const c = line.split("\t");
+    if (c.length < 15 || GEONAMES_SKIP.has(c[7])) continue;
+    const lat = Number(c[4]), lon = Number(c[5]), population = Number(c[14]) || 0;
+    if (!c[1] || !isFinite(lat) || !isFinite(lon)) continue;
+    const names = [c[1], c[2], ...c[3].split(",")].filter(Boolean);
+    features.push({ type: "Feature", properties: { name: c[1], names, population }, geometry: { type: "Point", coordinates: [lon, lat] } });
+  }
+  return features;
+}
+
+// A name as two sources may both spell it: no accents, case, spaces or punctuation
+const plainName = name => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// The distance between two [lon, lat] points, in kilometres
+function km(a, b) {
+  const r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Natural Earth's cities, and those of GeoNames' that it doesn't have. A GeoNames place is the
+// same as a Natural Earth city within 30 km that goes by any of its names, or as any within 3 km
+// (Bombay and Mumbai). Natural Earth ranks its cities and says when to show each; a GeoNames
+// place gets both from its population, after Natural Earth's own: shown from level 3 at a million
+// people, level 4 at 250,000, level 5 at 100,000 and the deepest level below that, and named
+// after Natural Earth's cities where they crowd each other.
+function mergeCities(naturalEarth, geonames) {
+  const cell = ([lon, lat]) => Math.floor(lon) + "," + Math.floor(lat);
+  const near = new Map();
+  for (const f of naturalEarth) {
+    if (!f || !f.geometry || f.geometry.type !== "Point") continue;
+    const [lon, lat] = f.geometry.coordinates;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      const key = cell([lon + dx, lat + dy]);
+      if (!near.has(key)) near.set(key, []);
+      near.get(key).push({ at: f.geometry.coordinates, names: [f.properties.name, f.properties.nameascii].map(plainName) });
+    }
+  }
+  const extra = geonames.filter(g => {
+    const at = g.geometry.coordinates, names = new Set(g.properties.names.map(plainName));
+    return !(near.get(cell(at)) || []).some(n => {
+      const d = km(at, n.at);
+      return d < 3 || (d < 30 && n.names.some(name => name && names.has(name)));
+    });
+  }).map(g => {
+    const pop = g.properties.population;
+    const [minZoom, rank] = pop >= 1e6 ? [5, 6] : pop >= 2.5e5 ? [6, 8] : pop >= 1e5 ? [7, 9] : [9, 10];
+    return { type: "Feature", geometry: g.geometry,
+      properties: { name: g.properties.name, scalerank: rank, min_zoom: minZoom, pop_max: pop } };
+  });
+  return { type: "FeatureCollection", features: naturalEarth.concat(extra) };
+}
+
+async function citySources(options) {
+  const naturalEarth = await source("ne_10m_populated_places_simple", options);
+  const text = zlib.gunzipSync(await download(GEONAMES.url, GEONAMES.file, GEONAMES.sha256, options.source || path.join(root, ".cache/geonames"), options)).toString("utf8");
+  const merged = mergeCities(naturalEarth.features, geonamesCities(text));
+  console.log("cities: " + naturalEarth.features.length + " from Natural Earth, " + (merged.features.length - naturalEarth.features.length) + " more from GeoNames");
+  return merged;
+}
 
 function args(argv) {
   const out = { out: path.join(root, "geodata"), source: null, maxLevel: Infinity, force: false, base: false, layers: null };
@@ -110,12 +196,18 @@ async function source(name, options) {
   const expected = FILES[name];
   if (!expected) throw new Error("No hash recorded for " + name);
   const file = name + ".geojson";
-  const cached = path.join(options.source || path.join(root, ".cache/natural-earth", NE_VERSION), file);
+  const buffer = await download(NE_URL + file, file, expected, options.source || path.join(root, ".cache/natural-earth", NE_VERSION), options);
+  return JSON.parse(buffer.toString("utf8"));
+}
+
+// A file from the folder given, or else from url (and then kept in that folder), checked against its hash
+async function download(url, file, expected, folder, options) {
+  const cached = path.join(folder, file);
   let buffer = fs.existsSync(cached) ? fs.readFileSync(cached) : null;
   if (!buffer) {
     if (options.source) throw new Error(cached + " is missing");
-    console.log("Downloading " + NE_URL + file);
-    const response = await fetch(NE_URL + file);
+    console.log("Downloading " + url);
+    const response = await fetch(url);
     if (!response.ok) throw new Error("Could not download " + file + " (HTTP " + response.status + ")");
     buffer = Buffer.from(await response.arrayBuffer());
     if (sha256(buffer) !== expected) throw new Error(file + " doesn't match its recorded SHA-256: refusing it");
@@ -123,7 +215,7 @@ async function source(name, options) {
     fs.writeFileSync(cached, buffer);
   }
   if (sha256(buffer) !== expected) throw new Error(cached + " doesn't match its recorded SHA-256");
-  return JSON.parse(buffer.toString("utf8"));
+  return buffer;
 }
 
 const tileScheme = { tileBounds: scheme.tileBounds, tileSize: scheme.tileSize, columns: scheme.columns, tilePixels: scheme.TILE_PIXELS };
@@ -165,12 +257,12 @@ async function buildTiles(options) {
   const dir = path.join(options.out, version);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const manifest = { format: 1, version, source: "Natural Earth " + NE_VERSION + " (public domain), https://www.naturalearthdata.com/", attribution: ATTRIBUTION, layers: {} };
+  const manifest = { format: 1, version, source: "Natural Earth " + NE_VERSION + " (public domain), https://www.naturalearthdata.com/; GeoNames cities15000 of " + GEONAMES.date + " (CC BY 4.0), https://www.geonames.org/", attribution: ATTRIBUTION, layers: {} };
   const report = [];
   for (const layer of LAYERS) {
     if (options.layers && !options.layers.includes(layer.name)) continue;
     const started = Date.now();
-    const collection = await source(layer.file, options);
+    const collection = layer.read ? await layer.read(options) : await source(layer.file, options);
     const { entry, sizes } = buildLayer(layer, collection, dir, options.maxLevel);
     manifest.layers[layer.name] = entry;
     Object.entries(sizes).forEach(([z, s]) => report.push([layer.name, z, s.tiles, s.bytes]));
@@ -296,4 +388,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, NE_VERSION, ATTRIBUTION, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
