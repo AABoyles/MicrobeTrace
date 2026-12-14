@@ -28,6 +28,13 @@ const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
 const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449';
+// The names written on the map (#523), from data/labels.json, by kind: the setting that shows
+// them, and how they look. Seas are in a lighter italic, so they don't read as places.
+const LABELS = [
+  { kind: 'countries', setting: 'map-labels-countries-show', font: 'bold 12px sans-serif', color: '#3d4449', halo: 'rgba(255, 255, 255, 0.85)' },
+  { kind: 'provinces', setting: 'map-labels-states-show', font: '10px sans-serif', color: '#5d666c', halo: 'rgba(255, 255, 255, 0.85)' },
+  { kind: 'seas', setting: 'map-labels-seas-show', font: 'italic 11px sans-serif', color: '#3f6f8c', halo: 'rgba(198, 215, 225, 0.9)' },
+];
 const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
@@ -57,7 +64,8 @@ export function mount(root, ctx) {
   // are the land, so they always load.
   const maps = {};
   const needed = () => ['countries',
-    (settings.get('map-states-show') || settings.get('map-shade') === 'states') && 'states'].filter(Boolean);
+    (settings.get('map-states-show') || settings.get('map-shade') === 'states') && 'states',
+    LABELS.some(l => settings.get(l.setting)) && 'labels'].filter(Boolean);
   function loadMaps() {
     needed().filter(name => !maps[name]).forEach(name => MT.getMapData(name + '.json').then(data => {
       if (destroyed) return;
@@ -545,9 +553,14 @@ export function mount(root, ctx) {
       }
     } else drawLayers();
 
-    // The cities, larger ones first, each named where its name has room. While the map moves
-    // they're dots alone: placing the names is left for when it stops (#508).
-    frame.named = drawCities(c, tiles('cities'), screenOf(), w, h, !(screen && moving()));
+    // The cities, larger ones first, each named where its name has room, after the countries',
+    // states' and seas' names (#523), which keep clear of the cities' dots. While the map moves
+    // there are no names, only the dots: placing them is left for when it stops (#508).
+    const named = !(screen && moving()), at = screenOf();
+    const cities = cityPoints(tiles('cities'), at, w, h);
+    const taken = cities.map(({ p }) => [p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3]);
+    if (named) frame.labels = drawLabels(c, at, w, h, taken);
+    frame.named = drawCities(c, cities, w, h, named, taken);
 
     // The globe's light: brighter toward the top left, darker at the rim. Its gradient takes
     // 5 ms to fill, so while the globe moves it's a picture, kept until the globe's size or
@@ -651,21 +664,70 @@ export function mount(root, ctx) {
     return point => d3.geoDistance(point, facing) > Math.PI / 2 ? null : projection(point);
   }
 
-  // The cities of the detailed layers (#504): a dot each, and (with labels) its name beside it
-  // where that overlaps no other name. Natural Earth ranks them (rank: 0 for the greatest), so
-  // the greater cities are named first. Names are drawn as text on the canvas, never as markup.
-  // Returns how many it named.
-  function drawCities(c, list, screenAt, w, h, labels) {
-    if (!list.length) return 0;
+  // The cities of the detailed layers (#504) in view, greater first ({ city, p }: the feature and
+  // its point on screen). Natural Earth ranks them (rank: 0 for the greatest).
+  function cityPoints(list, screenAt, w, h) {
     const cities = list.flatMap(tile => tile.features).sort((a, b) => a.properties.rank - b.properties.rank || b.properties.population - a.properties.population);
-    const taken = [];
+    const out = [];
+    for (const city of cities) {
+      const p = screenAt(city.geometry.coordinates);
+      if (p && p[0] >= -50 && p[1] >= -20 && p[0] <= w + 50 && p[1] <= h + 20) out.push({ city, p });
+    }
+    return out;
+  }
+  const overlapsAny = (box, taken) => taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+
+  // The names of the countries, states and provinces, and seas the settings show (#523), centred on
+  // their points, from the zoom Natural Earth says to show each up to the one it says to stop,
+  // countries first, then states, then seas, and within each the lower rank first; one that
+  // would overlap a name (or a city's dot) already placed is left out. `taken` gets the boxes of
+  // those drawn. Drawn as text on the canvas, never as markup. Returns the names drawn, by kind.
+  function drawLabels(c, screenAt, w, h, taken) {
+    /** @type {Record<string, string[]>} */
+    const drawn = {};
+    const data = maps.labels;
+    if (!data) return drawn;
+    // The web map zoom this is: a world 256 pixels wide at zoom 0
+    const zoom = Math.log2(2 * Math.PI * projection.scale() / 256);
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.lineWidth = 3;
+    for (const style of LABELS) {
+      const rows = settings.get(style.setting) && Array.isArray(data[style.kind]) ? data[style.kind] : [];
+      const names = drawn[style.kind] = [];
+      c.font = style.font;
+      for (const row of rows) {
+        if (!Array.isArray(row) || !(zoom >= row[3] && zoom < row[4])) continue;
+        const p = screenAt([row[1], row[2]]), name = String(row[0]);
+        if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
+        const half = c.measureText(name).width / 2 + 2;
+        const box = [p[0] - half, p[1] - 8, p[0] + half, p[1] + 8];
+        if (box[0] < 0 || box[2] > w || overlapsAny(box, taken)) continue;
+        taken.push(box);
+        names.push(name);
+        c.strokeStyle = style.halo;
+        c.strokeText(name, p[0], p[1]);
+        c.fillStyle = style.color;
+        c.fillText(name, p[0], p[1]);
+      }
+    }
+    c.restore();
+    return drawn;
+  }
+
+  // Draws the cities (see cityPoints): a dot each, and (with labels) its name beside it where that
+  // overlaps no other name, nor a box in `taken`, which gets the names'. Names are drawn as text
+  // on the canvas, never as markup. Returns how many it named.
+  function drawCities(c, cities, w, h, labels, taken) {
+    if (!cities.length) return 0;
+    let named = 0;
     c.save();
     c.font = '11px sans-serif';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    for (const city of cities) {
-      const p = screenAt(city.geometry.coordinates);
-      if (!p || p[0] < -50 || p[1] < -20 || p[0] > w + 50 || p[1] > h + 20) continue;
+    for (const { city, p } of cities) {
       c.beginPath();
       c.arc(p[0], p[1], 2.5, 0, 2 * Math.PI);
       c.fillStyle = CITY;
@@ -673,15 +735,16 @@ export function mount(root, ctx) {
       const name = city.properties.name || '';
       if (!labels || !name) continue;
       const box = [p[0] + 5, p[1] - 7, p[0] + 7 + c.measureText(name).width, p[1] + 7];
-      if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      if (overlapsAny(box, taken)) continue;
       taken.push(box);
+      named++;
       c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       c.lineWidth = 3;
       c.strokeText(name, p[0] + 6, p[1]);
       c.fillText(name, p[0] + 6, p[1]);
     }
     c.restore();
-    return taken.length;
+    return named;
   }
 
   // The screen's last picture of the geography (see render), and what it was drawn under
@@ -693,7 +756,7 @@ export function mount(root, ctx) {
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
@@ -710,8 +773,8 @@ export function mount(root, ctx) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-        const { borders, graticule, states, provinces, regions, worlds, detail, named } = frame;
-        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, regions, worlds, detail, named } };
+        const { borders, graticule, states, provinces, labels, regions, worlds, detail, named } = frame;
+        geographyCache = { key, canvas: copy, flags: { borders, graticule, states, provinces, labels, regions, worlds, detail, named } };
       }
     }
     const path = d3.geoPath(blend ? blend.projection : projection, c);
@@ -1045,7 +1108,7 @@ export function mount(root, ctx) {
     }),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
-    settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS], redraw),
+    settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter'], schedule),
     events.on('node-visibility', replace),

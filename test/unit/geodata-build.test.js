@@ -292,3 +292,84 @@ test("baseCities quotes a cell with a comma in it (#520)", () => {
   const out = build.baseCities(geonamesRow({ name: "Washington, D.C.", ascii: "Washington, D.C.", country: "US", population: 700000 }), "", CITY_COUNTRIES);
   assert.strictEqual(cityRows(out)[0], '"Washington, D.C.",,USA,,,700000,10,20');
 });
+
+// Map labels (#523)
+const feature = (properties, geometry) => ({ type: "Feature", properties, geometry: geometry || null });
+const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+const inRing = (pt, r) => {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+
+test("baseLabels reads the label fields, rounds, sorts, adds French Guiana and drops bad rows (#523)", () => {
+  const countries = { features: [
+    feature({ NAME_EN: "Brazil", NAME: "Brasil", LABEL_X: -53.123456, LABEL_Y: -10.987654, MIN_LABEL: 2.04, MAX_LABEL: 7.06, LABELRANK: 2 }),
+    feature({ NAME: "Chad", LABEL_X: 18.5, LABEL_Y: 15.5, MIN_LABEL: 3, MAX_LABEL: 8, LABELRANK: 4 }),
+    feature({ NAME: "Nowhere", LABEL_X: NaN, LABEL_Y: 1, MIN_LABEL: 1, MAX_LABEL: 2, LABELRANK: 1 }),
+    feature({ LABEL_X: 1, LABEL_Y: 1, MIN_LABEL: 1, MAX_LABEL: 2, LABELRANK: 1 })
+  ] };
+  const provinces = { features: [
+    feature({ name_en: "Texas", name: "Tejas", longitude: -99.456, latitude: 31.111, min_label: 4, max_label: 9, labelrank: 1 }),
+    feature({ name: "Alberta", longitude: -114, latitude: 54, min_label: 4, max_label: 9, labelrank: 1 })
+  ] };
+  const seas = { features: [
+    feature({ name_en: "Test Sea", name: "Mer", min_label: 1.26, max_label: 5, scalerank: 0 }, { type: "Polygon", coordinates: [ring(0, 0, 10, 10)] }),
+    feature({ name: "Line Sea", min_label: 1, max_label: 5, scalerank: 0 }, { type: "LineString", coordinates: [[0, 0], [1, 1]] })
+  ] };
+  const out = build.baseLabels(countries, provinces, seas);
+  assert.deepStrictEqual(Object.keys(out).sort(), ["countries", "provinces", "seas"]);
+  const names = out.countries.map(r => r[0]);
+  assert.ok(names.includes("Brazil") && !names.includes("Brasil"), "NAME_EN is preferred");
+  assert.ok(names.includes("Chad") && !names.includes("Nowhere") && names.length === 3, "bad rows dropped, no extras");
+  assert.deepStrictEqual(out.countries.find(r => r[0] === "Brazil"), ["Brazil", -53.12, -10.99, 2, 7.1, 2]);
+  assert.deepStrictEqual(out.countries.find(r => r[0] === "French Guiana"), ["French Guiana", -53.2, 3.9, 4, 10, 5]);
+  assert.deepStrictEqual(out.countries.map(r => r[5]), [2, 4, 5], "sorted by rank");
+  assert.deepStrictEqual(out.provinces.map(r => r[0]), ["Alberta", "Texas"], "name_en preferred; ties sorted by name");
+  assert.deepStrictEqual(out.provinces[1], ["Texas", -99.46, 31.11, 4, 9, 1]);
+  const sea = out.seas.find(r => r[0] === "Test Sea");
+  assert.ok(sea && Math.abs(sea[1] - 5) < 2 && Math.abs(sea[2] - 5) < 2 && sea[3] === 1.3);
+  assert.ok(!out.seas.some(r => r[0] === "Line Sea"), "a sea with no polygon is dropped");
+});
+
+test("interiorPoint names the middle of a shape, inside it, and the larger part of several (#523)", () => {
+  const square = build.interiorPoint({ type: "Polygon", coordinates: [ring(0, 0, 10, 10)] });
+  assert.ok(Math.abs(square[0] - 5) < 1.5 && Math.abs(square[1] - 5) < 1.5);
+
+  // A C opening to the right: its bounding-box centre (5, 5) is in the gap
+  const c = [[0, 0], [10, 0], [10, 3], [3, 3], [3, 7], [10, 7], [10, 10], [0, 10], [0, 0]];
+  assert.strictEqual(inRing([5, 5], c), false);
+  const pt = build.interiorPoint({ type: "Polygon", coordinates: [c] });
+  assert.ok(inRing(pt, c), "the point is inside the C");
+
+  const multi = build.interiorPoint({ type: "MultiPolygon", coordinates: [[ring(0, 0, 2, 2)], [ring(20, 20, 40, 40)]] });
+  assert.ok(multi[0] > 20 && multi[0] < 40 && multi[1] > 20 && multi[1] < 40, "the larger part wins");
+
+  const outer = ring(0, 0, 10, 10), hole = ring(2, 2, 8, 8);
+  const holed = build.interiorPoint({ type: "Polygon", coordinates: [outer, hole] });
+  assert.ok(inRing(holed, outer) && !inRing(holed, hole), "the point is not in the hole");
+
+  assert.strictEqual(build.interiorPoint({ type: "LineString", coordinates: [[0, 0], [1, 1]] }), null);
+});
+
+test("the built data/labels.json has sensible rows for countries, provinces and seas (#523)", () => {
+  const file = path.join(__dirname, "../../data/labels.json");
+  const labels = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.ok(fs.statSync(file).size < 300 * 1024, "labels.json is under 300 kB");
+  for (const kind of ["countries", "provinces", "seas"]) {
+    assert.ok(Array.isArray(labels[kind]) && labels[kind].length > 0, kind + " is not empty");
+    for (const [name, lon, lat, from, to] of labels[kind]) {
+      const where = kind + " " + name;
+      assert.ok(typeof name === "string" && name.length > 0, where + " has a name");
+      assert.ok(Number.isFinite(lon) && lon >= -180 && lon <= 180, where + " lon");
+      assert.ok(Number.isFinite(lat) && lat >= -90 && lat <= 90, where + " lat");
+      assert.ok(from < to, where + " from < to");
+    }
+  }
+  assert.ok(labels.countries.some(r => r[0] === "Brazil"));
+  assert.ok(labels.provinces.some(r => r[0] === "Texas"));
+  assert.ok(labels.seas.some(r => r[0] === "Pacific Ocean"));
+});

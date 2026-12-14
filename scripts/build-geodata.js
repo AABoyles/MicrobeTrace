@@ -9,7 +9,7 @@
 // unpacks it. Without it the map draws the outlines in data/ alone.
 //
 //   node scripts/build-geodata.js [--out geodata] [--source DIR] [--max-level N] [--force]
-//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, counties.csv, zipcodes.csv and cities.csv)
+//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, labels.json, counties.csv, zipcodes.csv and cities.csv)
 //
 // The Natural Earth files are downloaded from the release named in NE_VERSION (GitHub's copy of
 // the GeoJSON), checked against the SHA-256 recorded below, and kept in .cache/natural-earth/ so a
@@ -50,6 +50,9 @@ const FILES = {
   ne_10m_roads: "66a0c7b438e92fd124822cc5921cfa11042f48c294ade5e0f03f2c6640fd0248",
   ne_50m_admin_0_countries: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
   ne_50m_admin_1_states_provinces: "69a0e06e640b2d505858ae1cb63034e4677f3000b35a98e16312932b98c426b9",
+  // For the names of the provinces and seas (#523)
+  ne_10m_admin_1_states_provinces: "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
+  ne_10m_geography_marine_polys: "53f865e8ffa966cdd402145c82c5cd14ee7ce974cd0eb9a3f59f03a4cfd2d66c",
 };
 // GeoNames' cities of 15,000 people or more (or seats of government), as its cities15000.zip
 // held them on the date given: the cities15000.txt inside, gzipped (gzip -9n), kept as a release
@@ -475,6 +478,78 @@ function baseCities(citiesText, admin1Text, countries) {
   return ["name,names,country,state,code,population,_lat,_lon", ...lines].join("\n") + "\n";
 }
 
+// The names the map writes on the countries, states and provinces, and seas (#523), as
+// data/labels.json: for each kind, a list of [name, lon, lat, from, to, rank], drawn from web map
+// zoom `from` up to `to` (Natural Earth's min_label and max_label, for 256-pixel tiles), the
+// lower rank first where two would overlap. English names, as Natural Earth gives them.
+// Natural Earth gives a point to label each country and province; a sea has only its outline, so
+// it is named at the point of its largest part furthest from the shore (interiorPoint).
+function baseLabels(countries, provinces, seas) {
+  const row = (name, lon, lat, from, to, rank) =>
+    [name == null ? "" : String(name).trim(), round(lon, 2), round(lat, 2), round(from, 1), round(to, 1), Math.round(rank) || 0];
+  // (A name Natural Earth starts and stops showing at the same zoom never shows)
+  const usable = r => r[0] && [r[1], r[2], r[3], r[4]].every(isFinite) && r[3] < r[4];
+  const out = { countries: [], provinces: [], seas: [] };
+  for (const f of countries.features) {
+    const p = f.properties;
+    out.countries.push(row(p.NAME_EN || p.NAME, p.LABEL_X, p.LABEL_Y, p.MIN_LABEL, p.MAX_LABEL, p.LABELRANK));
+  }
+  for (const split of SPLITS) out.countries.push(row(split.name, split.label[0], split.label[1], 4, 10, 5));
+  for (const f of provinces.features) {
+    const p = f.properties;
+    out.provinces.push(row(p.name_en || p.name, p.longitude, p.latitude, p.min_label, p.max_label, p.labelrank));
+  }
+  for (const f of seas.features) {
+    const p = f.properties, at = f.geometry && interiorPoint(f.geometry);
+    if (at) out.seas.push(row(p.name_en || p.name, at[0], at[1], p.min_label, p.max_label, p.scalerank));
+  }
+  for (const kind of Object.keys(out)) out[kind] = out[kind].filter(usable).sort((a, b) => a[5] - b[5] || a[3] - b[3] || a[0].localeCompare(b[0]));
+  return out;
+}
+
+// Whether [x, y] is inside a polygon (its first ring, less the holes)
+function insidePolygon([x, y], polygon) {
+  let inside = false;
+  polygon.forEach(ring => {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+  });
+  return inside;
+}
+// The point of a polygon's largest part furthest from its edges, found on a grid (good enough for
+// a label): a bay's centroid can be on land, and an ocean's far from its middle
+function interiorPoint(geometry) {
+  const parts = T.partsOf(geometry, "polygon").filter(p => p[0] && p[0].length >= 4);
+  if (!parts.length) return null;
+  const polygon = parts.reduce((a, b) => Math.abs(T.signedArea(b[0])) > Math.abs(T.signedArea(a[0])) ? b : a);
+  const xs = polygon[0].map(p => p[0]), ys = polygon[0].map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const shore = ([x, y]) => {
+    const k = Math.cos(y * Math.PI / 180);
+    let best = Infinity;
+    for (const ring of polygon) for (let i = 1; i < ring.length; i++) {
+      const [ax, ay] = ring[i - 1], [bx, by] = ring[i];
+      const dx = (bx - ax) * k, dy = by - ay, length = dx * dx + dy * dy;
+      const t = length ? Math.max(0, Math.min(1, (((x - ax) * k) * dx + (y - ay) * dy) / length)) : 0;
+      const ex = (x - ax) * k - t * dx, ey = y - ay - t * dy;
+      best = Math.min(best, ex * ex + ey * ey);
+    }
+    return best;
+  };
+  let found = null, far = -1;
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) for (let j = 0; j <= steps; j++) {
+    /** @type {[number, number]} */
+    const p = [x0 + (x1 - x0) * (i + 0.5) / (steps + 1), y0 + (y1 - y0) * (j + 0.5) / (steps + 1)];
+    if (!insidePolygon(p, polygon)) continue;
+    const d = shore(p);
+    if (d > far) { far = d; found = p; }
+  }
+  return found || polygon[0][0];
+}
+
 async function buildBase(options) {
   const countries = await source("ne_50m_admin_0_countries", options);
   const admin1 = await source("ne_50m_admin_1_states_provinces", options);
@@ -491,6 +566,10 @@ async function buildBase(options) {
   };
   writeCSV("counties.csv", baseCounties(gazetteer(await census("counties", options))));
   writeCSV("zipcodes.csv", baseZipcodes(gazetteer(await census("zipcodes", options))));
+  const labels = baseLabels(countries, await source("ne_10m_admin_1_states_provinces", options), await source("ne_10m_geography_marine_polys", options));
+  const labelText = JSON.stringify(labels);
+  fs.writeFileSync(path.join(root, "data", "labels.json"), labelText);
+  console.log("data/labels.json: " + Object.entries(labels).map(([k, v]) => v.length + " " + k).join(", ") + ", " + (labelText.length / 1e3).toFixed(0) + " kB");
   writeCSV("cities.csv", baseCities(await geonames(GEONAMES, options), await geonames(GEONAMES.admin1, options), countries));
 }
 
@@ -519,4 +598,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, baseLabels, interiorPoint, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };

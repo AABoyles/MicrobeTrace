@@ -161,6 +161,43 @@ test('the outlines and gridlines can be shown and hidden', async () => {
   await expect.poll(async () => (await frame()).borders).toBe(true);
 });
 
+test('names the countries and seas zoomed out, and the states zoomed in, as the Labels settings choose (#523)', async () => {
+  await set('map-projection', 'mercator');
+  const labels = () => page.evaluate(() => temp.geoMap.drawn.labels || {});
+  const has = (kind, name) => async () => ((await labels())[kind] || []).includes(name);
+  // Zoomed out to the whole world: countries and oceans, no states
+  for (let i = 0; i < 12; i++) {
+    const width = await page.evaluate(w => 360 * w / (2 * Math.PI * temp.geoMap.projection.scale()), (await canvas().boundingBox()).width);
+    if (width >= 360) break;
+    await view().locator('.zoom-out-button').click();
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(has('countries', 'Brazil')).toBe(true);
+  await expect.poll(has('seas', 'Pacific Ocean')).toBe(true);
+  expect((await labels()).provinces).toEqual([]);
+  await set('map-labels-countries-show', false);
+  await expect.poll(async () => (await labels()).countries).toEqual([]);
+  await set('map-labels-countries-show', true);
+  await expect.poll(has('countries', 'Brazil')).toBe(true);
+  // Zoomed in on the United States: its states
+  const box = await canvas().boundingBox();
+  for (let i = 0; i < 40; i++) {
+    const width = await page.evaluate(w => 360 * w / (2 * Math.PI * temp.geoMap.projection.scale()), box.width);
+    if (width <= 60) break;
+    const [x, y] = await page.evaluate(p => temp.geoMap.projection(p), [-97, 38]);
+    await page.mouse.move(box.x + x, box.y + y);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(40);
+  }
+  await expect.poll(has('provinces', 'Kansas')).toBe(true);
+  expect((await labels()).countries).not.toContain('Brazil');
+  await set('map-labels-states-show', false);
+  await expect.poll(async () => (await labels()).provinces).toEqual([]);
+  await set('map-labels-states-show', true);
+  await expect.poll(has('provinces', 'Kansas')).toBe(true);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+});
+
 test('the wheel, the buttons and the keyboard zoom, and dragging pans', async () => {
   const k = () => page.evaluate(() => temp.geoMap.transform.k);
   const s0 = async () => (await node('S0')).x;

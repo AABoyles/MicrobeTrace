@@ -174,6 +174,10 @@ MT.defaultWidgets = {
   "threshold-sweep-step": null,
   // The detailed layers, drawn where geodata/ is installed (#504)
   "map-cities-show": true,
+  // The names of the countries, states and provinces, and seas (#523)
+  "map-labels-countries-show": true,
+  "map-labels-states-show": true,
+  "map-labels-seas-show": true,
   "map-countries-show": true,
   "map-field-lat": "None",
   "map-field-lon": "None",

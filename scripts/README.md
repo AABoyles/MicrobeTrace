@@ -119,7 +119,7 @@ _A directory for build scripts_
   a new folder. It takes about ten seconds once downloaded; the whole is about 109 MB in about
   22,500 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
   `--layers a,b` build less, `--force` builds again. `--base` instead rewrites the base layer the
-  map has without it, `data/countries.json` and `data/states.json` from Natural Earth, and the
+  map has without it, `data/countries.json`, `data/states.json` and `data/labels.json` from Natural Earth, and the
   points it places nodes by county and ZIP code, `data/counties.csv` and `data/zipcodes.csv`,
   from the US Census Bureau's gazetteer (each file pinned by its SHA-256 in `CENSUS`, kept in
   `.cache/census/`; `read-zip.js` unpacks them), and `data/cities.csv` from GeoNames' two files

@@ -185,7 +185,8 @@ DOMPurify's source.
 
 ## Map data
 
-The map's countries and US states (`data/countries.json`, `data/states.json`) and its detailed layers
+The map's countries and US states (`data/countries.json`, `data/states.json`), its place names
+(`data/labels.json`, #523) and its detailed layers
 (`geodata/`, built by `scripts/build-geodata.js` and carried by the release archives, #504) are made
 from [Natural Earth](https://www.naturalearthdata.com/) v5.1.2, which is in the public domain
 (https://www.naturalearthdata.com/about/terms-of-use/). Natural Earth asks for, but does not require,

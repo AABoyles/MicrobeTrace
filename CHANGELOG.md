@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The map's Outlines settings have a Labels row, with Countries, States and Seas checkboxes, all on by default: country and sea names show zoomed out, state and province names as you zoom in, each from the zoom at which there is room for it, and seas are in blue italic; a name that would overlap another, or a city's dot, is left out, and no names are drawn while the map moves (Fixes #523)
 - The Map has a City field under Data, which places nodes by city name from `data/cities.csv` (31,820 cities from GeoNames, CC BY 4.0): a name is matched ignoring case, accents and punctuation, and the other names a city goes by; same-named cities are told apart by the node's State and Country or by what follows a comma ("Springfield, IL"), and a city is more precise than a county, state or country (Fixes #520)
 - The map's States and Provinces settings are one, States, shown by default: it draws the US states at any zoom and, zoomed in where the detailed map data is installed, every country's states and provinces, in the same lighter line. Sessions that showed provinces show them still
 - A new phylogenetic tree grows along its view's longer side: left to right in a view at least as wide as it is tall, top to bottom in a taller one. The layout is chosen once, when the tree is first drawn, and kept; a session that chose one keeps it
