@@ -1,0 +1,938 @@
+{
+  "snapshot": "1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc",
+  "api": "https://www.geoboundaries.org/api/current/gbOpen/ALL/ADM2/",
+  "pinned": "2026-12-14",
+  "files": {
+    "AFG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/AFG/ADM2/geoBoundaries-AFG-ADM2_simplified.geojson",
+      "sha256": "487a39ea6fa38be4ffb2f93991f146b09936a5a946289517206b40ddfb143385",
+      "licence": "Public Domain",
+      "source": "Afghanistan Information Management Services, Esri Disaster Response Program",
+      "sourceURL": "https://hub.arcgis.com/datasets/2b63527870ef416bacf83bcaf388685f_0?geometry=53.805%2C30.812%2C81.556%2C37.181"
+    },
+    "AGO": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/AGO/ADM2/geoBoundaries-AGO-ADM2_simplified.geojson",
+      "sha256": "c0cdb882e2fb9412dddbe74291ad55a7d060af7214455b464fdb2864d0109798",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Angola_municipalities.png"
+    },
+    "ALB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ALB/ADM2/geoBoundaries-ALB-ADM2_simplified.geojson",
+      "sha256": "b1a3287e1eadba2813df9fefdf29f60852cde78fd79beda2b463c5d28d3b2d45",
+      "licence": "Creative Commons Attribution 2.5 Generic",
+      "source": "geoBoundaries, Albania districts blank 2.svg",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Albania_districts.svg"
+    },
+    "ARG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ARG/ADM2/geoBoundaries-ARG-ADM2_simplified.geojson",
+      "sha256": "b46f5ca16e05290d4014b74f95bed1aa6116de87ac66fd2da2d5d6edb52e880d",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Instituto Geografico Nacional and UNHCR, OCHA ROLAC",
+      "sourceURL": "https://data.humdata.org/dataset/argentina-administrative-level-0-boundaries"
+    },
+    "ARM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ARM/ADM2/geoBoundaries-ARM-ADM2_simplified.geojson",
+      "sha256": "1cb39e28b1afeeb2ae68f6fa0802f828bf550bb08f3fe78f2682c421c49964f0",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Government of Armenia, OCHA ROCCA",
+      "sourceURL": "https://data.humdata.org/dataset/armenia-administrative-boundaries"
+    },
+    "AUS": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/AUS/ADM2/geoBoundaries-AUS-ADM2_simplified.geojson",
+      "sha256": "04080958799c44af94945789db98f181b2e0911f2f1e5486de7d4efa4e14949a",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Australian Bureau of Statistics",
+      "sourceURL": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026/access-and-downloads/digital-boundary-files/LGA_2022_AUST_GDA94_SHP.zip"
+    },
+    "BDI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BDI/ADM2/geoBoundaries-BDI-ADM2_simplified.geojson",
+      "sha256": "9f62403d5b9662cc3c2b8e3a41bd4be7d54f10b9776ca6a4adc1eef4e42ec890",
+      "licence": "Public Domain",
+      "source": "New York University Spatial Data Repository, Stanford University, Map Maker Limited",
+      "sourceURL": "https://geo.nyu.edu/catalog/stanford-th822mn7301"
+    },
+    "BEN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BEN/ADM2/geoBoundaries-BEN-ADM2_simplified.geojson",
+      "sha256": "4cea13f5e9402dd455c47fe26638b430aac3e99a14ae2e7fedfdd2adae5090d6",
+      "licence": "Public Domain",
+      "source": "Map Maker Ltd., Stanford earthworks",
+      "sourceURL": "https://earthworks.stanford.edu/catalog/stanford-rq343zx0554"
+    },
+    "BFA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BFA/ADM2/geoBoundaries-BFA-ADM2_simplified.geojson",
+      "sha256": "2ba8f19b3ddf6c12b2088869a5606ceae7519843051424dc4db872d8f4025b1c",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "World Bank",
+      "sourceURL": "https://datacatalog.worldbank.org/dataset/burkina-faso-administrative-boundaries-2017"
+    },
+    "BGD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BGD/ADM2/geoBoundaries-BGD-ADM2_simplified.geojson",
+      "sha256": "76d6db8f9270590e55c3360dd2290fdf4ce6ca90916ea934028d0b3fd282bd94",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Bangladesh Bureau of Statistics (BBS), OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/administrative-boundaries-of-bangladesh-as-of-2015"
+    },
+    "BGR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BGR/ADM2/geoBoundaries-BGR-ADM2_simplified.geojson",
+      "sha256": "f4cea3c803e1af2e2f4ac5d2ffd3e299355c93b3fb03de8f4b79b1b94ffa61a5",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Bulgaria_municipalities.svg"
+    },
+    "BIH": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BIH/ADM2/geoBoundaries-BIH-ADM2_simplified.geojson",
+      "sha256": "97630e39193254e9bd7f4c0f1bf2ffee06bc3c32d8a98bd15b98a033ec293ed0",
+      "licence": "Public Domain",
+      "source": "Wikimedia Commons",
+      "sourceURL": "https://en.wikipedia.org/wiki/Cantons_of_the_Federation_of_Bosnia_and_Herzegovina"
+    },
+    "BLR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BLR/ADM2/geoBoundaries-BLR-ADM2_simplified.geojson",
+      "sha256": "92a211a95ba75da62533d5de72c5b875e5384ff9f33d497b6e551690a6452295",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, CIESIN",
+      "sourceURL": "https://sedac.ciesin.columbia.edu/data/collection/gpw-v3/maps/gallery/search?facets=region:europe"
+    },
+    "BLZ": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BLZ/ADM2/geoBoundaries-BLZ-ADM2_simplified.geojson",
+      "sha256": "6448a6e40b6b5a5ff91d2b2db42477e104c1d8fa98cc372f319cb05c70c8afaf",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikipedia",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Belize_constituencies.png"
+    },
+    "BOL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BOL/ADM2/geoBoundaries-BOL-ADM2_simplified.geojson",
+      "sha256": "143b23f9d15ae3699bbfb43a58fa9762b41808510609e3cb5d222d4cb3d5040b",
+      "licence": "Public Domain",
+      "source": "GeoBolivia, Derived from ADM3 layer",
+      "sourceURL": "https://geo.gob.bo/geonetwork/srv/spa/catalog.search#/metadata/aeeb85a9-23df-48d4-a4e5-dd19e8b206db"
+    },
+    "BRA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BRA/ADM2/geoBoundaries-BRA-ADM2_simplified.geojson",
+      "sha256": "b07128fc50c635a60b2c6bef90be3d4604e846990f0b4863ebb7c337fc2478cf",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Instituto Brasileiro de Geografia e Estatística (IBGE), OCHA ROLAC",
+      "sourceURL": "https://data.humdata.org/dataset/brazil-administrative-level-0-boundaries"
+    },
+    "BRN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BRN/ADM2/geoBoundaries-BRN-ADM2_simplified.geojson",
+      "sha256": "0496f6fa0c619abd5b8cfe13af098d55ff9b7e852ce11f050f709aac7d30ad9f",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons; credit to user 'Rarelibra'",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Brunei_mukims.png"
+    },
+    "BTN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BTN/ADM2/geoBoundaries-BTN-ADM2_simplified.geojson",
+      "sha256": "5d8b6fbaaee7e389c86d87a381efb393d4dca1c810ad71cbb4d58ba7618663f7",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/bhutan-administrative-boundaries-levels-0-2"
+    },
+    "BWA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BWA/ADM2/geoBoundaries-BWA-ADM2_simplified.geojson",
+      "sha256": "4850da0f86ac4dfa2c6bdec84e730a2526231b08cd55a28b6ff2c43c3ba5e9ab",
+      "licence": "Public Domain",
+      "source": "RCMRD",
+      "sourceURL": "http://geoportal.rcmrd.org/layers/servir%3Abotswana_adm2#more"
+    },
+    "CAF": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CAF/ADM2/geoBoundaries-CAF-ADM2_simplified.geojson",
+      "sha256": "10150bc8e824a00241aeec6ba84b47324249eb4ad1dbb7a33d6ca13c47fef431",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, UNHCR",
+      "sourceURL": "https://data2.unhcr.org/en/documents/details/32968"
+    },
+    "CAN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CAN/ADM2/geoBoundaries-CAN-ADM2_simplified.geojson",
+      "sha256": "6f805a88e478ba7574db8bfb516dfd3750eec2a1db1b30648c7988391a742046",
+      "licence": "Open Government Canada 2.0",
+      "source": "Statistics Canada (StatCan)",
+      "sourceURL": "https://open.canada.ca/data/en/dataset/ef70dc3b-1069-4037-9bce-61f47e628a1d"
+    },
+    "CHE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CHE/ADM2/geoBoundaries-CHE-ADM2_simplified.geojson",
+      "sha256": "9be96b5b0a96810edd6486d8d2ccc45f0c7cfba82258ad65a3db844eaff5d9ed",
+      "licence": "Federal Office of Topography swisstopo License",
+      "source": "Federal Office of Topography swisstopo",
+      "sourceURL": "https://www.swisstopo.admin.ch/en/geodata/landscape/boundaries3d.html"
+    },
+    "CHN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CHN/ADM2/geoBoundaries-CHN-ADM2_simplified.geojson",
+      "sha256": "56b2874b0a96ba76c75ca16699a6c9b2e40d5e4decb3971fcfa3604236a6cee5",
+      "licence": "Open Data Commons Public Domain Dedication and License (PDDL) v1.0",
+      "source": "National Administration of Surveying, Mapping and Geoinformation of China, Revolutionary GIS",
+      "sourceURL": "https://github.com/justinelliotmeyers/-1_400-/blob/master/%E4%B8%AD%E5%9B%BD%E5%8E%BF%E7%95%8C.shp"
+    },
+    "CIV": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CIV/ADM2/geoBoundaries-CIV-ADM2_simplified.geojson",
+      "sha256": "e6ac60b303e5a11436cd921299be0d35328b599b66c0b0e452fa425ede5a3d3e",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "World Bank",
+      "sourceURL": "https://datacatalog.worldbank.org/dataset/cote-divoire-administrative-boundaries-2016"
+    },
+    "CMR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CMR/ADM2/geoBoundaries-CMR-ADM2_simplified.geojson",
+      "sha256": "94ad2cf4b430592f7af721a5f40885cfb46f5321be55d151a5905125c0229d0e",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Open Africa",
+      "sourceURL": "https://africaopendata.org/dataset/cameroon-maps"
+    },
+    "COD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/COD/ADM2/geoBoundaries-COD-ADM2_simplified.geojson",
+      "sha256": "6e20f8e24c3b5ccccb29ccde3f32da0e589c5fdb4eac44006cd01a415e7b15c3",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Referenciel Géographique Commun, OCHA DR Congo",
+      "sourceURL": "https://data.humdata.org/dataset/drc-administrative-boundaries-levels-0-2"
+    },
+    "COG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/COG/ADM2/geoBoundaries-COG-ADM2_simplified.geojson",
+      "sha256": "11056bc58be79b75ed0486ef6b9f5820fb409897f30806626fed5e880332bcd1",
+      "licence": "Public Domain",
+      "source": "New York University Spatial Data Repository, Stanford University, Map Maker Limited",
+      "sourceURL": "https://geo.nyu.edu/catalog/stanford-hz799nq4536"
+    },
+    "COL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/COL/ADM2/geoBoundaries-COL-ADM2_simplified.geojson",
+      "sha256": "0ad370873d3aeb08b4ea6d0e1e1e337a7854440d0b8ea2b6c78f3d4bdade31a4",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Departamento Administrativo Nacional de Estadistica",
+      "sourceURL": "https://geoportal.dane.gov.co/servicios/descarga-y-metadatos/descarga-mgn-marco-geoestadistico-nacional/"
+    },
+    "COM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/COM/ADM2/geoBoundaries-COM-ADM2_simplified.geojson",
+      "sha256": "c4093da355712cf8fdbee6a447decd50a59c801116848e2f23e6ec3f8c68e4de",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Comoros National Disaster Management Agency (COSEP-Centre des secours et de la protection civil), OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/comoros-administrative-level-0-3-boundaries"
+    },
+    "CPV": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CPV/ADM2/geoBoundaries-CPV-ADM2_simplified.geojson",
+      "sha256": "5af456229d1907aaf7a87a54a9bac0e3b3c8c7c9761d7e72d680d6fe2427a88d",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROWCA, OCHA ROWCA",
+      "sourceURL": "https://data.humdata.org/dataset/cape-verde-administrative-boundaries"
+    },
+    "CRI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CRI/ADM2/geoBoundaries-CRI-ADM2_simplified.geojson",
+      "sha256": "68dfe8272f25ecbaeec54d5f503a2345c993ae6dd206165d1e0c1fe3923be041",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Mapa_de_cantones_de_Costa_Rica.svg"
+    },
+    "CZE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CZE/ADM2/geoBoundaries-CZE-ADM2_simplified.geojson",
+      "sha256": "2bd750d9db260757de55bba340dbf45f352961381dfba31128dbe6b99057612b",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Okresy_%C4%8CR_2007.PNG"
+    },
+    "DEU": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DEU/ADM2/geoBoundaries-DEU-ADM2_simplified.geojson",
+      "sha256": "ead6fcd5b995cf7917fd974ee203b915d1670b4430492d20e2caf81cb30e1011",
+      "licence": "Data license Germany - Attribution - Version 2.0",
+      "source": "Federal Agency for Cartography and Geodesy",
+      "sourceURL": "https://gdz.bkg.bund.de/index.php/default/digitale-geodaten/verwaltungsgebiete/nuts-gebiete-1-250-000-stand-31-12-nuts250-31-12.html"
+    },
+    "DJI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DJI/ADM2/geoBoundaries-DJI-ADM2_simplified.geojson",
+      "sha256": "5e90174384121082d26945c9a5c2f826a7baa936c5fcdd3c07d495a529c6c3cc",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "FEWS, OCHA FISS",
+      "sourceURL": "https://data.humdata.org/dataset/djibouti-administrative-levels-0-2-boundaries"
+    },
+    "DNK": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DNK/ADM2/geoBoundaries-DNK-ADM2_simplified.geojson",
+      "sha256": "ee716e69374e75c0c25ae4daca900feaed3499d32b90de222b16e027668cb1ac",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Map_DK.svg"
+    },
+    "DOM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DOM/ADM2/geoBoundaries-DOM-ADM2_simplified.geojson",
+      "sha256": "d93f2520dfcbee08f0417ca9e7570a42d2e36d8ebeb10f34f80d115c990790ab",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Caribbean GeoPortal, N/A",
+      "sourceURL": "https://haiti.caribbeangeoportal.com/datasets/caribgeoportal::dom-adm2-pop/about"
+    },
+    "DZA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DZA/ADM2/geoBoundaries-DZA-ADM2_simplified.geojson",
+      "sha256": "42381b4f3c6f91fd4511a715a3554bdc0f828dcf0cb6b816cb2b566f0b046c00",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:AlgerianProvinces.svg"
+    },
+    "ECU": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ECU/ADM2/geoBoundaries-ECU-ADM2_simplified.geojson",
+      "sha256": "66fbf8e27c0b7f322aa11045b7228ba62825fcdda13f04728b76563354cdbcce",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "INEC - Instituto Nacional de Estadística y Censos, OCHA ROLAC",
+      "sourceURL": "https://data.humdata.org/dataset/ecuador-admin-level-2-boundaries"
+    },
+    "EGY": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/EGY/ADM2/geoBoundaries-EGY-ADM2_simplified.geojson",
+      "sha256": "6d1b01e4169af4ae4c50659cbbdadfd82b536b9ffeb0d174fdb3a5d3a06ebd3f",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROMENA/HDX, Central Agency for Public Mobilization and Statistics (CAPMAS)",
+      "sourceURL": "https://data.humdata.org/dataset/egypt-administrative-boundaries-levels-0-3"
+    },
+    "ERI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ERI/ADM2/geoBoundaries-ERI-ADM2_simplified.geojson",
+      "sha256": "ceef67c6b1f747454959ed24f1538a38815cccbe8688bd7901565a9134286393",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROSEA, OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/eritrea-admin-level-1-boundaries"
+    },
+    "ESP": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ESP/ADM2/geoBoundaries-ESP-ADM2_simplified.geojson",
+      "sha256": "53c4d74a790cc685587845b80e724ae963ff10e690f85f4079c88668888da6cb",
+      "licence": "National Institute of Statistics (INE) Data License",
+      "source": "El Instituto Nacional de Estadstica",
+      "sourceURL": "https://opendata.esri.es/datasets/inmigraci%C3%B3n-por-provincias-?geometry=-117.728%2C22.781%2C105.778%2C47.535"
+    },
+    "FJI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/FJI/ADM2/geoBoundaries-FJI-ADM2_simplified.geojson",
+      "sha256": "c60b61849d4196c64a6b89eaa91ba8910f09b501414e8d65d4c5f506a074b5b2",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "pacificdata.org",
+      "sourceURL": "https://pacificdata.org/data/geographic_data/2007_fji_phc_admin_boundaries/resource/5880cadb-2287-4eac-9f3d-8b321730e6cd"
+    },
+    "FRA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/FRA/ADM2/geoBoundaries-FRA-ADM2_simplified.geojson",
+      "sha256": "75307e33d333227c6fd4735075cf7a0fdb860e621d1dbd6300287f717b76bdd2",
+      "licence": "Etalab Open License 2.0",
+      "source": "Institut national de l'information géographique et forestière (IGN-F)",
+      "sourceURL": "https://geoservices.ign.fr/adminexpress"
+    },
+    "FSM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/FSM/ADM2/geoBoundaries-FSM-ADM2_simplified.geojson",
+      "sha256": "79008a7aa2a26f9118697c851851ed03f207e214b79108790d5582268e2afe04",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROP, Federated States of Micronesia Division of Statistics, 2010 Census of Population and Housing and Secretariat of the Pacific Community, Statistics for Development Division",
+      "sourceURL": "https://data.humdata.org/dataset/fsm-2010-administrative-level-0-2-boundaries"
+    },
+    "GAB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GAB/ADM2/geoBoundaries-GAB-ADM2_simplified.geojson",
+      "sha256": "2c946233c6eb54665de87de3400eaf2879fcb34ae53f7a38fb0aaa073ea7ffc0",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, Wikimedia",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Carte_des_d%C3%A9partements_du_gabon.jpg"
+    },
+    "GBR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GBR/ADM2/geoBoundaries-GBR-ADM2_simplified.geojson",
+      "sha256": "6f7e1d27fcefb9a828aa6f54cef7aef8756dd5504c75deeef02e209eb0d15f56",
+      "licence": "Open Government Licence v3.0",
+      "source": "Office for National Statistics Open Geography Portal",
+      "sourceURL": "https://geoportal.statistics.gov.uk/datasets/b216b4c8a4e74f6fb692a1785255d777_0?geometry=-19.125%2C53.451%2C14.252%2C57.788"
+    },
+    "GEO": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GEO/ADM2/geoBoundaries-GEO-ADM2_simplified.geojson",
+      "sha256": "88e74b7e56084649e1db658b4a9e8da65fea34c72bbcb351ca2c85d194756b30",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Georgia_districts.png"
+    },
+    "GHA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GHA/ADM2/geoBoundaries-GHA-ADM2_simplified.geojson",
+      "sha256": "db4f2800bd96113efecd23285e11ced804e62d9509ee83b498e0a561febfd409",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "USAID Ghana HPNO, Ghana Statistical Service",
+      "sourceURL": "https://hub.arcgis.com/datasets/USAID-Ghana-HPNO::ghana-new-260-district/data?geometry=-14.962%2C4.146%2C12.900%2C11.757"
+    },
+    "GIN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GIN/ADM2/geoBoundaries-GIN-ADM2_simplified.geojson",
+      "sha256": "c8c5aa13e31b06a154e82d816e93d9009f25e0c0cb149872f1e7834a37c557ea",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "World Food Programme, OCHA ROWCA",
+      "sourceURL": "https://ckan.ev.openindustry.in/pt_BR/dataset/guinea-geodatabase/resource/4ed92c38-a5ea-4c53-a4c8-1b01f2fcec32?inner_span=True"
+    },
+    "GMB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GMB/ADM2/geoBoundaries-GMB-ADM2_simplified.geojson",
+      "sha256": "90af0480559619f6667876605c65def07095102bfc5548e551c6da0b2c2f6938",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "geoBoundaries, Knippenberg, Erwin, & Moritz, Meyer. “The Hidden Potential of Mobile Phone Data: Insights on COVID-19 in the Gambia.” The World Bank Data Catalog",
+      "sourceURL": "https://blogs.worldbank.org/opendata/hidden-potential-mobile-phone-data-insights-covid-19-gambia"
+    },
+    "GNQ": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GNQ/ADM2/geoBoundaries-GNQ-ADM2_simplified.geojson",
+      "sha256": "7703c7cde681a392965d7ac4b45336836c5555a02d9420c75e6d9908ab6c8ed3",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "World Resources Institute, Congo Forest Basin Atlas",
+      "sourceURL": "http://gnq-data.forest-atlas.org/datasets/equatorial-guinea-gis-data-2013"
+    },
+    "GRC": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GRC/ADM2/geoBoundaries-GRC-ADM2_simplified.geojson",
+      "sha256": "0ebf4e07316bf78501173f7ef88be5c8de6219883f33cc7ed60c824de61a2b95",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "EuroGeoGraphics, Regional IM Working Group - Europe",
+      "sourceURL": "https://data.humdata.org/dataset/gree"
+    },
+    "GTM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GTM/ADM2/geoBoundaries-GTM-ADM2_simplified.geojson",
+      "sha256": "6d38c3342eedd975cf793c30361b0c5b89167b78156648e8eb6eb53ae76839ca",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Coordinadora Nacional Para La Reducción De Desastres, OCHA FISS",
+      "sourceURL": "https://data.humdata.org/dataset/guatemala-administrative-level-0-national-1-departments-and-2-municipalities"
+    },
+    "GUM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GUM/ADM2/geoBoundaries-GUM-ADM2_simplified.geojson",
+      "sha256": "6a7020cf077fc160e7c2581b1074d135ee1055e4095e2fe9e40ccceabec9f2c4",
+      "licence": "Public Domain",
+      "source": "United States Census Bureau, MAF/TIGER",
+      "sourceURL": "https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html"
+    },
+    "GUY": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GUY/ADM2/geoBoundaries-GUY-ADM2_simplified.geojson",
+      "sha256": "f15364f7ed5e887c244d6693b26f38940794212364013544a2c14d4edd956de3",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "DEVInfo LAC project, OCHA FISS",
+      "sourceURL": "https://data.humdata.org/organization/ocha-fiss?q=guy&ext_page_size=25"
+    },
+    "HND": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/HND/ADM2/geoBoundaries-HND-ADM2_simplified.geojson",
+      "sha256": "8019d03077d11aff0530d0a27debe35e88302080b3ced8a01de81d90e29d74f3",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Gobierno de la República de Honduras, Red Honduras",
+      "sourceURL": "https://datos.gob.hn/en/dataset/limites-municipales/resource/0a086bb7-1e3e-4cb0-b7d8-e21a8417dc5f"
+    },
+    "IDN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IDN/ADM2/geoBoundaries-IDN-ADM2_simplified.geojson",
+      "sha256": "92607bbb231d3632fc55ab677d33fdd7f4e49fde1a11042f4ee625a848762717",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Badan Pusat Statistik (BPS - Statistics Indonesia), World Food Programme, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/indonesia-administrative-boundary-polygons-lines-and-places-levels-0-4b"
+    },
+    "IRL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IRL/ADM2/geoBoundaries-IRL-ADM2_simplified.geojson",
+      "sha256": "cff2d041be57f539ea1980a2f03ce62a16bfc8fd8890795ede38a2660dd40c88",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Ordnance Survey Ireland",
+      "sourceURL": "https://data-osi.opendata.arcgis.com/datasets/osi::municipal-districts-national-statutory-boundaries-ungeneralised-2024/explore"
+    },
+    "IRQ": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IRQ/ADM2/geoBoundaries-IRQ-ADM2_simplified.geojson",
+      "sha256": "6c22b90a6f382c44876f8c361acaad7d824f9bf904ee34bd9d9a6addcdd1d911",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Iraq Central Statistics Office, OCHA Iraq",
+      "sourceURL": "https://data.humdata.org/dataset/iraq-admin-level-1-boundaries"
+    },
+    "ISL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ISL/ADM2/geoBoundaries-ISL-ADM2_simplified.geojson",
+      "sha256": "2a2af2c157beb216a23b3e9c4b6320daccf8a3e319bc2a9da4ed68edffe22ccc",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "National Land Survey of Iceland",
+      "sourceURL": "https://gatt.lmi.is/geonetwork/srv/eng/catalog.search#/metadata/%7B7CF6A33E-2588-42A8-A483-0B6F729B528A%7D"
+    },
+    "ISR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ISR/ADM2/geoBoundaries-ISR-ADM2_simplified.geojson",
+      "sha256": "048b91aea511bd71df25f7cebeafec48ded2590d735f01173832080092f407aa",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Districts_and_Subdistricts_of_Israel.svg"
+    },
+    "ITA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ITA/ADM2/geoBoundaries-ITA-ADM2_simplified.geojson",
+      "sha256": "a5f5bfa3b40c925372d82ec5daf69dab825ad353127f9023a397530947cc54b6",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "ISTAT, National Institute of Statistics",
+      "sourceURL": "http://www.istat.it/it/archivio/222527"
+    },
+    "JOR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/JOR/ADM2/geoBoundaries-JOR-ADM2_simplified.geojson",
+      "sha256": "6ad462d55591dd666063b584671fe61188f9fa923972357fa733134875a5a471",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Jordan_nahias.png"
+    },
+    "KEN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KEN/ADM2/geoBoundaries-KEN-ADM2_simplified.geojson",
+      "sha256": "dc7991cac3a8e0c5647f6dedaf89183ae047253df4079515c7deff8077bbc52f",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "IEBC, OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/ken-administrative-boundaries"
+    },
+    "KHM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KHM/ADM2/geoBoundaries-KHM-ADM2_simplified.geojson",
+      "sha256": "ae818f15f2be00dd5584abe74b8e05454f0b6b44342fc2b2bc55618da9218675",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Open Development Mekong, Open Development Cambodia",
+      "sourceURL": "https://opendevelopmentcambodia.net/dataset/?id=administrative-boundaries-of-cambodia-2014"
+    },
+    "KOR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KOR/ADM2/geoBoundaries-KOR-ADM2_simplified.geojson",
+      "sha256": "cf1e7342d497b1b83aec7f34d2857c3c75dce5ea6320a370dc7a83a0546c9209",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, citypopulation.de",
+      "sourceURL": "https://www.citypopulation.de/en/southkorea/admin/"
+    },
+    "LAO": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LAO/ADM2/geoBoundaries-LAO-ADM2_simplified.geojson",
+      "sha256": "8308a049384a3e4f1570e5ee489e4c5a6bbc28b74f699d3777f7d6fdd989350c",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "National Geographic Department, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/lao-admin-boundaries"
+    },
+    "LBN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LBN/ADM2/geoBoundaries-LBN-ADM2_simplified.geojson",
+      "sha256": "37a5b6c34280ef187fd929b7c2f503e7666ab64a4df0412914092e1add59c3ea",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikipedia",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Lebanon_municipalities.png"
+    },
+    "LBR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LBR/ADM2/geoBoundaries-LBR-ADM2_simplified.geojson",
+      "sha256": "a6ec2967539bce6036eeffda0172471b797f9b37ecf6dcd582f3864b049d55f3",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "UNMIL, OCHA ROWCA",
+      "sourceURL": "https://data.humdata.org/dataset/liberia-admin-level-2-boundaries"
+    },
+    "LCA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LCA/ADM2/geoBoundaries-LCA-ADM2_simplified.geojson",
+      "sha256": "e94c86cb10d71edaf103fa7dd3e2eec39f7738d5242e7f066fe3284ac9025093",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Department of Physical Planning, Saint Lucia Open Data",
+      "sourceURL": "https://data.govt.lc/dataset/st-lucia-communities"
+    },
+    "LUX": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LUX/ADM2/geoBoundaries-LUX-ADM2_simplified.geojson",
+      "sha256": "540380927f2e71b14e92da8201d64dab14479ae674a6b85fea7c5791ab5cdf55",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "Le Gouvernement du Grande Duche de Luxembourg",
+      "sourceURL": "https://data.public.lu/en/datasets/limites-administratives-du-grand-duche-de-luxembourg/"
+    },
+    "LVA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LVA/ADM2/geoBoundaries-LVA-ADM2_simplified.geojson",
+      "sha256": "74e8cacb241ec30ad85f2c61297da3e2ec4e0203aae5caeaee61e0bcc1a988b3",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Valsts zemes dienests",
+      "sourceURL": "https://data.gov.lv/dati/lv/dataset/administrativo-teritoriju-karte/resource/85aab9e3-a65a-42c0-ab8f-be249f96c58d"
+    },
+    "MDG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MDG/ADM2/geoBoundaries-MDG-ADM2_simplified.geojson",
+      "sha256": "6c376fe74508f39ae7c9229432b46a562afe98d7b41ee63d636c22cfed6dd300",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Madagascar National Disaster Management Office (BNGRC), OCHA ROSA",
+      "sourceURL": "https://data.humdata.org/dataset/madagascar-administrative-level-0-4-boundaries"
+    },
+    "MDV": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MDV/ADM2/geoBoundaries-MDV-ADM2_simplified.geojson",
+      "sha256": "713d7a177cc9460c0ba12bdf92054828cbb1c281f19e9f30338833be3e69cd02",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Government of the Republic of Maldives, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/maldives-administrative-boundaries-polygon-polyline"
+    },
+    "MEX": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MEX/ADM2/geoBoundaries-MEX-ADM2_simplified.geojson",
+      "sha256": "9972ead8a63a67032e2484007a6286a5ccca0df6e4883b822c08cc25e12b4c71",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "World Bank",
+      "sourceURL": "https://datacatalog.worldbank.org/dataset/mexico-municipalities-2012"
+    },
+    "MKD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MKD/ADM2/geoBoundaries-MKD-ADM2_simplified.geojson",
+      "sha256": "5ea3452e50701587640fc87c0716a9c49274673388ebc525c11a77f836ae9dae",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "EuroGeographics, Regional IM Working Group - Europe",
+      "sourceURL": "https://data.humdata.org/dataset/fyrom-administrative-levels-1-4-from-eurogeographics-and-ntes"
+    },
+    "MLI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MLI/ADM2/geoBoundaries-MLI-ADM2_simplified.geojson",
+      "sha256": "58135f8ff39a2cc049f264b810d3db9fc1bc328f251cd3344695ea04356a8864",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "DNCT - Direction Nationale des Colelctivités Territorielles, DNP - Direction Nationale de la Population, United Nations Office for the Coordination of Humanitarian Affairs, Mali",
+      "sourceURL": "https://data.humdata.org/dataset/mali-admin-boundaries-level-1-2-and-3-including-2017-population-desagregated-by-sexe"
+    },
+    "MMR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MMR/ADM2/geoBoundaries-MMR-ADM2_simplified.geojson",
+      "sha256": "eb81e6885a72841760ecb45f8d99204c54563f2fafd368b1b06482dffa609589",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Myanmar Analytics Project, USAID/Burma",
+      "sourceURL": "https://data.mmanalytics.org/dataset/border-shapefiles/resource/b641b45f-898d-483b-986d-f9763af4f6c6"
+    },
+    "MNG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MNG/ADM2/geoBoundaries-MNG-ADM2_simplified.geojson",
+      "sha256": "d4c0533b4ad8e3580dabb841cb2950662fd4d1f797a2511ecfc392e86badb788",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "National Statistical Office of Mongolia, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/mongolia-administrative-boundaries-polygon-polyline"
+    },
+    "MNP": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MNP/ADM2/geoBoundaries-MNP-ADM2_simplified.geojson",
+      "sha256": "14e2ced987cb6fae3fc08ccc5ceb1d7ca075ec03dc352a11271cc4050e1d98ea",
+      "licence": "Public Domain",
+      "source": "United States Census Bureau, MAF/TIGER",
+      "sourceURL": "https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html"
+    },
+    "MOZ": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MOZ/ADM2/geoBoundaries-MOZ-ADM2_simplified.geojson",
+      "sha256": "fa0dc90945a6e846a17312ea03c04ffbc2c739c93fdd0f34a474c0019f0076e3",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Mozambique INE (Instituto Nacional de Estatistica), OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/mozambique-administrative-levels-0-3"
+    },
+    "MRT": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MRT/ADM2/geoBoundaries-MRT-ADM2_simplified.geojson",
+      "sha256": "15f4466f13e40c72ef6bc26b86367474009cc337a9d7419f514dba40ad8b88c2",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "World Food Programme, OCHA ROWCA",
+      "sourceURL": "https://data.humdata.org/dataset/mauritania-administrative-boundaries"
+    },
+    "MWI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MWI/ADM2/geoBoundaries-MWI-ADM2_simplified.geojson",
+      "sha256": "638b6c91955339f7420373bdcda5ab736a3defabd6b1c16bc8b2358eabd2bdd6",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "National Statistics Office of Malawi, OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/malawi-administrative-level-0-3-boundaries"
+    },
+    "MYS": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MYS/ADM2/geoBoundaries-MYS-ADM2_simplified.geojson",
+      "sha256": "fba4e24c997582ab1ccf5a45df3d2004519c83a5d4c77ef7af27e6e86749d365",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, citypopulation.de",
+      "sourceURL": "https://www.citypopulation.de/en/malaysia/admin/"
+    },
+    "NAM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NAM/ADM2/geoBoundaries-NAM-ADM2_simplified.geojson",
+      "sha256": "fa930cfc84ca3bb39c4e76b5dc51362cfc754f7809a015ecbd9d308dbccd582e",
+      "licence": "Public Domain",
+      "source": "Stanford Digital Repository, Namibia Statistics Agency",
+      "sourceURL": "http://purl.stanford.edu/cs051py0596"
+    },
+    "NER": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NER/ADM2/geoBoundaries-NER-ADM2_simplified.geojson",
+      "sha256": "7badb8d56edc461f88e72f3c969df72ada6c95c0731c7c1fef7632667a46f008",
+      "licence": "Creative Commons Attribution 3.0 License",
+      "source": "geoBoundaries, City Population",
+      "sourceURL": "http://www.citypopulation.de/en/niger/admin/?mode=status&map=osm_dlr&opacity=0.8"
+    },
+    "NGA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NGA/ADM2/geoBoundaries-NGA-ADM2_simplified.geojson",
+      "sha256": "9c8caf521754ec036594dec3d8e429b49703b3f371e734228f36aa39165abc31",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "GRID3",
+      "sourceURL": "https://data.grid3.org/datasets/2bb616a49ee84f409427cc2143787113_0/explore"
+    },
+    "NLD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NLD/ADM2/geoBoundaries-NLD-ADM2_simplified.geojson",
+      "sha256": "c6789f99bfddbc370755473f89f07e0c9bc38ce9779986c6ca797b011efb3288",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "National Georegister",
+      "sourceURL": "https://nationaalgeoregister.nl/geonetwork/srv/dut/catalog.search#/metadata/208bc283-7c66-4ce7-8ad3-1cf3e8933fb5?tab=relations"
+    },
+    "NOR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NOR/ADM2/geoBoundaries-NOR-ADM2_simplified.geojson",
+      "sha256": "07457cfc4b6a26237a41345634889b2f371b2460c412de8ad2c83d6b80791cfa",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "2021",
+      "sourceURL": "https://kartkatalog.geonorge.no/metadata/norske-fylker-og-kommuner-illustrasjonsdata-2021-klippet-etter-kyst/f08fca3c-33ee-49b9-be9f-028ebba5e460"
+    },
+    "NPL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NPL/ADM2/geoBoundaries-NPL-ADM2_simplified.geojson",
+      "sha256": "b97c6c447dd74ab45f53dcc13f19f29488075785476c66405717c32d76c1e2cc",
+      "licence": "Public Domain",
+      "source": "Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Nepal_districts.png"
+    },
+    "NZL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NZL/ADM2/geoBoundaries-NZL-ADM2_simplified.geojson",
+      "sha256": "617b287fae8a5d65688bc0fa5c665cc3b70606cffb0fcb86a730c9cf6670085b",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Stats NZ",
+      "sourceURL": "https://datafinder.stats.govt.nz/layer/105153-territorial-authority-2021-generalised/"
+    },
+    "PAK": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PAK/ADM2/geoBoundaries-PAK-ADM2_simplified.geojson",
+      "sha256": "053954ca2cbe8677b858b274af538e65e5baadf326779b8df59bcceed64e8084",
+      "licence": "Public Domain",
+      "source": "Wikipedia",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Districts_and_tehsils_of_Pakistan.png"
+    },
+    "PAN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PAN/ADM2/geoBoundaries-PAN-ADM2_simplified.geojson",
+      "sha256": "be78165d0da9234c2aadbfee29191a5517eabd3f2dce887349bd9904baf8d60c",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Milton Solano, of the Smithsonian Tropical Research Institute, on ArcGIS online, GIS Laboratory. Smithsonian Tropical Research Institute, Panama, 2012",
+      "sourceURL": "https://www.arcgis.com/home/item.html?id=8f1c5499d3a8423888454cfee5b45586"
+    },
+    "PER": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PER/ADM2/geoBoundaries-PER-ADM2_simplified.geojson",
+      "sha256": "9aca98d58f03f751599b2ca2abeefc5e7424ef7a94ea7a6aef90f977f4bcbb6a",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Instituto Geográfico Nacional - IGN, OCHA ROLAC",
+      "sourceURL": "https://data.humdata.org/dataset/limites-de-peru"
+    },
+    "PHL": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PHL/ADM2/geoBoundaries-PHL-ADM2_simplified.geojson",
+      "sha256": "bbe19145cbe6b954d44540f5d795c6b02642d3dae835511091abfd37ab044515",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "National Mapping and Resource Information Authority (NAMRIA), Philippines Statistics Authority (PSA), OCHA Philippines",
+      "sourceURL": "https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3"
+    },
+    "PLW": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PLW/ADM2/geoBoundaries-PLW-ADM2_simplified.geojson",
+      "sha256": "0a3f23a25ac7b38d38c5cdc89ea8c4d880ee65a2b0c6ebb2751dfcf28de1c867",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Pacific Data Hub, SPC Statistics for Development Division (SDD)",
+      "sourceURL": "https://pacificdata.org/data/geographic_data/2015_plw_phc_admin_boundaries/resource/fe6dd29b-6ec5-4a06-9aac-e8d84d895b21"
+    },
+    "PNG": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PNG/ADM2/geoBoundaries-PNG-ADM2_simplified.geojson",
+      "sha256": "aa43848ad206fb0bade4b337ea6efde55fe16433539df9b3cf1bc5e25990d7b3",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROAP, Papua New Guinea National Statistics Office",
+      "sourceURL": "https://data.humdata.org/dataset/papua-new-guinea-admin-level-0-international-boundaries"
+    },
+    "PRI": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PRI/ADM2/geoBoundaries-PRI-ADM2_simplified.geojson",
+      "sha256": "113a9da97bc98b035879a86ef776f77472148da087dff994b1fd3b2a05b8a4ce",
+      "licence": "Public Domain",
+      "source": "United States Census Bureau, MAF/TIGER",
+      "sourceURL": "https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html"
+    },
+    "PRK": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PRK/ADM2/geoBoundaries-PRK-ADM2_simplified.geojson",
+      "sha256": "1a3b7d7f7b6cb6fc0d4ed5d87eba435d3c99cb442acac6fad87603fbc00573b2",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "World Food Programme, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/dpr-korea-administrative-boundaries"
+    },
+    "PRT": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PRT/ADM2/geoBoundaries-PRT-ADM2_simplified.geojson",
+      "sha256": "710bdaac87461c6d2eabc809371f88705ebf46660bcf9452b5e993fd3f8544ad",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "Wikipedia",
+      "sourceURL": "https://en.wikipedia.org/wiki/File:Pt(covid19.png"
+    },
+    "PRY": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PRY/ADM2/geoBoundaries-PRY-ADM2_simplified.geojson",
+      "sha256": "113866ae78152d055dfeef0b9381d0ddb2f8b1590d1641453aefad6e156e000e",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Direcion General de Estadica, Encuestas y Censos",
+      "sourceURL": "http://geo.stp.gov.py/user/dgeec/tables/paraguay_2012_barrrios_y_localidades/public"
+    },
+    "PSE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/PSE/ADM2/geoBoundaries-PSE-ADM2_simplified.geojson",
+      "sha256": "e680cd5fcf2bd8cc1039379d9b40768e8dce4cc19e07821f99f3944f8a720453",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Open Data Watch",
+      "sourceURL": "https://opendatawatch.com/about/"
+    },
+    "QAT": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/QAT/ADM2/geoBoundaries-QAT-ADM2_simplified.geojson",
+      "sha256": "cbc5063cb1b1695dd30ad8f1684b88cc3904c7b0e005cd96a4054202aa018e0f",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "geoBoundaries, Qatar Open Data Portal",
+      "sourceURL": "https://www.data.gov.qa/explore/dataset/gis-statistics/export/"
+    },
+    "ROU": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ROU/ADM2/geoBoundaries-ROU-ADM2_simplified.geojson",
+      "sha256": "dd0abd2411547cc7a95fa4b2fea6c000003f601befccca34e4c981fc5d41649e",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Agentia Nationala de Cadastru si Publicitate Imobiliara",
+      "sourceURL": "http://data.gov.ro/dataset/unitati-administrative"
+    },
+    "RWA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/RWA/ADM2/geoBoundaries-RWA-ADM2_simplified.geojson",
+      "sha256": "f8a7890a066f233c9721268d0c67431bed9ea758d8219e7bcc7ca84a5db5b50f",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Open Data Rwanda",
+      "sourceURL": "http://geodata-nisr.opendata.arcgis.com/datasets/c0a3d1deab694f7998bc4b966be12cbb_0"
+    },
+    "SDN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SDN/ADM2/geoBoundaries-SDN-ADM2_simplified.geojson",
+      "sha256": "4da62f11472a1f646db1ec503803f01c9ff1550a06c6f17cb9f113383ea39da2",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROSEA, Information Management Working Group",
+      "sourceURL": "https://data.humdata.org/dataset/sudan-administrative-boundaries-levels-0-2"
+    },
+    "SEN": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SEN/ADM2/geoBoundaries-SEN-ADM2_simplified.geojson",
+      "sha256": "e6156046868b987f5fa3a831e562d28a6250358380c678e4e27ac102b4706bf9",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Government of Senegal, OCHA ROWCA",
+      "sourceURL": "https://data.humdata.org/dataset/senegal-administrative-boundaries"
+    },
+    "SGP": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SGP/ADM2/geoBoundaries-SGP-ADM2_simplified.geojson",
+      "sha256": "937e32f37675ef1dcaa5d2783f9bcab800f24a1651784f7ca1204b6b35568ee3",
+      "licence": "Singapore Open Data License Version 1.0",
+      "source": "geoBoundaries, Urban Redevelopment Authority",
+      "sourceURL": "https://data.gov.sg/dataset/master-plan-2014-subzone-boundary-no-sea"
+    },
+    "SLB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SLB/ADM2/geoBoundaries-SLB-ADM2_simplified.geojson",
+      "sha256": "ca5e9755f43b1985286987735b4291a9aafa17fd8dc0f1f26717ac242738d5a7",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Solomon Islands National Statistics Office (SINSO), OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/solomon-islands-administrative-level-0-1-2-and-3-boundary-polygons"
+    },
+    "SLE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SLE/ADM2/geoBoundaries-SLE-ADM2_simplified.geojson",
+      "sha256": "bfddc17383b882e2680790d27fbd7320c99f3a3843090c138c7fb89f8be34c8b",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Government of Sierra Leone, OCHA ROWCA",
+      "sourceURL": "https://data.humdata.org/dataset/sierra-leone-all-ad-min-level-boundaries"
+    },
+    "SLV": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SLV/ADM2/geoBoundaries-SLV-ADM2_simplified.geojson",
+      "sha256": "2ac41ce82cff95e5f945f3bbf4af0f555d18945cc2f01c9d1cf69e66101ac9ee",
+      "licence": "Public Domain",
+      "source": "geoBoundaries",
+      "sourceURL": "https://en.wikipedia.org/wiki/Municipalities_of_El_Salvador#/media/File:El_Salvador_municipalities.png"
+    },
+    "SOM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SOM/ADM2/geoBoundaries-SOM-ADM2_simplified.geojson",
+      "sha256": "ca0f63bf3d5e953e5cc7e1106eb5bd8f699522ed8907b3c1c93cf7b52b4ce51b",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Global Polio Eradication Initiative (GPEI), Frank Salet",
+      "sourceURL": "https://polioeradication.org/"
+    },
+    "SSD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SSD/ADM2/geoBoundaries-SSD-ADM2_simplified.geojson",
+      "sha256": "2fbd997c514251898bc4233c50f830278b54f8ae005233020a9bcb7950c20733",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "South Sudan Information Management Working Group (IMWG), National Bureau of Statistics (NBS), and OCHA, OCHA South Sudan",
+      "sourceURL": "https://data.humdata.org/dataset/south-sudan-administrative-boundaries"
+    },
+    "SUR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SUR/ADM2/geoBoundaries-SUR-ADM2_simplified.geojson",
+      "sha256": "e55fc7649d78fc9fc85913867743350b6be802e8a360bd965991db425cfc98f2",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Suriname_resorts.png"
+    },
+    "SWE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SWE/ADM2/geoBoundaries-SWE-ADM2_simplified.geojson",
+      "sha256": "aaf64a503364f543faffa4316491ebb2c1b33b369150abe9620e56ff7d7515b0",
+      "licence": "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:2017_Sweden_population_density_per_municipality-sv.svg; https://commons.wikimedia.org/wiki/File:Municipalities_of_Stockholm.png"
+    },
+    "SYC": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SYC/ADM2/geoBoundaries-SYC-ADM2_simplified.geojson",
+      "sha256": "830b9fd44792b996f0b253156eed504e754a74472a7bc70a704e18bd339e76b0",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Seychelles National Bureau of Statistics, OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/seychelles-subnational-administrative-boundaries"
+    },
+    "SYR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SYR/ADM2/geoBoundaries-SYR-ADM2_simplified.geojson",
+      "sha256": "d246f9bda35b7607f623d712b277ea4a420543d7bd5e81711f48a6f37eef2b23",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "United Nations Cartographic Section (UNCS) and United Nations Office for the Coordination of Humanitarian Affairs (UNOCHA), OCHA ROSC",
+      "sourceURL": "https://data.humdata.org/dataset/syrian-arab-republic-administrative-boundaries-populated-places"
+    },
+    "TCD": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TCD/ADM2/geoBoundaries-TCD-ADM2_simplified.geojson",
+      "sha256": "e98ec45fce53a86047db893f5783932dc433032a64d754e5f19a98a861b16cba",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "UNHCR Operational Data Portal",
+      "sourceURL": "https://data.unhcr.org/en/geoservices/"
+    },
+    "THA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/THA/ADM2/geoBoundaries-THA-ADM2_simplified.geojson",
+      "sha256": "e17e8724755bc856a6e1528e3034258168361a9af0152257c5c98846c899fb27",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Royal Thai Survey Department, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/thailand-administrative-boundaries"
+    },
+    "TLS": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TLS/ADM2/geoBoundaries-TLS-ADM2_simplified.geojson",
+      "sha256": "51aae4af4b7e17a45535e103cc13acc8e5c29c3b38404ea7fa94b7175a3735bc",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "WHO, OCHA ROAP",
+      "sourceURL": "https://data.humdata.org/dataset/timor-leste-administrative-boundaries-levels-0-3"
+    },
+    "TON": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TON/ADM2/geoBoundaries-TON-ADM2_simplified.geojson",
+      "sha256": "e4e3e185b41468a16a47f797a6b1c1de3f4c4b7ccafcf251f9d63dec74ceba1e",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Pacific Data Hub",
+      "sourceURL": "https://pacificdata.org/data/geographic_data/2016_ton_phc_admin_boundaries/resource/a825b058-0932-48ac-a3e2-9ec316e89372"
+    },
+    "TUV": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TUV/ADM2/geoBoundaries-TUV-ADM2_simplified.geojson",
+      "sha256": "cedef629c9b7cd52a121ff9b6d2d4348bb46ecc391f5aec45a6ab308b7c94651",
+      "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "source": "Pacific Data Hub",
+      "sourceURL": "https://pacificdata.org/data/geographic_data/2017_tuv_phc_admin_boundaries/resource/9eefabe8-d129-44ee-a3a4-7f93a24b2349"
+    },
+    "TZA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TZA/ADM2/geoBoundaries-TZA-ADM2_simplified.geojson",
+      "sha256": "011c36e48b0fc64b90aa20663d4f1ccc2c8acc2d9cb14bd91aec87bca4cc3603",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Tanzania National Bureau of Statistics / UN OCHA ROSA, OCHA ROSA",
+      "sourceURL": "https://data.humdata.org/dataset/tanzania-administrative-boundaries-level-1-to-3-regions-districts-and-wards-with-2012-population"
+    },
+    "UGA": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/UGA/ADM2/geoBoundaries-UGA-ADM2_simplified.geojson",
+      "sha256": "4f536df73a69ac2b5fea4d6c893f1b3d827d8f056fced3392433a3bb1cf560ad",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:Uganda_counties.png"
+    },
+    "UKR": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/UKR/ADM2/geoBoundaries-UKR-ADM2_simplified.geojson",
+      "sha256": "015533860a9ca829d54e8062c4faabc0f886c274a962e407807498676aab6957",
+      "licence": "Public Domain",
+      "source": "geoBoundaries, Wikimedia Commons",
+      "sourceURL": "https://en.wikipedia.org/wiki/File:Ukraine_raions.png"
+    },
+    "UZB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/UZB/ADM2/geoBoundaries-UZB-ADM2_simplified.geojson",
+      "sha256": "da51e7a4f902cfd6fa60896e2ccba6903bb8829e7d32df30213aed1be71bdbeb",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROCCA",
+      "sourceURL": "https://data.humdata.org/dataset/ubbekistan-update"
+    },
+    "VNM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/VNM/ADM2/geoBoundaries-VNM-ADM2_simplified.geojson",
+      "sha256": "9d2638c81df5e1ee7a6dd82521bee75727fcdc8859b500cff8fa6dcdd94d8036",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROAP, Government of Viet Nam",
+      "sourceURL": "https://data.humdata.org/dataset/viet-nam-administrative-boundaries-polygon-polyline"
+    },
+    "VUT": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/VUT/ADM2/geoBoundaries-VUT-ADM2_simplified.geojson",
+      "sha256": "4de66766ffd33cca15ed289a8a11956c35087937f6162a5b258315333e1a7441",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "PopGIS3",
+      "sourceURL": "https://pacificdata.org/data/dataset/2016_vut_phc_admin_boundaries/resource/c551af2a-3a0f-4d9c-a466-a30efa2c356f"
+    },
+    "WSM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/WSM/ADM2/geoBoundaries-WSM-ADM2_simplified.geojson",
+      "sha256": "ca5e4e8cba2cf8b71cda954a10f71f9ad9ce8ed4bfcf16157e14a3c8a3094227",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "Pacific Data Hub, SPC Statistics for Development Division (SDD)",
+      "sourceURL": "https://pacificdata.org/data/geographic_data/2011_wsm_phc_admin_boundaries/resource/d5aee425-5e46-41f1-929e-3b7413ff1d4a"
+    },
+    "YEM": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/YEM/ADM2/geoBoundaries-YEM-ADM2_simplified.geojson",
+      "sha256": "d8d808085dda084f3915b65686010196eb44ed7260253260460301e21d4e6418",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Central Statistical Organization (CSO), OCHA Yemen",
+      "sourceURL": "https://data.humdata.org/dataset/yemen-admin-boundaries"
+    },
+    "ZAF": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ZAF/ADM2/geoBoundaries-ZAF-ADM2_simplified.geojson",
+      "sha256": "68b6a125a60fe052597332450ac17623e828514809021e48d5281fa30e7ac6f1",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "OCHA ROSEA, South African Municipal Demarcation Board",
+      "sourceURL": "https://data.humdata.org/dataset/south-africa-admin-level-1-boundaries"
+    },
+    "ZMB": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ZMB/ADM2/geoBoundaries-ZMB-ADM2_simplified.geojson",
+      "sha256": "01cb766a6e1ac7f09af08f9abde8d9abb88c7d17b686c9903fcf60b8865d0cba",
+      "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+      "source": "GRID3, Office of the Surveyor General",
+      "sourceURL": "https://data.grid3.org/datasets/GRID3::grid3-zambia-administrative-boundaries-districts-2020/about"
+    },
+    "ZWE": {
+      "url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ZWE/ADM2/geoBoundaries-ZWE-ADM2_simplified.geojson",
+      "sha256": "7b14935d4a02deb873fcdaf79fcf01f64fd068db7d445a93c070d0ca608e7ae2",
+      "licence": "Creative Commons Attribution 3.0 Intergovernmental Organisations (CC BY 3.0 IGO)",
+      "source": "Zimbabwe National Statistics Agency (ZIMSTAT www.zimstat.co.zw) Central Statistics Office, OCHA ROSEA",
+      "sourceURL": "https://data.humdata.org/dataset/zimbabwe-administrative-levels-0-3-boundaries"
+    }
+  }
+}

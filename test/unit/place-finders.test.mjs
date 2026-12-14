@@ -1,6 +1,6 @@
 // Unit tests for MT.placeFinders and MT.locateNodes (src/loading.js): ZIP codes and
 // county FIPS codes that lost their leading zeros still find their places (#410).
-// The map files are stand-ins with the shape of data/zipcodes.csv and counties.json.
+// The map files are stand-ins with the shape of data/zipcodes.csv and counties.csv.
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
@@ -18,7 +18,7 @@ globalThis.document = stub();
 const FILES = {
   'zipcodes.csv': [{ zipcode: '02139', _lat: '42.36', _lon: '-71.10' }, { zipcode: '90210', _lat: '34.09', _lon: '-118.41' }],
   'states.json': { features: [{ properties: { usps: 'CA', name: 'California' } }] },
-  'counties.json': { features: [{ properties: { fips: '06037', state: 'CA', name: 'los angeles', _lat: 34.3, _lon: -118.2 } }] }
+  'counties.csv': [{ fips: '06037', state: 'CA', name: 'Los Angeles County', _lat: '34.3', _lon: '-118.2' }]
 };
 
 function makeMT() {
@@ -37,7 +37,7 @@ test('a ZIP code finds its place whether it kept its leading zero or not (#410)'
 
 test('a county FIPS code finds its county without its leading zero, and names still work (#410)', async () => {
   const find = await makeMT().placeFinders(fields({ county: 'county', state: 'state' }));
-  const county = FILES['counties.json'].features[0];
+  const county = FILES['counties.csv'][0];
   assert.strictEqual(find.county({ county: 6037 }), county);
   assert.strictEqual(find.county({ county: '06037' }), county);
   assert.strictEqual(find.county({ county: 'Los Angeles', state: 'CA' }), county);

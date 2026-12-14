@@ -22,6 +22,9 @@ concurrency:
 
 jobs:
   package:
+    # A release whose tag starts data- only holds source data the build reads (the GeoNames
+    # cities, scripts/build-geodata.js), not a version of MicrobeTrace to package
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'data-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,12 +36,13 @@ jobs:
       - run: npm run cache
       # The map's detailed data (#504), in the archive so a deployer just unpacks it, from Natural Earth: built by scripts/build-geodata.js, which
       # checks each download's SHA-256. Kept between runs, keyed on the scripts that make it (which
-      # pin Natural Earth's version), so it is downloaded and cut again only when they change.
+      # pin Natural Earth's version and GeoNames' copy), so it is downloaded and cut again only when they change.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             geodata
             .cache/natural-earth
+            .cache/geonames
           key: geodata-${{ hashFiles('scripts/build-geodata.js', 'scripts/geodata-transforms.js', 'src/geodata.js') }}
       - run: node scripts/build-geodata.js
       # The same site the Pages deploy publishes (pages.yml). No .br/.gz copies: a static host

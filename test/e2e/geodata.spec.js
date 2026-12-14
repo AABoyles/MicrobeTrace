@@ -16,6 +16,12 @@ const SOURCES = {
   land: { kind: 'polygon', levels: [2, 4], features: [{ geometry: { type: 'Polygon', coordinates: island }, properties: {} }] },
   coastline: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: island[0] }, properties: {} }] },
   borders: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-40, 25], [-40, 35]] }, properties: {} }] },
+  // A province's border across the island, from the world's provinces (shown with the US states)
+  admin1: { kind: 'line', levels: [2, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-45, 30], [-35, 30]] }, properties: {} }] },
+  // A built-up area in its northwest (#526), and an airport and a port (#524)
+  urban: { kind: 'polygon', levels: [2, 4], features: [{ geometry: { type: 'Polygon', coordinates: [[[-44.2, 32.6], [-42.8, 32.6], [-42.8, 33.8], [-44.2, 33.8], [-44.2, 32.6]]] }, properties: {} }] },
+  airports: { kind: 'point', levels: [0, 4], features: [{ geometry: { type: 'Point', coordinates: [-43, 27.5] }, properties: { name: 'Fixture International', code: 'FXI', rank: 2 } }] },
+  ports: { kind: 'point', levels: [0, 4], features: [{ geometry: { type: 'Point', coordinates: [-37.5, 31] }, properties: { name: 'Port Fixture', rank: 3 } }] },
   rivers: { kind: 'line', levels: [0, 4], features: [{ geometry: { type: 'LineString', coordinates: [[-44, 26], [-36, 34]] }, properties: { rank: 1 } }] },
   cities: { kind: 'point', levels: [0, 4], features: [
     { geometry: { type: 'Point', coordinates: [-40, 30] }, properties: { name: 'Fixtureville', rank: 0, population: 1000000 } },
@@ -37,7 +43,9 @@ function fixture() {
     }
     layers[name] = { levels };
   }
-  files['manifest.json'] = { format: 1, version: VERSION, source: 'fixture', attribution: 'Made with Natural Earth.', layers };
+  // The UK's postcodes (#521), as GeoNames has them: outward codes alone
+  files[`${VERSION}/postcodes/GBR.csv`] = 'postcode,_lat,_lon\nB1,52.481,-1.9\nB11,52.461,-1.86\nSW1A,51.502,-0.133\n';
+  files['manifest.json'] = { format: 1, version: VERSION, source: 'fixture', attribution: 'Made with Natural Earth.', layers, postcodes: ['GBR'] };
   return files;
 }
 
@@ -48,6 +56,7 @@ async function serve(page, files) {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/geodata\//, '');
     asked.push(path);
     if (!(path in files)) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"type":"FeatureCollection","features":[]}' });
+    if (typeof files[path] === 'string') return route.fulfill({ status: 200, contentType: 'text/csv', body: files[path] });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(files[path]) });
   });
   return asked;
@@ -110,7 +119,7 @@ test.describe('with the detailed data installed', () => {
       return ['land', 'coastline', 'rivers', 'cities'].every(name => d[name] && d[name].tiles > 0 && d[name].complete) && d.land.level >= 3;
     }, { timeout: 15000 }).toBe(true);
     // Only tiles that exist, from the folder the manifest names
-    for (const path of asked.filter(p => p !== 'manifest.json')) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|rivers|cities)\/\d\/\d+\/\d+\.json$/);
+    for (const path of asked.filter(p => p !== 'manifest.json' && !p.includes('/postcodes/'))) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|urban|rivers|cities|airports|ports)\/\d\/\d+\/\d+\.json$/);
     // The island is drawn in the land's color, where the base countries have only sea
     const [x, y] = await page.evaluate(() => temp.geoMap.projection([-39, 29]));
     const box = await view(page).locator('canvas.map-canvas').boundingBox();
@@ -151,6 +160,71 @@ test.describe('with the detailed data installed', () => {
     expect(moving.every(n => n === 0), moving.join(' ')).toBe(true);
     await expect.poll(async () => page.evaluate(() => temp.geoMap.drawn.named)).toBeGreaterThan(0);
     await page.evaluate(() => cancelAnimationFrame(self.namedWatch));
+  });
+
+  test('the US states give way to the world\'s provinces once their tiles in view are in, and go with them', async () => {
+    const drawn = () => page.evaluate(() => {
+      const { states, provinces, detail } = temp.geoMap.drawn;
+      return { states, provinces, complete: Boolean(detail.admin1 && detail.admin1.complete) };
+    });
+    // Zoomed out, below the provinces' first level, the US states are drawn
+    await zoomTo(page, [-40, 0], 360, true);
+    await expect.poll(drawn).toEqual({ states: true, provinces: false, complete: false });
+    await zoomTo(page, [-40, 30], 15);
+    await expect.poll(drawn, { timeout: 15000 }).toEqual({ states: false, provinces: true, complete: true });
+    // One setting hides both, and asks for no provinces
+    await page.evaluate(() => MT.settings.set('map-states-show', false));
+    await expect.poll(async () => ({ ...(await drawn()), asked: Boolean((await detail(page)).admin1) }))
+      .toEqual({ states: false, provinces: false, complete: false, asked: false });
+    await page.evaluate(() => MT.settings.set('map-states-show', true));
+    await expect.poll(drawn, { timeout: 15000 }).toEqual({ states: false, provinces: true, complete: true });
+  });
+
+  test('places nodes by postcode in their country, from the postcodes that come with the detailed data (#521)', async () => {
+    const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'postcode', 'zipcode'];
+    const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+    const ids = await page.evaluate(() => {
+      const [a, b, c, d, ...rest] = MT.getVisibleNodes();
+      Object.assign(a, { nation: 'United Kingdom', pc: 'SW1A 1AA' });
+      Object.assign(b, { nation: 'GBR', pc: 'b1 1aa' });
+      Object.assign(c, { nation: '', pc: 'SW1A 1AA' });
+      Object.assign(d, { nation: 'France', pc: '75008' });
+      rest.forEach(n => Object.assign(n, { nation: 'United Kingdom', pc: 'B11 1AA' }));
+      return [a, b, c, d, rest[0]].map(n => n._id);
+    });
+    for (const kind of kinds) await page.evaluate(key => MT.settings.set(key, 'None'), 'map-field-' + kind);
+    await page.evaluate(() => { MT.settings.set('map-field-country', 'nation'); MT.settings.set('map-field-postcode', 'pc'); });
+    const at = id => page.evaluate(id => temp.geoMap.positions.get(id) || null, id);
+    // A full UK code at its outward code (B1, not B11); with no country, unplaced; France, with no
+    // postcodes here, at its country's middle
+    await expect.poll(() => Promise.all(ids.map(at))).toEqual([[51.502, -0.133], [52.481, -1.9], null, await page.evaluate(() => {
+      const f = temp.mapData.countries.features.find(f => f.id === 'FRA');
+      return [f.properties._lat, f.properties._lon];
+    }), [52.461, -1.86]]);
+    for (const [i, kind] of kinds.entries()) await page.evaluate(([key, value]) => MT.settings.set(key, value), ['map-field-' + kind, before[i]]);
+  });
+
+  test('built-up areas show by default, faintly under the lines, and airports and ports when turned on (#524, #526)', async () => {
+    await zoomTo(page, [-40, 0], 360, true);
+    await zoomTo(page, [-40, 30], 15);
+    await expect.poll(async () => { const d = await detail(page); return Boolean(d.urban && d.urban.complete && d.urban.tiles > 0); }, { timeout: 15000 }).toBe(true);
+    const pixel = lonLat => page.evaluate(([lon, lat]) => {
+      const [x, y] = temp.geoMap.projection([lon, lat]);
+      const canvas = document.querySelector('canvas.map-canvas');
+      const ratio = canvas.width / canvas.clientWidth;
+      return Array.from(canvas.getContext('2d').getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data.slice(0, 3));
+    }, lonLat);
+    expect(await pixel([-43.5, 33.2])).toEqual([0xe6, 0xdc, 0xcd]);
+    // Off by default, so nothing is asked for them
+    expect(Object.keys(await detail(page))).not.toContain('airports');
+    expect(Object.keys(await detail(page))).not.toContain('ports');
+    await page.evaluate(() => { MT.settings.set('map-airports-show', true); MT.settings.set('map-ports-show', true); });
+    await expect.poll(() => page.evaluate(() => temp.geoMap.drawn.spots), { timeout: 15000 })
+      .toEqual({ airports: { drawn: 1, named: 1 }, ports: { drawn: 1, named: 1 } });
+    await page.evaluate(() => { MT.settings.set('map-airports-show', false); MT.settings.set('map-ports-show', false); MT.settings.set('map-urban-show', false); });
+    await expect.poll(async () => Object.keys(await detail(page)).filter(k => ['urban', 'airports', 'ports'].includes(k))).toEqual([]);
+    await expect.poll(() => pixel([-43.5, 33.2])).toEqual([0xf4, 0xf2, 0xec]);
+    await page.evaluate(() => MT.settings.set('map-urban-show', true));
   });
 
   test('the cities and rivers can be turned off and on', async () => {

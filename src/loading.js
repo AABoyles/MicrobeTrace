@@ -21,7 +21,7 @@ import { decodeFiles } from './file-bytes.js';
 import { sourceFor } from './file-source.js';
 import { MTGraph } from './graph.js';
 import { MTSessionFormat } from './session-format.js';
-import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode } from './geo.js';
+import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, jitterKm, moved } from './geo.js';
 import { upgradeGraphs } from './charts.js';
 import { parseInert } from './trusted.js';
 
@@ -229,6 +229,20 @@ MT.applyStyle = style => {
     if (style.widgets["link-prune"] === undefined) style.widgets["link-prune"] = (old === true || old === "true") ? "mst" : "none";
     delete style.widgets["link-show-nn"];
   }
+  // Sessions from before the tree's layout and branch mode were one setting each kept an on/off
+  // setting per choice (tree-layout-vertical, ...): the one that's on is the setting, so the
+  // defaults don't take its place
+  const choices = { "tree-layout": ["vertical", "horizontal", "circular"], "tree-mode": ["square", "smooth", "straight"] };
+  Object.entries(choices).forEach(([key, values]) => {
+    const widgets = style.widgets;
+    if (!widgets || typeof widgets !== "object" || widgets[key] !== undefined) return;
+    const on = values.find(v => widgets[key + "-" + v] === true || widgets[key + "-" + v] === "true");
+    // eslint-disable-next-line no-restricted-syntax -- session upgrade, before anything subscribes (#236)
+    if (on) widgets[key] = on;
+  });
+  // A style file saved before the map's settings changed (the jitter a distance, #530; the
+  // retired projection and outlines) gets them as a session does
+  if (style.widgets && typeof style.widgets === "object") upgradeMapSettings(style.widgets);
   env.session.style.widgets = Object.assign({}, MT.defaultWidgets, MT.safeWidgets(style.widgets));
   MT.createLinkColorMap();
   MT.createNodeColorMap();
@@ -596,7 +610,7 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
 
 // Placing nodes on a map. The kinds of location field, from the least
 // precise to the most: a node takes the most precise location it has.
-MT.locationKinds = ['country', 'state', 'county', 'zipcode'];
+MT.locationKinds = ['country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
 
 // Names a column of places or coordinates is likely to have, by kind, once
 // lowercased and stripped of anything but letters and digits (#425). The
@@ -604,15 +618,18 @@ MT.locationKinds = ['country', 'state', 'county', 'zipcode'];
 const LOCATION_NAMES = {
   lat: ['lat', 'latitude', 'latdd', 'latdec', 'latdeg', 'ycoord'],
   lon: ['lon', 'long', 'lng', 'longitude', 'londd', 'londec', 'londeg', 'xcoord'],
-  zipcode: ['zipcode', 'zip', 'zip5', 'postalcode', 'postal', 'postcode', 'zcta'],
+  zipcode: ['zipcode', 'zip', 'zip5', 'zcta'],
+  postcode: ['postcode', 'postalcode', 'postal', 'plz', 'cep', 'codigopostal', 'codepostal'],
   county: ['county', 'countyfips', 'countyname', 'fips', 'fipscode', 'countycode'],
+  city: ['city', 'cityname', 'town', 'municipality', 'locality'],
+  district: ['district', 'districtname', 'admin2', 'adm2', 'admin2name', 'subcounty', 'lga', 'departamento', 'municipio', 'kabupaten', 'regency'],
   state: ['state', 'stateabbr', 'statecode', 'statename', 'usstate', 'province', 'st'],
   country: ['country', 'countrycode', 'countryname', 'nation']
 };
 
 // Whether the values a column holds are plausible for a kind of location: most
 // of the non-empty ones among the first few hundred must look right. Names of
-// states, counties and countries are matched against the bundled outlines only
+// states, counties and countries are matched against the bundled files only
 // when they are drawn, so those kinds are accepted by name alone.
 const LOCATION_LOOKS = {
   lat: v => { const n = parseFloat(v); return isFinite(n) && Math.abs(n) <= 90; },
@@ -634,7 +651,7 @@ MT.looksLikeLocation = (kind, nodes, name) => {
 };
 
 // The node fields likely to hold each kind of location: an object of kind
-// (country, state, county, zipcode, lat, lon) to the field's name. Found by
+// (country, state, district, county, city, postcode, zipcode, lat, lon) to the field's name. Found by
 // name and by whether the values look right, so a "zip" column of text is
 // not taken for ZIP codes. Latitude and longitude come together or not at all.
 MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.session.data.nodes) => {
@@ -646,6 +663,12 @@ MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.ses
     if (match) found[kind] = match[1];
   });
   if (!found.lat || !found.lon) { delete found.lat; delete found.lon; }
+  // A postcode needs its country (#521). A column of them with no country column, holding what
+  // look like US ZIP codes, is taken for ZIP codes, as it was before there were postcodes.
+  if (found.postcode && !found.country && !found.zipcode && MT.looksLikeLocation('zipcode', nodes, found.postcode)) {
+    found.zipcode = found.postcode;
+    delete found.postcode;
+  }
   return found;
 };
 
@@ -659,16 +682,18 @@ MT.pickLocationFields = (settings, prefix) => {
 
 // What each node is at, by kind of location: an object of functions, one for
 // each kind whose field is chosen, each taking a node and returning the
-// country, state or county (a GeoJSON feature) or zipcode (a row of
-// zipcodes.csv) it names, or undefined. field(kind) is the node field holding
-// that kind of location, or null. A county is matched by its FIPS code, or by
-// name within the node's state. The map places nodes with these, and shades
+// country or state (a GeoJSON feature) or county, city or zipcode (a row of
+// counties.csv, cities.csv or zipcodes.csv) it names, or undefined. field(kind) is the node field
+// holding that kind of location, or null. A county (a row of counties.csv) is matched by its
+// FIPS code, or by name within the node's state. The map places nodes with these, and shades
 // regions by them.
-MT.placeFinders = async field => {
+MT.placeFinders = async (field, nodes = []) => {
   const files = {
-    countries: field('country') && 'countries.json',
+    countries: (field('country') || field('city') || field('postcode') || field('district')) && 'countries.json',
+    districts: field('district') && 'districts.json',
+    cities: field('city') && 'cities.csv',
     states: (field('state') || field('county')) && 'states.json',
-    counties: field('county') && 'counties.json',
+    counties: field('county') && 'counties.csv',
     zipcodes: field('zipcode') && 'zipcodes.csv'
   };
   const data = {};
@@ -704,17 +729,25 @@ MT.placeFinders = async field => {
     };
     if (field('state')) find.state = state;
     if (data.counties) {
-      const counties = index(data.counties.features, f => [f.properties.fips]);
+      const counties = index(data.counties, c => [c.fips]);
       find.county = d => {
         const v = d[field('county')];
         const county = lookup(counties, v) || lookup(counties, fiveDigitCode(v));
         if (county || typeof v !== 'string' || !v) return county;
-        // Otherwise by name, within the node's state
+        // Otherwise by name ("Autauga County", or "Autauga"), within the node's state
         const s = state(d), name = v.toLowerCase();
-        return s && data.counties.features.find(c => c.properties.state === s.properties.usps &&
-          (c.properties.name.includes(name) || name.includes(c.properties.name)));
+        return s && data.counties.find(c => c.state === s.properties.usps && typeof c.name === 'string' &&
+          (c.name.toLowerCase().includes(name) || name.includes(c.name.toLowerCase())));
       };
     }
+  }
+  // Cities, districts and postcodes are found by src/places.js, which loads only when one of
+  // them is chosen, so the page's first download doesn't carry it (#356)
+  if (data.cities || (find.country && (data.districts || field('postcode')))) {
+    const places = await import('./places.js');
+    if (data.cities) find.city = places.cityFinder(data.cities, data.countries, field);
+    if (data.districts && find.country) find.district = await places.districtFinder(MT, data.districts, find.country, field, nodes);
+    if (field('postcode') && find.country) find.postcode = await places.postcodeFinder(MT, find.country, field, nodes);
   }
   if (data.zipcodes) {
     const i = index(data.zipcodes, z => [z.zipcode]);
@@ -727,12 +760,21 @@ MT.placeFinders = async field => {
   return find;
 };
 
+// The postcodes of a country (#521), by its id in countries.json: rows of { postcode, _lat, _lon },
+// or null if the map has none for it (see src/places.js). Each file is fetched once.
+let postcodeLoader = null;
+MT.getPostcodes = async id => {
+  const places = await import('./places.js');
+  postcodeLoader = postcodeLoader || places.postcodeLoader(MT);
+  return postcodeLoader(id);
+};
+
 // Where each of `nodes` is, as a Map of _id to [lat, lon]: the most precise
 // place it has (see MT.locationKinds), or its latitude and longitude. field is
 // as for MT.placeFinders, and also gives the latitude ('lat') and longitude
 // ('lon') fields.
 MT.locateNodes = async (nodes, field) => {
-  const find = await MT.placeFinders(field);
+  const find = await MT.placeFinders(field, nodes);
   const at = place => {
     const p = place && (place.properties || place);
     return p && [parseFloat(p._lat), parseFloat(p._lon)];
@@ -755,18 +797,19 @@ MT.locateNodes = async (nodes, field) => {
   return positions;
 };
 
-// Random offsets for map positions, as the jitter setting (a power of 2, or
-// -2 for none) says. at(id, [lat, lon]) moves a position; reroll() picks new
-// offsets.
+// Random offsets for map positions, as the jitter setting (the farthest a node
+// moves, in km, as a power of ten, or -2 for none: see jitterKm, #530) says.
+// at(id, [lat, lon]) moves a position; reroll() picks new offsets.
 MT.jitterer = amount => {
   const offsets = new Map();
   return {
     at(id, [lat, lon]) {
-      const scale = amount() === -2 ? 0 : Math.pow(2, amount());
-      if (!scale) return [lat, lon];
+      // (The setting is a distance, #530: see jitterKm)
+      const km = jitterKm(amount());
+      if (!km) return [lat, lon];
       if (!offsets.has(id)) offsets.set(id, [MT.r01() * Math.PI * 2, MT.r01()]);
       const [theta, j] = offsets.get(id);
-      return [lat + scale * j * Math.sin(theta), lon + scale * j * Math.cos(theta)];
+      return moved([lat, lon], km * j, theta);
     },
     reroll: () => offsets.clear()
   };

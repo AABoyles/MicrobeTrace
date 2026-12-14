@@ -99,23 +99,46 @@ _A directory for build scripts_
 
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
-  states worldwide, cities, rivers, lakes, highways, railways, and finer land, coasts and borders,
+  states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,
   from [Natural Earth](https://www.naturalearthdata.com/) (public domain) at the version pinned in
   `NE_VERSION`. It downloads each GeoJSON file from that release, refuses one whose SHA-256 isn't
-  the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. Each layer is simplified for
+  the one recorded in `FILES`, and keeps it in `.cache/natural-earth/`. The cities layer adds the
+  places of [GeoNames](https://www.geonames.org/)' `cities15000` (CC BY 4.0) that Natural Earth
+  lacks. GeoNames republishes it daily and keeps no old copies, so the build downloads a dated copy
+  (`GEONAMES`: the `cities15000.txt` inside the zip, gzipped with `gzip -9n`) from this repository's
+  release `data-geonames-DATE`, checks its SHA-256 and keeps it in `.cache/geonames/`. The release
+  has two files, `cities15000-DATE.txt.gz` and `admin1CodesASCII-DATE.txt.gz`, both gzipped with
+  `gzip -9n`; `GEONAMES.admin1` holds the second one's URL and SHA-256. To update them, download
+  `cities15000.zip` and `admin1CodesASCII.txt` from https://download.geonames.org/export/dump/, gzip
+  their text files that way, publish both in a new release tagged `data-geonames-DATE` (`package.yml`
+  packages no release tagged `data-`), and change `GEONAMES` and `GEONAMES.admin1` to match. Each layer is simplified for
   each zoom level and cut into tiles 180/2^z degrees square (`geodata-transforms.js`, the geometry;
   the tile scheme is `src/geodata.js`'s, which the page uses to find them), written as
   `geodata/<version>/<layer>/<z>/<x>/<y>.json`, with `geodata/manifest.json` naming the version and,
   as bit sets, which tiles exist. The version includes a hash of the scripts, so a changed build is
-  a new folder. It takes about ten seconds once downloaded; the whole is about 105 MB (165 MB on
-  disk) in about 22,000 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
+  a new folder. It takes about ten seconds once downloaded; the whole is about 109 MB in about
+  22,500 tiles. `--source DIR` reads the files from a folder, `--max-level N` and
   `--layers a,b` build less, `--force` builds again. `--base` instead rewrites the base layer the
-  map has without it, `data/countries.json` and `data/states.json` (see `data/README.md`).
+  map has without it, `data/countries.json`, `data/states.json` and `data/labels.json` from Natural Earth, and the
+  points it places nodes by county and ZIP code, `data/counties.csv` and `data/zipcodes.csv`,
+  from the US Census Bureau's gazetteer (each file pinned by its SHA-256 in `CENSUS`, kept in
+  `.cache/census/`; `read-zip.js` unpacks them), and `data/cities.csv` from GeoNames' two files
+  (pinned in `GEONAMES` and `GEONAMES.admin1`), and `data/districts/` and `data/districts.json` from the
+  geoBoundaries files pinned in `scripts/geoboundaries.json` (#522; each hash is checked, and the
+  downloads are kept in `.cache/geoboundaries/`), see `data/README.md`. The postcodes
+  (`geodata/<version>/postcodes/`, #521) are GeoNames' postal code export (`GEONAMES.postcodes`), built
+  along with the tiles.
   The Pages deploy and the release archives (`package.yml`) build it, cached on the scripts' hash;
   someone deploying a release just unpacks the archive. Without it (a fresh clone), `ensure-built.js`
   and `build-site.js` write a placeholder `geodata/manifest.json`, and the map draws its base
   outlines and says the detailed data isn't installed. The service worker caches tiles as they are
   used, never ahead. The Docker image includes `geodata/` if it was built before `docker build`.
+
+- [`pin-geoboundaries.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/pin-geoboundaries.js) -
+  Writes `scripts/geoboundaries.json` (#522), which pins the geoBoundaries files the districts are built
+  from: the URL and SHA-256 of each country's gbOpen administrative level 2 file in a geoBoundaries
+  release. Run it to move to a newer release. `--api FILE` and `--from DIR` use a saved list and saved
+  files instead of downloading them. `build-geodata.js --base` checks each file against its hash.
 
 - [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files

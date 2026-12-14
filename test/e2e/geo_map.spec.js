@@ -1,6 +1,7 @@
 // The map view, drawn with d3 on a canvas: placing nodes from coordinates and places, links,
-// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the United States and
-// globe projections, shading regions by their counts (the choropleth), user layers, export,
+// outlines, transparency, jitter, selection, tooltips, redraws, zooming, the flat map looping
+// round the antimeridian, the globe
+// projection, shading regions by their counts (the choropleth), user layers, export,
 // and sessions from when the globe and the choropleth were views of their own.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
@@ -27,6 +28,9 @@ const get = key => page.evaluate(key => session.style.widgets[key], key);
 const nodes = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.nodes.map(n => ({ id: n.d._id, x: n.x, y: n.y, fill: n.fill, stroke: n.stroke })) : []);
 const links = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.links.length : 0);
 const frame = () => page.evaluate(() => { const { nodes, links, ...rest } = temp.geoMap.drawn; return { ...rest, nodes: nodes.length, links: links.length }; });
+// Whether states or provinces were drawn: the US states (data/states.json), or zoomed in where
+// geodata/ is built, the world's provinces, which have them too
+const outlined = async () => { const f = await frame(); return f.states || f.provinces; };
 const node = async id => (await nodes()).find(n => n.id === id);
 // The visible nodes with coordinates, and the visible links between them
 const placed = () => page.evaluate(() => session.data.nodes.filter(d => d.visible && typeof d.lat === 'number').length);
@@ -63,7 +67,7 @@ test('draws the links between placed nodes, and opens fitted to the nodes, clear
     expect(box.x + n.x).toBeLessThan(dock ? dock.x : box.x + box.width);
   }
   expect((await frame()).borders).toBe(true);
-  expect((await frame()).states).toBe(true);
+  expect(await outlined()).toBe(true);
 });
 
 test('nodes and links can be hidden and shown', async () => {
@@ -97,14 +101,33 @@ test('jitter moves the nodes, and reroll moves them again', async () => {
   if (!await pane().isVisible()) await view().locator('.settings-toggle').click();
   await expect(pane()).toBeVisible();
   const s0 = () => page.evaluate(() => temp.geoMap.at('S0'));
-  await set('map-node-jitter', 1);
-  await expect.poll(async () => (await s0())[0]).not.toBe(30);
-  const first = await s0();
+  // How far S0 is from its place (30, -120), in km
+  const away = async () => { const [lat, lon] = await s0(); return page.evaluate(([lat, lon]) => 6371 * d3.geoDistance([-120, 30], [lon, lat]), [lat, lon]); };
   await pane().locator('a', { hasText: 'Nodes' }).click();
+  const slider = pane().locator('[data-setting="map-node-jitter-km"]');
+  const value = pane().locator('.jitter-value');
+  await expect(value).toHaveText('Off');
+  await expect(pane().locator('.jitter-ticks')).toHaveText('100 m1 km10 km100 km');
+  // Each clear of the next
+  const ticks = await pane().locator('.jitter-ticks span').evaluateAll(spans => spans.map(s => { const r = s.getBoundingClientRect(); return [r.left, r.right]; }));
+  ticks.slice(1).forEach(([left], i) => expect(left, 'tick ' + (i + 1)).toBeGreaterThan(ticks[i][1] + 2));
+  // The first step from off moves nodes a few metres (it was about 28 km, #530)
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(value).toHaveText('Up to 10 m');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Up to 10 m');
+  await expect.poll(async () => (await s0())[0]).not.toBe(30);
+  expect(await away()).toBeLessThanOrEqual(0.0103);
+  await set('map-node-jitter-km', 1);
+  await expect(value).toHaveText('Up to 10 km');
+  await expect.poll(away).toBeGreaterThan(0.0103);
+  expect(await away()).toBeLessThanOrEqual(10.01);
+  const first = await s0();
   await pane().locator('button', { hasText: 'Reroll' }).click();
   await expect.poll(async () => (await s0())[0]).not.toBe(first[0]);
-  await set('map-node-jitter', -2);
+  await set('map-node-jitter-km', -2);
   await expect.poll(s0).toEqual([30, -120]);
+  await expect(value).toHaveText('Off');
   await view().locator('.settings-toggle').click();
   await expect(pane()).toBeHidden();
 });
@@ -141,17 +164,57 @@ test('redraws when the visible links change', async () => {
 });
 
 test('the outlines and gridlines can be shown and hidden', async () => {
-  await set('map-counties-show', true);
-  await expect.poll(async () => (await frame()).counties).toBe(true);
-  await set('map-counties-show', false);
+  await set('map-states-show', false);
+  await expect.poll(outlined).toBe(false);
+  await set('map-states-show', true);
+  await expect.poll(outlined).toBe(true);
   await set('map-countries-show', false);
   await set('map-graticule-show', true);
   await expect.poll(async () => (await frame()).graticule).toBe(true);
   expect((await frame()).borders).toBe(false);
-  expect((await frame()).counties).toBe(false);
+  // (Counties are no longer drawn: the map places nodes by county from their points alone)
+  await expect(pane().locator('[data-setting="map-counties-show"]')).toHaveCount(0);
+  await expect(pane().locator('#map-shade option[value="counties"]')).toHaveCount(0);
   await set('map-countries-show', true);
   await set('map-graticule-show', false);
   await expect.poll(async () => (await frame()).borders).toBe(true);
+});
+
+test('names the countries and seas zoomed out, and the states zoomed in, as the Labels settings choose (#523)', async () => {
+  await set('map-projection', 'mercator');
+  const labels = () => page.evaluate(() => temp.geoMap.drawn.labels || {});
+  const has = (kind, name) => async () => ((await labels())[kind] || []).includes(name);
+  // Zoomed out to the whole world: countries and oceans, no states
+  for (let i = 0; i < 12; i++) {
+    const width = await page.evaluate(w => 360 * w / (2 * Math.PI * temp.geoMap.projection.scale()), (await canvas().boundingBox()).width);
+    if (width >= 360) break;
+    await view().locator('.zoom-out-button').click();
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(has('countries', 'Brazil')).toBe(true);
+  await expect.poll(has('seas', 'Pacific Ocean')).toBe(true);
+  expect((await labels()).provinces).toEqual([]);
+  await set('map-labels-countries-show', false);
+  await expect.poll(async () => (await labels()).countries).toEqual([]);
+  await set('map-labels-countries-show', true);
+  await expect.poll(has('countries', 'Brazil')).toBe(true);
+  // Zoomed in on the United States: its states
+  const box = await canvas().boundingBox();
+  for (let i = 0; i < 40; i++) {
+    const width = await page.evaluate(w => 360 * w / (2 * Math.PI * temp.geoMap.projection.scale()), box.width);
+    if (width <= 60) break;
+    const [x, y] = await page.evaluate(p => temp.geoMap.projection(p), [-97, 38]);
+    await page.mouse.move(box.x + x, box.y + y);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(40);
+  }
+  await expect.poll(has('provinces', 'Kansas')).toBe(true);
+  expect((await labels()).countries).not.toContain('Brazil');
+  await set('map-labels-states-show', false);
+  await expect.poll(async () => (await labels()).provinces).toEqual([]);
+  await set('map-labels-states-show', true);
+  await expect.poll(has('provinces', 'Kansas')).toBe(true);
+  await view().locator('button[title="Fit to the Nodes"]').click();
 });
 
 test('the wheel, the buttons and the keyboard zoom, and dragging pans', async () => {
@@ -181,6 +244,80 @@ test('the wheel, the buttons and the keyboard zoom, and dragging pans', async ()
   await expect.poll(k).toBe(1);
 });
 
+test('the flat map loops past 180 degrees, and zooms out no further than one world, so nothing shows twice', async () => {
+  const k = () => page.evaluate(() => temp.geoMap.transform.k);
+  const world = () => page.evaluate(() => 2 * Math.PI * temp.geoMap.projection.scale());
+  const once = async () => {
+    const ids = (await nodes()).map(n => n.id);
+    expect(ids.length).toBe(await placed());
+    expect(new Set(ids).size).toBe(ids.length);
+  };
+  const box = await canvas().boundingBox();
+  // Out until the world is as wide as the view, and no further
+  // (Each click's 250 ms zoom ends before the next, which would interrupt it)
+  for (let i = 0; i < 6; i++) {
+    await view().locator('button[title="Zoom Out"]').click();
+    await page.waitForTimeout(300);
+  }
+  await expect.poll(world).toBeCloseTo(box.width, 0);
+  const least = await k();
+  await view().locator('button[title="Zoom Out"]').click();
+  await page.waitForTimeout(400);
+  expect(await k()).toBeCloseTo(least, 6);
+  await once();
+  // Dragged a world's width, a half at a time, the map has gone round once: everything is back
+  // where it was, the antimeridian in view on the way, and each node drawn once throughout
+  const before = await node('S0');
+  const [x, y] = await onPage(200, 400);
+  for (let i = 0; i < 2; i++) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width / 2, y, { steps: 8 });
+    await page.mouse.up();
+    await frames(page, 2);
+    expect((await frame()).worlds).toBe(2);
+    await once();
+  }
+  const after = await node('S0');
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+  // (Panning by whole worlds, at the end of each drag, keeps the transform within one world)
+  expect(Math.abs(await page.evaluate(() => temp.geoMap.transform.x))).toBeLessThan(await world());
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  await expect.poll(k).toBe(1);
+});
+
+test('fits nodes either side of the antimeridian together, their links going the short way', async () => {
+  const kept = await page.evaluate(() => session.data.nodes.map(d => [d.lat, d.lon]));
+  const replace = () => page.evaluate(() => { MT.settings.set('map-field-lat', 'None'); MT.settings.set('map-field-lat', 'lat'); });
+  // Fiji's side and Samoa's
+  await page.evaluate(() => session.data.nodes.forEach((d, i) => {
+    if (typeof d.lat !== 'number') return;
+    d.lat = -15 + (i % 5);
+    d.lon = i % 2 ? 178 + (i % 3) * 0.5 : -172 + (i % 3) * 0.5;
+  }));
+  await replace();
+  await expect.poll(() => page.evaluate(() => temp.geoMap.positions.get('S1')[1])).toBeGreaterThan(170);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  const box = await canvas().boundingBox();
+  await expect.poll(async () => (await frame()).worlds).toBe(2);
+  const drawnNodes = await nodes();
+  expect(drawnNodes.length).toBe(await placed());
+  // All in view, with room to spare: fitted the short way, about 10 degrees, not round the world
+  for (const n of drawnNodes) {
+    expect(n.x).toBeGreaterThan(0);
+    expect(n.x).toBeLessThan(box.width);
+  }
+  const lengths = await page.evaluate(() => temp.geoMap.drawn.links.map(l => Math.abs(l.points[1][0] - l.points[0][0])));
+  expect(lengths.length).toBeGreaterThan(0);
+  expect(Math.max(...lengths)).toBeLessThan(box.width);
+  await page.evaluate(kept => session.data.nodes.forEach((d, i) => { [d.lat, d.lon] = kept[i]; }), kept);
+  await replace();
+  await expect.poll(() => page.evaluate(() => temp.geoMap.positions.get('S0'))).toEqual([30, -120]);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+  await expect.poll(async () => (await frame()).worlds).toBe(1);
+});
+
 test('choosing the State field alone places nodes at their states', async () => {
   await set('map-field-lat', 'None');
   await set('map-field-lon', 'None');
@@ -205,6 +342,54 @@ test('shades each state by its count of nodes, from the State field, under a leg
   await page.mouse.move(...await onPage(...kansas));
   await expect(page.locator('#tooltip')).toHaveText(/Kansas/);
   await page.mouse.move(...await onPage(5, 5));
+});
+
+test('shades by nodes per 100,000 people (countries and states), and back to counts (#525)', async () => {
+  await set('map-shade', 'states');
+  await expect.poll(total).toBe(300);
+  await set('map-shade-measure', 'per100k');
+  const legend = view().locator('.map-legend');
+  await expect(legend.locator('.legend-title')).toHaveText('Cases per 100,000 people');
+  await expect(legend.locator('.legend-note')).toContainText('Each node counted as one case');
+  await expect(legend.locator('.legend-note')).toContainText('about 2019 for countries and 2025 for US states');
+  // Georgia's 60 nodes among 11 million people (Census Vintage 2025)
+  const georgia = () => page.evaluate(() => {
+    const r = temp.geoMap.regions.list.find(x => x.feature.properties.name === 'Georgia');
+    return { count: r.count, population: r.population, rate: r.rate, value: r.value, perPerson: temp.geoMap.regions.perPerson };
+  });
+  await expect.poll(async () => (await georgia()).perPerson).toBe(true);
+  const g = await georgia();
+  expect(g.count).toBe(60);
+  expect(g.population).toBeGreaterThan(10e6);
+  expect(g.rate).toBeCloseTo(60 / g.population * 100000, 9);
+  expect(g.value).toBe(g.rate);
+  const ends = await legend.locator('.legend-ends span').allTextContents();
+  expect(Number(ends[0])).toBe(0);
+  expect(Number(ends[1])).toBeGreaterThan(0);
+  expect(Number(ends[1])).toBeLessThan(60);
+  // The tooltip gives the count, the population and the rate
+  const kansas = await page.evaluate(() => temp.geoMap.projection([-98.5, 38.5]));
+  await page.mouse.move(...await onPage(...kansas));
+  await expect(page.locator('#tooltip')).toHaveText(/Kansas.*0 nodes.*population [\d,]+.*0 per 100,000/);
+  await page.mouse.move(...await onPage(5, 5));
+  // Countries too small to give a rate are left unshaded
+  await set('map-shade', 'countries');
+  await expect.poll(() => page.evaluate(() => temp.geoMap.regions.kind)).toBe('countries');
+  const small = await page.evaluate(() => {
+    const list = temp.geoMap.regions.list;
+    const get = n => list.find(r => r.feature.properties.name === n);
+    return { monaco: get('Monaco').value, monacoPopulation: get('Monaco').population, usa: get('United States of America').population };
+  });
+  expect(small.monaco).toBeNull();
+  expect(small.monacoPopulation).toBeLessThan(100000);
+  expect(small.usa).toBeGreaterThan(300e6);
+  // Back to counts
+  await set('map-shade-measure', 'count');
+  await set('map-shade', 'states');
+  await expect(legend.locator('.legend-title')).toHaveText('Nodes by State');
+  await expect(legend.locator('.legend-note')).toBeHidden();
+  expect(await legend.locator('.legend-ends span').allTextContents()).toEqual(['0', '60']);
+  expect((await regions()).find(r => r.name === 'Georgia').count).toBe(60);
 });
 
 test('shading follows the colors, and the nodes shown', async () => {
@@ -239,23 +424,6 @@ test('shades countries, and turns shading off', async () => {
   await set('map-shade', 'none');
   await expect(view().locator('.map-legend')).toBeHidden();
   await expect.poll(async () => (await frame()).regions).toBe(0);
-});
-
-test('the United States projection insets Alaska and Hawaii', async () => {
-  await set('map-projection', 'albers-usa');
-  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
-  const [anchorage, honolulu, kansas] = await page.evaluate(() => [[-149.9, 61.2], [-157.9, 21.3], [-98.5, 38.5]].map(p => temp.geoMap.projection(p)));
-  const box = await canvas().boundingBox();
-  // Both in view, below and left of the middle of the country
-  for (const p of [anchorage, honolulu]) {
-    expect(p).not.toBeNull();
-    expect(p[0]).toBeGreaterThan(0);
-    expect(p[0]).toBeLessThan(kansas[0]);
-    expect(p[1]).toBeGreaterThan(kansas[1]);
-    expect(p[1]).toBeLessThan(box.height);
-  }
-  // Places outside the United States are not drawn
-  expect(await page.evaluate(() => temp.geoMap.projection([2.35, 48.85]))).toBeNull();
 });
 
 test('the globe faces its nodes, turns when dragged, and autorotates', async () => {
@@ -300,16 +468,17 @@ test('the globe faces its nodes, turns when dragged, and autorotates', async () 
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });
 
-test('the globe turns quickly with every county shaded, and draws the same once still (#508)', async () => {
+test('the globe turns quickly with every country shaded, and draws the same once still (#508)', async () => {
   // A globe, as the test before leaves it
   await set('map-projection', 'globe');
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await set('map-counties-show', true);
-  await set('map-shade', 'counties');
-  await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('counties');
-  await expect.poll(async () => (await frame()).counties).toBe(true);
+  await set('map-states-show', true);
+  await set('map-shade', 'countries');
+  await expect.poll(() => page.evaluate(() => temp.geoMap.regions && temp.geoMap.regions.kind)).toBe('countries');
+  await expect.poll(outlined).toBe(true);
   // A fingerprint of the canvas's pixels
   const pixels = () => page.evaluate(() => {
+    // (The geography's: the nodes and links are drawn over it on a canvas of their own, #528)
     const c = document.querySelector('canvas.map-canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let hash = 0;
     for (let i = 0; i < data.length; i++) hash = (hash * 31 + data[i]) | 0;
@@ -334,10 +503,11 @@ test('the globe turns quickly with every county shaded, and draws the same once 
   await expect.poll(async () => (await frame()).lod).toBe(0);
   const moving = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames.filter(f => f.lod > 0).map(f => f.ms).sort((a, b) => a - b); });
   expect(moving.length).toBeGreaterThan(5);
-  // Each frame projected the counties' 94,000 points afresh and built one path of them: 220
-  // to 260 ms on a laptop. Simplified, culled and projected by a matrix (src/map-layers.js),
-  // a moving frame takes under 10 ms there; a CI runner is about 3 times slower, so 60 ms
-  // leaves room, and the old drawing is far past it. (The first frame at a level of detail
+  // Each frame once projected the US counties' 94,000 points afresh and built one path of
+  // them: 220 to 260 ms on a laptop. Simplified, culled and projected by a matrix
+  // (src/map-layers.js), a moving frame took under 10 ms there; a CI runner is about 3 times
+  // slower, so 60 ms leaves room. (The county outlines are gone; the countries and states are
+  // what is drawn now.) (The first frame at a level of detail
   // simplifies the outlines, so the median is what's checked.)
   expect(moving[Math.floor(moving.length / 2)], 'the moving frames, ms: ' + moving.map(Math.round).join(', ')).toBeLessThan(60);
   // Still, it draws in full, just as a frame drawn afresh does; recoloring the nodes over the
@@ -351,8 +521,6 @@ test('the globe turns quickly with every county shaded, and draws the same once 
   await frames(page, 2);
   expect(await pixels()).toBe(still);
   await set('map-shade', 'none');
-  await set('map-counties-show', false);
-  await expect.poll(async () => (await frame()).counties).toBe(false);
 });
 
 test('GeoJSON files can be added as layers, and removed', async () => {
@@ -423,7 +591,7 @@ for (const [filetype, filename] of [['geojson', 'map-test.geojson'], ['png', 'ma
   });
 }
 
-test('says how many nodes could not be placed, and places ZIP codes that lost their leading zeros (#410)', async () => {
+test('says how many nodes could not be placed, and places ZIP codes that lost their leading zeros (#410) and counties', async () => {
   const note = view().locator('.map-unplaced');
   const visible = () => page.evaluate(() => MT.getVisibleNodes().length);
   const unplaced = async () => (await visible()) - (await placed());
@@ -436,19 +604,77 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
     session.data.nodes.forEach(d => { d.zip = d === first ? 2139 : 'nowhere'; });
     return first._id;
   });
-  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'zipcode'];
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
   const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
   for (const kind of kinds) await set('map-field-' + kind, 'None');
   await set('map-field-zipcode', 'zip');
   const n = await visible();
   await expect(note).toHaveText(`${n - 1} of ${n} nodes couldn't be placed on the map: their locations are missing or not ones the map knows.`);
   await expect(note).toHaveAttribute('role', 'status');
-  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([42.365146, -71.101842]);
+  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([42.362, -71.102]);
+  // By county: a FIPS code that lost its zero, and a name within a state, at the county's point
+  await set('map-field-zipcode', 'None');
+  await page.evaluate(id => session.data.nodes.forEach(d => Object.assign(d, d._id === id ? { county: 6037 } : { county: 'Los Angeles', home: 'CA' })), id);
+  await set('map-field-state', 'home');
+  await set('map-field-county', 'county');
+  await expect(note).toBeHidden();
+  await expect.poll(() => page.evaluate(id => temp.geoMap.positions.get(id), id)).toEqual([34.196, -118.262]);
+  expect(await page.evaluate(() => [...temp.geoMap.positions.values()].every(p => p[0] === 34.196 && p[1] === -118.262))).toBe(true);
+  await set('map-field-county', 'None');
+  await set('map-field-state', 'None');
+  await set('map-field-zipcode', 'zip');
   // None placed
   await page.evaluate(() => session.data.nodes.forEach(d => { d.zip = 'nowhere'; }));
   await set('map-field-zipcode', 'None');
   await set('map-field-zipcode', 'zip');
   await expect(note).toHaveText(`None of the ${n} nodes could be placed on the map. Check the location fields under Data.`);
+  for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
+  await expect.poll(async () => (await nodes()).length).toBe(await placed());
+});
+
+test('places nodes by city name, telling same-named cities apart by state and by what follows a comma (#520)', async () => {
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
+  const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+  await expect(pane().getByLabel('City', { exact: true })).toHaveCount(1);
+  const ids = await page.evaluate(() => {
+    const [a, b, c, ...rest] = MT.getVisibleNodes();
+    Object.assign(a, { town: 'Springfield', where: '' });
+    Object.assign(b, { town: 'Springfield, IL', where: '' });
+    Object.assign(c, { town: 'Springfield', where: 'Massachusetts' });
+    rest.forEach(d => Object.assign(d, { town: 'paris', where: '' }));
+    return [a, b, c, rest[0]].map(d => d._id);
+  });
+  for (const kind of kinds) await set('map-field-' + kind, 'None');
+  await set('map-field-state', 'where');
+  await set('map-field-city', 'town');
+  const at = id => page.evaluate(id => temp.geoMap.positions.get(id), id);
+  // The largest Springfield, Illinois's by the comma, Massachusetts's by the State field, and Paris, France
+  await expect.poll(() => Promise.all(ids.map(at))).toEqual([[37.215, -93.298], [39.802, -89.644], [42.101, -72.59], [48.853, 2.349]]);
+  await expect(view().locator('.map-unplaced')).toBeHidden();
+  for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
+  await expect.poll(async () => (await nodes()).length).toBe(await placed());
+});
+
+test('places nodes by district in their country, telling same-named districts apart by state (#522)', async () => {
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
+  const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+  await expect(pane().getByLabel('District', { exact: true })).toHaveCount(1);
+  const ids = await page.evaluate(() => {
+    const [a, b, c, ...rest] = MT.getVisibleNodes();
+    Object.assign(a, { nation: 'Kenya', area: 'Ainabkoi', province: '' });
+    Object.assign(b, { nation: 'Brazil', area: 'Bom Jesus', province: 'Piauí' });
+    Object.assign(c, { nation: 'Brazil', area: 'Bom Jesus', province: '' });
+    rest.forEach(d => Object.assign(d, { nation: 'Kenya', area: 'Ainabkoi', province: '' }));
+    return [a, b, c].map(d => d._id);
+  });
+  for (const kind of kinds) await set('map-field-' + kind, 'None');
+  await set('map-field-country', 'nation');
+  await set('map-field-state', 'province');
+  await set('map-field-district', 'area');
+  const at = id => page.evaluate(id => temp.geoMap.positions.get(id), id);
+  // A Bom Jesus of no state could be any of Brazil's several, so it is placed at Brazil alone
+  const brazil = await page.evaluate(() => { const f = temp.mapData.countries.features.find(f => f.id === 'BRA'); return [f.properties._lat, f.properties._lon]; });
+  await expect.poll(() => Promise.all(ids.map(at))).toEqual([[0.461, 35.418], [-9.216, -44.91], brazil]);
   for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
   await expect.poll(async () => (await nodes()).length).toBe(await placed());
 });
@@ -476,9 +702,39 @@ test('a session that had a globe and a choropleth opens the map as a shaded glob
   await expect.poll(total).toBe(300);
 });
 
+test('a session saved with the retired United States projection, shading counties, opens flat and unshaded', async () => {
+  await closeView(page, 'geo_map');
+  await page.evaluate(() => {
+    const old = JSON.parse(JSON.stringify(session));
+    Object.assign(old.style.widgets, { 'map-projection': 'albers-usa', 'map-shade': 'counties', 'map-counties-show': true });
+    old.layout = { type: 'row', content: [{ type: 'network' }, { type: 'geo_map' }] };
+    MT.applySession(old);
+  });
+  await expect.poll(async () => (await frame()).nodes).toBe(await placed());
+  expect(await get('map-projection')).toBe('mercator');
+  await expect(view().locator('select[data-setting="map-projection"]')).toHaveValue('mercator');
+  expect(await get('map-shade')).toBe('none');
+  expect(await get('map-counties-show')).toBeUndefined();
+  await expect(view().locator('.map-legend')).toBeHidden();
+  expect((await frame()).globe).toBe(false);
+});
+
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
 const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
-const picture = () => canvas().evaluate(c => c.toDataURL());
+// The map's canvas, and where the nodes and links went on the canvas over it (#528). (Not that
+// canvas's pixels: reading them moves it from the GPU to the CPU, whose edges differ by a shade.)
+const picture = () => page.evaluate(() => {
+  const at = p => p ? p.map(v => v.toFixed(3)).join(' ') : '-';
+  const { nodes, links } = temp.geoMap.drawn;
+  return [document.querySelector('canvas.map-canvas').toDataURL(), ...nodes.map(n => n.d._id + ' ' + at([n.x, n.y]) + ' ' + n.fill),
+    ...links.map(l => l.points.map(at).join(', ') + ' ' + l.stroke)].join('\n');
+});
+// Until no detail tile is loading, three frames after the last arrived: a picture taken before
+// then can miss the finer tiles a later one has, as the base files' load shifts the timing
+const tilesLoaded = () => expect.poll(() => page.evaluate(async () => {
+  for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+  return temp.geoMap.geodata.loading;
+})).toBe(0);
 const flatAgain = async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await set('map-projection', 'mercator');
@@ -512,23 +768,21 @@ test('switching to the globe animates in several frames, and ends where an insta
   // (It is drawn as the blend until it ends)
   expect(run.globes).toEqual([false]);
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await frames(page, 3);
+  await tilesLoaded();
   const animated = await picture();
   await flatAgain();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await set('map-projection', 'globe');
   expect(await page.evaluate(() => temp.geoMap.transition)).toBeNull();
   await expect.poll(async () => (await frame()).globe).toBe(true);
-  await frames(page, 3);
+  await tilesLoaded();
   expect(await picture()).toBe(animated);
 });
 
-test('projections animate between flat ones, and back from the globe (#506)', async () => {
+test('projections animate to the globe and back (#506)', async () => {
   await flatAgain();
-  await set('map-projection', 'albers-usa');
-  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await set('map-projection', 'globe');
-  await watch();
+  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await set('map-projection', 'mercator');
   expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
   await expect.poll(async () => (await frame()).globe).toBe(false);
@@ -545,7 +799,9 @@ test('switching again mid-animation, and closing the view mid-animation, cause n
     await new Promise(resolve => requestAnimationFrame(resolve));
     return temp.geoMap.transition;
   })).not.toBeNull();
-  await set('map-projection', 'albers-usa');
+  await set('map-projection', 'mercator');
+  await frames(page, 4);
+  await set('map-projection', 'globe');
   await frames(page, 4);
   await set('map-projection', 'mercator');
   await settled();

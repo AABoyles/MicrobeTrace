@@ -2,6 +2,8 @@
 // from Natural Earth by `node scripts/build-geodata.js --base`, still place every node the files
 // they replaced did. The lists below are the names (and USPS codes) those files had, so a saved
 // session's countries and states are found, by MT.placeFinders (src/loading.js), as before.
+// data/counties.csv and data/zipcodes.csv, made from the Census Bureau's gazetteer the same way,
+// place nodes by county and ZIP code, and by the codes and names of counties since renamed.
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
@@ -18,10 +20,17 @@ globalThis.document = stub();
 
 const read = file => JSON.parse(fs.readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8'));
 const countries = read('countries.json'), states = read('states.json');
+// (As MT.getMapData gives a CSV file: an object of strings per row. No cell here is quoted.)
+const readCSV = file => {
+  const [header, ...lines] = fs.readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8').trim().split('\n');
+  const names = header.split(',');
+  return lines.map(line => Object.fromEntries(line.split(',').map((v, i) => [names[i], v])));
+};
+const counties = readCSV('counties.csv'), zipcodes = readCSV('zipcodes.csv');
 
 function makeMT() {
   const MT = createMT({ temp: null, session: null });
-  MT.getMapData = file => Promise.resolve({ 'countries.json': countries, 'states.json': states }[file]);
+  MT.getMapData = file => Promise.resolve({ 'countries.json': countries, 'states.json': states, 'counties.csv': counties, 'zipcodes.csv': zipcodes }[file]);
   return MT;
 }
 const fields = names => kind => names[kind] || null;
@@ -111,4 +120,72 @@ test('the base outlines are wound as d3 fills them, so none covers the world (#5
     for (const polygon of polygons) assert.ok(area(polygon[0]) > 0, f.properties.name + ' is wound clockwise');
     assert.ok(geoArea(f) < 2 * Math.PI, f.properties.name + ' covers less than half the sphere');
   }
+});
+
+test('counties are found by FIPS code, by name in their state, and by the code or name they had before a rename', async () => {
+  const find = await makeMT().placeFinders(fields({ county: 'county', state: 'state' }));
+  const county = (value, state) => { const c = find.county({ county: value, state }); return c && c.fips; };
+  const at = value => { const c = find.county({ county: value }); return c && [c._lat, c._lon].join(); };
+  assert.strictEqual(county('01001'), '01001');
+  assert.strictEqual(county(1001), '01001', 'a code that lost its leading zero (#410)');
+  assert.strictEqual(county('Autauga County', 'AL'), '01001');
+  assert.strictEqual(county('autauga', 'Alabama'), '01001');
+  // Missing from the file before
+  assert.strictEqual(county('24510'), '24510');
+  assert.strictEqual(county('Fairfax County', 'VA'), '51059');
+  // Renamed: the old code and name are where the county is
+  assert.strictEqual(at('46113'), at('46102'));
+  assert.strictEqual(county('Shannon', 'SD'), '46113');
+  assert.strictEqual(at('02270'), at('02158'));
+  assert.strictEqual(county('Wade Hampton', 'AK'), '02270');
+  // Connecticut's counties are planning regions now, and Valdez-Cordova is two census areas
+  assert.strictEqual(county('09003'), undefined);
+  assert.strictEqual(county('09110'), '09110');
+  assert.strictEqual(county('02261'), undefined);
+});
+
+test('the counties are every state\'s, DC\'s and Puerto Rico\'s, each once, at a point', () => {
+  const fips = counties.map(c => c.fips);
+  assert.strictEqual(new Set(fips).size, fips.length);
+  assert.ok(fips.every(code => /^\d{5}$/.test(code)));
+  const usps = new Set(states.features.map(f => f.properties.usps));
+  assert.deepStrictEqual(new Set(counties.map(c => c.state)), usps);
+  assert.ok(counties.length > 3200);
+  for (const c of counties) assert.ok(isFinite(Number(c._lat)) && isFinite(Number(c._lon)) && c.name, c.fips);
+});
+
+test('ZIP codes are found, with their leading zeros or without, and PO-box-only codes are not', async () => {
+  const find = await makeMT().placeFinders(fields({ zipcode: 'zip' }));
+  const cambridge = find.zipcode({ zip: '02139' });
+  assert.ok(cambridge);
+  assert.ok(Math.abs(Number(cambridge._lat) - 42.36) < 0.05 && Math.abs(Number(cambridge._lon) + 71.10) < 0.05);
+  assert.strictEqual(find.zipcode({ zip: 2139 }), cambridge);
+  assert.strictEqual(find.zipcode({ zip: '02139-4307' }), cambridge);
+  // Holtsville, NY's IRS code has no ZIP Code Tabulation Area
+  assert.strictEqual(find.zipcode({ zip: '00501' }), undefined);
+  assert.ok(zipcodes.length > 33000);
+});
+
+test('every US state has a Census population, and the countries have Natural Earth\'s (#525)', () => {
+  states.features.forEach(f => {
+    assert.ok(Number.isInteger(f.properties.population) && f.properties.population > 100000, f.properties.name);
+    assert.strictEqual(f.properties.populationYear, 2025);
+  });
+  const state = n => states.features.find(f => f.properties.name === n).properties.population;
+  assert.ok(state('California') > 38e6 && state('California') < 41e6);
+  assert.ok(state('Wyoming') < 700000);
+  assert.ok(state('Puerto Rico') > 3e6 && state('District of Columbia') > 600000);
+  const country = n => countries.features.find(f => f.properties.name === n).properties;
+  assert.ok(country('United States of America').population > 300e6);
+  assert.ok(country('Monaco').population < 100000);
+  assert.ok(country('India').population > 1.3e9);
+  // Unknown stays null (French Guiana is split from France with no figure of its own), never a made-up number
+  assert.strictEqual(country('French Guiana').population, null);
+  assert.strictEqual(country('French Guiana').populationYear, null);
+  countries.features.forEach(f => {
+    const { population, populationYear } = f.properties;
+    assert.ok(population === null || (Number.isFinite(population) && population > 0), f.properties.name);
+    assert.ok(population === null ? populationYear === null : populationYear >= 2010 && populationYear <= 2025, f.properties.name);
+  });
+  assert.ok(countries.features.filter(f => f.properties.population).length > 235);
 });

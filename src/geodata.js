@@ -94,13 +94,16 @@ export const LAYERS = {
   roads: { kind: 'line', properties: { rank: 'number' } },
   railways: { kind: 'line', properties: {} },
   cities: { kind: 'point', properties: { name: 'string', rank: 'number', population: 'number' } },
+  airports: { kind: 'point', properties: { name: 'string', code: 'string', rank: 'number' } },
+  ports: { kind: 'point', properties: { name: 'string', rank: 'number' } },
+  urban: { kind: 'polygon', properties: {} },
 };
 const GEOMETRIES = { polygon: ['Polygon', 'MultiPolygon'], line: ['LineString', 'MultiLineString'], point: ['Point', 'MultiPoint'] };
 const MAX_LEVEL = 12, MAX_FEATURES = 50000, MAX_POINTS = 2000000;
 
 /**
  * @typedef {{ minLevel: number, maxLevel: number, tiles: Record<number, (i: number) => boolean> }} LayerInfo
- * @typedef {{ version: string, source: string, attribution: string, layers: Record<string, LayerInfo> }} Manifest
+ * @typedef {{ version: string, source: string, attribution: string, layers: Record<string, LayerInfo>, postcodes: string[] }} Manifest
  */
 
 // Checks a manifest (loaded data, so hostile until checked) and returns what the loader uses of
@@ -112,11 +115,17 @@ export function readManifest(/** @type {any} */ json) {
   if (!json || typeof json !== 'object' || json.format !== 1) throw new Error('Not a geodata manifest (format 1)');
   const text = (/** @type {any} */ v) => typeof v === 'string' ? v.slice(0, 500) : '';
   /** @type {Manifest} */
-  const manifest = { version: '', source: text(json.source), attribution: text(json.attribution), layers: {} };
+  const manifest = { version: '', source: text(json.source), attribution: text(json.attribution), layers: {}, postcodes: [] };
   if (json.layers == null) return manifest;
   if (typeof json.version !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(json.version) || json.version.startsWith('.')) throw new Error('The geodata manifest has no usable version');
   manifest.version = json.version;
   if (typeof json.layers !== 'object') throw new Error('The geodata manifest has no layers');
+  // The countries with a file of postcodes (#521), by their id in data/countries.json, which also
+  // names the file: so three capitals, or the list is refused
+  if (json.postcodes != null) {
+    if (!Array.isArray(json.postcodes) || json.postcodes.length > 400 || !json.postcodes.every((/** @type {any} */ id) => typeof id === 'string' && /^[A-Z]{3}$/.test(id))) throw new Error('The geodata manifest has a bad list of postcodes');
+    manifest.postcodes = json.postcodes.slice();
+  }
   for (const [name, layer] of Object.entries(json.layers)) {
     if (!Object.hasOwn(LAYERS, name)) throw new Error('Unknown geodata layer: ' + name.slice(0, 40));
     if (!layer || typeof layer !== 'object' || !layer.levels || typeof layer.levels !== 'object') throw new Error('Geodata layer ' + name + ' has no levels');

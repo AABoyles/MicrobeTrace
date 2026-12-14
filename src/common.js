@@ -149,7 +149,7 @@ MT.defaultWidgets = {
   "link-dash-variable": "None",
   "link-directed": false,
   "link-label-variable": "None",
-  "link-length": 0.125,
+  "link-length": 0,
   // Above this many links within the threshold, a load asks before drawing them (#423)
   "link-draw-limit": 200000,
   "link-opacity": 0,
@@ -173,34 +173,43 @@ MT.defaultWidgets = {
   "threshold-sweep-to": null,
   "threshold-sweep-step": null,
   // The detailed layers, drawn where geodata/ is installed (#504)
-  "map-admin1-show": false,
   "map-cities-show": true,
-  "map-counties-show": false,
+  "map-urban-show": true, // built-up areas (#526)
+  "map-airports-show": false, // (#524)
+  "map-ports-show": false,
+  // The names of the countries, states and provinces, and seas (#523)
+  "map-labels-countries-show": true,
+  "map-labels-states-show": true,
+  "map-labels-seas-show": true,
   "map-countries-show": true,
   "map-field-lat": "None",
   "map-field-lon": "None",
   "map-field-zipcode": "None",
   "map-field-county": "None",
+  "map-field-city": "None", // places nodes by city name, worldwide (#520)
+  "map-field-postcode": "None", // places nodes by postcode, in their country (#521)
+  "map-field-district": "None", // places nodes by district, in their country (#522)
   "map-field-state": "None",
   "map-field-country": "None",
   "map-graticule-show": false,
   "map-link-show": true,
   "map-link-tooltip-variable": "None",
   "map-link-transparency": 0,
-  "map-node-jitter": -2,
+  "map-node-jitter-km": -2, // the farthest a node moves, in km, as a power of ten: -2 is off, 3 is 1,000 km (#530)
   "map-node-show": true,
   "map-node-tooltip-variable": "_id",
   "map-node-transparency": 0,
   "map-railways-show": false,
   "map-rivers-show": true,
-  "map-roads-show": false,
-  "map-projection": "mercator", // or "albers-usa", or "globe"
-  "map-shade": "none", // or the regions to shade by their counts: "countries", "states" or "counties"
+  "map-roads-show": true,
+  "map-projection": "mercator", // or "globe"
+  "map-shade": "none", // or the regions to shade by their counts: "countries" or "states"
+  "map-shade-measure": "count", // or "per100k": nodes per 100,000 people, for countries and states (#525)
   "map-shade-color-high": "#800026",
   "map-shade-color-low": "#ffffcc",
   "map-shade-color-medium": "#fd8d3c",
   "map-shade-transparency": 0.3,
-  "map-states-show": true,
+  "map-states-show": true, // the US states, and zoomed in where geodata/ is installed, every country's provinces
   "network-friction": 0.4,
   "network-gravity": 0.05,
   "network-link-strength": 0.125,
@@ -242,6 +251,9 @@ MT.defaultWidgets = {
   "reference-source-consensus": true,
   "sankey-showNodes": true,
   "search-field": "_id",
+  "sequences-cell-height": 12,
+  "sequences-cell-width": 2,
+  "sequences-show-chars": true,
   //#298
   "search-case-sensitive": false,
   "search-whole-word" : false,
@@ -254,11 +266,15 @@ MT.defaultWidgets = {
   "tree-branch-distance-size": 12,
   "tree-branch-nodes-show": false,
   "tree-horizontal-stretch": 1,
+  "tree-layout": null, // horizontal in a view at least as wide as it is tall, vertical in a taller one; or "circular"
   "tree-leaf-label-show": false,
   "tree-leaf-label-size": 12,
+  "tree-leaf-label-variable": "None",
   "tree-leaf-node-radius-variable": "None",
   "tree-leaf-node-show": true,
   "tree-leaf-node-size": null, // fits the leaf spacing
+  "tree-leaf-tooltip-variable": "_id",
+  "tree-mode": "square", // or "smooth" or "straight"
   "tree-round-true": false,
   "tree-ruler-show": true,
   "tree-tooltip-show": true,
