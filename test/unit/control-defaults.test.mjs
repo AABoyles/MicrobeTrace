@@ -29,6 +29,7 @@ const SHOWN_OTHERWISE = {
   'background-color': '"auto" is the theme\'s color, which the control shows once bound (#427)',
   'bubble-size': 'null fits the bubbles to the view, and the view shows the size it fits',
   'tree-leaf-node-size': 'null fits the leaf spacing, and the view shows the size it fits',
+  'tree-layout': 'null is chosen for the view\'s shape (horizontal unless it is taller than wide) as the tree is drawn',
 };
 
 /** @returns {Record<string, string>} a tag's attributes, lower-cased; one with no value is "" */
@@ -141,8 +142,8 @@ test('a session from before the tree\'s layout was one setting keeps the layout 
   // A setting of its own wins over the old ones
   MT.applyStyle(style({ 'tree-layout': 'circular', 'tree-layout-vertical': true }));
   assert.strictEqual(env.session.style.widgets['tree-layout'], 'circular');
-  // With neither, the defaults
+  // With neither, the defaults (the layout chosen by the view's shape, as it draws)
   MT.applyStyle(style({}));
-  assert.strictEqual(env.session.style.widgets['tree-layout'], 'horizontal');
+  assert.strictEqual(env.session.style.widgets['tree-layout'], null);
   assert.strictEqual(env.session.style.widgets['tree-mode'], 'square');
 });

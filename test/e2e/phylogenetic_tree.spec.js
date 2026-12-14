@@ -31,6 +31,30 @@ test('draws a leaf per sequence, in the node color', async () => {
   expect(await leaves().first().evaluate(el => el.style.fill)).toBe(await page.evaluate(c => { const p = document.createElement('div'); p.style.color = c; return p.style.color; }, color));
 });
 
+test('a tree whose layout isn\'t chosen grows along the view\'s longer side, and keeps it as the view changes shape', async () => {
+  const shapes = { horizontal: { width: 1600, height: 700 }, vertical: { width: 700, height: 1400 } };
+  const before = page.viewportSize();
+  for (const [layout, viewport] of Object.entries(shapes)) {
+    await closeView(page, 'phylogenetic_tree');
+    // As a new session has it: no layout, nor the on/off settings older sessions kept per layout
+    await page.evaluate(() => ['tree-layout', 'tree-layout-vertical', 'tree-layout-horizontal', 'tree-layout-circular'].forEach(k => MT.settings.set(k, k === 'tree-layout' ? null : undefined)));
+    await page.setViewportSize(viewport);
+    await launchView(page, 'phylogenetic_tree');
+    // (Alone, this test may open the view before the tree is computed)
+    await expect.poll(() => page.evaluate(() => { const t = temp.phylogeneticTree && temp.phylogeneticTree.tree; return t && t.layout; }), { timeout: 60000 }).toBe(layout);
+    const [w, h] = await page.evaluate(() => temp.phylogeneticTree.size);
+    expect(layout === 'horizontal' ? w >= h : w < h, `${w} x ${h} drawn ${layout}`).toBe(true);
+    expect(await page.evaluate(() => session.style.widgets['tree-layout'])).toBe(layout);
+    await expect(view().locator(`input[data-setting="tree-layout"][value="${layout}"]`)).toBeChecked();
+    // Chosen once: not an undo step, and a new shape doesn't turn it
+    expect(await page.evaluate(() => MT.history.undos.flatMap(u => u.entries).filter(e => e.key === 'tree-layout' && e.before === null).length)).toBe(0);
+    await page.setViewportSize(layout === 'horizontal' ? shapes.vertical : shapes.horizontal);
+    await frames(page, 3);
+    expect((await tree()).layout).toBe(layout);
+  }
+  await page.setViewportSize(before);
+});
+
 test('the layout, type and branch mode can be changed', async () => {
   await view().locator('button[title="Phylogenetic Tree Settings"]').click();
   await expect(pane()).toBeVisible();

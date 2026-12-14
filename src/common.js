@@ -256,7 +256,7 @@ MT.defaultWidgets = {
   "tree-branch-distance-size": 12,
   "tree-branch-nodes-show": false,
   "tree-horizontal-stretch": 1,
-  "tree-layout": "horizontal", // or "vertical" or "circular"
+  "tree-layout": null, // horizontal in a view at least as wide as it is tall, vertical in a taller one; or "circular"
   "tree-leaf-label-show": false,
   "tree-leaf-label-size": 12,
   "tree-leaf-label-variable": "None",

@@ -23,13 +23,14 @@ export function mount(root, ctx) {
 
   // The layout and branch mode are one setting each. Older sessions keep one
   // boolean per choice: read those when there's no setting, and keep them in
-  // step.
+  // step. A layout not yet chosen (null, the default) is chosen for the view's
+  // shape when the tree is first drawn (see draw).
   const choices = { 'tree-layout': ['vertical', 'horizontal', 'circular'], 'tree-mode': ['square', 'smooth', 'straight'] };
-  const fallback = { 'tree-layout': 'horizontal', 'tree-mode': 'square' };
+  const fallback = { 'tree-layout': null, 'tree-mode': 'square' };
   Object.entries(choices).forEach(([key, values]) => {
     if (!values.includes(settings.get(key))) settings.set(key, values.find(v => settings.get(`${key}-${v}`)) || fallback[key]);
   });
-  const syncChoice = key => value => choices[key].forEach(v => settings.set(`${key}-${v}`, v === value));
+  const syncChoice = key => value => { if (value) choices[key].forEach(v => settings.set(`${key}-${v}`, v === value)); };
   Object.keys(choices).forEach(key => syncChoice(key)(settings.get(key)));
 
   // Leaves can be sized by a node variable, or by one of the tree's own
@@ -56,6 +57,10 @@ export function mount(root, ctx) {
   function draw() {
     if (!data || !root.clientWidth || !root.clientHeight) return;
     size = [root.clientWidth, root.clientHeight];
+    // A tree whose layout isn't chosen grows along the view's longer side: left to right in a
+    // view at least as wide as it is tall, top to bottom in a taller one. It's chosen once,
+    // and kept, so resizing the view later doesn't turn the tree.
+    if (!choices['tree-layout'].includes(settings.get('tree-layout'))) settings.set('tree-layout', size[0] >= size[1] ? 'horizontal' : 'vertical', { record: false });
     stopTree();
     tree = new TidyTree(data, {
       // Since 0.8, a d3 selection (or a selector, which would find any view's .tree)
@@ -382,7 +387,7 @@ export function mount(root, ctx) {
     draw();
   });
 
-  const handle = ctx.temp.phylogeneticTree = { get tree() { return tree; } };
+  const handle = ctx.temp.phylogeneticTree = { get tree() { return tree; }, get size() { return size; } };
   return {
     // The page's floating panels this view shows (see MT.placePanels)
     panels: ['node-colors'],

@@ -101,8 +101,9 @@ export class MTViewSettings {
     return value === undefined && this.own(key) ? this.defaults[key] : value;
   }
 
-  set(key, value) {
-    if (this.get(key) !== value) this.store.set(this.key(key), value);
+  // (options as MTSettings.set takes them: { record: false } for a change no person made)
+  set(key, value, options) {
+    if (this.get(key) !== value) this.store.set(this.key(key), value, options);
   }
 
   subscribe(keys, fn, options) {
