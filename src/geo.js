@@ -38,6 +38,31 @@ export function fiveDigitCode(value) {
   return match ? match[1].padStart(5, '0') : null;
 }
 
+// Words that only say what kind of unit a district is, so "Nairobi County" and "Nairobi" match
+// (#522), and the little words such a word leaves behind ("Municipio de São Paulo"). Not
+// "distrito" or "comune": "Distrito Federal" names a place. A generic word is dropped only from
+// either end of a name, and never when it is all the name has.
+const GENERIC_DISTRICT = new Set([
+  'district', 'county', 'municipality', 'municipio', 'municipal', 'department', 'departamento',
+  'departement', 'region', 'province', 'provincia', 'prefecture', 'subcounty', 'city', 'lga',
+  'regency', 'kabupaten', 'kota',
+]);
+const CONNECTING = new Set(['de', 'del', 'do', 'da', 'dos', 'das', 'di', 'du', 'des', 'of']);
+
+// The key two spellings of a district's name share (#522): no accents, case, punctuation or
+// spaces, and no generic word at either end
+export function plainDistrict(/** @type {unknown} */ name) {
+  const text = String(name == null ? '' : name).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/sub[-\s]county/g, 'subcounty').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/æ/g, 'ae');
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  while (words.length > 1 && GENERIC_DISTRICT.has(words[0])) {
+    words.shift();
+    if (words.length > 1 && CONNECTING.has(words[0])) words.shift();
+  }
+  while (words.length > 1 && GENERIC_DISTRICT.has(words[words.length - 1])) words.pop();
+  return words.join('');
+}
+
 // The views a layout saved by MT.cacheLayout holds, in order
 export function layoutViews(layout) {
   if (!layout || typeof layout !== 'object') return [];

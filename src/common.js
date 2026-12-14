@@ -184,6 +184,8 @@ MT.defaultWidgets = {
   "map-field-zipcode": "None",
   "map-field-county": "None",
   "map-field-city": "None", // places nodes by city name, worldwide (#520)
+  "map-field-postcode": "None", // places nodes by postcode, in their country (#521)
+  "map-field-district": "None", // places nodes by district, in their country (#522)
   "map-field-state": "None",
   "map-field-country": "None",
   "map-graticule-show": false,

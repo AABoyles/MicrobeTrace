@@ -373,3 +373,60 @@ test("the built data/labels.json has sensible rows for countries, provinces and 
   assert.ok(labels.provinces.some(r => r[0] === "Texas"));
   assert.ok(labels.seas.some(r => r[0] === "Pacific Ocean"));
 });
+
+// A row of GeoNames' postal export: country, code, place, three admin levels (name, code) x3, lat, lon, accuracy
+const postalRow = (country, code, lat, lon) => [country, code, "Place", "", "", "", "", "", "", lat, lon, "4"].join("\t");
+const postalCountries = { features: [
+  { properties: { ISO_A3: "FRA", ISO_A2: "FR", ISO_A2_EH: "FR", ADM0_A3: "FRA" } },
+  { properties: { ISO_A3: "GBR", ISO_A2: "GB", ISO_A2_EH: "GB", ADM0_A3: "GBR" } },
+  { properties: { ISO_A3: "USA", ISO_A2: "US", ISO_A2_EH: "US", ADM0_A3: "USA" } },
+  { properties: { ISO_A3: "-99", ISO_A2: "-99", ISO_A2_EH: "XK", ADM0_A3: "KOS" } }
+] };
+
+test("plainPostcode makes a code capitals without spaces, hyphens or CEDEX (#521)", () => {
+  assert.strictEqual(build.plainPostcode("sw1a 1aa"), "SW1A1AA");
+  assert.strictEqual(build.plainPostcode("01310-100"), "01310100");
+  assert.strictEqual(build.plainPostcode("75001 CEDEX 01"), "75001");
+  assert.strictEqual(build.plainPostcode("75001cedex"), "75001");
+  assert.strictEqual(build.plainPostcode(1067), "1067");
+  assert.strictEqual(build.plainPostcode(""), "");
+});
+
+test("postcodeFiles makes a sorted CSV per country, merging, averaging and skipping what it should (#521)", () => {
+  const text = [
+    postalRow("GB", "B1 1AA", "52.5", "-1.9"),
+    postalRow("GB", "AB1", "57.1", "-2.1"),
+    // Two places for one code are averaged
+    postalRow("FR", "75001", "1", "10"),
+    postalRow("FR", "75001", "2", "11"),
+    // CEDEX is stripped, so this is the same code
+    postalRow("FR", "75001 CEDEX 01", "3", "12"),
+    // A territory of France is counted as France
+    postalRow("GP", "97100", "16.2", "-61.5"),
+    // Kosovo has no ISO 3166 code but is in countries.json by its alpha-2 for the "exceptions"
+    postalRow("XK", "10000", "42.66", "21.16"),
+    // The US has its ZIP codes already
+    postalRow("US", "02139", "42.36", "-71.1"),
+    // A country countries.json doesn't have
+    postalRow("ZZ", "1234", "1", "1"),
+    // Bad rows: no coordinates, 0,0, a symbol in the code, an empty code, too few columns
+    postalRow("GB", "NOWHERE", "0", "0"),
+    postalRow("GB", "BAD1", "abc", "1"),
+    postalRow("GB", "A!B", "50", "0.5"),
+    postalRow("GB", "", "50", "0.5"),
+    "GB\tSHORT\tPlace",
+    ""
+  ].join("\n");
+  const files = build.postcodeFiles(text, postalCountries);
+  assert.deepStrictEqual([...files.keys()], ["FRA", "GBR", "KOS"]);
+  assert.strictEqual(files.get("GBR"), "postcode,_lat,_lon\nAB1,57.1,-2.1\nB11AA,52.5,-1.9\n");
+  assert.strictEqual(files.get("FRA"), "postcode,_lat,_lon\n75001,2,11\n97100,16.2,-61.5\n");
+  assert.strictEqual(files.get("KOS"), "postcode,_lat,_lon\n10000,42.66,21.16\n");
+  assert.ok(!files.has("USA"), "the US is skipped");
+});
+
+test("postcodeFiles rounds the average to 3 decimals, and a row at 0 latitude or longitude alone is kept (#521)", () => {
+  const text = [postalRow("GB", "E1", "51.0001", "0"), postalRow("GB", "E1", "51.0012", "0.0006"), postalRow("GB", "E2", "0", "5")].join("\n");
+  const csv = build.postcodeFiles(text, postalCountries).get("GBR");
+  assert.strictEqual(csv, "postcode,_lat,_lon\nE1,51.001,0\nE2,0,5\n");
+});

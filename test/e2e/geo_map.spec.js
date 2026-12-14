@@ -536,7 +536,7 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
     session.data.nodes.forEach(d => { d.zip = d === first ? 2139 : 'nowhere'; });
     return first._id;
   });
-  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'zipcode'];
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
   const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
   for (const kind of kinds) await set('map-field-' + kind, 'None');
   await set('map-field-zipcode', 'zip');
@@ -565,7 +565,7 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
 });
 
 test('places nodes by city name, telling same-named cities apart by state and by what follows a comma (#520)', async () => {
-  const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'zipcode'];
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
   const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
   await expect(pane().getByLabel('City', { exact: true })).toHaveCount(1);
   const ids = await page.evaluate(() => {
@@ -583,6 +583,30 @@ test('places nodes by city name, telling same-named cities apart by state and by
   // The largest Springfield, Illinois's by the comma, Massachusetts's by the State field, and Paris, France
   await expect.poll(() => Promise.all(ids.map(at))).toEqual([[37.215, -93.298], [39.802, -89.644], [42.101, -72.59], [48.853, 2.349]]);
   await expect(view().locator('.map-unplaced')).toBeHidden();
+  for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
+  await expect.poll(async () => (await nodes()).length).toBe(await placed());
+});
+
+test('places nodes by district in their country, telling same-named districts apart by state (#522)', async () => {
+  const kinds = ['lat', 'lon', 'country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
+  const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+  await expect(pane().getByLabel('District', { exact: true })).toHaveCount(1);
+  const ids = await page.evaluate(() => {
+    const [a, b, c, ...rest] = MT.getVisibleNodes();
+    Object.assign(a, { nation: 'Kenya', area: 'Ainabkoi', province: '' });
+    Object.assign(b, { nation: 'Brazil', area: 'Bom Jesus', province: 'Piauí' });
+    Object.assign(c, { nation: 'Brazil', area: 'Bom Jesus', province: '' });
+    rest.forEach(d => Object.assign(d, { nation: 'Kenya', area: 'Ainabkoi', province: '' }));
+    return [a, b, c].map(d => d._id);
+  });
+  for (const kind of kinds) await set('map-field-' + kind, 'None');
+  await set('map-field-country', 'nation');
+  await set('map-field-state', 'province');
+  await set('map-field-district', 'area');
+  const at = id => page.evaluate(id => temp.geoMap.positions.get(id), id);
+  // A Bom Jesus of no state could be any of Brazil's several, so it is placed at Brazil alone
+  const brazil = await page.evaluate(() => { const f = temp.mapData.countries.features.find(f => f.id === 'BRA'); return [f.properties._lat, f.properties._lon]; });
+  await expect.poll(() => Promise.all(ids.map(at))).toEqual([[0.461, 35.418], [-9.216, -44.91], brazil]);
   for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
   await expect.poll(async () => (await nodes()).length).toBe(await placed());
 });

@@ -74,7 +74,15 @@
           </select>
         </div>
       </div>
-      <div class="form-group row" title="If your data have a zipcode variable, select that here.">
+      <div class="form-group row" title="If your data have a postcode variable for places outside the US, select that here, with the Country variable: a postcode is looked up in its country. In the UK, Canada, the Netherlands, Ireland, Malta and Argentina only the first part of a code is known (SW1A of SW1A 1AA), and in Brazil, Chile and China only the major codes, so a node there is placed at that area's middle. Postcodes come with the detailed map data.">
+        <div class="col-4"><label for="map-field-postcode">Postcode</label></div>
+        <div class="col-8">
+          <select id="map-field-postcode" class="nodeVariables form-select form-select-sm" data-setting="map-field-postcode">
+            <option selected>None</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group row" title="If your data have a (US) ZIP code variable, select that here.">
         <div class="col-4"><label for="map-field-zipcode">Zipcode</label></div>
         <div class="col-8">
           <select id="map-field-zipcode" class="nodeVariables form-select form-select-sm" data-setting="map-field-zipcode">
@@ -86,6 +94,14 @@
         <div class="col-4"><label for="map-field-city">City</label></div>
         <div class="col-8">
           <select id="map-field-city" class="nodeVariables form-select form-select-sm" data-setting="map-field-city">
+            <option selected>None</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group row" title="If your data have a District variable (a district, department, municipality or county below the state or province, outside the US), select that here, with the Country variable. A district is found by name in its country, and by the State variable too where names repeat. It covers the 133 countries whose district boundaries are openly licensed; see Help.">
+        <div class="col-4"><label for="map-field-district">District</label></div>
+        <div class="col-8">
+          <select id="map-field-district" class="nodeVariables form-select form-select-sm" data-setting="map-field-district">
             <option selected>None</option>
           </select>
         </div>

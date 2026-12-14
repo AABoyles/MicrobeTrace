@@ -123,12 +123,22 @@ _A directory for build scripts_
   points it places nodes by county and ZIP code, `data/counties.csv` and `data/zipcodes.csv`,
   from the US Census Bureau's gazetteer (each file pinned by its SHA-256 in `CENSUS`, kept in
   `.cache/census/`; `read-zip.js` unpacks them), and `data/cities.csv` from GeoNames' two files
-  (pinned in `GEONAMES` and `GEONAMES.admin1`), see `data/README.md`.
+  (pinned in `GEONAMES` and `GEONAMES.admin1`), and `data/districts/` and `data/districts.json` from the
+  geoBoundaries files pinned in `scripts/geoboundaries.json` (#522; each hash is checked, and the
+  downloads are kept in `.cache/geoboundaries/`), see `data/README.md`. The postcodes
+  (`geodata/<version>/postcodes/`, #521) are GeoNames' postal code export (`GEONAMES.postcodes`), built
+  along with the tiles.
   The Pages deploy and the release archives (`package.yml`) build it, cached on the scripts' hash;
   someone deploying a release just unpacks the archive. Without it (a fresh clone), `ensure-built.js`
   and `build-site.js` write a placeholder `geodata/manifest.json`, and the map draws its base
   outlines and says the detailed data isn't installed. The service worker caches tiles as they are
   used, never ahead. The Docker image includes `geodata/` if it was built before `docker build`.
+
+- [`pin-geoboundaries.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/pin-geoboundaries.js) -
+  Writes `scripts/geoboundaries.json` (#522), which pins the geoBoundaries files the districts are built
+  from: the URL and SHA-256 of each country's gbOpen administrative level 2 file in a geoBoundaries
+  release. Run it to move to a newer release. `--api FILE` and `--from DIR` use a saved list and saved
+  files instead of downloading them. `build-geodata.js --base` checks each file against its hash.
 
 - [`measure-startup.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-startup.js) -
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files

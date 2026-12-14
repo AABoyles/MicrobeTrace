@@ -607,7 +607,7 @@ MT.geoJSONUpload = (input, list, add, color = '#000000') => {
 
 // Placing nodes on a map. The kinds of location field, from the least
 // precise to the most: a node takes the most precise location it has.
-MT.locationKinds = ['country', 'state', 'county', 'city', 'zipcode'];
+MT.locationKinds = ['country', 'state', 'district', 'county', 'city', 'postcode', 'zipcode'];
 
 // Names a column of places or coordinates is likely to have, by kind, once
 // lowercased and stripped of anything but letters and digits (#425). The
@@ -615,9 +615,11 @@ MT.locationKinds = ['country', 'state', 'county', 'city', 'zipcode'];
 const LOCATION_NAMES = {
   lat: ['lat', 'latitude', 'latdd', 'latdec', 'latdeg', 'ycoord'],
   lon: ['lon', 'long', 'lng', 'longitude', 'londd', 'londec', 'londeg', 'xcoord'],
-  zipcode: ['zipcode', 'zip', 'zip5', 'postalcode', 'postal', 'postcode', 'zcta'],
+  zipcode: ['zipcode', 'zip', 'zip5', 'zcta'],
+  postcode: ['postcode', 'postalcode', 'postal', 'plz', 'cep', 'codigopostal', 'codepostal'],
   county: ['county', 'countyfips', 'countyname', 'fips', 'fipscode', 'countycode'],
   city: ['city', 'cityname', 'town', 'municipality', 'locality'],
+  district: ['district', 'districtname', 'admin2', 'adm2', 'admin2name', 'subcounty', 'lga', 'departamento', 'municipio', 'kabupaten', 'regency'],
   state: ['state', 'stateabbr', 'statecode', 'statename', 'usstate', 'province', 'st'],
   country: ['country', 'countrycode', 'countryname', 'nation']
 };
@@ -646,7 +648,7 @@ MT.looksLikeLocation = (kind, nodes, name) => {
 };
 
 // The node fields likely to hold each kind of location: an object of kind
-// (country, state, county, city, zipcode, lat, lon) to the field's name. Found by
+// (country, state, district, county, city, postcode, zipcode, lat, lon) to the field's name. Found by
 // name and by whether the values look right, so a "zip" column of text is
 // not taken for ZIP codes. Latitude and longitude come together or not at all.
 MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.session.data.nodes) => {
@@ -658,6 +660,12 @@ MT.detectLocationFields = (fields = env.session.data.nodeFields, nodes = env.ses
     if (match) found[kind] = match[1];
   });
   if (!found.lat || !found.lon) { delete found.lat; delete found.lon; }
+  // A postcode needs its country (#521). A column of them with no country column, holding what
+  // look like US ZIP codes, is taken for ZIP codes, as it was before there were postcodes.
+  if (found.postcode && !found.country && !found.zipcode && MT.looksLikeLocation('zipcode', nodes, found.postcode)) {
+    found.zipcode = found.postcode;
+    delete found.postcode;
+  }
   return found;
 };
 
@@ -676,9 +684,10 @@ MT.pickLocationFields = (settings, prefix) => {
 // holding that kind of location, or null. A county (a row of counties.csv) is matched by its
 // FIPS code, or by name within the node's state. The map places nodes with these, and shades
 // regions by them.
-MT.placeFinders = async field => {
+MT.placeFinders = async (field, nodes = []) => {
   const files = {
-    countries: (field('country') || field('city')) && 'countries.json',
+    countries: (field('country') || field('city') || field('postcode') || field('district')) && 'countries.json',
+    districts: field('district') && 'districts.json',
     cities: field('city') && 'cities.csv',
     states: (field('state') || field('county')) && 'states.json',
     counties: field('county') && 'counties.csv',
@@ -729,7 +738,14 @@ MT.placeFinders = async field => {
       };
     }
   }
-  if (data.cities) find.city = cityFinder(data.cities, data.countries, field);
+  // Cities, districts and postcodes are found by src/places.js, which loads only when one of
+  // them is chosen, so the page's first download doesn't carry it (#356)
+  if (data.cities || (find.country && (data.districts || field('postcode')))) {
+    const places = await import('./places.js');
+    if (data.cities) find.city = places.cityFinder(data.cities, data.countries, field);
+    if (data.districts && find.country) find.district = await places.districtFinder(MT, data.districts, find.country, field, nodes);
+    if (field('postcode') && find.country) find.postcode = await places.postcodeFinder(MT, find.country, field, nodes);
+  }
   if (data.zipcodes) {
     const i = index(data.zipcodes, z => [z.zipcode]);
     // 2139 is 02139, whose leading zero was lost on the way (#410)
@@ -741,58 +757,21 @@ MT.placeFinders = async field => {
   return find;
 };
 
-// A name as places are matched by it: no accents, case, spaces or punctuation (#520)
-const plainPlace = name => String(name == null ? '' : name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-
-// The city a node names (#520), a row of cities.csv, or undefined. Its name may carry what it is
-// in after commas ("Springfield, IL", "Paris, France"), and the node's state and country fields
-// narrow it too: each must be the city's country (by any name countries.json knows, or its code),
-// its state or province (by name, or its code where that is letters: IL), or the city is not the
-// one meant. A place none of the cities is in (a code the files don't have, a typo) narrows nothing. Of the cities left, one going by that name comes before one that only has it among
-// its other names, and then the largest wins: Paris alone is the one in France.
-function cityFinder(cities, countries, field) {
-  const byName = new Map();
-  const add = (name, row, rank) => {
-    const key = plainPlace(name);
-    if (!key) return;
-    if (!byName.has(key)) byName.set(key, []);
-    byName.get(key).push([row, rank]);
-  };
-  cities.forEach(row => {
-    add(row.name, row, 0);
-    if (typeof row.names === 'string' && row.names) row.names.split('|').forEach(name => add(name, row, 1));
-  });
-  // A country's every name, and its code, to its id
-  const countryIds = new Map();
-  if (countries) countries.features.forEach(f => [f.id, f.properties.name, ...(Array.isArray(f.properties.aliases) ? f.properties.aliases : [])]
-    .forEach(name => { const key = plainPlace(name); if (key && !countryIds.has(key)) countryIds.set(key, f.id); }));
-  const states = new Set(cities.flatMap(row => [plainPlace(row.state), plainPlace(row.code)]));
-  const isIn = (row, place) => {
-    const key = plainPlace(place);
-    if (!key || (!countryIds.has(key) && !states.has(key))) return true;
-    return countryIds.get(key) === row.country || plainPlace(row.state) === key || plainPlace(row.code) === key;
-  };
-  return d => {
-    const value = d[field('city')];
-    if (value == null || value === '' || typeof value === 'object') return;
-    const [name, ...within] = String(value).split(',');
-    const also = ['state', 'country'].map(kind => field(kind) && d[field(kind)]).filter(v => v != null && typeof v !== 'object');
-    const matches = (byName.get(plainPlace(name)) || []).filter(([row]) => [...within, ...also].every(place => isIn(row, place)));
-    let best;
-    for (const match of matches) {
-      if (!best || match[1] < best[1] || (match[1] === best[1] && Number(match[0].population) > Number(best[0].population))) best = match;
-    }
-    return best && best[0];
-  };
-}
+// The postcodes of a country (#521), by its id in countries.json: rows of { postcode, _lat, _lon },
+// or null if the map has none for it (see src/places.js). Each file is fetched once.
+let postcodeLoader = null;
+MT.getPostcodes = async id => {
+  const places = await import('./places.js');
+  postcodeLoader = postcodeLoader || places.postcodeLoader(MT);
+  return postcodeLoader(id);
+};
 
 // Where each of `nodes` is, as a Map of _id to [lat, lon]: the most precise
 // place it has (see MT.locationKinds), or its latitude and longitude. field is
 // as for MT.placeFinders, and also gives the latitude ('lat') and longitude
 // ('lon') fields.
 MT.locateNodes = async (nodes, field) => {
-  const find = await MT.placeFinders(field);
+  const find = await MT.placeFinders(field, nodes);
   const at = place => {
     const p = place && (place.properties || place);
     return p && [parseFloat(p._lat), parseFloat(p._lon)];

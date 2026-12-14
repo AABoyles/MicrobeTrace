@@ -39,7 +39,9 @@ function fixture() {
     }
     layers[name] = { levels };
   }
-  files['manifest.json'] = { format: 1, version: VERSION, source: 'fixture', attribution: 'Made with Natural Earth.', layers };
+  // The UK's postcodes (#521), as GeoNames has them: outward codes alone
+  files[`${VERSION}/postcodes/GBR.csv`] = 'postcode,_lat,_lon\nB1,52.481,-1.9\nB11,52.461,-1.86\nSW1A,51.502,-0.133\n';
+  files['manifest.json'] = { format: 1, version: VERSION, source: 'fixture', attribution: 'Made with Natural Earth.', layers, postcodes: ['GBR'] };
   return files;
 }
 
@@ -50,6 +52,7 @@ async function serve(page, files) {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/geodata\//, '');
     asked.push(path);
     if (!(path in files)) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"type":"FeatureCollection","features":[]}' });
+    if (typeof files[path] === 'string') return route.fulfill({ status: 200, contentType: 'text/csv', body: files[path] });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(files[path]) });
   });
   return asked;
@@ -112,7 +115,7 @@ test.describe('with the detailed data installed', () => {
       return ['land', 'coastline', 'rivers', 'cities'].every(name => d[name] && d[name].tiles > 0 && d[name].complete) && d.land.level >= 3;
     }, { timeout: 15000 }).toBe(true);
     // Only tiles that exist, from the folder the manifest names
-    for (const path of asked.filter(p => p !== 'manifest.json')) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|rivers|cities)\/\d\/\d+\/\d+\.json$/);
+    for (const path of asked.filter(p => p !== 'manifest.json' && !p.includes('/postcodes/'))) expect(path).toMatch(/^ne-fixture-1\/(land|coastline|borders|admin1|rivers|cities)\/\d\/\d+\/\d+\.json$/);
     // The island is drawn in the land's color, where the base countries have only sea
     const [x, y] = await page.evaluate(() => temp.geoMap.projection([-39, 29]));
     const box = await view(page).locator('canvas.map-canvas').boundingBox();
@@ -171,6 +174,30 @@ test.describe('with the detailed data installed', () => {
       .toEqual({ states: false, provinces: false, complete: false, asked: false });
     await page.evaluate(() => MT.settings.set('map-states-show', true));
     await expect.poll(drawn, { timeout: 15000 }).toEqual({ states: false, provinces: true, complete: true });
+  });
+
+  test('places nodes by postcode in their country, from the postcodes that come with the detailed data (#521)', async () => {
+    const kinds = ['lat', 'lon', 'country', 'state', 'county', 'city', 'postcode', 'zipcode'];
+    const before = await page.evaluate(kinds => kinds.map(kind => session.style.widgets['map-field-' + kind]), kinds);
+    const ids = await page.evaluate(() => {
+      const [a, b, c, d, ...rest] = MT.getVisibleNodes();
+      Object.assign(a, { nation: 'United Kingdom', pc: 'SW1A 1AA' });
+      Object.assign(b, { nation: 'GBR', pc: 'b1 1aa' });
+      Object.assign(c, { nation: '', pc: 'SW1A 1AA' });
+      Object.assign(d, { nation: 'France', pc: '75008' });
+      rest.forEach(n => Object.assign(n, { nation: 'United Kingdom', pc: 'B11 1AA' }));
+      return [a, b, c, d, rest[0]].map(n => n._id);
+    });
+    for (const kind of kinds) await page.evaluate(key => MT.settings.set(key, 'None'), 'map-field-' + kind);
+    await page.evaluate(() => { MT.settings.set('map-field-country', 'nation'); MT.settings.set('map-field-postcode', 'pc'); });
+    const at = id => page.evaluate(id => temp.geoMap.positions.get(id) || null, id);
+    // A full UK code at its outward code (B1, not B11); with no country, unplaced; France, with no
+    // postcodes here, at its country's middle
+    await expect.poll(() => Promise.all(ids.map(at))).toEqual([[51.502, -0.133], [52.481, -1.9], null, await page.evaluate(() => {
+      const f = temp.mapData.countries.features.find(f => f.id === 'FRA');
+      return [f.properties._lat, f.properties._lon];
+    }), [52.461, -1.86]]);
+    for (const [i, kind] of kinds.entries()) await page.evaluate(([key, value]) => MT.settings.set(key, value), ['map-field-' + kind, before[i]]);
   });
 
   test('the cities and rivers can be turned off and on', async () => {

@@ -9,7 +9,8 @@
 // unpacks it. Without it the map draws the outlines in data/ alone.
 //
 //   node scripts/build-geodata.js [--out geodata] [--source DIR] [--max-level N] [--force]
-//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, labels.json, counties.csv, zipcodes.csv and cities.csv)
+//   node scripts/build-geodata.js --base      (rewrites data/countries.json, states.json, labels.json, counties.csv, zipcodes.csv,
+//                                               cities.csv, districts.json and districts/)
 //
 // The Natural Earth files are downloaded from the release named in NE_VERSION (GitHub's copy of
 // the GeoJSON), checked against the SHA-256 recorded below, and kept in .cache/natural-earth/ so a
@@ -29,6 +30,7 @@ const crypto = require("crypto");
 const zlib = require("zlib");
 const T = require("./geodata-transforms.js");
 const { readZip } = require("./read-zip.js");
+const { admin1Finder, districtRows, districtsCSV } = require("./districts.js");
 
 const root = path.join(__dirname, "..");
 // Shared with the page, so the tiles are where it looks for them
@@ -69,6 +71,14 @@ const GEONAMES = {
     url: GEONAMES_RELEASE + "admin1CodesASCII-2026-12-14.txt.gz",
     file: "admin1CodesASCII-2026-12-14.txt.gz",
     sha256: "b98d7cc76191fe600ade0dd59a591fc9271f419b3927444583f89102b8751672",
+  },
+  // The postal codes of 125 countries (#521): GeoNames' allCountries.zip of its postal code
+  // export, kept as it came (it is a zip already)
+  postcodes: {
+    date: "2026-12-14",
+    url: GEONAMES_RELEASE + "postalcodes-allCountries-2026-12-14.zip",
+    file: "postalcodes-allCountries-2026-12-14.zip",
+    sha256: "c39383c29bf3ccdb2f7de771341e82fdf04784ca964a35ad1f09d0a2924b4182",
   },
 };
 
@@ -295,6 +305,7 @@ async function buildTiles(options) {
     Object.entries(sizes).forEach(([z, s]) => report.push([layer.name, z, s.tiles, s.bytes]));
     console.log(layer.name + ": " + ((Date.now() - started) / 1000).toFixed(1) + " s");
   }
+  if (!options.layers || options.layers.includes("postcodes")) manifest.postcodes = await buildPostcodes(dir, options);
   // The manifest last, so a build that fails part way leaves the old one (or none) in charge
   fs.writeFileSync(manifestFile, JSON.stringify(manifest));
   // Older builds' folders go
@@ -429,6 +440,64 @@ function baseZipcodes(rows) {
   return ["zipcode,_lat,_lon", ...lines].join("\n") + "\n";
 }
 
+// GeoNames' two-letter country codes, to the ids of countries.json (Natural Earth's 1:50m
+// countries). Natural Earth counts some territories as part of their country, as countries.json does.
+function geonamesCountries(countries) {
+  const country = new Map(Object.entries({ GF: "GUF", GP: "FRA", MQ: "FRA", RE: "FRA", YT: "FRA", BQ: "NLD", CC: "AUS", CX: "AUS", SJ: "NOR", GI: "GBR" }));
+  for (const f of countries.features) {
+    const p = f.properties, id = p.ISO_A3 && p.ISO_A3 !== "-99" ? p.ISO_A3 : p.ADM0_A3;
+    for (const code of [p.ISO_A2_EH, p.ISO_A2]) if (code && code !== "-99" && !country.has(code)) country.set(code, id);
+  }
+  return country;
+}
+
+// A postcode as the files hold it and the map looks it up (src/loading.js): capitals, without
+// spaces or hyphens, and without the CEDEX that marks a French code for one large recipient
+const plainPostcode = code => String(code).toUpperCase().replace(/\s*CEDEX.*$/, "").replace(/[\s-]/g, "");
+
+// The postcodes of every country but the US (whose ZIP codes are data/zipcodes.csv), from GeoNames'
+// postal code export (#521): a CSV per country (by its id in countries.json) of each code at the
+// middle of the places GeoNames gives for it (3 decimal places), in order. Returns a Map of
+// country id to CSV text.
+function postcodeFiles(text, countries) {
+  const country = geonamesCountries(countries);
+  const sums = new Map(), unmatched = new Set();
+  for (const line of text.split("\n")) {
+    const c = line.split("\t");
+    if (c.length < 11 || c[0] === "US") continue;
+    const id = country.get(c[0]), code = plainPostcode(c[1]), lat = Number(c[9]), lon = Number(c[10]);
+    if (!id) { unmatched.add(c[0]); continue; }
+    if (!code || !/^[A-Z0-9]+$/.test(code) || !isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) continue;
+    if (!sums.has(id)) sums.set(id, new Map());
+    const codes = sums.get(id), sum = codes.get(code) || [0, 0, 0];
+    codes.set(code, [sum[0] + lat, sum[1] + lon, sum[2] + 1]);
+  }
+  if (unmatched.size) console.log("postcodes: no country in countries.json for " + [...unmatched].sort().join(" "));
+  const files = new Map();
+  for (const [id, codes] of [...sums].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const lines = [...codes].sort((a, b) => a[0].localeCompare(b[0])).map(([code, [lat, lon, n]]) => [code, round(lat / n, 3), round(lon / n, 3)].join(","));
+    files.set(id, ["postcode,_lat,_lon", ...lines].join("\n") + "\n");
+  }
+  return files;
+}
+
+// Writes the postcode files into a build's folder (postcodes/ID.csv) and returns their countries,
+// for the manifest
+async function buildPostcodes(dir, options) {
+  const zip = await download(GEONAMES.postcodes.url, GEONAMES.postcodes.file, GEONAMES.postcodes.sha256, options.source || path.join(root, ".cache/geonames"), options);
+  const entry = Object.entries(readZip(zip)).find(([name]) => /allCountries\.txt$/.test(name));
+  if (!entry) throw new Error(GEONAMES.postcodes.file + " has no allCountries.txt");
+  const files = postcodeFiles(entry[1].toString("utf8"), await source("ne_50m_admin_0_countries", options));
+  fs.mkdirSync(path.join(dir, "postcodes"), { recursive: true });
+  let bytes = 0;
+  for (const [id, text] of files) {
+    fs.writeFileSync(path.join(dir, "postcodes", id + ".csv"), text);
+    bytes += text.length;
+  }
+  console.log("postcodes: " + files.size + " countries, " + (bytes / 1e6).toFixed(1) + " MB");
+  return [...files.keys()];
+}
+
 // The cities nodes can be placed by name (#520), as data/cities.csv: each of GeoNames' cities with
 // its country (the id countries.json gives it), its state or province by name, and, where the
 // division's GeoNames code is letters (the USPS code in the US: CA), that code. `names` are other
@@ -446,13 +515,7 @@ function baseCities(citiesText, admin1Text, countries) {
     const c = line.split("\t");
     if (c.length >= 3 && c[0]) admin1.set(c[0], c[1]);
   }
-  // GeoNames' two-letter country codes, to the ids of countries.json
-  // (Natural Earth counts some territories as part of their country, as countries.json does)
-  const country = new Map(Object.entries({ GF: "GUF", GP: "FRA", MQ: "FRA", RE: "FRA", YT: "FRA", BQ: "NLD", CC: "AUS", CX: "AUS", SJ: "NOR", GI: "GBR" }));
-  for (const f of countries.features) {
-    const p = f.properties, id = p.ISO_A3 && p.ISO_A3 !== "-99" ? p.ISO_A3 : p.ADM0_A3;
-    for (const code of [p.ISO_A2_EH, p.ISO_A2]) if (code && code !== "-99" && !country.has(code)) country.set(code, id);
-  }
+  const country = geonamesCountries(countries);
   const rows = [], unmatched = new Set();
   for (const line of citiesText.split("\n")) {
     const c = line.split("\t");
@@ -550,6 +613,33 @@ function interiorPoint(geometry) {
   return found || polygon[0][0];
 }
 
+// The districts (admin level 2) of the countries scripts/geoboundaries.json pins (#522): a CSV
+// for each, data/districts/ISO.csv, of each district's name, its geoBoundaries id, the state or
+// province it is in (by Natural Earth's 1:10m states and provinces) and a point inside it; and
+// data/districts.json, which lists them with the licence and source of each, to credit.
+async function buildDistricts(options, provinces) {
+  const pins = JSON.parse(fs.readFileSync(path.join(__dirname, "geoboundaries.json"), "utf8"));
+  const folder = path.join(root, "data", "districts");
+  fs.rmSync(folder, { recursive: true, force: true });
+  fs.mkdirSync(folder, { recursive: true });
+  const admin1 = admin1Finder(provinces), countries = {};
+  let count = 0, bytes = 0;
+  for (const [iso, pin] of Object.entries(pins.files)) {
+    const buffer = await download(pin.url, iso + ".geojson", pin.sha256, options.source || path.join(root, ".cache/geoboundaries", pins.snapshot), options);
+    const rows = districtRows(JSON.parse(buffer.toString("utf8")), iso, admin1);
+    const text = districtsCSV(rows);
+    fs.writeFileSync(path.join(folder, iso + ".csv"), text);
+    countries[iso] = { licence: pin.licence, source: pin.source, sourceURL: pin.sourceURL };
+    count += rows.length;
+    bytes += text.length;
+  }
+  fs.writeFileSync(path.join(root, "data", "districts.json"), JSON.stringify({
+    source: "geoBoundaries gbOpen, admin level 2 (https://www.geoboundaries.org/), snapshot " + pins.snapshot + ", pinned " + pins.pinned,
+    countries,
+  }, null, 1) + "\n");
+  console.log("data/districts/: " + Object.keys(countries).length + " countries, " + count + " districts, " + (bytes / 1e6).toFixed(1) + " MB");
+}
+
 async function buildBase(options) {
   const countries = await source("ne_50m_admin_0_countries", options);
   const admin1 = await source("ne_50m_admin_1_states_provinces", options);
@@ -566,11 +656,13 @@ async function buildBase(options) {
   };
   writeCSV("counties.csv", baseCounties(gazetteer(await census("counties", options))));
   writeCSV("zipcodes.csv", baseZipcodes(gazetteer(await census("zipcodes", options))));
-  const labels = baseLabels(countries, await source("ne_10m_admin_1_states_provinces", options), await source("ne_10m_geography_marine_polys", options));
+  const provinces = await source("ne_10m_admin_1_states_provinces", options);
+  const labels = baseLabels(countries, provinces, await source("ne_10m_geography_marine_polys", options));
   const labelText = JSON.stringify(labels);
   fs.writeFileSync(path.join(root, "data", "labels.json"), labelText);
   console.log("data/labels.json: " + Object.entries(labels).map(([k, v]) => v.length + " " + k).join(", ") + ", " + (labelText.length / 1e3).toFixed(0) + " kB");
   writeCSV("cities.csv", baseCities(await geonames(GEONAMES, options), await geonames(GEONAMES.admin1, options), countries));
+  await buildDistricts(options, provinces);
 }
 
 // The manifest of a folder with no detailed data: the page asks for geodata/manifest.json, and a
@@ -598,4 +690,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, baseLabels, interiorPoint, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };
+module.exports = { writePlaceholder, LAYERS, FILES, GEONAMES, CENSUS, baseCounties, baseZipcodes, baseCities, baseLabels, postcodeFiles, plainPostcode, geonamesCountries, interiorPoint, gazetteer, NE_VERSION, ATTRIBUTION, geonamesCities, mergeCities, OLD_COUNTRY_NAMES, buildLayer, baseCountries, baseStates, buildVersion, sha256 };

@@ -200,11 +200,24 @@ along with neighbourhoods and historical places; nothing else is changed. Help >
 `data/cities.csv` (31,820 places) is also from GeoNames' `cities15000`, as published on 2026-12-13,
 with the states and provinces it names taken from GeoNames' `admin1CodesASCII.txt`, as published on
 2026-12-14; it is under the same licence. GeoNames keeps no dated copies, so both files are kept as
-assets of this repository's release `data-geonames-2026-12-13`.
+assets of this repository's release `data-geonames-2026-12-13`. The postcodes in the detailed layer
+(`geodata/`, #521), 1.04 million codes in 116 countries, are from GeoNames' postal code export,
+`allCountries.zip`, as published on 2026-12-14, under the same licence; that snapshot is kept as the
+asset `postalcodes-allCountries-2026-12-14.zip` of the same release.
 
 The points of the US counties and ZIP codes (`data/counties.csv`, `data/zipcodes.csv`) are from the
 US Census Bureau's 2025 Gazetteer Files, which are in the public domain. `data/README.md` lists the
 files and what each is made from.
+
+The districts outside the US (`data/districts/` and `data/districts.json`, #522) are from
+[geoBoundaries](https://www.geoboundaries.org/) (gbOpen, administrative level 2; Runfola et al., 2020),
+each country under its own licence. Only the countries whose licence asks for no more than attribution
+are included: public domain, CC0, PDDL, CC BY 2.5, 3.0 and 4.0 (and CC BY 3.0 IGO), and the national
+attribution licences of the UK, Canada, France, Germany, Singapore, Switzerland and Spain. Countries
+under ODbL, CC BY-SA or direct-permission terms, and the US, are left out. The licence and source of
+each country are in `data/districts.json`. The states and provinces the districts sit in are from
+Natural Earth (public domain). District boundaries from geoBoundaries (Runfola et al., 2020),
+www.geoboundaries.org, under each source's licence.
 
 ## Notes and open items
 
