@@ -149,7 +149,7 @@ MT.defaultWidgets = {
   "link-dash-variable": "None",
   "link-directed": false,
   "link-label-variable": "None",
-  "link-length": 0.125,
+  "link-length": 0,
   // Above this many links within the threshold, a load asks before drawing them (#423)
   "link-draw-limit": 200000,
   "link-opacity": 0,
@@ -241,6 +241,9 @@ MT.defaultWidgets = {
   "reference-source-consensus": true,
   "sankey-showNodes": true,
   "search-field": "_id",
+  "sequences-cell-height": 12,
+  "sequences-cell-width": 2,
+  "sequences-show-chars": true,
   //#298
   "search-case-sensitive": false,
   "search-whole-word" : false,
@@ -253,11 +256,15 @@ MT.defaultWidgets = {
   "tree-branch-distance-size": 12,
   "tree-branch-nodes-show": false,
   "tree-horizontal-stretch": 1,
+  "tree-layout": "horizontal", // or "vertical" or "circular"
   "tree-leaf-label-show": false,
   "tree-leaf-label-size": 12,
+  "tree-leaf-label-variable": "None",
   "tree-leaf-node-radius-variable": "None",
   "tree-leaf-node-show": true,
   "tree-leaf-node-size": null, // fits the leaf spacing
+  "tree-leaf-tooltip-variable": "_id",
+  "tree-mode": "square", // or "smooth" or "straight"
   "tree-round-true": false,
   "tree-ruler-show": true,
   "tree-tooltip-show": true,

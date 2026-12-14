@@ -31,7 +31,6 @@ export function mount(root, ctx) {
   });
   const syncChoice = key => value => choices[key].forEach(v => settings.set(`${key}-${v}`, v === value));
   Object.keys(choices).forEach(key => syncChoice(key)(settings.get(key)));
-  if (settings.get('tree-leaf-tooltip-variable') === undefined) settings.set('tree-leaf-tooltip-variable', '_id');
 
   // Leaves can be sized by a node variable, or by one of the tree's own
   const treeVariables = ['height', 'depth', 'length', 'representing', 'value'];

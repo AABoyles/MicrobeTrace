@@ -229,6 +229,17 @@ MT.applyStyle = style => {
     if (style.widgets["link-prune"] === undefined) style.widgets["link-prune"] = (old === true || old === "true") ? "mst" : "none";
     delete style.widgets["link-show-nn"];
   }
+  // Sessions from before the tree's layout and branch mode were one setting each kept an on/off
+  // setting per choice (tree-layout-vertical, ...): the one that's on is the setting, so the
+  // defaults don't take its place
+  const choices = { "tree-layout": ["vertical", "horizontal", "circular"], "tree-mode": ["square", "smooth", "straight"] };
+  Object.entries(choices).forEach(([key, values]) => {
+    const widgets = style.widgets;
+    if (!widgets || typeof widgets !== "object" || widgets[key] !== undefined) return;
+    const on = values.find(v => widgets[key + "-" + v] === true || widgets[key + "-" + v] === "true");
+    // eslint-disable-next-line no-restricted-syntax -- session upgrade, before anything subscribes (#236)
+    if (on) widgets[key] = on;
+  });
   env.session.style.widgets = Object.assign({}, MT.defaultWidgets, MT.safeWidgets(style.widgets));
   MT.createLinkColorMap();
   MT.createNodeColorMap();
