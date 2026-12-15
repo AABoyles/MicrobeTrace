@@ -206,23 +206,46 @@ test('in dark, an open dialog is dark gray while the page is black', async () =>
   await expect(modal).toBeHidden();
 });
 
-// The panel tabs take the page's color in both themes, so they share its background (#543)
-test('the panel tabs share the page background in both themes', async () => {
-  // Opens a second tab, so there is an inactive one to check
+// The active panel tab takes the drawing background, so it joins the view under it, and its text
+// takes the contrast color; inactive tabs are a neutral gray in both themes (#543)
+test('the active panel tab takes the drawing background, and inactive tabs are gray', async () => {
+  // Opens a second tab, so there is an inactive one to check (the table is the active one)
+  // The page sets the colors on load, before any change (the active tab's fallback is the page's black)
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--mt-view-bg'))).toBe('#000000');
   await launchView(page, 'table');
-  // The colors ease in when the theme changes, so this is polled
-  const tabsAndPage = () => page.evaluate(() => ({
-    page: getComputedStyle(document.body).backgroundColor,
-    tabs: Array.from(document.querySelectorAll('.lm_header .lm_tab:not(.lm_active)'), el => getComputedStyle(el).backgroundColor)
-  }));
-  for (const scheme of ['dark', 'light']) {
+  await viewsReady(page);
+  const tabColors = () => page.evaluate(() => {
+    const active = document.querySelector('.lm_header .lm_tab.lm_active');
+    const inactive = document.querySelector('.lm_header .lm_tab:not(.lm_active)');
+    return {
+      setting: MT.settings.get('background-color'),
+      active: [getComputedStyle(active).backgroundColor, getComputedStyle(active).color],
+      inactive: getComputedStyle(inactive).backgroundColor
+    };
+  });
+  const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  // The colors ease in when the theme changes, so these are polled
+  const expectTabs = async (scheme, background, text, gray) => {
     await page.emulateMedia({ colorScheme: scheme });
     await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
     await expect.poll(async () => {
-      const { page: pageColor, tabs } = await tabsAndPage();
-      return tabs.length > 0 && tabs.every(color => color === pageColor);
-    }, { message: scheme }).toBe(true);
-  }
-  await page.emulateMedia({ colorScheme: 'dark' });
+      const { setting, active, inactive } = await tabColors();
+      return { setting, active, inactive };
+    }).toEqual({ setting: background, active: [rgb(background), text], inactive: gray });
+  };
+  await expectTabs('light', '#ffffff', 'rgb(0, 0, 0)', 'rgb(233, 236, 239)');
+  await expectTabs('dark', '#000000', 'rgb(255, 255, 255)', 'rgb(52, 58, 64)');
+  // A color the user picks (white text on this blue, since it is dark)
+  await page.evaluate(() => MT.settings.set('background-color', '#336699'));
+  await expect.poll(() => page.evaluate(() => document.querySelector('.lm_header .lm_tab.lm_active') && getComputedStyle(document.querySelector('.lm_header .lm_tab.lm_active')).backgroundColor)).toBe('rgb(51, 102, 153)');
+  expect(await tabColors()).toEqual({ setting: '#336699', active: ['rgb(51, 102, 153)', 'rgb(255, 255, 255)'], inactive: 'rgb(52, 58, 64)' });
+  // Back to auto: the theme's color again
+  await page.evaluate(() => MT.settings.set('background-color', 'auto'));
+  await expectTabs('dark', '#000000', 'rgb(255, 255, 255)', 'rgb(52, 58, 64)');
+  // A light color picked in dark mode gets black text, and its close button is not inverted
+  await page.evaluate(() => MT.settings.set('background-color', '#ffffff'));
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.lm_header .lm_tab.lm_active .lm_close_tab')).filter)).toBe('none');
+  expect(await tabColors()).toEqual({ setting: '#ffffff', active: ['rgb(255, 255, 255)', 'rgb(0, 0, 0)'], inactive: 'rgb(52, 58, 64)' });
+  await page.evaluate(() => MT.settings.set('background-color', 'auto'));
   expect(errors).toEqual([]);
 });

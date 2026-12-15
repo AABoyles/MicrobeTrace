@@ -8,7 +8,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The views stay below the menu bar whenever its height changes, not only when the window is resized: a menu, the search form, zoom or a change to its padding used to leave them under the bar or leave a gap
 - Opening the search no longer makes the menu bar taller: its box, buttons and field are as tall as the menus
 - Settings' Background has Match the theme on from the first load, and the demo session keeps it on: the demo used to store white as its background, so opening it turned the match off and the background stayed white in dark mode (Fixes #540)
-- In dark mode the page and the default drawing background are pure black, for OLED screens, and the panel tabs take the page's color in both themes instead of their own (Fixes #543)
+- In dark mode the page and the default drawing background are pure black, for OLED screens. The panel tabs' inactive tabs are a neutral gray in both themes, and the active tab takes the background color, with its text in the contrast color, so it joins the view under it (Fixes #543)
 - In dark mode dialogs, menus, popovers and toasts are a dark gray, so they stand off the black page; the page and the default drawing background stay pure black (Refs #543)
 - Links are gray by default, so they stand apart from the blue nodes; the old pale blue links were nearly the node color's lightness and hard to see (Fixes #541)
 - The Node Border color and Border Width settings are gone: the network never drew node borders on screen, and its image and SVG exports now outline only the selected nodes, as the screen does. A session that saved them still opens (Fixes #544)

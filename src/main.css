@@ -17,6 +17,8 @@
   --mt-border-control: #80888f;
   --mt-rule: rgba(0, 0, 0, 0.1);
   --mt-tab-text: #343a40;
+  --mt-tab-inactive: #e9ecef;
+  --mt-tab-inactive-hover: #dee2e6;
   --mt-track: #000000;
   --mt-track-inset: #dcdcdc;
   --mt-handle: #ffffff;
@@ -44,6 +46,8 @@
   --mt-border-control: #7f878e;
   --mt-rule: rgba(255, 255, 255, 0.12);
   --mt-tab-text: #adb5bd;
+  --mt-tab-inactive: #343a40;
+  --mt-tab-inactive-hover: #3d434a;
   --mt-track: #adb5bd;
   --mt-track-inset: #495057;
   --mt-handle: #dee2e6;
@@ -957,8 +961,9 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
 .lm_goldenlayout {
   background: var(--mt-page) !important;
 }
+/* A view's frame is the drawing background, so the active panel tab joins it (#543) */
 .lm_content {
-  background: var(--mt-surface);
+  background: var(--mt-view-bg, var(--mt-surface));
 }
 .lm_selected .lm_header {
   background: var(--mt-page) !important;
@@ -977,20 +982,23 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
 .lm_header .lm_tab .lm_close_tab {
   top: 7px;
 }
-/* The tabs are the page's color, so they share its background in both themes (#543).
-   Golden Layout's own sheet gives .lm_header .lm_tab a grey, so this is as specific as that */
+/* Inactive tabs are a neutral gray in both themes. The active tab takes the drawing background
+   and its contrast color (--mt-view-bg and --mt-view-ink, set in src/index.js), so it joins the
+   view under it (#543). Golden Layout's own sheet gives .lm_header .lm_tab a grey, so this is as
+   specific as that */
 .lm_header .lm_tab {
   color: var(--mt-tab-text) !important;
-  background-color: var(--mt-page);
+  background-color: var(--mt-tab-inactive);
   border-color: var(--mt-border);
   border-top-left-radius: 0.25rem;
   border-top-right-radius: 0.25rem;
 }
 .lm_header .lm_tab:not(.lm_active):hover {
-  background-color: var(--mt-hover);
+  background-color: var(--mt-tab-inactive-hover);
 }
 .lm_header .lm_tab.lm_active {
-  background-color: var(--mt-surface);
+  color: var(--mt-view-ink, var(--mt-strong)) !important;
+  background-color: var(--mt-view-bg, var(--mt-page));
   box-shadow: none !important;
 }
 .tab-pane {
@@ -1984,19 +1992,14 @@ button.btn.btn-light,
 [data-bs-theme="dark"] .lm_content {
   border-color: #343a40;
 }
-[data-bs-theme="dark"] .lm_header .lm_tab {
-  border-color: var(--mt-border);
-}
-[data-bs-theme="dark"] .lm_tab:hover {
-  background: #3d434a;
-}
-[data-bs-theme="dark"] .lm_tab.lm_active {
-  color: #f8f9fa !important;
-}
 /* (Golden Layout's buttons are black images) */
 [data-bs-theme="dark"] .lm_header .lm_tab .lm_close_tab,
 [data-bs-theme="dark"] .lm_header .lm_controls > * {
   filter: invert(1);
+}
+/* The active tab's close button is drawn in its contrast color, so it is inverted only for white */
+.lm_header .lm_tab.lm_active .lm_close_tab {
+  filter: var(--mt-view-ink-filter, none);
 }
 [data-bs-theme="dark"] .alertify .ajs-dialog,
 [data-bs-theme="dark"] .alertify-notifier .ajs-message {
@@ -2008,12 +2011,6 @@ button.btn.btn-light,
   color: var(--bs-body-color);
   background: var(--mt-surface);
   border-color: var(--mt-border);
-}
-[data-bs-theme="dark"] .lm_header .lm_tab {
-  background: var(--mt-page);
-}
-[data-bs-theme="dark"] .lm_header .lm_tab.lm_active {
-  background: var(--mt-surface);
 }
 [data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div {
   color: var(--bs-body-color);
@@ -2031,9 +2028,19 @@ button.btn.btn-light,
 [data-bs-theme="dark"] .ts-dropdown {
   border-color: var(--mt-border);
 }
-[data-bs-theme="dark"] .tabulator .tabulator-tableholder .tabulator-table {
-  color: var(--bs-body-color);
-  background-color: var(--bs-body-bg);
+/* A table view draws on the drawing background, so its active tab joins it (#543). Tabulator's
+   dark theme paints its rows with --bs-body-bg, which is the dark gray now, so they follow too;
+   in light, the striped (even) rows keep their stripe */
+.tabulator {
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.tabulator .tabulator-tableholder .tabulator-table {
+  color: var(--mt-view-ink, var(--bs-body-color));
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.tabulator .tabulator-row:not(.tabulator-row-even),
+html[data-bs-theme="dark"] .tabulator .tabulator-row {
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
 }
 
 /* Toast notifications (replaces alertifyjs) */

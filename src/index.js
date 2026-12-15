@@ -1324,6 +1324,19 @@ document.addEventListener("DOMContentLoaded", () => {
   new MutationObserver(() => {
     if (settings.raw("background-color") === "auto") settings.notify("background-color");
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+  // The active panel tab takes the drawing background and its text the contrast color, so it
+  // joins the view under it (#543). The CSS reads these properties; the close button's icon is
+  // black, so it is inverted only for a white (light) contrast color. This runs on a session
+  // load too (reload), and when "auto" changes with the theme.
+  const showViewColors = () => {
+    const style = document.documentElement.style;
+    const ink = settings.get("background-color-contrast");
+    style.setProperty("--mt-view-bg", settings.get("background-color"));
+    style.setProperty("--mt-view-ink", ink);
+    style.setProperty("--mt-view-ink-filter", ink === "#ffffff" ? "invert(1)" : "none");
+  };
+  settings.subscribe(["background-color", "background-color-contrast"], showViewColors, { reload: true });
+  showViewColors();
   setupBackgroundAndTheme();
 
   // The background's "Match the theme" box, and the interface theme (#427). The
