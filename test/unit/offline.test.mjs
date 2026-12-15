@@ -48,3 +48,18 @@ test("it says why the rest isn't saved: failed fetches, data saver, or a new ver
   assert.match(describeOffline({ supported: true, fromCache: true, saveData: true, status: status(80, { done: true }) }).label, /not saved while data saver is on/);
   assert.match(describeOffline({ supported: true, fromCache: true, saveData: false, status: status(80, { newer: true }) }).label, /new version is waiting/);
 });
+
+// Offline, the View menu marks the views it can't open (#532)
+import { unavailableViews, VIEW_OFFLINE_TITLE } from "../../src/offline.js";
+
+test("online every view can open; offline only those saved or loaded already", () => {
+  const views = ["network", "table", "geo_map", "gantt"];
+  const none = () => false;
+  assert.deepStrictEqual(unavailableViews(views, { online: true, saved: null, loaded: none }), []);
+  assert.deepStrictEqual(unavailableViews(views, { online: false, saved: null, loaded: none }), views);
+  const saved = { network: true, table: false, geo_map: true, gantt: false };
+  assert.deepStrictEqual(unavailableViews(views, { online: false, saved, loaded: none }), ["table", "gantt"]);
+  // A view the page has loaded opens without the network, saved or not
+  assert.deepStrictEqual(unavailableViews(views, { online: false, saved, loaded: view => view === "table" }), ["gantt"]);
+  assert.match(VIEW_OFFLINE_TITLE, /^Not available offline: .*Connect to the internet to open it\.$/);
+});

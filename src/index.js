@@ -12,7 +12,7 @@ import { transition } from './view-transition.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
-import { watchOffline } from './offline.js';
+import { watchOffline, watchViewMenu } from './offline.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { gzip } from './gzip.js';
@@ -97,6 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  /** @type {Promise<ServiceWorkerRegistration | void> | null} */
+  let viewsRegistered = null;
   if ("serviceWorker" in navigator) {
     // A new version is installed in the background but waits, so a session in
     // progress isn't swapped under the user: they choose when to reload (#194)
@@ -146,7 +148,14 @@ document.addEventListener("DOMContentLoaded", () => {
       : new Promise(resolve => addEventListener("load", () => resolve(register()), { once: true }));
     // Once registered and idle, the rest of the app is saved for offline use, and the menu bar shows how much is (#531)
     watchOffline(byId("offline-status"), { registered, fromCache: hadController });
+    viewsRegistered = registered;
   } else watchOffline(byId("offline-status"), { registered: null, fromCache: false });
+  // Offline, the View menu marks the views it can't open (#532)
+  watchViewMenu(all(".viewbutton"), {
+    menu: document.querySelector(".view-menu")?.previousElementSibling ?? null,
+    registered: viewsRegistered,
+    loaded: view => !!temp.componentCache[view]
+  });
 
   MT.resetSession();
   MT.createLayout();
@@ -618,6 +627,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   all(".viewbutton").forEach(button => button.addEventListener("click", e => {
     e.preventDefault();
+    // Offline, a view that isn't saved can't open (#532): its button says so instead
+    if (button.getAttribute("aria-disabled") === "true") return;
     // Another of a view that's open already, if it can be open more than once (#365)
     MT.launchView(button.dataset.href, undefined, { another: true });
   }));

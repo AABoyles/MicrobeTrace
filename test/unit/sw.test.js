@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("node:vm");
-const { shellList, backgroundList, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
 const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
 const template = fs.readFileSync(templatePath, "utf8");
@@ -267,4 +267,38 @@ test("the worker saves the rest when the page asks, not while it activates (#531
   assert.match(template, /const newerVersion = \(\) => !!\(sw\.registration\.installing \|\| sw\.registration\.waiting\);/);
   const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
   assert.match(index, /watchOffline\(byId\("offline-status"\), \{ registered, fromCache: hadController \}\)/);
+});
+
+// Offline, the worker tells the page which views it has every file of (#532). Each view's list is
+// what it needs past the shell: its markup and module, what that imports, its libraries' bundles
+// and the scripts it loads itself; and it is all in the background list, so once that is saved
+// every view can open.
+test("the worker knows each view's files, and all of them are saved in the background (#532)", { skip }, () => {
+  const views = viewFiles(), shell = shellList(), background = backgroundList();
+  const rendered = render(template);
+  const block = rendered.match(/const VIEWS = \{\n([\s\S]*?)\n\};\n/)[1];
+  assert.deepStrictEqual(JSON.parse("{" + block.replace(/,\s*$/, "") + "}"), views);
+  assert.deepStrictEqual(Object.keys(views), viewNames());
+  assert.ok(viewNames().length >= 15 && !viewNames().includes("files"));
+  const bundles = readBundles();
+  for (const [view, files] of Object.entries(views)) {
+    assert.ok(files.includes("components/" + view + ".html") && files.includes("components/" + view + ".js"), view + " lacks its own files");
+    for (const file of files) {
+      assert.ok(!shell.includes(file), view + " lists " + file + ", which the shell has");
+      assert.ok(background.includes(file), view + " needs " + file + ", which isn't saved in the background");
+    }
+    // Every file it imports, past the shell, is listed
+    for (const imported of importsOf("components/" + view + ".js")) assert.ok(shell.includes(imported) || files.includes(imported), view + " imports " + imported);
+    // and the bundles of the libraries it names, which it can't open without
+    const declared = /export const libraries = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root, "components", view + ".js"), "utf8"));
+    for (const name of declared ? [...declared[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]) : []) {
+      for (const file of Object.values(bundles[name])) assert.ok(files.includes("dist/" + file), view + " lacks the " + name + " library");
+    }
+  }
+  assert.ok(views.network.includes("vendor/cosmos.min.js"));
+  assert.ok(views.table.includes("dist/" + bundles.table.css), "the table's styles are missing");
+  for (const file of ["dist/" + bundles.geo.js, "data/countries.json", "data/states.json", "data/labels.json"]) assert.ok(views.geo_map.includes(file), file);
+  // What a view loads only to export isn't needed to open it
+  assert.ok(!views.table.includes("dist/" + bundles.xlsx.js));
+  assert.match(template, /data\.type === "VIEWS_SAVED"/);
 });

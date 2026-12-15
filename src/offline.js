@@ -91,3 +91,71 @@ export function watchOffline(element, { registered, fromCache }) {
     if (state.status && state.status.done && state.status.saved < state.status.total) ask();
   });
 }
+
+// Offline, the View menu turns away the views it can't open (#532): those whose files the service
+// worker hasn't saved, unless the page has loaded the view already. They stay in the menu, marked
+// unavailable (aria-disabled, so they keep their hover text, which a disabled button may not show).
+export const VIEW_OFFLINE_TITLE = "Not available offline: this view isn't saved in this browser yet. Connect to the internet to open it.";
+
+/**
+ * The views that can't open: none online; offline, those neither loaded nor saved
+ * @param {string[]} views
+ * @param {{ online: boolean, saved: Record<string, boolean> | null, loaded: (view: string) => boolean }} state
+ */
+export function unavailableViews(views, { online, saved, loaded }) {
+  if (online) return [];
+  return views.filter(view => !loaded(view) && !(saved && saved[view]));
+}
+
+// How long to wait for the worker's answer before marking the views without it
+const ANSWER_WAIT = 300;
+
+/**
+ * Keeps the View menu's buttons marked: when the browser goes offline or online, and each time
+ * the menu opens while offline (the worker may have saved more since).
+ * @param {HTMLElement[]} buttons the menu's view buttons, each naming its view in data-href
+ * @param {{ menu: Element | null, registered: Promise<ServiceWorkerRegistration | undefined | void> | null, loaded: (view: string) => boolean }} options
+ */
+export function watchViewMenu(buttons, { menu, registered, loaded }) {
+  const views = buttons.map(button => button.dataset.href || "");
+  /** @type {Record<string, boolean> | null} */
+  let saved = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let waiting;
+  const mark = () => {
+    clearTimeout(waiting);
+    const off = new Set(unavailableViews(views, { online: navigator.onLine, saved, loaded }));
+    buttons.forEach((button, i) => {
+      const unavailable = off.has(views[i]);
+      button.classList.toggle("unavailable-offline", unavailable);
+      if (unavailable) {
+        button.setAttribute("aria-disabled", "true");
+        button.title = VIEW_OFFLINE_TITLE;
+      } else if (button.hasAttribute("aria-disabled")) {
+        button.removeAttribute("aria-disabled");
+        button.removeAttribute("title");
+      }
+    });
+  };
+  const check = () => {
+    if (navigator.onLine || !registered) return mark();
+    // (Marked at once from what the worker said last; on its first answer, after it or a short wait)
+    if (saved) mark();
+    else waiting = setTimeout(mark, ANSWER_WAIT);
+    registered.then(registration => {
+      if (registration && registration.active) registration.active.postMessage({ type: "VIEWS_SAVED" });
+      else mark();
+    });
+  };
+  if (registered) {
+    navigator.serviceWorker.addEventListener("message", event => {
+      if (!event.data || event.data.type !== "VIEWS_SAVED") return;
+      saved = event.data.saved;
+      mark();
+    });
+  }
+  addEventListener("offline", check);
+  addEventListener("online", mark);
+  if (menu) menu.addEventListener("show.bs.dropdown", check);
+  if (!navigator.onLine) check();
+}

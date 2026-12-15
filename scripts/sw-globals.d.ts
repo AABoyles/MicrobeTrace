@@ -5,3 +5,4 @@ declare const CACHE: string;
 declare const PRECACHE: string[];
 declare const BACKGROUND: string[];
 declare const BUNDLES: string[];
+declare const VIEWS: Record<string, string[]>;

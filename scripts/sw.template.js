@@ -5,7 +5,7 @@
 // replaces the old one. This file is the template: `npm run cache` (scripts/build-sw.js)
 // fills in the block below and writes the result to sw.js, which is not committed (#325).
 
-/* global self, caches, CACHE, PRECACHE, BACKGROUND, BUNDLES -- filled in by build-sw.js */
+/* global self, caches, CACHE, PRECACHE, BACKGROUND, BUNDLES, VIEWS -- filled in by build-sw.js */
 
 // BEGIN GENERATED (scripts/build-sw.js)
 // (replaced by `npm run cache`: the cache name and the list of files to precache)
@@ -141,10 +141,23 @@ const save = fetchMissing => caches.open(CACHE).then(async cache => {
   tell({ ...status });
 });
 
+// The views whose every file is in the cache (#532), by name, so that offline the View menu can
+// turn away the others rather than fail to open them. VIEWS lists each view's files past the shell.
+const viewsSaved = () => caches.open(CACHE).then(async cache => {
+  const have = new Set((await cache.keys()).map(request => request.url));
+  return Object.fromEntries(Object.entries(VIEWS).map(([view, files]) => [view, files.every(file => have.has(new URL(file, scope).href))]));
+});
+
 sw.addEventListener("message", event => {
   const data = event.data;
   if (!data) return;
   if (data.type === "SKIP_WAITING") sw.skipWaiting();
+  else if (data.type === "VIEWS_SAVED") {
+    const client = event.source;
+    event.waitUntil(viewsSaved().then(saved => {
+      if (client) client.postMessage({ type: "VIEWS_SAVED", saved });
+    }));
+  }
   else if (data.type === "SAVE_FOR_OFFLINE") {
     const client = event.source;
     event.waitUntil(saveForOffline(data.fetch !== false, status => {

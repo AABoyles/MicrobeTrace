@@ -70,7 +70,9 @@ _A directory for build scripts_
   view works offline, and the menu bar shows how much is saved (#531). Files in neither list (the
   map's places in `data/`, the detailed map data in `geodata/`, the install icons) are cached the
   first time they are fetched. A new file of the app goes in the background list unless
-  `NOT_BACKGROUND` names it.
+  `NOT_BACKGROUND` names it. `VIEWS` lists each view's files past the shell (`viewFiles()`: its markup and
+  module, what it imports, its libraries' bundles and the scripts it loads), so that offline the
+  worker can tell the page which views it can open, and the View menu marks the rest (#532).
   The cache name hashes all of the app's files, so a changed view is a new version too.
   The precache lists the bundles by their hashed names, and `BUNDLES` lists this version's bundles:
   on an update the new cache takes a bundle an older cache has, rather than fetching it again (#355).

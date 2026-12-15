@@ -191,8 +191,59 @@ test('the rest of the app is saved in the background, and every view opens offli
     await viewsReady(page);
   }
   expect(await page.evaluate(() => [...new Set(layout.contentItems.map(i => i.componentType))].sort())).toEqual(expect.arrayContaining(views));
+  // With every view saved, the View menu marks none of them unavailable (#532)
+  await page.locator('.view-menu').locator('xpath=preceding-sibling::button').click();
+  await expect(page.locator('.view-menu .viewbutton').first()).toBeVisible();
+  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(errors.filter(text => !/\/geodata\//.test(text))).toEqual([]);
   await context.setOffline(false);
+});
+
+// Offline, the View menu marks the views the worker hasn't saved, and they don't open (#532). With
+// data saver on only the views opened online are saved: the Sankey diagram here, and not the table.
+test('offline, the View menu marks the views that are not saved, and they do not open (#532)', async ({ page, context }) => {
+  await dataSaver(page);
+  await open(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await launchView(page, 'sankey_diagram');
+  await viewsReady(page);
+  await expect.poll(() => cachedFiles(page, cacheName)).toEqual(expect.arrayContaining(['components/sankey_diagram.js', hashedFile('sankey', 'js')]));
+
+  const toggle = page.locator('.view-menu').locator('xpath=preceding-sibling::button');
+  const table = page.locator('.view-menu .viewbutton[data-href="table"]');
+  const sankey = page.locator('.view-menu .viewbutton[data-href="sankey_diagram"]');
+  // Online, nothing is marked
+  await toggle.click();
+  await expect(table).toBeVisible();
+  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Offline, in a page that hasn't loaded either view: the saved one opens, the other is marked
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('nav.navbar')).toBeVisible();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await toggle.click();
+  await expect(table).toHaveAttribute('aria-disabled', 'true');
+  await expect(table).toHaveAttribute('title', /^Not available offline: this view isn't saved in this browser yet\./);
+  await expect(table).toHaveClass(/unavailable-offline/);
+  await expect(sankey).not.toHaveAttribute('aria-disabled');
+  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).not.toHaveCount(0);
+  // Choosing it does nothing: no view, and no error
+  await table.click({ force: true });
+  await sankey.waitFor({ state: 'attached' });
+  expect(await page.evaluate(() => layout.contentItems.some(i => i.componentType === 'table'))).toBe(false);
+  await expect(page.locator('.toast', { hasText: 'Could not load' })).toHaveCount(0);
+  if (await sankey.isHidden()) await toggle.click();
+  await sankey.click();
+  await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'sankey_diagram') && typeof d3Sankey !== 'undefined');
+
+  // Back online, every view can open again
+  await context.setOffline(false);
+  await expect(table).not.toHaveAttribute('aria-disabled');
+  await expect(table).not.toHaveAttribute('title');
 });
 
 test('everything a first visit fetches is in the shell, so it is cached before the second', async ({ page }) => {

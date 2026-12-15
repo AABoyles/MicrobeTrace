@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- Offline, the View menu dims the views that aren't saved in the browser, and hovering over one says why, instead of an error when it is chosen; they can be opened again once the browser is back online (Fixes #532)
 - Installing MicrobeTrace in Chrome shows screenshots of the app, one for desktops and one for phones (Refs #531)
 - MicrobeTrace saves all of itself for offline use, not only the views opened once online: after it has started, it fetches the other views, their libraries and the map's outlines and names in the background (about 1.2 MB), and every view then opens without a network connection. The detailed map data and the places nodes are placed by are still fetched when first used, and with data saver on nothing more is fetched in the background. An indicator in the menu bar shows where the app runs from: the network (🖧), part of it from the browser's cache (⛁), or all of it (⛃); hover over it for how many files are saved (Fixes #531)
 - The globe draws large networks about twice as fast (with 10,000 nodes and 70,000 links, a frame takes about 115 ms where it took 200 to 230), and switching between the flat map and the globe animates in twice as many frames with them, by working out which nodes and links are in sight and drawing their curves without d3's slower general-purpose code (Refs #533, Refs #534)

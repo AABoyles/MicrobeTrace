@@ -153,6 +153,61 @@ function cacheName(list) {
   return "microbetrace-" + hash.digest("hex").slice(0, 12);
 }
 
+// The files each view needs to open, past the shell (#532): its markup and module, the modules
+// that imports, the library bundles it names in `export const libraries`, and the scripts it
+// loads itself (cosmos.gl, for the network). The worker tells the page which views it has every
+// file of, so that offline the View menu can turn away the views it can't open. The shell is
+// left out: it is cached whenever the worker is there. What a view loads only to export (the
+// spreadsheet library, the file formats' writers) is left out too, since the view opens without it.
+// VIEW_EXTRAS is what a view needs that its code doesn't say in a way read here: the map's library
+// comes with its boundaries (MT.getMapData), and it draws nothing without them.
+const VIEW_EXTRAS = { geo_map: { libraries: ["geo"], files: MAP_BOUNDARIES } };
+
+function viewNames() {
+  return fs.readdirSync(path.join(root, "components")).filter(file => file.endsWith(".js") && file !== "files.js")
+    .map(file => file.slice(0, -3)).sort();
+}
+
+// The libraries a view declares, from its `export const libraries = [...]`
+function declaredLibraries(file) {
+  const match = /export const libraries = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root, file), "utf8"));
+  return match ? [...match[1].matchAll(/['"]([a-z]+)['"]/g)].map(m => m[1]) : [];
+}
+
+// The scripts of vendor/ a view loads with a <script> of its own
+function vendorScripts(file) {
+  return [...fs.readFileSync(path.join(root, file), "utf8").matchAll(/scriptURL\(['"](vendor\/[^'"]+)['"]\)/g)].map(m => m[1]);
+}
+
+function viewFiles() {
+  const shell = new Set(shellList());
+  const bundles = readBundles();
+  /** @type {Record<string, string[]>} */
+  const views = {};
+  for (const view of viewNames()) {
+    const module = "components/" + view + ".js";
+    const files = new Set(["components/" + view + ".html", module]);
+    const queue = [module];
+    for (const file of queue) {
+      for (const imported of importsOf(file)) {
+        if (!files.has(imported)) {
+          files.add(imported);
+          queue.push(imported);
+        }
+      }
+    }
+    const extras = VIEW_EXTRAS[view] || { libraries: [], files: [] };
+    for (const name of [...declaredLibraries(module), ...extras.libraries]) {
+      if (!bundles[name]) throw new Error(module + " needs the library " + name + ", which has no bundle");
+      Object.values(bundles[name]).forEach(file => files.add("dist/" + file));
+    }
+    vendorScripts(module).forEach(file => files.add(file));
+    extras.files.forEach(file => files.add(file));
+    views[view] = [...files].filter(file => !shell.has(file)).sort();
+  }
+  return views;
+}
+
 // The hashed bundles of this version. A bundle's name holds its content, so the worker can
 // take one from an older cache rather than fetch it again (#355)
 function bundleFiles() {
@@ -172,6 +227,9 @@ function generatedBlock() {
     "const BUNDLES = [",
     ...bundleFiles().map(file => "  " + JSON.stringify(file) + ","),
     "];",
+    "const VIEWS = {",
+    ...Object.entries(viewFiles()).map(([view, files]) => "  " + JSON.stringify(view) + ": " + JSON.stringify(files) + ","),
+    "};",
     END
   ].join("\n");
 }
@@ -182,7 +240,7 @@ function render(source) {
   return source.slice(0, start) + generatedBlock() + source.slice(end + END.length);
 }
 
-module.exports = { shellList, backgroundList, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
+module.exports = { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
 
 if (require.main === module) {
   const next = render(fs.readFileSync(templatePath, "utf8"));
