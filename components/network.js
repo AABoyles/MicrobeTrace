@@ -1984,10 +1984,6 @@ export function mount(root, ctx) {
   showDashTable(view);
   showPolygonTable(view);
 
-  // With links from more than one file, the links are colored by their file; with one, they
-  // keep the single link color (#545)
-  if (view.get('link-color-variable') === 'None' && app.MT.countLinkOrigins(app.session.data.links) > 1) settings.set('link-color-variable', 'origin');
-
   // Say why there is no link when every distance is above the threshold (#424)
   const noLinks = root.querySelector('.network-no-links');
   const treeButton = noLinks.querySelector('.network-no-links-tree');

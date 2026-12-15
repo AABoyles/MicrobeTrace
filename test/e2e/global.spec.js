@@ -51,6 +51,27 @@ test('links start colored by origin only when they come from several files (#545
   await expect.poll(() => get('link-color-variable')).toBe('origin');
 });
 
+test('a link color of None stays None when the network is reopened (#545)', async () => {
+  // The links come from two files, so a fresh load colors them by origin; the user then chooses None
+  await set('link-color-variable', 'None');
+  await closeView(page, 'network');
+  await launchView(page, 'network');
+  // Opening the view is no longer a decision about the links' colors, so the choice holds
+  await expect.poll(() => page.evaluate(() => layout.contentItems.some(i => i.componentType === 'network'))).toBe(true);
+  expect(await get('link-color-variable')).toBe('None');
+  // The network is a single view, so opening it again shows the same one, which keeps the choice too
+  await page.evaluate(() => MT.launchView('network'));
+  expect(await get('link-color-variable')).toBe('None');
+});
+
+test('a saved session opens with the link color it was saved with (#545)', async () => {
+  await set('link-color-variable', 'None');
+  const saved = JSON.parse(await page.evaluate(() => MT.sessionJSON()));
+  await page.evaluate(s => MT.applySession(s), saved);
+  await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'network') && session.data.clusters.length > 0);
+  expect(await get('link-color-variable')).toBe('None');
+});
+
 test('the link threshold filters the links', async () => {
   await openSettings('Link Filtering');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');
