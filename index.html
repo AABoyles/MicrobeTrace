@@ -564,23 +564,6 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="Save the colors and shapes of each value as a palette file, which has no data in it, or load one to color this data by its value names.">
-                <div class="col-4">Palette</div>
-                <div class="col-8">
-                  <button type="button" id="palette-save" class="btn btn-light btn-sm w-100" aria-describedby="palette-help">Save Palette</button>
-                </div>
-              </div>
-              <div class="form-group row" title="Load a palette file: its colors and shapes apply to the values of the field the nodes or links are colored or shaped by.">
-                <div class="col-4"><label for="palette-load">Load Palette</label></div>
-                <div class="col-8">
-                  <input type="file" id="palette-load" class="form-control form-control-sm" accept=".json,application/json" aria-describedby="palette-help">
-                </div>
-              </div>
-              <div class="form-group row">
-                <div class="col-8 offset-4">
-                  <div id="palette-help" class="form-text">A palette has no data in it, only the colors and shapes of each value, matched by name. See Help, Palettes.</div>
-                </div>
-              </div>
             </div>
             <div class="tab-pane fade" id="timeline-config" role="tabpanel" aria-labelledby="timeline-tab">
               <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
@@ -766,7 +749,6 @@
             <li><a href="#help-views" data-help="help-views">The views</a></li>
             <li><a href="#help-thresholds" data-help="help-thresholds">Thresholds and links</a></li>
             <li><a href="#help-saving" data-help="help-saving">Saving, stashing and exporting</a></li>
-            <li><a href="#help-palettes" data-help="help-palettes">Palettes</a></li>
             <li><a href="#help-maps" data-help="help-maps">Maps</a></li>
             <li><a href="#help-shortcuts" data-help="help-shortcuts">Mouse and keyboard shortcuts</a></li>
           </ul>
@@ -822,16 +804,6 @@
             <li><strong>File, Save</strong> with the format <strong>Analysis report</strong> writes a web page that records how the network was made: the data files (with their sizes and SHA-256 hashes, to check they are the files you meant), the settings, the counts, pictures of the views on screen and the analysis log. The log lists each launch, each session opened and each change to the metric, threshold, pruning, cluster size or timeline, and is saved with the session. Open the report in a browser and print it to make a PDF. It holds no script and works offline.</li>
             <li>Each view's download button exports what it shows: an image (PNG, JPEG, SVG), for the network a GraphML file (its visible nodes and links, with the layout and sequences as options, for Cytoscape, Gephi, yEd or NetworkX), or for the tree a Newick file. The Table view exports its rows.</li>
           </ul>
-
-          <h3 id="help-palettes" class="h6">Palettes</h3>
-          <p>A palette keeps the colors and shapes of each value, so you can use them again on another dataset without entering them again. In <strong>Settings, Styling</strong>, <strong>Save Palette</strong> writes a <code>microbetrace-palette.json</code> file. It has no data in it, only this (the sections a session has no tables for are left out):</p>
-          <pre class="small"><code>{
-  "microbetracePalette": 1,
-  "nodeColors": { "&lt;node field&gt;": { "&lt;value&gt;": "#rrggbb" } },
-  "linkColors": { "&lt;link field&gt;": { "&lt;value&gt;": "#rrggbb" } },
-  "nodeShapes": { "&lt;node field&gt;": { "&lt;value&gt;": "symbolCircle" } }
-}</code></pre>
-          <p><strong>Load Palette</strong> reads such a file and applies it to the field the nodes are colored or shaped by (and the links, by their color field). Values are matched by name: each value the palette names gets its color or shape, and the others keep theirs. A palette for another field is not applied, and the message says which fields it has. A file is refused, with a message and nothing changed, if it is not a palette or has a color that is not <code>#rgb</code> or <code>#rrggbb</code>, or a shape the app does not draw. Node and link sizes are not saved.</p>
 
           <h3 id="help-maps" class="h6">Maps</h3>
           <p>Everything the map draws (its countries, states and places) comes with MicrobeTrace, so it works offline and asks nothing of any other server. Choose its projection in its settings: <strong>Flat</strong> or <strong>Globe</strong>; switching animates, unless your system asks for reduced motion, and the globe floats in black space. Drag it to move it (or turn the globe), and zoom with the wheel or the toolbar. The flat map goes round: drag past the Pacific and it carries on, and places either side of it (Fiji and Samoa) are shown together. It zooms out no further than the whole world, so nothing is shown twice. Under <strong>Shading</strong>, it can color countries or states by how many nodes each holds. A node's City field places it at that city, found by name (ignoring case, accents and punctuation, and the other names it goes by): where two cities share a name, the node's State or Country, or what follows a comma in the value (&quot;Springfield, IL&quot;), tells them apart, and otherwise the largest is taken. A city is more precise than a county, state or country, and a ZIP code or coordinates still take precedence over it. A node's Postcode field, with its Country, places it by its postcode, where the country's postcodes are in the detailed map data (US ZIP codes need nothing more); where a code is known only to its area, as the outward part of a UK postcode (SW1A for SW1A 1AA), the node is placed in that area. A node's District field, with its Country, places it in that district, department, municipality or county, found by name (ignoring case, accents and punctuation, and words such as County or Municipio), and its State tells apart districts that share a name; a name that still fits two districts is left unplaced. To draw other places, load your own GeoJSON file under <strong>User-Provided</strong>.</p>
