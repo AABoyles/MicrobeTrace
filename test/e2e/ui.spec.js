@@ -76,19 +76,22 @@ test('the settings dialog opens, switches tabs and closes', async () => {
   await expect(dialog).toBeHidden();
 });
 
-test('a toggle-button group switches the statistics panel', async () => {
+test('a toggle-button group switches its setting', async () => {
   await ensureLoaded();
   const dialog = page.locator('#global-settings-modal');
+  const option = value => dialog.locator(`label:has([data-setting="link-prune"][value="${value}"])`);
   await page.click('#SettingsTab');
   await expect(dialog).toBeVisible();
-  const pane = await page.evaluate(() => document.querySelector('[data-setting="network-statistics-show"][value="false"]').closest('.tab-pane').id);
+  const pane = await page.evaluate(() => document.querySelector('[data-setting="link-prune"][value="mst"]').closest('.tab-pane').id);
   await dialog.locator(`a[href="#${pane}"]`).click();
-  await dialog.locator('label:has([data-setting="network-statistics-show"][value="false"])').click();
-  await expect(page.locator('label:has([data-setting="network-statistics-show"][value="false"])').locator('input')).toBeChecked();
-  await expect(page.locator('label:has([data-setting="network-statistics-show"][value="true"])').locator('input')).not.toBeChecked();
-  await expect(page.locator('#network-statistics')).toBeHidden();
-  await dialog.locator('label:has([data-setting="network-statistics-show"][value="true"])').click();
-  await expect(page.locator('#network-statistics')).toBeVisible();
+  await option('mst').click();
+  await expect(option('mst').locator('input')).toBeChecked();
+  await expect(option('none').locator('input')).not.toBeChecked();
+  expect(await page.evaluate(() => MT.settings.get('link-prune'))).toBe('mst');
+  await option('none').click();
+  await expect(option('none').locator('input')).toBeChecked();
+  await expect(option('mst').locator('input')).not.toBeChecked();
+  expect(await page.evaluate(() => MT.settings.get('link-prune'))).toBe('none');
   await waitForModal(page, '#global-settings-modal');
   await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
