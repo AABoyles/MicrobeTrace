@@ -106,7 +106,7 @@ test('nodes are colored and their value colors edited', async () => {
   expect(row.color).toBe('#ff0000');
   expect(row.opacity).toBe(0.5);
   expect(await page.evaluate(v => temp.style.nodeColorMap(v), value)).toBe('#ff0000');
-  expect(await page.locator('#node-color-table input[type=color]').first().inputValue()).toMatch(/^#/);
+  expect(await page.locator(`#node-color-table tr:has(td[data-value="${value}"]) .legend-swatch`).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 0, 0)');
   expect(await fails('set_node_value_colors', { values: [{ value: 'Atlantis', color: '#000000' }] })).toMatch(/No row/);
   await call('rename_legend_value', { kind: 'node', value, name: 'Renamed' });
   expect((await call('get_color_legend', { kind: 'node' })).values.find(v => v.value === value).name).toBe('Renamed');

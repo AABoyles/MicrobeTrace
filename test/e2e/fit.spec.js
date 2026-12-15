@@ -134,14 +134,14 @@ test('the heatmap’s colors, Sankey variables and Gantt dates hold their rows t
   await closeView(page, 'gantt');
 });
 
-test('the node color table is padded like the link table, its drops beside their swatches', async () => {
+test('the node color table is padded like the link table, its swatches level with their values', async () => {
   await launched();
   await page.evaluate(() => MT.settings.set('node-color-variable', 'group'));
   const cell = page.locator('#node-color-table td').first();
   await expect(cell).toBeVisible();
   expect(await cell.evaluate(el => getComputedStyle(el).paddingLeft)).toBe(await page.locator('#link-color-table td').first().evaluate(el => getComputedStyle(el).paddingLeft));
-  const [swatch, drop] = [await box(page.locator('#node-color-table input[type="color"]').first()), await box(page.locator('#node-color-table td:has(input[type="color"]) .table-control').first())];
-  expect(Math.abs((swatch.top + swatch.bottom) / 2 - (drop.top + drop.bottom) / 2)).toBeLessThan(3);
+  const [swatch, value] = [await box(page.locator('#node-color-table .legend-swatch').first()), await box(page.locator('#node-color-table td[data-value]').first())];
+  expect(Math.abs((swatch.top + swatch.bottom) / 2 - (value.top + value.bottom) / 2)).toBeLessThan(3);
 });
 
 test('a disabled toolbar button stays solid', async () => {

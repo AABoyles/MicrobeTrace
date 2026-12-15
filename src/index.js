@@ -1115,41 +1115,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The color tables ----------------------------------------------------------
 
-  // The color table's header row: its title (which can be edited, and is kept
-  // for the variable, #295), Count with its sort button, Frequency and Color
-  function colorTableHeader(kind, variable, header, counts, frequencies) {
+  // The color table's heading row: the swatches' column, then Value and Count, which sort
+  // it, and Frequency. The table's title is in its header (MT.floatingTable), where it can
+  // be renamed and is kept for the variable (#295).
+  function colorTableHeader(kind, header, counts, frequencies) {
     const widget = name => kind + "-color-table-" + name;
-    const Kind = kind === "node" ? "Node" : "Link";
-    const sortLink = (key, other) => {
-      const a = MT.sortButton();
-      a.addEventListener("click", () => {
-        settings.set(widget(other + "-sort"), "");
-        settings.set(widget(key + "-sort"), get(widget(key + "-sort")) === "ASC" ? "DESC" : "ASC");
-        showColorTable(kind);
-      });
-      return a;
+    // (Sorted by name and then by count, the count decides the order, so only its arrow shows)
+    const bycount = counts && !!get(widget("counts-sort"));
+    // The column it's sorted by flips; the other sorts ascending
+    const sortBy = (key, other) => () => {
+      const sorted = (key === "counts") === bycount;
+      settings.set(widget(other + "-sort"), "");
+      settings.set(widget(key + "-sort"), sorted && get(widget(key + "-sort")) === "ASC" ? "DESC" : "ASC");
+      showColorTable(kind);
     };
+    header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th>`);
+    header.append(MT.sortHeader("Value", bycount ? "" : get(widget("name-sort")), sortBy("name", "counts")));
+    if (counts) header.append(MT.sortHeader("Count", get(widget("counts-sort")), sortBy("counts", "name")));
+    if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
+  }
+
+  // The table's title: the variable's name, or the one it was renamed to (#295)
+  function colorTableTitle(kind, variable) {
     const overwrite = session.style.overwrite || {};
-    const title = overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : Kind + " " + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-    const nameHeader = document.createElement("th");
-    nameHeader.className = "p-1";
-    nameHeader.contentEditable = "true";
-    nameHeader.textContent = title;
-    nameHeader.append(sortLink("name", "counts"));
-    header.append(nameHeader);
-    if (counts) {
-      const countHeader = document.createElement("th");
-      countHeader.textContent = "Count";
-      countHeader.append(sortLink("counts", "name"));
-      header.append(countHeader);
-    }
-    if (frequencies) header.append(html`<th>Frequency</th>`);
-    header.append(html`<th>Color</th>`);
-    //#295
-    nameHeader.addEventListener("focusout", () => {
-      session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
-      session.style.overwrite[kind + "ColorHeaderTitle"] = nameHeader.firstChild.textContent;
-    });
+    return overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : (kind === "node" ? "Node " : "Link ") + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
   }
 
   // Sorts values in place by name (as numbers, if they are), then by their
@@ -1185,37 +1174,34 @@ document.addEventListener("DOMContentLoaded", () => {
     events.emit(kind + "-color-change");
   }
 
-  // Opens the shared transparency slider by the click e, for the ith of values
-  function editValueTransparency(kind, values, i, e) {
-    const alphaMap = kind + "AlphaMap", alphas = kind + "Alphas";
-    const slider = byId("color-transparency"), sliderWrapper = byId("color-transparency-wrapper");
-    Object.assign(sliderWrapper.style, { top: (e.clientY + 129) + "px", left: e.clientX + "px", display: "block" });
-    slider.value = session.style[alphas][i];
-    slider.addEventListener("change", () => {
-      session.style[alphas].splice(i, 1, parseFloat(slider.value));
-      temp.style[alphaMap] = MT.colorScale(session.style[alphas], values);
-      sliderWrapper.style.display = "none";
-      events.emit(kind + "-color-change");
-    }, { once: true });
+  // The ith of values' new transparency
+  function setValueAlpha(kind, values, i, alpha) {
+    session.style[kind + "Alphas"].splice(i, 1, alpha);
+    temp.style[kind + "AlphaMap"] = MT.colorScale(session.style[kind + "Alphas"], values);
+    events.emit(kind + "-color-change");
   }
 
-  // The color table's row for the ith of values: its name, count, frequency,
-  // color and transparency, each of which (but the numbers) can be changed
+  // The color table's row for the ith of values: its swatch (which sets its color and
+  // transparency), name, count and frequency; the name can be changed too
   function colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }) {
     const value = values[i];
     const row = document.createElement("tr");
+    const mark = row.appendChild(document.createElement("td"));
+    mark.className = "legend-mark";
+    mark.append(MT.legendSwatch({
+      value: names[value] || MT.valueLabel(value),
+      color: () => temp.style[kind + "ColorMap"](value),
+      alpha: () => temp.style[kind + "AlphaMap"](value),
+      palette: () => session.style[kind + "Colors"] || MT.COLOR_BLIND_SAFE,
+      onColor: color => setValueColor(kind, variable, value, color),
+      onAlpha: alpha => setValueAlpha(kind, values, i, alpha)
+    }));
     row.append(html`<td data-value="${value}">${names[value] || MT.valueLabel(value)}</td>`);
-    if (counts) row.append(html`<td>${aggregates[value]}</td>`);
-    if (frequencies) row.append(html`<td>${intl.count((aggregates[value] / total))}</td>`);
-    row.append(html`<td><input type="color">${MT.transparencyButton()}</td>`);
-    // (Set as a property: the color comes from the session, and could be markup)
-    row.querySelector("input").value = temp.style[kind + "ColorMap"](value);
+    if (counts) row.append(html`<td class="legend-number">${aggregates[value]}</td>`);
+    if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[value] / total))}</td>`);
     MT.nameRow(row, names[value] || MT.valueLabel(value));
-    row.querySelector("input").addEventListener("change", e => setValueColor(kind, variable, value, /** @type {HTMLInputElement} */ (e.target).value));
-    // Transparency, with the shared slider
-    row.querySelector("a").addEventListener("click", e => editValueTransparency(kind, values, i, e));
     // Double-click a value (or press F2 or Enter on it) to rename it
-    const name = row.querySelector("td");
+    const name = /** @type {HTMLElement} */ (row.querySelector("td[data-value]"));
     MT.renamable(name);
     name.addEventListener("focusout", () => {
       name.contentEditable = "false";
@@ -1238,20 +1224,22 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
-    table.replaceChildren(html`<tbody><tr></tr></tbody>`);
-    colorTableHeader(kind, variable, table.querySelector("tr"), counts, frequencies);
+    table.replaceChildren(html`<thead><tr></tr></thead><tbody></tbody>`);
+    colorTableHeader(kind, table.querySelector("tr"), counts, frequencies);
 
     const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
     const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
     const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
     const values = Object.keys(aggregates);
     sortColorValues(values, aggregates, get(widget("name-sort")), get(widget("counts-sort")));
+    const body = table.querySelector("tbody");
     values.forEach((value, i) => {
-      table.append(colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }));
+      body.append(colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }));
     });
+    MT.legendHead(wrapper, colorTableTitle(kind, variable), values.length);
 
-    MT.sortable(table, { items: "tr" });
-    wrapper.style.display = get(widget("show")) ? "block" : "none";
+    MT.sortable(body, { items: "tr" });
+    wrapper.style.display = get(widget("show")) ? "" : "none";
     events.emit(kind + "-color-change");
   }
 
@@ -1264,14 +1252,21 @@ document.addEventListener("DOMContentLoaded", () => {
       showColorTable(kind);
     };
     MT.floatingTable(wrapper, byId(kind + "-color-table-context"), {
+      label: kind === "node" ? "Node color legend" : "Link color legend",
       onHide: () => settings.set(kind + "-color-table-show", false),
       onCounts: toggle(kind + "-color-table-counts"),
       onFrequencies: toggle(kind + "-color-table-frequencies"),
-      onSelect: kind === "node" ? selectNodesOfRow : undefined
+      checked: action => !!get(kind + "-color-table-" + action),
+      onSelect: kind === "node" ? selectNodesOfRow : undefined,
+      //#295
+      onTitle: title => {
+        session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
+        session.style.overwrite[kind + "ColorHeaderTitle"] = title;
+      }
     });
     settings.subscribe(kind + "-color-variable", () => showColorTable(kind));
     const showWrapper = () => {
-      wrapper.style.display = get(kind + "-color-table-show") && get(kind + "-color-variable") !== "None" ? "block" : "none";
+      wrapper.style.display = get(kind + "-color-table-show") && get(kind + "-color-variable") !== "None" ? "" : "none";
     };
     settings.subscribe(kind + "-color-table-show", showWrapper, { reload: true });
     // And at startup: until then a table with no color variable showed as an empty sliver with

@@ -37,14 +37,15 @@ test('a legend has an options button that opens its menu, and Escape returns', a
   const wrapper = page.locator('#node-color-table-wrapper');
   await expect(wrapper.locator('td[data-value]').first()).toBeVisible();
   const button = wrapper.locator('.floater-menu-button');
-  await expect(button).toHaveAttribute('aria-label', 'Table options');
+  await expect(button).toHaveAttribute('aria-label', 'Node color legend options');
   await button.focus();
   await page.keyboard.press('Enter');
   const menu = page.locator('#node-color-table-context');
   await expect(menu).toBeVisible();
-  await expect(menu.locator('[data-action="drag"]')).toBeFocused();
+  await expect(menu.locator('[data-action="counts"]')).toBeFocused();
+  await expect(menu.locator('[data-action="counts"]')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowDown');
-  await expect(menu.locator('[data-action="rename"]')).toBeFocused();
+  await expect(menu.locator('[data-action="frequencies"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(button).toBeFocused();
@@ -55,6 +56,25 @@ test('a legend has an options button that opens its menu, and Escape returns', a
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(cell).toBeFocused();
+});
+
+// A legend folds to its header, and unfolds, from its chevron (#542)
+test('a legend folds to its header and back', async () => {
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'cluster'));
+  const wrapper = page.locator('#node-color-table-wrapper');
+  const fold = wrapper.getByRole('button', { name: 'Fold the node color legend' });
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  const open = (await wrapper.boundingBox()).height;
+  await fold.click();
+  await expect(wrapper.locator('.legend-body')).toBeHidden();
+  await expect(wrapper.locator('.legend-title')).toHaveText('Node Cluster');
+  await expect(wrapper.locator('.legend-count')).toHaveText(/^\d+ values$/);
+  const unfold = wrapper.getByRole('button', { name: 'Unfold the node color legend' });
+  await expect(unfold).toHaveAttribute('aria-expanded', 'false');
+  expect((await wrapper.boundingBox()).height).toBeLessThan(open / 2);
+  await unfold.press('Enter');
+  await expect(wrapper.locator('.legend-body')).toBeVisible();
+  await expect(fold).toBeFocused();
 });
 
 test('F2, Enter and the menu rename a legend value; Escape cancels', async () => {

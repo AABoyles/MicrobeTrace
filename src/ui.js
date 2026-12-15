@@ -18,7 +18,7 @@
 // plain title as markup, and names come from the loaded files)
 
 import { html } from './trusted.js';
-import { dialog, showDialog, hideDialog, keepOnTop } from './dialogs.js';
+import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
 
 export function installUI(MT, env) {
 // A value as text in markup. The app builds no HTML from strings any more: markup is made with
@@ -182,115 +182,328 @@ MT.multiSelect = (select, { max } = {}) => {
   return menu;
 };
 
-// A floating table (such as a view's legend) with a drag handle and a
-// context menu. The menu's items say what they do with data-action: drag
-// (show or hide the drag handle), hide, expand (or contract), and counts or
-// frequencies (call onCounts or onFrequencies), or select (call onSelect with
-// the value's cell, or null when the menu wasn't opened on a row). onHide hides
-// the table. Tables sit in their view's panel dock (MT.panelDock); dragging one
-// moves it from its place there. Returns a function that disconnects it.
-/** @param {any} wrapper @param {any} menu @param {{ onHide?: Function, onCounts?: Function, onFrequencies?: Function, onSelect?: Function }} [options] */
-MT.floatingTable = (wrapper, menu, { onHide, onCounts, onFrequencies, onSelect } = {}) => {
-  const handle = wrapper.querySelector('.draghandle');
-  let opener = null, row = null;
-  const closeMenu = () => { menu.style.display = 'none'; };
-  const items = () => Array.from(menu.querySelectorAll('[data-action]'));
-  const openMenu = (x, y, from) => {
-    opener = from || null;
-    Object.assign(menu.style, { display: 'block', position: 'fixed', left: x + 'px', top: y + 'px', zIndex: 1060 });
-  };
-  wrapper.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    row = e.target.closest('[data-value]');
-    openMenu(e.clientX, e.clientY, row);
+// A legend (#542): one of the floating tables that say what a view's colors, shapes and
+// lines stand for. Each is a card in its view's panel dock (MT.panelDock), and this gives
+// it a header: a grip to drag it by (or move it with the arrow keys), its title, the
+// number of values, a button that folds it to its header, and an options button. With
+// onTitle the title can be renamed (double-click it, or F2), and onTitle hears the new
+// one (#295). The options button opens the page's dropdown menu (src/dialogs.js), so the
+// menu opens in the top layer beside its button and inside the window, where the old one
+// opened at the pointer and could run off the edge (#542). A right-click, the menu key or
+// Shift+F10 on the card opens it too (#185). The menu's items say what they do with
+// data-action: hide (onHide), rename (the value the menu was opened on, or the first),
+// select (onSelect with that value's cell, or null when the menu wasn't opened on one),
+// reset (back to its place in the dock), and counts or frequencies (onCounts or
+// onFrequencies), which are checkboxes, ticked as checked(action) says. Returns a
+// function that disconnects it.
+/** @param {any} wrapper @param {any} menu @param {{ label?: string, onHide?: Function, onCounts?: Function, onFrequencies?: Function, onSelect?: Function, onTitle?: Function, checked?: (action: string) => boolean }} [options] */
+MT.floatingTable = (wrapper, menu, { label = 'Legend', onHide, onCounts, onFrequencies, onSelect, onTitle, checked } = {}) => {
+  const body = wrapper.querySelector('.legend-body');
+  body.id = body.id || 'legend-body-' + (++legendCount);
+  wrapper.classList.add('legend-card');
+  wrapper.setAttribute('role', 'region');
+  wrapper.setAttribute('aria-label', label);
+  const head = html`<div class="legend-head">
+    <button type="button" class="legend-grip draghandle" title="Drag to move it, or press the arrow keys" aria-label="Move the ${label.toLowerCase()}"><span class="bi bi-grip-vertical" aria-hidden="true"></span></button>
+    <span class="legend-title"></span>
+    <span class="legend-count"></span>
+    <button type="button" class="legend-fold" aria-expanded="true" aria-controls="${body.id}" title="Fold" aria-label="Fold the ${label.toLowerCase()}"><span class="bi bi-chevron-down" aria-hidden="true"></span></button>
+    <button type="button" class="floater-menu-button" data-bs-toggle="dropdown" aria-haspopup="menu" aria-expanded="false" title="Options (or right-click the legend)" aria-label="${label} options"><span class="bi bi-three-dots" aria-hidden="true"></span></button>
+  </div>`.firstElementChild;
+  wrapper.prepend(head);
+  const [grip, title, , fold, button] = /** @type {HTMLElement[]} */ (Array.from(head.children));
+  // The menu goes beside its button, where the page's dropdowns look for it
+  menu.classList.add('legend-menu');
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', label + ' options');
+  button.after(menu);
+  menu.querySelectorAll('[data-action]').forEach(item => {
+    const box = ['counts', 'frequencies'].includes(item.dataset.action);
+    item.setAttribute('role', box ? 'menuitemcheckbox' : 'menuitem');
   });
-  // The same menu without a mouse (#185): an options button on the table, and
-  // the menu key or Shift+F10 on anything in it. The menu takes the focus, its
-  // arrows move between the items, and Escape closes it and gives the focus back.
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'floater-menu-button btn btn-light btn-sm';
-  button.title = 'Table options: hide, expand, rename values (or right-click the table)';
-  button.setAttribute('aria-label', 'Table options');
-  button.setAttribute('aria-haspopup', 'menu');
-  button.append(html`<span class="bi bi-three-dots" aria-hidden="true"></span>`);
-  wrapper.prepend(button);
-  const openFrom = (target, box) => {
-    row = target.closest && target.closest('[data-value]');
-    openMenu(box.left, box.bottom, target);
-    const first = items()[0];
-    if (first) first.focus();
+
+  if (onTitle) {
+    MT.renamable(title);
+    title.addEventListener('focusout', () => {
+      title.contentEditable = 'false';
+      onTitle(title.textContent);
+    });
+  }
+
+  // The value the menu was opened on, if any, and what had the focus then, which gets it
+  // back when the menu closes (the page's menus give it to their button)
+  let row = null, opener = null;
+  const open = (from, focus) => {
+    row = from && from.closest ? from.closest('[data-value]') : null;
+    opener = from && from !== wrapper && wrapper.contains(from) && from.matches(':focus') ? from : null;
+    openMenu(button, focus);
   };
-  button.addEventListener('click', e => { e.stopPropagation(); openFrom(button, button.getBoundingClientRect()); });
+  button.addEventListener('click', () => { row = opener = null; });
+  // From the keyboard, the menu takes the focus (a click on the button only opens it)
+  button.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    row = opener = null;
+    openMenu(button, 'first');
+  });
+  menu.addEventListener('menu-hidden', () => {
+    const back = opener;
+    opener = null;
+    // (After the menu's own return of the focus, and an item's action)
+    if (back) setTimeout(() => {
+      if (back.isConnected && back.getClientRects().length && document.activeElement === button) back.focus();
+    }, 0);
+  });
+  wrapper.addEventListener('contextmenu', e => {
+    if (menu.contains(e.target)) return;
+    e.preventDefault();
+    open(e.target, 'first');
+  });
   wrapper.addEventListener('keydown', e => {
+    if (menu.contains(e.target)) return;
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
       e.preventDefault();
-      openFrom(e.target, e.target.getBoundingClientRect());
+      open(e.target, 'first');
     }
   });
-  // (Taken in the capture phase, before the keys of the page's menus and views)
-  const menuKeys = e => {
-    if (!menu.contains(e.target)) return;
-    const list = items(), at = list.indexOf(document.activeElement);
-    if (['ArrowDown', 'ArrowUp', 'Escape', 'Tab', ' '].includes(e.key)) e.stopPropagation();
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      list[(at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
-    } else if (e.key === ' ') {
-      e.preventDefault();
-      /** @type {HTMLElement} */ (document.activeElement).click();
-    } else if (e.key === 'Escape' || e.key === 'Tab') {
-      if (e.key === 'Escape') e.preventDefault();
-      closeMenu();
-      if (opener) opener.focus();
-    }
-  };
-  window.addEventListener('keydown', menuKeys, true);
-  const outside = e => { if (!menu.contains(e.target)) closeMenu(); };
-  document.addEventListener('click', outside);
+  menu.addEventListener('menu-show', () => {
+    menu.querySelectorAll('[role="menuitemcheckbox"]').forEach(item => {
+      item.setAttribute('aria-checked', String(!!(checked && checked(item.dataset.action))));
+    });
+  });
   menu.addEventListener('click', e => {
     const item = e.target.closest('[data-action]');
     if (!item) return;
     e.preventDefault();
-    closeMenu();
     const action = item.dataset.action;
-    if (action === 'drag') {
-      handle.hidden = !handle.hidden;
-      item.textContent = handle.hidden ? 'Drag' : 'Pin';
-    } else if (action === 'hide') {
+    const cell = row && row.isConnected ? row : null;
+    if (action === 'hide') {
       if (onHide) onHide();
     } else if (action === 'rename') {
-      // The value the menu was opened on, or the first
-      const cell = (row && row.isConnected ? row : null) || wrapper.querySelector('[data-value]');
-      if (cell) cell.dispatchEvent(new Event('mt-rename'));
-      return;
-    } else if (action === 'expand') {
-      const expand = item.textContent === 'Expand';
-      wrapper.classList.toggle('expanded', expand);
-      item.textContent = expand ? 'Contract' : 'Expand';
+      // (Once the menu has closed and given the focus back, or that would end the rename)
+      const target = cell || wrapper.querySelector('[data-value]');
+      if (target) setTimeout(() => target.dispatchEvent(new Event('mt-rename')), 0);
+    } else if (action === 'reset') {
+      move(0, 0, true);
     } else if (action === 'counts' && onCounts) {
       onCounts();
     } else if (action === 'frequencies' && onFrequencies) {
       onFrequencies();
     } else if (action === 'select' && onSelect) {
-      onSelect(row && row.isConnected ? row : null);
+      onSelect(cell);
     }
-    if (action !== 'hide' && opener && opener.isConnected) opener.focus();
   });
+
+  // Folded, it's just its header
+  fold.addEventListener('click', () => {
+    const folded = !wrapper.classList.contains('folded');
+    wrapper.classList.toggle('folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    fold.title = folded ? 'Unfold' : 'Fold';
+    fold.setAttribute('aria-label', (folded ? 'Unfold the ' : 'Fold the ') + label.toLowerCase());
+  });
+
+  // Moved by its grip, from its place in the dock (which Reset Position puts it back in)
   let offset = [0, 0];
-  handle.addEventListener('mousedown', e => {
-    e.preventDefault();
-    const move = e => {
-      offset = [offset[0] + e.movementX, offset[1] + e.movementY];
-      wrapper.style.translate = offset[0] + 'px ' + offset[1] + 'px';
-    };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', () => document.removeEventListener('mousemove', move), { once: true });
-  });
-  return () => {
-    document.removeEventListener('click', outside);
-    window.removeEventListener('keydown', menuKeys, true);
+  const move = (x, y, absolute = false) => {
+    offset = absolute ? [x, y] : [offset[0] + x, offset[1] + y];
+    wrapper.style.translate = offset[0] || offset[1] ? offset[0] + 'px ' + offset[1] + 'px' : '';
+    wrapper.classList.toggle('moved', !!(offset[0] || offset[1]));
   };
+  grip.addEventListener('pointerdown', /** @param {PointerEvent} e */ e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    wrapper.classList.add('dragging');
+    const drag = /** @param {PointerEvent} e */ e => move(e.movementX, e.movementY);
+    grip.addEventListener('pointermove', drag);
+    grip.addEventListener('pointerup', () => {
+      grip.removeEventListener('pointermove', drag);
+      wrapper.classList.remove('dragging');
+    }, { once: true });
+  });
+  const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  grip.addEventListener('keydown', /** @param {KeyboardEvent} e */ e => {
+    if (!steps[e.key]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = e.shiftKey ? 50 : 10;
+    move(steps[e.key][0] * step, steps[e.key][1] * step);
+  });
+  return () => {};
+};
+let legendCount = 0;
+
+// A legend's title and its number of values, as its table is drawn. The title isn't
+// written over while it's being renamed.
+/** @param {any} wrapper @param {string} title @param {number} count */
+MT.legendHead = (wrapper, title, count) => {
+  const head = wrapper.querySelector('.legend-head');
+  if (!head) return;
+  const name = head.querySelector('.legend-title');
+  if (!name.isContentEditable) name.textContent = title;
+  head.querySelector('.legend-count').textContent = count === 1 ? '1 value' : count + ' values';
+};
+
+// A legend table's column heading that sorts it (#542): the heading is the button, its
+// arrow shows only on the column it's sorted by (and, faintly, on hover), and the cell
+// says which way for assistive technology. sort is 'ASC', 'DESC' or ''.
+/** @param {string} text @param {string} sort @param {Function} onSort */
+MT.sortHeader = (text, sort, onSort) => {
+  const th = html`<th scope="col"><button type="button" class="legend-sort">${text}<span class="bi" aria-hidden="true"></span></button></th>`.firstElementChild;
+  th.setAttribute('aria-sort', sort === 'ASC' ? 'ascending' : sort === 'DESC' ? 'descending' : 'none');
+  th.querySelector('.bi').classList.add(sort === 'ASC' ? 'bi-arrow-up' : 'bi-arrow-down');
+  th.querySelector('button').addEventListener('click', () => onSort());
+  return th;
+};
+
+// A legend row's swatch (#542): a button in the value's color and transparency, which
+// opens the color popover. color and alpha are read each time, as they change.
+/** @param {{ value: string, color: () => string, alpha: () => number, palette: () => string[], onColor: (color: string) => void, onAlpha: (alpha: number) => void }} options */
+MT.legendSwatch = ({ value, color, alpha, palette, onColor, onAlpha }) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'legend-swatch';
+  const paint = () => {
+    // (Set as properties: the color comes from the session, and anything that isn't one
+    // is ignored)
+    button.style.backgroundColor = color();
+    button.style.opacity = String(alpha());
+  };
+  paint();
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.addEventListener('click', () => MT.colorPopover(button, {
+    title: 'Color for ' + value, color: color(), alpha: alpha(), palette: palette(),
+    onColor: c => { onColor(c); paint(); },
+    onAlpha: a => { onAlpha(a); paint(); }
+  }));
+  return button;
+};
+
+// The legends' popover, which chooses a value's color and transparency, or its shape: one
+// at a time, beside what opened it and inside the window, and closed (with the focus given
+// back) by Escape or a click elsewhere. It takes the place of each row's transparency
+// button, the slider that came up for it, and the shape table's drop-down lists (#542).
+let popover = null, popoverOpener = null;
+const legendPopover = (opener, heading) => {
+  if (!popover) {
+    popover = document.createElement('div');
+    popover.className = 'legend-popover';
+    popover.setAttribute('role', 'dialog');
+    popover.popover = 'auto';
+    popover.addEventListener('toggle', e => {
+      if (/** @type {any} */ (e).newState !== 'closed') return;
+      const back = popoverOpener;
+      popoverOpener = null;
+      if (back && back.isConnected && (!document.activeElement || document.activeElement === document.body || popover.contains(document.activeElement))) back.focus();
+    });
+    document.body.appendChild(popover);
+  }
+  if (popover.matches(':popover-open')) popover.hidePopover();
+  popoverOpener = opener;
+  const title = document.createElement('div');
+  title.className = 'legend-popover-title';
+  title.id = 'legend-popover-title';
+  title.textContent = heading;
+  popover.setAttribute('aria-labelledby', title.id);
+  popover.replaceChildren(title);
+  return popover;
+};
+// Beside the legend that opened it, on the side with room, and level with its row
+const placePopover = (opener, element) => {
+  element.showPopover();
+  const anchor = opener.getBoundingClientRect(), card = (opener.closest('.legend-card') || opener).getBoundingClientRect();
+  const box = element.getBoundingClientRect(), gap = 8;
+  let left = card.left - box.width - gap;
+  if (left < gap) left = Math.min(card.right + gap, innerWidth - box.width - gap);
+  const top = Math.max(gap, Math.min(anchor.top - 12, innerHeight - box.height - gap));
+  element.style.left = Math.max(gap, left) + 'px';
+  element.style.top = top + 'px';
+};
+
+/** @param {any} opener @param {{ title: string, color: string, alpha: number, palette: string[], onColor: (color: string) => void, onAlpha: (alpha: number) => void }} options */
+MT.colorPopover = (opener, { title, color, alpha, palette, onColor, onAlpha }) => {
+  const element = legendPopover(opener, title);
+  const hex = value => {
+    const c = typeof d3 !== 'undefined' ? d3.color(value) : null;
+    return c ? c.formatHex() : '#000000';
+  };
+  const swatches = document.createElement('div');
+  swatches.className = 'legend-palette';
+  const chosen = () => swatches.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === hex(custom.value))));
+  [...new Set(palette.map(hex))].forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.color = c;
+    b.style.backgroundColor = c;
+    b.setAttribute('aria-label', c);
+    b.title = c;
+    b.addEventListener('click', () => {
+      custom.value = c;
+      chosen();
+      onColor(c);
+    });
+    swatches.append(b);
+  });
+  const fields = html`<label class="legend-field"><span>Custom color</span><input type="color"></label>
+    <label class="legend-field"><span>Opacity</span><output></output></label>
+    <input type="range" class="form-range" min="0" max="1" step="0.05" aria-label="Opacity">`;
+  const custom = /** @type {HTMLInputElement} */ (fields.querySelector('input[type="color"]'));
+  const range = /** @type {HTMLInputElement} */ (fields.querySelector('input[type="range"]'));
+  const output = fields.querySelector('output');
+  custom.value = hex(color);
+  range.value = String(alpha);
+  const percent = () => { output.textContent = Math.round(parseFloat(range.value) * 100) + '%'; };
+  percent();
+  custom.addEventListener('change', () => { chosen(); onColor(custom.value); });
+  range.addEventListener('input', percent);
+  range.addEventListener('change', () => onAlpha(parseFloat(range.value)));
+  element.append(swatches, fields);
+  chosen();
+  placePopover(opener, element);
+  /** @type {HTMLElement} */ (swatches.querySelector('[aria-pressed="true"]') || custom).focus();
+  return element;
+};
+
+// The same popover for a shape: a button for each, drawn, named by shapes' labels
+/** @param {any} opener @param {{ title: string, shape: string, shapes: { value: string, label: string }[], onShape: (shape: string) => void }} options */
+MT.shapePopover = (opener, { title, shape, shapes, onShape }) => {
+  const element = legendPopover(opener, title);
+  const grid = document.createElement('div');
+  grid.className = 'legend-shapes';
+  shapes.forEach(({ value, label }) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.setAttribute('aria-pressed', String(value === shape));
+    b.append(MT.shapeGlyph(value));
+    b.addEventListener('click', () => {
+      grid.querySelectorAll('button').forEach(other => other.setAttribute('aria-pressed', String(other === b)));
+      onShape(value);
+    });
+    grid.append(b);
+  });
+  element.append(grid);
+  placePopover(opener, element);
+  /** @type {HTMLElement} */ (grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')).focus();
+  return element;
+};
+
+// A shape (one of d3's symbols, by name, as the Shape setting has them) drawn small, for
+// the shape legend and its popover
+/** @param {string} name */
+MT.shapeGlyph = name => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '-8 -8 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+  const type = typeof d3 !== 'undefined' && (d3[name] || d3.symbolCircle);
+  if (type) path.setAttribute('d', d3.symbol().type(type).size(80)());
+  path.setAttribute('fill', 'currentColor');
+  return svg;
 };
 
 // A legend value you can rename (#185): double-click it, or focus it and press
@@ -325,25 +538,11 @@ MT.renamable = cell => {
   return start;
 };
 
-// A color table's controls: a header's sort button, and a row's
-// transparency button (which opens the shared slider)
-MT.sortButton = () => {
-  const button = document.createElement('a');
-  button.setAttribute('role', 'button');
-  button.className = 'icon-action table-control ms-1';
-  button.title = 'Sort';
-  button.contentEditable = 'false'; // inside an editable header
-  button.append(html`<span class="bi bi-arrow-down-up"></span>`);
-  return button;
-};
-MT.transparencyButton = () => html`<a role="button" class="icon-action table-control ms-1" title="Transparency"><span class="bi bi-droplet-half"></span></a>`;
-// Names a color or shape table row's controls for the value it's for, as in
-// "G0 color" and "G0 transparency"
+// Names a legend row's controls for the value it's for, as in "G0 color" and "G0 shape"
 MT.nameRow = (row, value) => {
-  const input = row.querySelector('input[type="color"]'), button = row.querySelector('.table-control'), select = row.querySelector('select');
-  if (input) input.setAttribute('aria-label', value + ' color');
-  if (button) button.setAttribute('aria-label', value + ' transparency');
-  if (select) select.setAttribute('aria-label', value + ' shape');
+  const swatch = row.querySelector('.legend-swatch'), shape = row.querySelector('.legend-shape');
+  if (swatch) swatch.setAttribute('aria-label', value + ' color');
+  if (shape) shape.setAttribute('aria-label', value + ' shape');
 };
 
 // html5sortable, without the roles it gives the list and its items: it marks

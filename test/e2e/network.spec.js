@@ -68,9 +68,20 @@ test('shaping by a variable lists its values, each with a shape', async () => {
   const table = view().locator('.node-symbol-table');
   await expect(table).toBeVisible();
   const states = await page.evaluate(() => new Set(session.data.nodes.filter(d => d.visible).map(d => d.state)).size);
-  await expect(table.locator('tr:has(select)')).toHaveCount(states);
-  await table.locator('tr:has(select)').first().locator('select').selectOption('symbolStar');
+  await expect(table.locator('tr:has(.legend-shape)')).toHaveCount(states);
+  // A value's shape, chosen in its popover, by name
+  const shape = table.locator('.legend-shape').first();
+  await shape.click();
+  const popover = page.locator('.legend-popover');
+  await expect(popover.getByRole('button')).toHaveCount(await pane().locator('select[data-setting="node-symbol"] option').count());
+  await popover.getByRole('button', { name: 'Star' }).click();
   await expect.poll(() => page.evaluate(() => temp.style.nodeSymbolMap(temp.style.nodeSymbolMap.domain()[0]))).toBe('symbolStar');
+  await expect(popover.getByRole('button', { name: 'Star' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(shape).toBeFocused();
+  // (Escape closed only the popover, not the settings beside it)
+  await expect(pane()).toBeVisible();
   await set('node-symbol-variable', 'None');
   await expect(table).toBeHidden();
 });
@@ -142,7 +153,7 @@ test('polygons group the nodes, and can be colored by group', async () => {
   expect(await page.evaluate(() => session.style.widgets['polygons-show'])).toBe(true);
   const table = view().locator('.polygon-color-table');
   await expect(table).toBeVisible();
-  await expect.poll(() => table.locator('input[type=color]').count()).toBeGreaterThan(0);
+  await expect.poll(() => table.locator('.legend-swatch').count()).toBeGreaterThan(0);
   await set('polygons-color-show', false);
   await expect(table).toBeHidden();
   await set('polygons-show', false);
@@ -357,25 +368,28 @@ test('the polygon color table sorts by count, and sets colors and transparency',
   await set('polygons-color-show', true);
   const table = view().locator('.polygon-color-table');
   await expect(table).toBeVisible();
-  await expect(table.locator('th')).toHaveText([/^Polygon /, /Count/, 'Color']);
-  const counts = () => table.locator('tr').evaluateAll(trs => trs.slice(1).map(tr => +tr.cells[1].textContent));
+  await expect(view().locator('.polygon-color-table-wrapper .legend-title')).toHaveText(/^Polygon /);
+  await expect(table.locator('th')).toHaveText(['Color', /Value/, /Count/]);
+  const counts = () => table.locator('tbody tr').evaluateAll(trs => trs.map(tr => +tr.cells[2].textContent));
   const values = () => table.locator('td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
   const get = key => page.evaluate(key => session.style.widgets[key], key);
-  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  await table.getByRole('button', { name: 'Count' }).click();
   expect([await get('polygon-color-table-name-sort'), await get('polygon-color-table-counts-sort')]).toEqual(['', 'ASC']);
   const up = await counts();
   expect(up.length).toBeGreaterThan(1);
   expect(up).toEqual([...up].sort((a, b) => a - b));
-  await table.locator('th').nth(1).locator('a[title="Sort"]').click();
+  await table.getByRole('button', { name: 'Count' }).click();
   const down = await counts();
   expect(down).toEqual([...down].sort((a, b) => b - a));
   // A new color, then a transparency, for the first group
   const first = (await values())[0];
-  await table.locator('input[type=color]').first().evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
+  await table.locator('.legend-swatch').first().click();
+  const popover = page.locator('.legend-popover');
+  await popover.getByLabel('Custom color').evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
   expect(await page.evaluate(v => [temp.style.polygonColorMap(v), session.style.polygonColors[0]], first)).toEqual(['#123456', '#123456']);
-  await table.locator('a[title="Transparency"]').first().click();
-  await page.locator('#color-transparency').evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('change')); });
-  await expect(page.locator('#color-transparency-wrapper')).toBeHidden();
+  await popover.getByRole('slider', { name: 'Opacity' }).evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('change')); });
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
   expect(await page.evaluate(v => [temp.style.polygonAlphaMap(v), session.style.polygonAlphas[0]], first)).toEqual([0.25, 0.25]);
   await set('polygon-color-table-name-sort', 'ASC');
   await set('polygon-color-table-counts-sort', 'DESC');

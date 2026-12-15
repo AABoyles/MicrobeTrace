@@ -111,20 +111,30 @@ test('primary buttons use one blue in every state, and secondary actions are not
   await expect(page.locator('#exit-modal')).toBeHidden();
 });
 
-test("the color tables' controls are labelled icons, and values sort by name", async () => {
+test("the color tables' headings sort them, and values sort by name", async () => {
   await page.evaluate(() => MT.settings.set('node-color-variable', 'group'));
   const table = page.locator('#node-color-table');
   await expect(table.locator('td[data-value]')).toHaveCount(5);
   // Ascending by the raw values, where the empty one's key comes after "g3"
   expect(await table.locator('td[data-value]').allTextContents()).toEqual(['g0', 'g1', 'g2', 'g3', '(Empty)']);
-  await expect(table.locator('th [title="Sort"] .bi-arrow-down-up').first()).toBeVisible();
-  await expect(table.locator('td [title="Transparency"] .bi-droplet-half')).toHaveCount(5);
+  // The headings are the sort buttons, and only the one that decides the order shows its
+  // arrow (#542): sorted by name and then by count, that's the count
+  const heading = name => table.locator('th', { has: page.getByRole('button', { name }) });
+  await expect(heading('Count')).toHaveAttribute('aria-sort', 'descending');
+  await expect(heading('Count').locator('.bi-arrow-down')).toBeVisible();
+  await expect(heading('Value')).toHaveAttribute('aria-sort', 'none');
+  await expect(heading('Value').locator('.bi')).toBeHidden();
+  await expect(table.locator('.legend-swatch')).toHaveCount(5);
   await expect(table.locator('td[data-value]').first()).toHaveAttribute('title', 'Double-click to rename');
-  // Sorting still flips the order
-  await table.locator('th').first().locator('[title="Sort"]').click();
-  await expect.poll(async () => (await table.locator('td[data-value]').allTextContents())[0]).toBe('(Empty)');
-  await table.locator('th').first().locator('[title="Sort"]').click();
+  // The other column sorts ascending first, then flips
+  await table.getByRole('button', { name: 'Value' }).click();
+  await expect(heading('Value')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(heading('Count')).toHaveAttribute('aria-sort', 'none');
   await expect.poll(async () => (await table.locator('td[data-value]').allTextContents())[0]).toBe('g0');
+  await table.getByRole('button', { name: 'Value' }).click();
+  await expect(heading('Value')).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(async () => (await table.locator('td[data-value]').allTextContents())[0]).toBe('(Empty)');
+  await page.evaluate(() => { MT.settings.set('node-color-table-name-sort', 'ASC'); MT.settings.set('node-color-table-counts-sort', 'DESC'); });
 });
 
 test('panel tabs are 13px, closer to the menus', async () => {

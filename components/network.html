@@ -461,41 +461,41 @@ Note that this may cause slow performance on larger networks.">
 </div>
 
 <div class="floater node-symbol-table-wrapper" hidden>
-  <div class="draghandle"><span class="bi bi-arrows-move"></span></div>
-  <table class="node-symbol-table"></table>
-</div>
-
-<div class="floater link-dash-table-wrapper" hidden>
-  <div class="draghandle"><span class="bi bi-arrows-move"></span></div>
-  <table class="link-dash-table"></table>
-</div>
-
-<div class="dropdown-menu floater-menu link-dash-table-menu">
-  <button type="button" class="dropdown-item" data-action="drag">Pin</button>
-  <button type="button" class="dropdown-item" data-action="hide">Hide</button>
-  <button type="button" class="dropdown-item" data-action="expand">Expand</button>
+  <div class="legend-body"><table class="node-symbol-table legend-table"></table></div>
 </div>
 
 <div class="dropdown-menu floater-menu node-symbol-table-menu">
-  <button type="button" class="dropdown-item" data-action="drag">Pin</button>
+  <button type="button" class="dropdown-item" data-action="counts"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Counts</button>
+  <button type="button" class="dropdown-item" data-action="frequencies"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Frequencies</button>
+  <div class="dropdown-divider"></div>
+  <button type="button" class="dropdown-item" data-action="rename">Rename a Value</button>
+  <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+  <div class="dropdown-divider"></div>
   <button type="button" class="dropdown-item" data-action="hide">Hide</button>
-  <button type="button" class="dropdown-item" data-action="expand">Expand</button>
-  <button type="button" class="dropdown-item" data-action="counts">Toggle Counts</button>
-  <button type="button" class="dropdown-item" data-action="frequencies">Toggle Frequencies</button>
+</div>
+
+<div class="floater link-dash-table-wrapper" hidden>
+  <div class="legend-body"><table class="link-dash-table legend-table"></table></div>
+</div>
+
+<div class="dropdown-menu floater-menu link-dash-table-menu">
+  <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+  <div class="dropdown-divider"></div>
+  <button type="button" class="dropdown-item" data-action="hide">Hide</button>
 </div>
 
 <div class="floater polygon-color-table-wrapper" hidden>
-  <div class="draghandle" hidden><span class="bi bi-arrows-move"></span></div>
-  <table class="polygon-color-table"></table>
+  <div class="legend-body"><table class="polygon-color-table legend-table"></table></div>
 </div>
 
 <div class="dropdown-menu floater-menu polygon-color-table-menu">
-  <button type="button" class="dropdown-item" data-action="drag">Drag</button>
+  <button type="button" class="dropdown-item" data-action="counts"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Counts</button>
+  <button type="button" class="dropdown-item" data-action="frequencies"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Frequencies</button>
+  <div class="dropdown-divider"></div>
   <button type="button" class="dropdown-item" data-action="rename">Rename a Value</button>
+  <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+  <div class="dropdown-divider"></div>
   <button type="button" class="dropdown-item" data-action="hide">Hide</button>
-  <button type="button" class="dropdown-item" data-action="expand">Expand</button>
-  <button type="button" class="dropdown-item" data-action="counts">Toggle Counts</button>
-  <button type="button" class="dropdown-item" data-action="frequencies">Toggle Frequencies</button>
 </div>
 
 <div class="dropdown-menu network-context-menu" role="menu" aria-label="Node">

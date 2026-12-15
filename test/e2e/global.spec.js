@@ -123,13 +123,23 @@ test('coloring nodes by a variable lists its values in the node color table', as
   await dialog().locator('select[data-setting="node-color-variable"]').selectOption('group');
   const table = page.locator('#node-color-table');
   const groups = await page.evaluate(() => new Set(session.data.nodes.filter(d => d.visible).map(d => d.group)).size);
-  await expect(table.locator('input[type=color]')).toHaveCount(groups);
+  await expect(table.locator('.legend-swatch')).toHaveCount(groups);
   await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
   await expect(dialog().locator('.node-color-value-row')).toBeHidden();
-  // Changing a value's color changes the map
+  // Changing a value's color, in its swatch's popover, changes the map and the swatch
   const first = await table.locator('td[data-value]').first().getAttribute('data-value');
-  await table.locator('input[type=color]').first().evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
+  await table.locator('.legend-swatch').first().click();
+  const popover = page.locator('.legend-popover');
+  await expect(popover).toBeVisible();
+  await popover.getByLabel('Custom color').evaluate(el => { el.value = '#123456'; el.dispatchEvent(new Event('change')); });
   expect(await page.evaluate(v => temp.style.nodeColorMap(v), first)).toBe('#123456');
+  expect(await table.locator('.legend-swatch').first().evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(18, 52, 86)');
+  // ...or one of the palette's
+  await popover.getByRole('button', { name: '#e69f00' }).click();
+  expect(await page.evaluate(v => temp.style.nodeColorMap(v), first)).toBe('#e69f00');
+  await expect(popover.getByRole('button', { name: '#e69f00' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
 });
 
 test("the node color table's menu toggles counts and hides it", async () => {
@@ -137,7 +147,7 @@ test("the node color table's menu toggles counts and hides it", async () => {
   const wrapper = page.locator('#node-color-table-wrapper');
   await expect(wrapper.locator('th', { hasText: 'Count' })).toHaveCount(1);
   await wrapper.dispatchEvent('contextmenu');
-  await page.locator('#node-color-table-context button', { hasText: 'Toggle Counts' }).click();
+  await page.locator('#node-color-table-context button', { hasText: 'Show Counts' }).click();
   await expect(wrapper.locator('th', { hasText: 'Count' })).toHaveCount(0);
   await wrapper.dispatchEvent('contextmenu');
   await page.locator('#node-color-table-context button', { hasText: 'Hide' }).click();
@@ -154,53 +164,63 @@ test('the node color table sorts, shows frequencies, sets transparency and keeps
   await colorByGroup();
   const table = page.locator('#node-color-table');
   const values = () => table.locator('td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
-  const counts = () => table.locator('tr').evaluateAll(trs => trs.slice(1).map(tr => +tr.cells[1].textContent));
-  const sortBy = n => table.locator('th').nth(n).locator('a[title="Sort"]').click();
-  // The names start sorted A to Z, so the first click sorts them Z to A
-  expect(await get('node-color-table-name-sort')).toBe('ASC');
+  const counts = () => table.locator('tbody tr').evaluateAll(trs => trs.map(tr => +tr.cells[2].textContent));
+  const sortBy = name => table.getByRole('button', { name }).click();
+  // Sorted by count, a click on Value sorts the names A to Z, and the next Z to A
+  await set('node-color-table-name-sort', 'ASC');
+  await set('node-color-table-counts-sort', 'DESC');
+  await page.evaluate(() => MT.showColorTable('node'));
+  await sortBy('Value');
+  expect([await get('node-color-table-name-sort'), await get('node-color-table-counts-sort')]).toEqual(['ASC', '']);
   const ascending = await values();
   expect(ascending).toEqual([...ascending].sort());
-  await sortBy(0);
+  await sortBy('Value');
   expect(await get('node-color-table-name-sort')).toBe('DESC');
   expect(await values()).toEqual([...ascending].reverse());
-  await sortBy(1);
+  await sortBy('Count');
   expect([await get('node-color-table-name-sort'), await get('node-color-table-counts-sort')]).toEqual(['', 'ASC']);
   const up = await counts();
   expect(up).toEqual([...up].sort((a, b) => a - b));
-  await sortBy(1);
+  await sortBy('Count');
   const down = await counts();
   expect(down).toEqual([...down].sort((a, b) => b - a));
 
   const toggleFrequencies = async () => {
     await page.locator('#node-color-table-wrapper').dispatchEvent('contextmenu');
-    await page.locator('#node-color-table-context button', { hasText: 'Toggle Frequencies' }).click();
+    await page.locator('#node-color-table-context button', { hasText: 'Show Frequencies' }).click();
   };
   await toggleFrequencies();
-  await expect(table.locator('th')).toHaveText([/Group/, /Count/, 'Frequency', 'Color']);
-  const frequency = await table.locator('tr').nth(1).locator('td').nth(2).textContent();
+  await expect(table.locator('th')).toHaveText(['Color', /Value/, /Count/, 'Frequency']);
+  const frequency = await table.locator('tbody tr').first().locator('td').nth(3).textContent();
   expect(frequency).toBe((down[0] / await visible()).toLocaleString());
   await toggleFrequencies();
   await expect(table.locator('th')).toHaveCount(3);
 
-  // The first row's transparency, with the shared slider
+  // The first row's transparency, in its swatch's popover
   const first = (await values())[0];
-  await table.locator('a[title="Transparency"]').first().click();
-  await expect(page.locator('#color-transparency-wrapper')).toBeVisible();
-  await page.locator('#color-transparency').evaluate(el => { el.value = '0.5'; el.dispatchEvent(new Event('change')); });
-  await expect(page.locator('#color-transparency-wrapper')).toBeHidden();
+  await table.locator('.legend-swatch').first().click();
+  const popover = page.locator('.legend-popover');
+  await expect(popover).toBeVisible();
+  await popover.getByRole('slider', { name: 'Opacity' }).evaluate(el => { el.value = '0.5'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
+  await expect(popover.locator('output')).toHaveText('50%');
   expect(await page.evaluate(v => [session.style.nodeAlphas[0], temp.style.nodeAlphaMap(v)], first)).toEqual([0.5, 0.5]);
+  expect(await table.locator('.legend-swatch').first().evaluate(el => getComputedStyle(el).opacity)).toBe('0.5');
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
 
   // A new title is kept for the variable
-  await table.locator('th').first().evaluate(th => { th.firstChild.textContent = 'Groups'; th.dispatchEvent(new FocusEvent('focusout')); });
+  const title = page.locator('#node-color-table-wrapper .legend-title');
+  await expect(title).toHaveText('Node Group');
+  await title.evaluate(el => { el.textContent = 'Groups'; el.dispatchEvent(new FocusEvent('focusout')); });
   expect(await page.evaluate(() => [session.style.overwrite.nodeColorHeaderVariable, session.style.overwrite.nodeColorHeaderTitle])).toEqual(['group', 'Groups']);
   await page.evaluate(() => MT.showColorTable('node'));
-  await expect(table.locator('th').first()).toHaveText('Groups');
+  await expect(title).toHaveText('Groups');
   await set('node-color-table-counts-sort', '');
 });
 
 test('coloring links by origin lists the files', async () => {
   await set('link-color-variable', 'origin');
-  await expect(page.locator('#link-color-table input[type=color]')).toHaveCount(2);
+  await expect(page.locator('#link-color-table .legend-swatch')).toHaveCount(2);
   await set('link-color-variable', 'None');
   await expect(page.locator('#link-color-table-wrapper')).toBeHidden();
 });

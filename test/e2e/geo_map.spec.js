@@ -751,12 +751,14 @@ const flatAgain = async () => {
   await settled();
   await frames(page, 3);
 };
-// Samples what the view is drawing every animation frame, until the transition ends
-// What a projection switch draws until it ends. An instant switch draws none in between, so two
-// or more distinct pictures show it animated. (How many fit in 750 ms depends on the machine:
-// a starved CI runner, encoding the canvas each frame as this does, fitted only 2 or 3.)
+// Switches the projection and samples what the view draws every animation frame, until the
+// transition ends. An instant switch draws none in between, so two or more distinct pictures show
+// it animated. (How many fit in 750 ms depends on the machine: a starved CI runner, encoding the
+// canvas each frame as this does, fitted only 2 or 3.) The switch is made in the same call that
+// watches: switched in one call and watched from the next, a slow runner could finish the
+// animation in between and see one picture or none.
 const ANIMATED = 1;
-const watch = () => page.evaluate(() => new Promise(resolve => {
+const watch = projection => page.evaluate(projection => new Promise(resolve => {
   const seen = { steps: [], pictures: new Set(), globes: new Set() };
   const tick = () => {
     const t = temp.geoMap && temp.geoMap.transition;
@@ -766,13 +768,13 @@ const watch = () => page.evaluate(() => new Promise(resolve => {
     seen.globes.add(temp.geoMap.drawn.globe);
     requestAnimationFrame(tick);
   };
+  MT.settings.set('map-projection', projection);
   tick();
-}));
+}), projection);
 
 test('switching to the globe animates in several frames, and ends where an instant switch does (#506)', async () => {
   await flatAgain();
-  await set('map-projection', 'globe');
-  const run = await watch();
+  const run = await watch('globe');
   expect(run.pictures).toBeGreaterThan(ANIMATED);
   expect(run.steps.every((t, i) => i === 0 || t >= run.steps[i - 1])).toBe(true);
   // (It is drawn as the blend until it ends)
@@ -791,10 +793,8 @@ test('switching to the globe animates in several frames, and ends where an insta
 
 test('projections animate to the globe and back (#506)', async () => {
   await flatAgain();
-  await set('map-projection', 'globe');
-  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
-  await set('map-projection', 'mercator');
-  expect((await watch()).pictures).toBeGreaterThan(ANIMATED);
+  expect((await watch('globe')).pictures).toBeGreaterThan(ANIMATED);
+  expect((await watch('mercator')).pictures).toBeGreaterThan(ANIMATED);
   await expect.poll(async () => (await frame()).globe).toBe(false);
   await expect.poll(async () => (await frame()).nodes).toBe(await placed());
 });

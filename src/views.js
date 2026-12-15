@@ -225,7 +225,8 @@ const typing = target => target.isContentEditable || target.tagName === 'TEXTARE
   (target.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'color'].includes(target.type));
 // In the capture phase, before a menu that Escape closes has closed
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show')) return;
+  // (Not while a legend's popover is open: Escape closes that, #542)
+  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show, .legend-popover:popover-open')) return;
   Array.from(openPanes.keys()).forEach(close => close());
 }, true);
 /** @param {any} button @param {any} pane @param {boolean} [open] @param {{ push?: any, beside?: any, resize?: any }} [options] */
