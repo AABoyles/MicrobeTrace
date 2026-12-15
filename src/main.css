@@ -384,6 +384,16 @@ dialog.modal.show::backdrop {
 .lm_controls .lm_popout {
   display: none;
 }
+/* A panel's buttons (maximize, close) sit on the menu bar's color, the full height of the tab
+   strip and out to its edge, so they read as part of the bar above them */
+.lm_header .lm_controls {
+  top: 0;
+  right: 0;
+  height: 100%;
+  align-items: center;
+  padding: 0 3px;
+  background-color: var(--bs-tertiary-bg);
+}
 .view-controls button {
   border: 1px solid var(--mt-border);
 }

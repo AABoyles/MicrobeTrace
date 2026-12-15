@@ -249,3 +249,20 @@ test('the active panel tab takes the drawing background, and inactive tabs are g
   await page.evaluate(() => MT.settings.set('background-color', 'auto'));
   expect(errors).toEqual([]);
 });
+
+test('a panel’s buttons sit on the menu bar’s color, from the top of the tab strip, in both themes', async () => {
+  const colors = () => page.evaluate(() => {
+    const bg = el => getComputedStyle(el).backgroundColor;
+    const controls = document.querySelector('.lm_header .lm_controls');
+    const header = controls.closest('.lm_header');
+    return { nav: bg(document.querySelector('nav.navbar')), controls: bg(controls),
+      top: controls.getBoundingClientRect().top - header.getBoundingClientRect().top };
+  });
+  for (const scheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect.poll(async () => { const c = await colors(); return c.controls === c.nav; }).toBe(true);
+    expect((await colors()).top).toBe(0);
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(errors).toEqual([]);
+});
