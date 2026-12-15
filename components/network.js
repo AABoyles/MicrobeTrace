@@ -1285,7 +1285,7 @@ function exportLegends(view, svgNode) {
 function exportStatistics(view, svg) {
   const summary = document.getElementById('network-statistics');
   if (!shown(summary)) return null;
-  const text = Array.from(summary.children, part => (part.textContent || '').replace(/\s+/g, ' ').trim()).join(' \u00b7 ');
+  const text = app.MT.networkSummaryText();
   return svg.append('text').attr('class', 'network-summary')
     .attr('x', 8).attr('y', view.container.clientHeight - 8)
     .attr('fill', view.get('background-color-contrast'))

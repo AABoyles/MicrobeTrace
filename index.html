@@ -250,11 +250,13 @@
         <span id="global-timeline-field" contenteditable></span></div>
       </div>
     </div>
-    <footer id="network-statistics" class="network-summary small" aria-label="Network summary" hidden>
-      <span><span id="numberOfNodes"></span> nodes, <span id="numberOfSelectedNodes"></span> selected</span>
-      <span><span id="numberOfVisibleLinks"></span> links</span>
-      <span><span id="numberOfDisjointComponents"></span> clusters</span>
-      <span><span id="numberOfSingletonNodes"></span> singletons</span>
+    <!-- Its figures in three groups (nodes, links, clusters), with a comma before each figure and
+         a dot before each group: each figure can be turned off in its menu, and the script hides
+         the separators that would start a group or the line (#529) -->
+    <footer id="network-statistics" class="network-summary small" aria-label="Network summary" tabindex="0" title="Right-click, or press Shift+F10, to hide the summary or choose what it shows" hidden>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-nodes"><span class="stat-sep">, </span><span id="numberOfTotalNodes"></span> total nodes</span><span class="stat" data-stat="visible-nodes"><span class="stat-sep">, </span><span id="numberOfNodes"></span> visible nodes</span><span class="stat" data-stat="singletons"><span class="stat-sep">, </span><span id="numberOfSingletonNodes"></span> singletons</span><span class="stat" data-stat="selected"><span class="stat-sep">, </span><span id="numberOfSelectedNodes"></span> selected</span></span>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-links"><span class="stat-sep">, </span><span id="numberOfTotalLinks"></span> total links</span><span class="stat" data-stat="visible-links"><span class="stat-sep">, </span><span id="numberOfVisibleLinks"></span> visible links</span></span>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="clusters"><span class="stat-sep">, </span><span id="numberOfDisjointComponents"></span> clusters</span></span>
     </footer>
   </div>
 
@@ -291,6 +293,19 @@
 
   <div id="color-transparency-wrapper" class="floater">
     <input type="range" class="form-range" id="color-transparency" aria-label="Transparency" min="0" max="1" step="0.05" value="1">
+  </div>
+
+  <div id="network-statistics-context" class="dropdown-menu" role="menu" aria-label="Network summary options">
+    <button type="button" class="dropdown-item" role="menuitem" data-action="hide">Hide the Summary</button>
+    <div class="dropdown-divider"></div>
+    <h6 class="dropdown-header">Show</h6>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="total-nodes"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Total Nodes</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="visible-nodes"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Visible Nodes</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="singletons"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Singletons</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="selected"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Selected</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="total-links"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Total Links</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="visible-links"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Visible Links</button>
+    <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="clusters"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Clusters</button>
   </div>
 
   <span id="tooltip"></span>
@@ -818,6 +833,7 @@
                 <tr><th scope="row">Network</th><td>Click a node</td><td>Select it</td><td>Arrow keys, N and P move between nodes; Enter or Space selects</td></tr>
                 <tr><th scope="row">Color, shape and polygon tables</th><td>Right-click the table</td><td>Menu: Drag or Pin, Rename a Value, Select These Nodes (node color table: selects the nodes with that value), Hide, Expand, Toggle Counts, Toggle Frequencies</td><td>The ... button on the table, or the menu key or Shift+F10 inside it</td></tr>
                 <tr><th scope="row">Color and polygon tables</th><td>Double-click a value</td><td>Rename it</td><td>F2 or Enter on the focused value (Enter keeps the name, Escape cancels), or Rename a Value in the menu</td></tr>
+                <tr><th scope="row">Network summary</th><td>Right-click it</td><td>Menu: Hide the Summary, and which figures it shows</td><td>The menu key or Shift+F10 on the summary</td></tr>
                 <tr><th scope="row">Phylogenetic tree</th><td>Right-click a branch</td><td>Rotate, flip or set as root</td><td>Arrow keys move between branches, then Enter, the menu key or Shift+F10; or the ... Tree menu button</td></tr>
                 <tr><th scope="row">Files</th><td>Drag the grip</td><td>Reorder the files (the top file wins where they disagree)</td><td>The move up and move down buttons, or Alt+Up and Alt+Down on a file</td></tr>
               </tbody>

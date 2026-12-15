@@ -81,6 +81,8 @@ MT.defaultWidgets = {
   "link-color-table-show": true,
   "link-dash-table-show": true,
   "network-statistics-show": true,
+  // The figures the network summary shows, of those its menu lists (#529)
+  "network-statistics-items": ["total-nodes", "visible-nodes", "singletons", "selected", "total-links", "visible-links", "clusters"],
   "node-color-table-show": true,
   "node-symbol-table-show": true,
   "polygon-color-table-show": true,

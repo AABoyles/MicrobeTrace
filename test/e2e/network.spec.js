@@ -404,7 +404,7 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
       // (The nodes have no color variable here, so their table is neither on screen nor in the file)
       expect(await page.locator('#node-color-table-wrapper').isVisible()).toBe(false);
       expect(svg).not.toContain('Node None');
-      expect(svg).toMatch(/<text class="network-summary"[^>]*>310 nodes, \d+ selected \u00b7 299 links \u00b7 \d+ clusters \u00b7 \d+ singletons<\/text>/);
+      expect(svg).toMatch(/<text class="network-summary"[^>]*>310 total nodes, 310 visible nodes, \d+ singletons, \d+ selected \u00b7 \d[\d,]* total links, 299 visible links \u00b7 \d+ clusters<\/text>/);
       expect(svg).not.toMatch(/floater-menu-button|draghandle|<button/);
     } else {
       // The network, at the view's size, with more than its background

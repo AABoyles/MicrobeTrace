@@ -586,7 +586,10 @@ test('updateStatistics counts the visible nodes, links, clusters and singletons,
     numberOfNodes: '3',
     numberOfVisibleLinks: '2',
     numberOfSingletonNodes: '1',
-    numberOfDisjointComponents: '1'
+    numberOfDisjointComponents: '1',
+    // Of everything loaded: d is hidden, and the c-d link is still loaded
+    numberOfTotalNodes: '4',
+    numberOfTotalLinks: '2'
   });
 });
 

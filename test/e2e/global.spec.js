@@ -221,7 +221,7 @@ test('the network summary is a line under the views that the View menu turns off
   const toggle = page.locator('#network-summary-toggle');
   const viewsBottom = () => page.evaluate(() => document.querySelector('.lm_goldenlayout').getBoundingClientRect().bottom);
   await expect(summary).toBeVisible();
-  await expect(summary).toHaveText(/\d[\d,]* nodes, \d+ selected\s+\d[\d,]* links\s+\d+ clusters\s+\d+ singletons/);
+  await expect(summary).toHaveText(/^\s*310 total nodes, 310 visible nodes, \d+ singletons, \d+ selected\s*\u00b7\s*\d[\d,]* total links, 299 visible links\s*\u00b7\s*\d+ clusters\s*$/, { useInnerText: true });
   // One line, along the bottom of the page, with the views above it
   const box = await summary.boundingBox();
   const lineHeight = await summary.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
@@ -244,6 +244,57 @@ test('the network summary is a line under the views that the View menu turns off
   await expect(summary).toBeVisible();
   expect(await get('network-statistics-show')).toBe(true);
   await closeView(page, 'table');
+});
+
+// Its menu hides it, and turns each figure on and off (#529)
+test('the network summary\'s menu hides it and chooses its figures', async () => {
+  const summary = page.locator('#network-statistics');
+  const menu = page.locator('#network-statistics-context');
+  const item = name => menu.getByRole('menuitemcheckbox', { name, exact: true });
+  const hide = menu.getByRole('menuitem', { name: 'Hide the Summary' });
+  await expect(summary).toBeVisible();
+  await summary.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  // Inside the window, though the summary is at its bottom
+  const box = await menu.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
+  // Turning figures off leaves the menu open, and the commas and dots follow
+  await item('Total Nodes').click();
+  await item('Singletons').click();
+  await expect(item('Total Nodes')).toHaveAttribute('aria-checked', 'false');
+  await expect(menu).toBeVisible();
+  await expect(summary).toHaveText(/^\s*310 visible nodes, \d+ selected\s*\u00b7\s*\d[\d,]* total links, 299 visible links\s*\u00b7\s*\d+ clusters\s*$/, { useInnerText: true });
+  expect(await page.evaluate(() => MT.networkSummaryText())).toMatch(/^310 visible nodes, \d+ selected · \d[\d,]* total links, 299 visible links · \d+ clusters$/);
+  // A group with nothing in it goes, with its dot
+  await item('Clusters').click();
+  await expect(summary).not.toContainText('clusters', { useInnerText: true });
+  expect(await page.evaluate(() => MT.networkSummaryText())).not.toMatch(/·\s*$/);
+  // The last figure shown can't be turned off
+  for (const name of ['Visible Nodes', 'Selected', 'Total Links']) await item(name).click();
+  await expect(item('Visible Links')).toBeDisabled();
+  await expect(summary).toHaveText(/^\s*299 visible links\s*$/, { useInnerText: true });
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 300);
+  await expect(menu).toBeHidden();
+  await set('network-statistics-items', await page.evaluate(() => MT.defaultWidgets['network-statistics-items']));
+  // By keyboard: Shift+F10 opens it on its first item, and Escape gives the focus back
+  await summary.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(hide).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('Total Nodes')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(summary).toBeFocused();
+  // Hide the Summary hides it, as the View menu does
+  await summary.click({ button: 'right' });
+  await hide.click();
+  await expect(summary).toBeHidden();
+  await expect(menu).toBeHidden();
+  expect(await get('network-statistics-show')).toBe(false);
+  await set('network-statistics-show', true);
+  await expect(summary).toBeVisible();
 });
 
 test('searching selects the matching nodes', async () => {

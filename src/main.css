@@ -732,14 +732,18 @@ body > .ts-dropdown {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.network-summary > span + span::before {
-  content: "\00b7" / "";
-  /* (The space between the parts in the markup is the rest of the gap before it) */
-  margin: 0 0.5rem 0 0.25rem;
+/* The dot between its groups */
+.network-summary .group-sep {
+  white-space: pre;
   color: var(--mt-muted);
 }
-/* The View menu's on-and-off items show a check when they're on */
-.dropdown-item[aria-pressed="false"] > .bi-check2 {
+#network-statistics-context {
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+}
+/* The menus' on-and-off items show a check when they're on */
+.dropdown-item[aria-pressed="false"] > .bi-check2,
+.dropdown-item[aria-checked="false"] > .bi-check2 {
   visibility: hidden;
 }
 
