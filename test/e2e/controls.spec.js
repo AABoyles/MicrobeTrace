@@ -144,7 +144,7 @@ test("a view's settings labels don't wrap", async () => {
 
 test('the statistics read as sentences', async () => {
   const stats = page.locator('#network-statistics');
-  await expect(stats).toContainText('310 nodes, 0 selected');
-  await expect(stats).toContainText('299 links');
+  await expect(stats).toContainText('310 total nodes, 310 visible nodes, 85 singletons, 0 selected', { useInnerText: true });
+  await expect(stats).toContainText('299 visible links', { useInnerText: true });
   expect(errors).toEqual([]);
 });
