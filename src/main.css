@@ -748,9 +748,6 @@ body > .ts-dropdown {
   white-space: nowrap;
 }
 .legend-table td {
-  /* (Not the borders that "#tooltip table, td" gives every cell) */
-  border: 0;
-  border-radius: 0;
   height: 1.75rem;
   padding: 0 0.625rem;
   vertical-align: middle;
