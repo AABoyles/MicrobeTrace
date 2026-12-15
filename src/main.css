@@ -1008,13 +1008,6 @@ label[for="OpenTab"] {
 }
 
 /* File Panel */
-#file-panel {
-  overflow-y: scroll;
-  height: calc(100% - 68px);
-  padding: 15px;
-  padding-top: 40px;
-  background-color: var(--mt-surface);
-}
 #file-table {
   height: calc(100% - 50px);
 }
@@ -1220,15 +1213,6 @@ button.btn.btn-light,
 .btn-group {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
-}
-#file-footer {
-  background: var(--mt-page);
-  border-top: 1px solid var(--mt-rule);
-  position: absolute;
-  left: 0px;
-  bottom: 0px;
-  right: 15px;
-  z-index: 1030;
 }
 #global-settings-modal {
   pointer-events: none;
