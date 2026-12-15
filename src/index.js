@@ -902,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Settings > Link Filtering > Show All Hidden (and WebMCP's reveal_all). It
+  // Shows every cluster, node and link again, for WebMCP's reveal_all. It
   // clears the node filters too, which hide nodes as well (#456).
   MT.revealAll = () => {
     settings.set("cluster-minimum-size", 1);
@@ -913,7 +913,6 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.setLinkVisibility();
     MT.updateStatistics();
   };
-  on("RevealAllTab", "click", () => MT.revealAll());
 
   // Settings > Node Filtering > Filter Nodes (#456)
   installNodeFilterUI(MT, self);

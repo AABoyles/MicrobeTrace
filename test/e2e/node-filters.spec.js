@@ -153,7 +153,7 @@ test('filters compose with the timeline: a node is shown when both show it', asy
   await expect.poll(counts).toMatchObject({ visible: await where(d => d.state === 'Georgia') });
 });
 
-test('filters compose with the minimum cluster size, and Show All Hidden clears both', async () => {
+test('filters compose with the minimum cluster size, and reveal_all clears both', async () => {
   await georgiaOnly();
   const { call } = tools;
   await call('set_cluster_minimum_size', { size: 3 });

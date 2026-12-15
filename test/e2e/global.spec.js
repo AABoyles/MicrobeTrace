@@ -65,17 +65,18 @@ test('the link threshold filters the links', async () => {
   await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
 });
 
-test('the minimum cluster size hides small clusters, and Reveal shows everything', async () => {
-  await openSettings('Link Filtering');
+test('the minimum cluster size, under Node Filtering, hides small clusters', async () => {
+  await openSettings('Node Filtering');
   const size = dialog().locator('input[data-setting="cluster-minimum-size"]');
   await size.fill('5');
   await size.press('Enter');
   await expect.poll(visible).toBeLessThan(310);
-  await expect(page.locator('#filtering-wrapper')).toBeHidden();
-  await dialog().locator('button', { hasText: 'Show All Hidden' }).click();
+  // (Link Filtering's threshold rows hide meanwhile; they're on the other tab)
+  await expect(page.locator('#filtering-wrapper')).toHaveJSProperty('hidden', true);
+  await size.fill('1');
+  await size.press('Enter');
   await expect.poll(visible).toBe(310);
-  await expect(size).toHaveValue('1');
-  await expect(page.locator('#filtering-wrapper')).toBeVisible();
+  await expect(page.locator('#filtering-wrapper')).toHaveJSProperty('hidden', false);
 });
 
 test('nearest neighbor and minimum spanning tree pruning each keep fewer links', async () => {

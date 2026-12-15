@@ -56,7 +56,7 @@ test("a toggle group's chosen option is marked in the primary color", async () =
 });
 
 test('settings labels have room enough not to wrap', async () => {
-  await openSettings('Link Filtering');
+  await openSettings('Node Filtering');
   const label = settings().locator('label', { hasText: 'Minimum Cluster Size' });
   const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
   expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);

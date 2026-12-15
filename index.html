@@ -375,6 +375,14 @@
                   <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
                 </div>
               </div>
+              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
+                <div class="col-4">
+                  <label for="cluster-minimum-size">Minimum Cluster Size</label>
+                </div>
+                <div class="col-8">
+                  <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
+                </div>
+              </div>
               <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
                 <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
                 <div class="col-8">
@@ -443,14 +451,6 @@
                   <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
                 </details>
               </div>
-              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
-                <div class="col-4">
-                  <label for="cluster-minimum-size">Minimum Cluster Size</label>
-                </div>
-                <div class="col-8">
-                  <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
-                </div>
-              </div>
               <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
                 <div class="col-4">Prune With</div>
                 <div class="col-8">
@@ -473,12 +473,6 @@
                   <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
                   <input type="number" id="filtering-epsilon-copy" aria-label="Tie Tolerance, as a fraction" class="form-control form-control-sm" disabled aria-describedby="filtering-epsilon-help">
                   <div id="filtering-epsilon-help" class="form-text small">Distances within this fraction of each other count as tied when pruning. The slider sets a power of ten; the box shows the value used.</div>
-                </div>
-              </div>
-              <div class="form-group row" title="Click to reveal all hidden elements of the network.">
-                <div class="col-4"><label for="RevealAllTab">Hidden Elements</label></div>
-                <div class="col-8">
-                  <button id="RevealAllTab" type="button" class="btn btn-light btn-sm w-100">Show All Hidden</button>
                 </div>
               </div>
             </div>
@@ -792,7 +786,7 @@
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
           <p>With <strong>Keep Links: Within Link Threshold</strong> (or more pairs than fit in memory), only the links within the threshold are kept at first. Every pair's distance is then stored in this browser's private file storage, in the background, so raising the threshold later loads the new links from there, and loading the same sequences (or allele profiles) again with the same settings skips computing the distances. If the browser has no room for them, or has cleared them, raising the threshold past the one the links were kept at shows no more links until the data is loaded again.</p>
           <p>To see what a threshold does before choosing it, open <strong>Threshold Sweep</strong> under the Link Threshold. It charts and lists the links, the clusters (two or more nodes), the largest cluster and the singletons at each threshold in a range (by default 0 to twice the metric&rsquo;s usual threshold: 0 to 0.03 for TN93), and marks the current threshold. Click the chart or a threshold in the table to use it, and <strong>Export CSV</strong> to save the table. It counts by the variable links are filtered on and the pruning, but not the minimum cluster size or the timeline.</p>
-          <p><strong>Filter Nodes</strong> (Settings, Node Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Show All Hidden clears them.</p>
+          <p><strong>Filter Nodes</strong> (Settings, Node Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Clear Filters removes them all.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>

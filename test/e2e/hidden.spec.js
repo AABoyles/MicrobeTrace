@@ -107,7 +107,7 @@ test('the link threshold’s histogram sits in its column and marks the threshol
   const box = el => el.evaluate(e => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: r.top, width: r.width }; });
   const sparkline = await box(dialog.locator('#link-threshold-sparkline'));
   const input = await box(dialog.locator('#link-threshold'));
-  const other = await box(dialog.locator('#cluster-minimum-size'));
+  const other = await box(dialog.locator('#link-sort-variable'));
   expect([sparkline.left, input.left]).toEqual([other.left, other.left]);
   expect(sparkline.right).toBe(other.right);
   expect(input.top).toBeGreaterThan(sparkline.top);
