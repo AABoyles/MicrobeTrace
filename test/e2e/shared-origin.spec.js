@@ -53,7 +53,7 @@ test('a page on another origin sees a link, not the app', async ({ page, baseURL
     await route.fulfill({ response, headers });
   });
   const inner = await parentPage(page, baseURL, framed);
-  await expect(inner.locator('#framed-notice a')).toHaveText('Open MicrobeTrace in its own tab');
+  await expect(inner.locator('#framed-notice a')).toHaveText('Open MicrobeTrace Classic in its own tab');
   await expect(inner.locator('#data-files')).toHaveCount(0);
 });
 

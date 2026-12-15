@@ -124,6 +124,9 @@ async function loadNetwork(page, options) {
 
 const viewNames = page => page.evaluate(() => layout.contentItems.map(i => i.componentType));
 
+// Opens the search form, which is hidden until Edit > Find or Ctrl+F opens it.
+const showSearch = page => page.evaluate(() => MT.showSearch(true, { focus: false }));
+
 // Launches a view and waits until its item is in the layout.
 async function launchView(page, view) {
   await page.evaluate(view => MT.launchView(view), view);
@@ -172,4 +175,4 @@ async function loadAxe(page) {
   await page.evaluate(() => import('/__axe.js'));
 }
 
-module.exports = { loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, viewNames, closeView, enableWebMCP, allowing, webmcp };
+module.exports = { loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };

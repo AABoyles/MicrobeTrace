@@ -1,5 +1,5 @@
 {
-  "name": "MicrobeTrace",
+  "name": "MicrobeTrace Classic",
   "short_name": "MicrobeTrace",
   "description": "The Visualization Multitool for Molecular Epidemiology and Bioinformatics",
   "theme_color": "#f8f9fa",
@@ -23,6 +23,21 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/screenshot-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "A transmission network, its nodes colored by transmission risk"
+    },
+    {
+      "src": "img/screenshot-narrow.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "label": "A transmission network on a phone"
     }
   ],
   "file_handlers": [

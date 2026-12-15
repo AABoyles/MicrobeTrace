@@ -1,4 +1,4 @@
-// The threshold sweep in Settings > Filtering (#452): its table and chart over the default
+// The threshold sweep in Settings > Link Filtering (#452): its table and chart over the default
 // range, agreeing with the network at the current threshold, the current threshold marked,
 // a click on the table or the chart setting it, the range changed, pruning respected, and
 // the table exported as CSV.
@@ -13,7 +13,7 @@ test.beforeAll(async ({ browser }) => {
   await loadNetwork(page);
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
-  await page.locator('#filtering-tab').click();
+  await page.locator('#link-filtering-tab').click();
   // Open the sweep here, so every test finds it open (a click on its summary in a test would
   // close it again) and can run alone
   await sweep().locator('summary').click();

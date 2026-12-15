@@ -52,7 +52,7 @@ export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
-  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced'), detailNote = $('.map-detail-note');
+  const pane = $('.left-pane'), canvas = $('.map-canvas'), legend = $('.map-legend'), unplaced = $('.map-unplaced'), unplacedText = $('.map-unplaced-text'), detailNote = $('.map-detail-note');
   // Drawn by the CPU (which willReadFrequently asks for): drawing the outlines'
   // big paths on the GPU stalled the page's frames for seconds on an NVIDIA
   // machine, and on the CPU a frame with every county takes about 20 ms
@@ -130,14 +130,21 @@ export function mount(root, ctx) {
   // Says how many of the visible nodes have no place on the map, once a location
   // field is chosen: a place the map doesn't know (or a ZIP code that lost its
   // leading zero, #410) would otherwise leave a node off without a word
+  // It can be dismissed, and stays so until what it says changes.
+  let dismissed = '';
   function showUnplaced(missing, total) {
     const chosen = [...MT.locationKinds, 'lat'].some(kind => field(kind));
-    unplaced.hidden = !chosen || missing === 0;
-    if (unplaced.hidden) return;
     const nodes = n => intl.count(n) + (n === 1 ? ' node' : ' nodes');
-    unplaced.textContent = missing === total && total > 1 ? `None of the ${nodes(total)} could be placed on the map. Check the location fields under Data.` :
+    const text = !chosen || missing === 0 ? '' : missing === total && total > 1 ? `None of the ${nodes(total)} could be placed on the map. Check the location fields under Data.` :
       `${intl.count(missing)} of ${nodes(total)} couldn't be placed on the map: their locations are missing or not ones the map knows.`;
+    if (text && text !== dismissed) dismissed = '';
+    unplaced.hidden = !text || text === dismissed;
+    unplacedText.textContent = text;
   }
+  unplaced.querySelector('.map-unplaced-close').addEventListener('click', () => {
+    dismissed = unplacedText.textContent || '';
+    unplaced.hidden = true;
+  });
 
   // The shaded regions: each region of the kind chosen, with its count of
   // visible nodes, and the legend's title and range

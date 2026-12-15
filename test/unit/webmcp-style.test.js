@@ -809,9 +809,9 @@ test('set_link_directed shows or hides arrowheads', withEnabled(async () => {
 }));
 
 test('show_panels shows and hides the floating panels, and reports what is displayed', withEnabled(async () => {
-  // The colour table's wrapper is hidden on the page; the statistics panel is shown
+  // The colour table's wrapper is hidden on the page; the network summary is shown
   elements.set('node-color-table-wrapper', fakeElement({ style: { display: 'none' } }));
-  elements.set('network-statistics-wrapper', fakeElement({ style: {}, computedDisplay: 'block' }));
+  elements.set('network-statistics', fakeElement({ style: {}, computedDisplay: 'block' }));
   const r = ok(await call('show_panels', { nodeColorTable: true, statistics: false }));
   assert.strictEqual(widget('node-color-table-show'), true);
   assert.strictEqual(widget('network-statistics-show'), false);

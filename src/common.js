@@ -81,6 +81,8 @@ MT.defaultWidgets = {
   "link-color-table-show": true,
   "link-dash-table-show": true,
   "network-statistics-show": true,
+  // The figures the network summary shows, of those its menu lists (#529)
+  "network-statistics-items": ["total-nodes", "visible-nodes", "singletons", "selected", "total-links", "visible-links", "clusters"],
   "node-color-table-show": true,
   "node-symbol-table-show": true,
   "polygon-color-table-show": true,
@@ -167,7 +169,7 @@ MT.defaultWidgets = {
   "link-width-variable": "None",
   "link-width-max": 27,
   "link-width-min": 3,
-  // The threshold sweep's range in Settings > Filtering (#452): null for the default,
+  // The threshold sweep's range in Settings > Link Filtering (#452): null for the default,
   // 0 to twice the metric's default threshold (see src/threshold-sweep.js)
   "threshold-sweep-from": null,
   "threshold-sweep-to": null,

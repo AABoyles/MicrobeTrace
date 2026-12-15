@@ -6,7 +6,7 @@
 // histogram in its column, marking the threshold; and the table's pinned
 // selected rows in line with the rest.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, fixtures, loadNetwork, launchView, closeView, openExport, waitForModal } = require('./helpers');
+const { watchErrors, open, fixtures, loadNetwork, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -88,6 +88,7 @@ test('the table’s pinned selected rows line up with the rest', async () => {
 });
 
 test('a search without matches says so in the search box', async () => {
+  await showSearch(page);
   await page.fill('#search', 'nothing-is-called-this');
   await expect(page.locator('#search')).toHaveClass(/is-invalid/);
   await expect(page.locator('#search-results li.no-matches')).toHaveText('No matches');
@@ -102,11 +103,12 @@ test('a search without matches says so in the search box', async () => {
 test('the link threshold’s histogram sits in its column and marks the threshold', async () => {
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
+  await page.locator('#link-filtering-tab').click();
   const dialog = page.locator('#global-settings-modal');
   const box = el => el.evaluate(e => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: r.top, width: r.width }; });
   const sparkline = await box(dialog.locator('#link-threshold-sparkline'));
   const input = await box(dialog.locator('#link-threshold'));
-  const other = await box(dialog.locator('#cluster-minimum-size'));
+  const other = await box(dialog.locator('#link-sort-variable'));
   expect([sparkline.left, input.left]).toEqual([other.left, other.left]);
   expect(sparkline.right).toBe(other.right);
   expect(input.top).toBeGreaterThan(sparkline.top);

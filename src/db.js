@@ -112,7 +112,7 @@ db.deleteAll = function () {
       var req = indexedDB.deleteDatabase(DB_NAME);
       req.onsuccess = function () { announce('stash-0-'); resolve(); };
       req.onerror = function () { reject(req.error); };
-      req.onblocked = function () { reject(new Error('Another MicrobeTrace tab is open; close it and try again.')); };
+      req.onblocked = function () { reject(new Error('Another MicrobeTrace Classic tab is open; close it and try again.')); };
     });
   });
 };

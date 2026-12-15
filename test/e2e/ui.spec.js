@@ -1,7 +1,7 @@
 // Shared UI: the license dialog, the navbar menus, the settings dialog and its
 // toggle buttons, and the search buttons.
 const { test, expect } = require('@playwright/test');
-const { fixtures, watchErrors, waitForModal, open } = require('./helpers');
+const { fixtures, watchErrors, waitForModal, open, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -16,13 +16,6 @@ test('the license agreement shows and closes', async () => {
   await waitForModal(page, 'dialog#licenseAgreement');
   await page.click('#acceptAgreement');
   await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
-});
-
-test('the development label shows only off the production site', async () => {
-  await open(page);
-  await expect(page.locator('#development-version')).toBeVisible();
-  expect(await page.evaluate(() => ['localhost', 'microbetrace-git-main-team.vercel.app', 'microbetrace.vercel.app', ''].map(MT.isDevelopmentHost)))
-    .toEqual([true, true, false, false]);
 });
 
 test('Help opens the built-in help, and the wiki is a separate link', async () => {
@@ -83,27 +76,29 @@ test('the settings dialog opens, switches tabs and closes', async () => {
   await expect(dialog).toBeHidden();
 });
 
-test('a toggle-button group switches the statistics panel', async () => {
+test('a toggle-button group switches its setting', async () => {
   await ensureLoaded();
-  // The statistics show with the network, so bring it back in front of the table
-  await page.evaluate(() => MT.launchView('network'));
   const dialog = page.locator('#global-settings-modal');
+  const option = value => dialog.locator(`label:has([data-setting="link-prune"][value="${value}"])`);
   await page.click('#SettingsTab');
   await expect(dialog).toBeVisible();
-  const pane = await page.evaluate(() => document.querySelector('[data-setting="network-statistics-show"][value="false"]').closest('.tab-pane').id);
+  const pane = await page.evaluate(() => document.querySelector('[data-setting="link-prune"][value="mst"]').closest('.tab-pane').id);
   await dialog.locator(`a[href="#${pane}"]`).click();
-  await dialog.locator('label:has([data-setting="network-statistics-show"][value="false"])').click();
-  await expect(page.locator('label:has([data-setting="network-statistics-show"][value="false"])').locator('input')).toBeChecked();
-  await expect(page.locator('label:has([data-setting="network-statistics-show"][value="true"])').locator('input')).not.toBeChecked();
-  await expect(page.locator('#network-statistics-wrapper')).toBeHidden();
-  await dialog.locator('label:has([data-setting="network-statistics-show"][value="true"])').click();
-  await expect(page.locator('#network-statistics-wrapper')).toBeVisible();
+  await option('mst').click();
+  await expect(option('mst').locator('input')).toBeChecked();
+  await expect(option('none').locator('input')).not.toBeChecked();
+  expect(await page.evaluate(() => MT.settings.get('link-prune'))).toBe('mst');
+  await option('none').click();
+  await expect(option('none').locator('input')).toBeChecked();
+  await expect(option('mst').locator('input')).not.toBeChecked();
+  expect(await page.evaluate(() => MT.settings.get('link-prune'))).toBe('none');
   await waitForModal(page, '#global-settings-modal');
   await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
 });
 
 test('single toggle buttons keep their state', async () => {
+  await showSearch(page);
   await ensureLoaded();
   await page.click('#casesensitivebutton');
   await expect(page.locator('#casesensitivebutton')).toHaveClass(/active/);

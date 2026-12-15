@@ -12,13 +12,13 @@ import { transition } from './view-transition.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
+import { watchOffline, watchViewMenu } from './offline.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { gzip } from './gzip.js';
 import { isGzipFile, readGzipSession } from './session-file.js';
 import { installShare } from './share.js';
 import { canPickSave, canPickOpen, pickSaveFile, pickOpenFile, writeHandle, mayWrite, rememberFile, fileOf } from './file-access.js';
-import { PALETTE_MAX_CHARS } from './palette.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { emptyFilters } from './node-filters.js';
@@ -54,14 +54,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if (missing.length) {
     byId("unsupported-features").textContent = " (it lacks " + missing.join(", ") + ")";
     byId("unsupported-browser").classList.add("shown");
-    throw new Error("MicrobeTrace needs " + missing.join(", ") + ", which this browser lacks.");
+    throw new Error("MicrobeTrace Classic needs " + missing.join(", ") + ", which this browser lacks.");
   } else {
     byId("unsupported-browser").remove();
   }
-
-  // Mark local and preview deployments, so they aren't mistaken for the real site
-  MT.isDevelopmentHost = host => host === "localhost" || host === "127.0.0.1" || /-git-.+\.vercel\.app$/.test(host);
-  byId("development-version").hidden = !MT.isDevelopmentHost(location.hostname);
 
   // Before anything else gets done, ask the user to accept the legal agreement
   db.getItem("licenseAccepted").then(function(accepted) {
@@ -96,6 +92,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  /** @type {Promise<ServiceWorkerRegistration | void> | null} */
+  let viewsRegistered = null;
   if ("serviceWorker" in navigator) {
     // A new version is installed in the background but waits, so a session in
     // progress isn't swapped under the user: they choose when to reload (#194)
@@ -110,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
         reloading = true;
         location.reload();
       } else if (action === "notify") {
-        MT.toast.info("MicrobeTrace was updated in another tab; reload when you're ready.", 0, clicked => {
+        MT.toast.info("MicrobeTrace Classic was updated in another tab; reload when you're ready.", 0, clicked => {
           if (clicked) location.reload();
         }, { action: "Reload" });
         reloading = true;
@@ -136,12 +134,23 @@ document.addEventListener("DOMContentLoaded", () => {
           if (worker.state === "installed" && navigator.serviceWorker.controller) offerUpdate(worker);
         });
       });
+      return registration;
     }).catch(error => {
       console.error("Service Worker Registration failed with " + error);
     });
-    if (document.readyState === "complete") register();
-    else addEventListener("load", register, { once: true });
-  }
+    /** @type {Promise<ServiceWorkerRegistration | void>} */
+    const registered = document.readyState === "complete" ? register()
+      : new Promise(resolve => addEventListener("load", () => resolve(register()), { once: true }));
+    // Once registered and idle, the rest of the app is saved for offline use, and the menu bar shows how much is (#531)
+    watchOffline(byId("offline-status"), { registered, fromCache: hadController });
+    viewsRegistered = registered;
+  } else watchOffline(byId("offline-status"), { registered: null, fromCache: false });
+  // Offline, the View menu marks the views it can't open (#532)
+  watchViewMenu(all(".viewbutton"), {
+    menu: document.querySelector(".view-menu")?.previousElementSibling ?? null,
+    registered: viewsRegistered,
+    loaded: view => !!temp.componentCache[view]
+  });
 
   MT.resetSession();
   MT.createLayout();
@@ -432,7 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const target = self.session, saved = fileOf(target);
     if (!saved) return null;
     // (Asked first, while the key or click still counts as the user's)
-    if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
+    if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace Classic was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
     const data = await MT.sessionText(saved.format);
     await writeHandle(saved.handle, saved.compress ? new Blob([/** @type {BlobPart} */ (await gzip(data))], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" }));
     return saved.handle.name;
@@ -567,16 +576,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Palettes (#451): saved and loaded from Settings, Styling
-  on("palette-save", "click", () => MT.savePalette());
-  on("palette-load", "change", async e => {
-    const input = e.target, file = input.files[0];
-    input.value = ""; // so that choosing the same file again fires the change
-    if (!file) return;
-    if (file.size > PALETTE_MAX_CHARS) return MT.toast.error("This file is larger than 1 MB, so it is not a palette.");
-    MT.loadPalette(await file.text());
-  });
-
   on("AddDataTab", "click", e => {
     e.preventDefault();
     MT.launchView("files");
@@ -613,6 +612,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   all(".viewbutton").forEach(button => button.addEventListener("click", e => {
     e.preventDefault();
+    // Offline, a view that isn't saved can't open (#532): its button says so instead
+    if (button.getAttribute("aria-disabled") === "true") return;
     // Another of a view that's open already, if it can be open more than once (#365)
     MT.launchView(button.dataset.href, undefined, { another: true });
   }));
@@ -805,14 +806,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const showRows = () => {
     const rows = (selector, show) => all(selector).forEach(row => row.hidden = !show);
     rows(".filtering-epsilon-row", get("link-prune") !== "none");
-    rows("#filtering-wrapper", !(get("cluster-minimum-size") > 1));
     ["node", "link"].forEach(kind => {
       const none = get(kind + "-color-variable") === "None";
       rows(`.${kind}-color-table-row`, !none);
       rows(`.${kind}-color-value-row`, none);
     });
   };
-  settings.subscribe(["link-prune", "cluster-minimum-size", "node-color-variable", "link-color-variable"], showRows, { reload: true });
+  settings.subscribe(["link-prune", "node-color-variable", "link-color-variable"], showRows, { reload: true });
 
   // A histogram of the links' values, marking the threshold, on which a click
   // or drag sets it. It's drawn 280 wide and stretched to fit its column.
@@ -901,7 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all). It
+  // Shows every cluster, node and link again, for WebMCP's reveal_all. It
   // clears the node filters too, which hide nodes as well (#456).
   MT.revealAll = () => {
     settings.set("cluster-minimum-size", 1);
@@ -912,23 +912,138 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.setLinkVisibility();
     MT.updateStatistics();
   };
-  on("RevealAllTab", "click", () => MT.revealAll());
 
-  // Settings > Filtering > Filter Nodes (#456)
+  // Settings > Node Filtering > Filter Nodes (#456)
   installNodeFilterUI(MT, self);
 
-  // The network statistics -----------------------------------------------------
+  // The network summary --------------------------------------------------------
 
-  // The panel shows (when it's set to) once there's a network
-  const statistics = byId("network-statistics-wrapper");
+  // The views end above what's along the bottom of the page: the timeline's bar
+  // and the network summary. It's measured at once when either shows or hides,
+  // and again when its height changes (on the next frame, and only when it
+  // changes, as for the menu bar, #431).
+  const pageBottom = byId("page-bottom");
+  let bottomHeight = "";
+  const fitBottom = () => {
+    const height = pageBottom.offsetHeight + "px";
+    if (height === bottomHeight) return;
+    bottomHeight = height;
+    document.body.style.setProperty("--bottom-height", height);
+  };
+  new ResizeObserver(() => requestAnimationFrame(fitBottom)).observe(pageBottom);
+
+  // The summary is one line along the bottom of the page, under every view
+  // (#529). It shows (when it's set to) once there's a network, and the View
+  // menu turns it on and off.
+  const statistics = byId("network-statistics");
+  const summaryToggle = byId("network-summary-toggle");
   MT.showStatistics = () => {
-    const show = get("network-statistics-show") && session.data.nodes.length > 0;
-    statistics.style.display = show ? "block" : "none";
-    if (show) MT.updateStatistics();
+    const on = !!get("network-statistics-show");
+    summaryToggle.setAttribute("aria-pressed", String(on));
+    statistics.hidden = !(on && session.data.nodes.length > 0);
+    fitBottom();
+    if (!statistics.hidden) MT.updateStatistics();
   };
   settings.subscribe("network-statistics-show", MT.showStatistics, { reload: true });
-  MT.floatingTable(statistics, byId("network-statistics-context"), {
-    onHide: () => settings.set("network-statistics-show", false)
+  summaryToggle.addEventListener("click", () => settings.set("network-statistics-show", !get("network-statistics-show")));
+
+  // Which figures it shows, chosen in its menu. A group with none shown goes,
+  // with the dot before it; and the last figure shown can't be turned off, as
+  // hiding the summary is the menu's first item.
+  const summaryMenu = byId("network-statistics-context");
+  const statItems = () => /** @type {HTMLElement[]} */ (Array.from(summaryMenu.querySelectorAll("[data-stat]")));
+  const shownStats = () => {
+    const chosen = get("network-statistics-items");
+    return Array.isArray(chosen) ? chosen : MT.defaultWidgets["network-statistics-items"];
+  };
+  const showStatItems = () => {
+    const shown = shownStats();
+    statistics.querySelectorAll(".stat").forEach(stat => {
+      /** @type {HTMLElement} */ (stat).hidden = !shown.includes(/** @type {HTMLElement} */ (stat).dataset.stat);
+    });
+    let firstGroup = true;
+    statistics.querySelectorAll(".stat-group").forEach(group => {
+      const stats = /** @type {HTMLElement[]} */ (Array.from(group.querySelectorAll(".stat:not([hidden])")));
+      /** @type {HTMLElement} */ (group).hidden = !stats.length;
+      // (No comma before a group's first figure, and no dot before the first group)
+      stats.forEach((stat, i) => { /** @type {HTMLElement} */ (stat.querySelector(".stat-sep")).hidden = i === 0; });
+      /** @type {HTMLElement} */ (group.querySelector(".group-sep")).hidden = firstGroup || !stats.length;
+      if (stats.length) firstGroup = false;
+    });
+    const last = statItems().filter(item => shown.includes(item.dataset.stat || "")).length === 1;
+    statItems().forEach(item => {
+      const on = shown.includes(item.dataset.stat || "");
+      item.setAttribute("aria-checked", String(on));
+      item.toggleAttribute("disabled", on && last);
+    });
+  };
+  settings.subscribe("network-statistics-items", showStatItems, { reload: true });
+  showStatItems();
+  // What it says, as text: the figures shown, with their commas and dots (for
+  // the network's image export)
+  MT.networkSummaryText = () => Array.from(statistics.querySelectorAll(".stat-group:not([hidden])"), group =>
+    Array.from(group.querySelectorAll(".stat:not([hidden])"), stat => Array.from(stat.childNodes)
+      .filter(part => !(part instanceof HTMLElement && part.classList.contains("stat-sep")))
+      .map(part => part.textContent).join("").replace(/\s+/g, " ").trim()).join(", ")
+  ).join(" \u00b7 ");
+
+  // Its menu: right-click it, or press the menu key or Shift+F10 on it. The menu
+  // takes the focus, the arrows move between its items, and Escape closes it and
+  // gives the focus back. A figure's item turns it on or off and leaves the menu
+  // open, to choose several.
+  const menuItems = () => /** @type {HTMLElement[]} */ (Array.from(summaryMenu.querySelectorAll(".dropdown-item:not(:disabled)")));
+  const closeSummaryMenu = (refocus = false) => {
+    if (summaryMenu.style.display !== "block") return;
+    summaryMenu.style.display = "none";
+    if (refocus && !statistics.hidden) statistics.focus();
+  };
+  const openSummaryMenu = (x, y, focus) => {
+    Object.assign(summaryMenu.style, { display: "block", position: "fixed", left: "0px", top: "0px", zIndex: "1060" });
+    // At the point, or above it where it wouldn't fit below (the summary is at the
+    // bottom of the page), and inside the window
+    const box = summaryMenu.getBoundingClientRect();
+    summaryMenu.style.left = Math.max(0, Math.min(x, innerWidth - box.width)) + "px";
+    summaryMenu.style.top = Math.max(0, y + box.height > innerHeight ? y - box.height : y) + "px";
+    if (focus) menuItems()[0]?.focus();
+  };
+  statistics.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    openSummaryMenu(e.clientX, e.clientY, false);
+  });
+  statistics.addEventListener("keydown", e => {
+    if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+    e.preventDefault();
+    const box = statistics.getBoundingClientRect();
+    openSummaryMenu(box.left, box.top, true);
+  });
+  // (Taken in the capture phase, before the keys of the page's menus and views)
+  window.addEventListener("keydown", e => {
+    if (!summaryMenu.contains(/** @type {Node} */ (e.target))) return;
+    const list = menuItems(), at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    if (["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(e.key)) e.stopPropagation();
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      if (e.key === "Escape") e.preventDefault();
+      closeSummaryMenu(true);
+    }
+  }, true);
+  document.addEventListener("click", e => { if (!summaryMenu.contains(/** @type {Node} */ (e.target))) closeSummaryMenu(); });
+  summaryMenu.addEventListener("click", e => {
+    const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(".dropdown-item"));
+    if (!item || item.matches(":disabled")) return;
+    if (item.dataset.action === "hide") {
+      closeSummaryMenu();
+      settings.set("network-statistics-show", false);
+      return;
+    }
+    const stat = item.dataset.stat;
+    if (!stat) return;
+    const shown = shownStats();
+    // (Kept in the order the summary shows them)
+    const next = statItems().map(i => i.dataset.stat || "").filter(s => s === stat ? !shown.includes(s) : shown.includes(s));
+    settings.set("network-statistics-items", next);
   });
   // Selection changes are announced (with the search's count, when a search made
   // them, so one message says both)
@@ -1241,10 +1356,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The timeline's bar sits below the views, which shrink to make room for it
   function showTimelineBar(open) {
-    const bar = byId("global-timeline-wrapper");
-    bar.style.display = open ? "block" : "none";
-    document.body.style.setProperty("--timeline-height", open ? bar.offsetHeight + "px" : "0px");
-    document.body.classList.toggle("timeline-open", open);
+    byId("global-timeline-wrapper").style.display = open ? "block" : "none";
+    fitBottom();
   }
 
   // A new timeline variable starts over from the whole network, if the old one
@@ -1660,6 +1773,22 @@ document.addEventListener("DOMContentLoaded", () => {
     hideResults();
   };
 
+  // The search form is hidden until Edit > Find or Ctrl+F opens it, which puts
+  // the focus in its box (once there is data to search); its close button hides
+  // it again and gives the focus to the page.
+  const searchForm = byId("search-form");
+  MT.showSearch = (show = true, { focus = show } = {}) => {
+    searchForm.hidden = !show;
+    if (show && focus && !search.disabled) {
+      search.focus();
+      search.select();
+    } else if (!show && searchForm.contains(document.activeElement)) {
+      byId("main-panel").focus();
+    }
+  };
+  byId("FindButton").addEventListener("click", () => MT.showSearch());
+  byId("search-close").addEventListener("click", () => MT.showSearch(false));
+
   // Keyboard shortcuts: Ctrl+F to search, Ctrl+S to save (⌘ on a Mac). The
   // menus show them in their .shortcut spans.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -1687,9 +1816,9 @@ document.addEventListener("DOMContentLoaded", () => {
       else MT.history.undo();
       return;
     }
-    if (e.key === "f" && !search.disabled) {
+    if (key === "f" && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      search.focus();
+      MT.showSearch();
     }
     if (key === "s") {
       e.preventDefault();

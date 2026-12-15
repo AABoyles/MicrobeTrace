@@ -3,7 +3,7 @@
 // the status region says which node has the focus, as a ring on the canvas
 // shows.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -54,6 +54,7 @@ test('the network is named, focusable, and says how to use it', async () => {
 });
 
 test('N and P step through the nodes, and the focused node is described and ringed', async () => {
+  await showSearch(page);
   await network().focus();
   const total = await page.evaluate(() => temp.network.points.length);
   expect(await page.evaluate(() => temp.network.drawn.focus)).toBe(0);

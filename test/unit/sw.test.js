@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const vm = require("node:vm");
-const { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
 const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
 const template = fs.readFileSync(templatePath, "utf8");
@@ -94,6 +94,29 @@ test("the install icons are cached when first fetched, and the favicons are in t
   }
 });
 
+// Chrome's richer install dialog needs screenshots in the manifest: a wide one for desktops and one
+// without form_factor for phones (#531). Each is a PNG of the size the manifest gives, and like the
+// install icons only an install fetches them, so they are in neither the shell nor the background list.
+test("the manifest has a wide and a narrow screenshot of their stated sizes, cached only when fetched (#531)", { skip }, () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+  const shots = manifest.screenshots || [];
+  assert.ok(shots.some(shot => shot.form_factor === "wide"), "no wide screenshot, for desktops");
+  assert.ok(shots.some(shot => shot.form_factor !== "wide"), "no narrow screenshot, for phones");
+  const shell = shellList(), background = backgroundList();
+  for (const shot of shots) {
+    assert.strictEqual(shot.type, "image/png");
+    assert.ok(shot.label, shot.src + " has no label");
+    const png = fs.readFileSync(path.join(root, shot.src));
+    assert.strictEqual(png.toString("latin1", 1, 4), "PNG", shot.src + " is not a PNG");
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    assert.strictEqual(shot.sizes, width + "x" + height, shot.src + " is " + width + "x" + height);
+    // Chrome's limits: each side 320 to 3840 pixels, the long side at most 2.3 times the short
+    assert.ok(Math.min(width, height) >= 320 && Math.max(width, height) <= 3840 && Math.max(width, height) / Math.min(width, height) <= 2.3);
+    assert.strictEqual(shot.form_factor === "wide", width > height, shot.src + "'s form_factor doesn't match its shape");
+    assert.ok(!shell.includes(shot.src) && !background.includes(shot.src), shot.src + " is fetched before an install asks for it");
+  }
+});
+
 test("the shell follows the modules index.html loads", { skip }, () => {
   assert.ok(importsOf("src/mt.js").includes("src/common.js"));
   assert.ok(importsOf("src/common.js").includes("src/views.js"));
@@ -134,7 +157,7 @@ test("the worker ignores the query string for files, so variants don't pile up i
 test("the install revalidates the shell rather than downloading it again, after the page has loaded (#421)", () => {
   assert.match(template, /cache\.addAll\([^\n]*new Request\(url, \{ cache: "no-cache" \}\)/);
   const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
-  assert.match(index, /addEventListener\("load", register, \{ once: true \}\)/);
+  assert.match(index, /addEventListener\("load", \(\) => resolve\(register\(\)\), \{ once: true \}\)/);
 });
 
 // GitHub Pages can't send the headers that make the page cross-origin isolated, so the worker
@@ -207,4 +230,89 @@ test("the worker carries the map's tiles across updates, and fetches their manif
   assert.ok(!manifest.test("/geodata/ne-5.1.2-0123456789/land/3/4/2.json"));
   // Network first: the cache answers only when the fetch fails
   assert.match(template, /GEODATA_MANIFEST\.test\([^\n]*\{\s*event\.respondWith\(caches\.open\(CACHE\)\.then\(cache => fetch\(request\)/);
+});
+
+// The data/ and demo/ files are asked of the network first, so a copy kept from an older build
+// (the demo session before #297) is replaced once online, and the cached copy answers offline
+test("the worker asks the network first for data/ and demo/, and the cache offline", () => {
+  const fresh = new RegExp(/const FRESH_FIRST = \/(.+)\/;/.exec(template)[1]);
+  for (const file of ["/demo/Demo_outbreak_session.microbetrace", "/MicrobeTrace/data/cities.csv", "/data/countries.json"]) assert.ok(fresh.test(file), file);
+  for (const file of ["/src/data.js", "/geodata/ne-5.1.2-0123456789/land/3/4/2.json", "/components/geo_map.js"]) assert.ok(!fresh.test(file), file);
+  // Revalidated with the server, stored under the plain URL, and the cache only when the fetch fails or the server errs
+  assert.match(template, /FRESH_FIRST\.test\([^\n]*\{[\s\S]{0,200}fetch\(request, \{ cache: "no-cache" \}\)/);
+  assert.match(template, /return cache\.match\(plain\.href\)\.then\(hit => hit \|\| response\);/);
+  assert.match(template, /\(\) => cache\.match\(plain\.href\)\.then\(hit => hit \|\| Response\.error\(\)\)/);
+  // Before the cache-first answer for everything else
+  assert.ok(template.indexOf("FRESH_FIRST.test(") < template.indexOf("cache.match(request, { ignoreSearch: true }).then(hit => hit || fetch(request)"));
+});
+
+// The rest of the app is fetched in the background once the page has started (#531), so every
+// view opens offline. Every file the app can load is in the shell, in the background list, or left
+// out by name, so a new file can't be forgotten; the map's boundaries come along, its places don't.
+test("the shell and the background list are the whole app, with the map's boundaries (#531)", { skip }, () => {
+  const shell = shellList(), background = backgroundList();
+  const rendered = render(template);
+  const listed = JSON.parse(rendered.match(/const BACKGROUND = (\[[\s\S]*?\]);\n/)[1].replace(/,\s*\]$/, "]"));
+  assert.deepStrictEqual(listed, background);
+  for (const file of background) {
+    assert.ok(!shell.includes(file), file + " is in the shell and the background list");
+    assert.ok(fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile(), file + " is in the background list but missing");
+  }
+  for (const file of appFiles()) {
+    assert.ok(shell.includes(file) || background.includes(file) || NOT_BACKGROUND.includes(file), file + " is in neither list, and not left out by name");
+  }
+  for (const file of ["components/network.js", "components/geo_map.html", "vendor/cosmos.min.js", "src/places.js", "src/webmcp/index.js",
+    "dist/" + readBundles().xlsx.js, "dist/" + readBundles().table.css, ...MAP_BOUNDARIES]) {
+    assert.ok(background.includes(file), file + " is not fetched in the background");
+  }
+  for (const file of ["img/android-chrome-192x192.png", "package.json", "data/cities.csv", "data/zipcodes.csv", "data/districts.json"]) {
+    assert.ok(!background.includes(file), file + " is fetched in the background, but it is cached on first use");
+  }
+  assert.ok(!background.some(file => file.startsWith("geodata/") || file.startsWith("data/districts/")), "the detailed map data is fetched in the background");
+});
+
+test("the worker saves the rest when the page asks, not while it activates (#531)", () => {
+  assert.match(template, /data\.type === "SAVE_FOR_OFFLINE"/);
+  assert.match(template, /event\.waitUntil\(saveForOffline\(/);
+  assert.match(template, /new Request\(url, \{ cache: "no-cache", priority: "low" \}\)/);
+  // Warming on activate holds up the page's requests, so it leaves the background list to the page
+  assert.match(template, /!backgroundUrls\.has\(url\)/);
+  // A newer version's files must not go into this version's cache
+  assert.match(template, /const newerVersion = \(\) => !!\(sw\.registration\.installing \|\| sw\.registration\.waiting\);/);
+  const index = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
+  assert.match(index, /watchOffline\(byId\("offline-status"\), \{ registered, fromCache: hadController \}\)/);
+});
+
+// Offline, the worker tells the page which views it has every file of (#532). Each view's list is
+// what it needs past the shell: its markup and module, what that imports, its libraries' bundles
+// and the scripts it loads itself; and it is all in the background list, so once that is saved
+// every view can open.
+test("the worker knows each view's files, and all of them are saved in the background (#532)", { skip }, () => {
+  const views = viewFiles(), shell = shellList(), background = backgroundList();
+  const rendered = render(template);
+  const block = rendered.match(/const VIEWS = \{\n([\s\S]*?)\n\};\n/)[1];
+  assert.deepStrictEqual(JSON.parse("{" + block.replace(/,\s*$/, "") + "}"), views);
+  assert.deepStrictEqual(Object.keys(views), viewNames());
+  assert.ok(viewNames().length >= 15 && !viewNames().includes("files"));
+  const bundles = readBundles();
+  for (const [view, files] of Object.entries(views)) {
+    assert.ok(files.includes("components/" + view + ".html") && files.includes("components/" + view + ".js"), view + " lacks its own files");
+    for (const file of files) {
+      assert.ok(!shell.includes(file), view + " lists " + file + ", which the shell has");
+      assert.ok(background.includes(file), view + " needs " + file + ", which isn't saved in the background");
+    }
+    // Every file it imports, past the shell, is listed
+    for (const imported of importsOf("components/" + view + ".js")) assert.ok(shell.includes(imported) || files.includes(imported), view + " imports " + imported);
+    // and the bundles of the libraries it names, which it can't open without
+    const declared = /export const libraries = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root, "components", view + ".js"), "utf8"));
+    for (const name of declared ? [...declared[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]) : []) {
+      for (const file of Object.values(bundles[name])) assert.ok(files.includes("dist/" + file), view + " lacks the " + name + " library");
+    }
+  }
+  assert.ok(views.network.includes("vendor/cosmos.min.js"));
+  assert.ok(views.table.includes("dist/" + bundles.table.css), "the table's styles are missing");
+  for (const file of ["dist/" + bundles.geo.js, "data/countries.json", "data/states.json", "data/labels.json"]) assert.ok(views.geo_map.includes(file), file);
+  // What a view loads only to export isn't needed to open it
+  assert.ok(!views.table.includes("dist/" + bundles.xlsx.js));
+  assert.match(template, /data\.type === "VIEWS_SAVED"/);
 });

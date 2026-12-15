@@ -5,7 +5,7 @@
 // replaces the old one. This file is the template: `npm run cache` (scripts/build-sw.js)
 // fills in the block below and writes the result to sw.js, which is not committed (#325).
 
-/* global self, caches, CACHE, PRECACHE, BUNDLES -- filled in by build-sw.js */
+/* global self, caches, CACHE, PRECACHE, BACKGROUND, BUNDLES, VIEWS -- filled in by build-sw.js */
 
 // BEGIN GENERATED (scripts/build-sw.js)
 // (replaced by `npm run cache`: the cache name and the list of files to precache)
@@ -34,9 +34,10 @@ const olderBundles = () => caches.keys()
   .catch(() => new Map());
 
 // Only the app shell is precached (#343): scripts/build-sw.js says what it holds.
-// The other files are cached by the fetch handler below the first time they are
-// fetched, and a new version fetches again the ones the old version had cached (warm,
-// run when it activates).
+// The rest of the app is fetched once the page asks (saveForOffline, #531); a file outside
+// both lists (the map's places and detailed tiles, the install icons) is cached by the fetch
+// handler below the first time it is fetched, and a new version fetches again the ones the
+// old version had cached (warm, run when it activates).
 sw.addEventListener("install", event => {
   // Revalidate every file with the server ("no-cache"), so a stale copy can't be frozen into the
   // new version, but take the HTTP cache's copy when the server says it is current (#421): on a
@@ -66,24 +67,110 @@ sw.addEventListener("install", event => {
 // The old caches are deleted only when warm is done, because it reads them.
 // Bundles are not warmed: the ones this version uses are carried over on activate, and an
 // older bundle (its name has changed) has nothing to fetch again.
+// Nor is the background list (#531): the page has it fetched once it has started, at low
+// priority. Warming it here would hold up the reloaded page, whose requests wait until the
+// worker has activated, while a megabyte downloads.
 const warm = cache => caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(name => caches.open(name).then(previous => previous.keys()))))
   .then(lists => {
     const urls = new Set(lists.flat().map(request => request.url));
-    const wanted = [...urls].filter(url => url.startsWith(sw.location.origin) && !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
+    const wanted = [...urls].filter(url => url.startsWith(sw.location.origin) && !backgroundUrls.has(url) &&
+      !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
     return Promise.all(wanted.map(url => cache.match(url).then(hit => hit ||
       fetch(new Request(url, { cache: "reload" })).then(response => response.ok && response.type === "basic" ? cache.put(url, response) : null))));
   })
   .catch(() => {});
 
+// The rest of the app, fetched in the background (#531): the page asks once it has started and is
+// idle (SAVE_FOR_OFFLINE), so the fetches never compete with startup, and the worker fetches what
+// its cache lacks, a few files at a time, at low priority. The page is told how far it has got
+// (OFFLINE_STATUS: files saved of the total), for the indicator in the menu bar. With fetch: false
+// it only counts (the page asks that with data saver on). Best effort, like warm: a file that
+// can't be fetched is counted as failed and left for its first use, or the next time the page asks.
+// It stops when a newer version is installing or waiting: the server has that version's files
+// now, and they must not go into this version's cache.
+const AT_ONCE = 4;
+const everyUrl = [...PRECACHE, ...BACKGROUND].map(file => new URL(file, scope).href);
+const backgroundUrls = new Set(BACKGROUND.map(file => new URL(file, scope).href));
+const newerVersion = () => !!(sw.registration.installing || sw.registration.waiting);
+
+// One run at a time: a page that asks while one is under way hears from that run
+const listeners = new Set();
+let saving = null;
+const tell = status => listeners.forEach(listener => listener(status));
+const saveForOffline = (fetchMissing, listener) => {
+  listeners.add(listener);
+  if (!saving) {
+    saving = save(fetchMissing).catch(() => {}).finally(() => {
+      saving = null;
+      listeners.clear();
+    });
+  }
+  return saving;
+};
+
+const save = fetchMissing => caches.open(CACHE).then(async cache => {
+  const have = new Set((await cache.keys()).map(request => request.url));
+  const missing = everyUrl.filter(url => !have.has(url));
+  const status = { saved: everyUrl.length - missing.length, total: everyUrl.length, failed: 0, done: false, newer: false };
+  tell({ ...status });
+  if (fetchMissing) {
+    let next = 0;
+    const fetchNext = async () => {
+      while (next < missing.length) {
+        if (newerVersion()) {
+          status.newer = true;
+          return;
+        }
+        const url = missing[next++];
+        try {
+          const response = await fetch(new Request(url, { cache: "no-cache", priority: "low" }));
+          if (response.ok && response.type === "basic") {
+            await cache.put(url, response);
+            status.saved++;
+          } else status.failed++;
+        } catch {
+          status.failed++;
+        }
+        tell({ ...status });
+      }
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, fetchNext));
+  }
+  status.done = true;
+  tell({ ...status });
+});
+
+// The views whose every file is in the cache (#532), by name, so that offline the View menu can
+// turn away the others rather than fail to open them. VIEWS lists each view's files past the shell.
+const viewsSaved = () => caches.open(CACHE).then(async cache => {
+  const have = new Set((await cache.keys()).map(request => request.url));
+  return Object.fromEntries(Object.entries(VIEWS).map(([view, files]) => [view, files.every(file => have.has(new URL(file, scope).href))]));
+});
+
 sw.addEventListener("message", event => {
-  if (event.data && event.data.type === "SKIP_WAITING") sw.skipWaiting();
+  const data = event.data;
+  if (!data) return;
+  if (data.type === "SKIP_WAITING") sw.skipWaiting();
+  else if (data.type === "VIEWS_SAVED") {
+    const client = event.source;
+    event.waitUntil(viewsSaved().then(saved => {
+      if (client) client.postMessage({ type: "VIEWS_SAVED", saved });
+    }));
+  }
+  else if (data.type === "SAVE_FOR_OFFLINE") {
+    const client = event.source;
+    event.waitUntil(saveForOffline(data.fetch !== false, status => {
+      if (client) client.postMessage({ type: "OFFLINE_STATUS", ...status });
+    }));
+  }
 });
 
 // Files cached on first use that are data, not code (the map boundaries in data/
 // and the demo session in demo/) are carried into the new version's cache
 // before the old one goes, so offline use keeps them across updates (#296).
-// They are data, not code, so an older copy can't mix versions of the app.
+// They are data, not code, so an older copy can't mix versions of the app; and online
+// they are asked of the network first (FRESH_FIRST), so a carried copy is only the offline one.
 // This version's bundles are carried the same way (#355): by name they are the same bytes.
 // The map's detailed tiles (#504) are carried too: they sit in a folder named for their build
 // (geodata/<version>/), so an old tile can't be taken for a new one. The manifest that names the
@@ -91,6 +178,14 @@ sw.addEventListener("message", event => {
 const CARRIED = /\/(data|demo)\/|\/geodata\/[^/]+\//;
 
 const GEODATA_MANIFEST = /\/geodata\/manifest\.json$/;
+
+// The data/ and demo/ files are asked of the network first, and the cache only offline. Kept on
+// first use (or in the background, for the map's boundaries) and carried across updates, they
+// were served from the cache ever after: a browser that had the demo session before it was
+// rebuilt (#297), or the cities and county points before they changed (#520, #96229e8), kept the
+// old copies for good, through every update and a hard refresh. Asked with no-cache, an
+// unchanged file costs the server's "not modified", and a changed one replaces the cached copy.
+const FRESH_FIRST = /\/(data|demo)\//;
 
 sw.addEventListener("activate", event => {
   event.waitUntil(
@@ -171,6 +266,20 @@ sw.addEventListener("fetch", event => {
       if (response.ok && response.type === "basic") cache.put(request.url.split("?")[0], response.clone());
       return response;
     }, () => cache.match(request, { ignoreSearch: true }).then(hit => hit || Response.error()))));
+    return;
+  }
+  // data/ and demo/: the network first, the cache offline (see FRESH_FIRST). Stored under the
+  // plain URL, as below; a failed answer from the server falls back to the cached copy too.
+  if (FRESH_FIRST.test(new URL(request.url).pathname)) {
+    const plain = new URL(request.url);
+    plain.search = "";
+    event.respondWith(caches.open(CACHE).then(cache => fetch(request, { cache: "no-cache" }).then(response => {
+      if (response.ok && response.type === "basic") {
+        cache.put(plain.href, response.clone());
+        return response;
+      }
+      return cache.match(plain.href).then(hit => hit || response);
+    }, () => cache.match(plain.href).then(hit => hit || Response.error()))));
     return;
   }
   // A dedicated worker's script needs COEP when the page has it (#481)

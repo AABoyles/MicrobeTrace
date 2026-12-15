@@ -1,6 +1,6 @@
-// The page's floating panels (the color tables and the network statistics),
-// which sit in the dock of the view in front that shows them; the timeline
-// bar below the views; the views' settings panes; and the dialogs' backdrops.
+// The page's floating panels (the color tables), which sit in the dock of the
+// view in front that shows them; the timeline bar and the network summary
+// below the views; the views' settings panes; and the dialogs' backdrops.
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, waitForModal, openExport } = require('./helpers');
 
@@ -16,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => page.close());
 
-const panels = ['link-color-table-wrapper', 'node-color-table-wrapper', 'network-statistics-wrapper'];
+const panels = ['link-color-table-wrapper', 'node-color-table-wrapper'];
 // Which view each panel is in (its componentType), or null, and whether it shows
 const where = () => page.evaluate(ids => ids.map(id => {
   const panel = document.getElementById(id);
@@ -28,56 +28,52 @@ const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bott
 const front = name => page.evaluate(name => MT.launchView(name), name);
 
 test('the panels sit in the network, one above the other', async () => {
-  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
-  const [link, node, stats] = await boxes();
-  expect(overlap(link, node) || overlap(node, stats) || overlap(link, stats)).toBe(false);
-  // The statistics at the bottom of the view, the color tables above them
-  const view = await page.locator('.lm_content:has(.network-view)').first().boundingBox();
-  expect(stats.bottom).toBeLessThanOrEqual(view.y + view.height);
-  expect(stats.bottom).toBeGreaterThan(view.y + view.height - 30);
+  await expect.poll(where).toEqual([['network', true], ['network', true]]);
+  const [link, node] = await boxes();
+  expect(overlap(link, node)).toBe(false);
   expect(link.top).toBeLessThan(node.top);
 });
 
 test('they still don\'t overlap in a small window', async () => {
   await page.setViewportSize({ width: 1000, height: 600 });
   await expect.poll(async () => {
-    const [link, node, stats] = await boxes();
-    return overlap(link, node) || overlap(node, stats) || overlap(link, stats);
+    const [link, node] = await boxes();
+    return overlap(link, node);
   }).toBe(false);
   await page.setViewportSize({ width: 1400, height: 900 });
 });
 
 test('a view that shows no panels hides them', async () => {
   await launchView(page, 'heatmap');
-  await expect.poll(where).toEqual([[null, false], [null, false], [null, false]]);
+  await expect.poll(where).toEqual([[null, false], [null, false]]);
 });
 
-test('a view that draws colors takes the color table for what it draws, but not the statistics', async () => {
+test('a view that draws colors takes the color table for what it draws', async () => {
   // The graph shows links, so takes the link color table alone
   await launchView(page, 'graph');
-  await expect.poll(where).toEqual([['graph', true], [null, false], [null, false]]);
+  await expect.poll(where).toEqual([['graph', true], [null, false]]);
 });
 
 test('bringing the network back in front brings the panels back', async () => {
   await front('network');
-  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
+  await expect.poll(where).toEqual([['network', true], ['network', true]]);
   await front('graph');
-  await expect.poll(where).toEqual([['graph', true], [null, false], [null, false]]);
+  await expect.poll(where).toEqual([['graph', true], [null, false]]);
 });
 
 test('closing the view that has them hands them to the view now in front', async () => {
   await closeView(page, 'graph');
   await front('network');
-  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
+  await expect.poll(where).toEqual([['network', true], ['network', true]]);
   await closeView(page, 'heatmap');
-  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
+  await expect.poll(where).toEqual([['network', true], ['network', true]]);
 });
 
 test('a panel\'s menu opens where it was clicked, and dragging moves the panel', async () => {
   const wrapper = page.locator('#node-color-table-wrapper');
   // Alone, this is the first thing the page does after loading: the panels are still being
   // placed, so wait until they are in the network and have stopped moving
-  await expect.poll(where).toEqual([['network', true], ['network', true], ['network', true]]);
+  await expect.poll(where).toEqual([['network', true], ['network', true]]);
   let box = await wrapper.boundingBox();
   await expect.poll(async () => { const was = box; box = await wrapper.boundingBox(); return was.x === box.x && was.y === box.y; }).toBe(true);
   await wrapper.click({ button: 'right', position: { x: 20, y: 10 } });
@@ -110,7 +106,7 @@ test('a panel\'s menu opens where it was clicked, and dragging moves the panel',
   await expect(handle).toBeHidden();
 });
 
-test('the views end above the timeline bar, and fill the page again without it', async () => {
+test('the views end above the timeline bar, and take its room again without it', async () => {
   const bottom = () => page.evaluate(() => document.querySelector('.lm_goldenlayout').getBoundingClientRect().bottom);
   const full = await bottom();
   await page.evaluate(() => MT.settings.set('node-timeline-variable', 'date'));
@@ -120,8 +116,9 @@ test('the views end above the timeline bar, and fill the page again without it',
   await expect.poll(bottom).toBeLessThanOrEqual(top + 1);
   // The bar is opaque, so nothing shows through it
   expect(await bar.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(248, 249, 250)');
-  // The statistics, at the bottom of the network, are above it too
-  await expect.poll(async () => (await boxes())[2].bottom).toBeLessThanOrEqual(top);
+  // The network summary is below it, along the bottom of the page (#529)
+  const summary = await page.locator('#network-statistics').boundingBox();
+  expect(summary.y).toBeGreaterThanOrEqual(top + (await bar.boundingBox()).height - 1);
   await page.evaluate(() => MT.settings.set('node-timeline-variable', 'None'));
   await expect(bar).toBeHidden();
   await expect.poll(bottom).toBe(full);

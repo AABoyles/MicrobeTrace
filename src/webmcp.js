@@ -369,7 +369,7 @@ function confirmDialog() {
   dialog.append(html`<div class="modal-dialog" role="document"><div class="modal-content">
     <div class="modal-header"><h2 class="modal-title h5" id="webmcp-confirm-title">Allow an AI agent to do this?</h2></div>
     <div class="modal-body">
-    <p>An AI agent using MicrobeTrace through WebMCP wants to run <code id="webmcp-confirm-tool"></code>:</p>
+    <p>An AI agent using MicrobeTrace Classic through WebMCP wants to run <code id="webmcp-confirm-tool"></code>:</p>
     <p id="webmcp-confirm-message" class="fw-semibold"></p>
     <details><summary>What the agent sent</summary><pre id="webmcp-confirm-args" class="small mb-0"></pre></details>
     <p class="small text-muted mt-3 mb-0">Allow it only if you asked the agent for this. Text inside data files can try to give agents instructions. You can turn agent access off in Settings &gt; AI Agents.</p>

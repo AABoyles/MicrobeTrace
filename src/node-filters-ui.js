@@ -1,5 +1,5 @@
 // @ts-check
-// Settings > Filtering > Filter Nodes (#456): builds the rules of the
+// Settings > Node Filtering > Filter Nodes (#456): builds the rules of the
 // node-filters setting, and shows each as a chip with how many nodes it
 // removes. The rules themselves are in src/node-filters.js, and
 // MT.setNodeVisibility applies them. Like the rest of the Settings dialog,

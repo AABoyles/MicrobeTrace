@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // @ts-check
 // Writes sw.js, the service worker (#194), from scripts/sw.template.js: the
-// template's generated block is filled in with the app shell to precache (#343) and the cache name.
+// template's generated block is filled in with the app shell to precache (#343), the rest of the
+// app to fetch in the background (#531) and the cache name.
 // sw.js is not committed (#325), so this runs wherever the app is built
 // (npm run cache, after npm run bundle, since dist/ is part of the list).
 //
@@ -52,9 +53,10 @@ function appFiles() {
 
 // The app shell (#343): what a first visit needs to start, and to add a file in the
 // Files view, which is what opens first. The worker fetches these when it installs, so
-// the app then loads offline. Everything else (the other views, the lazy library
-// bundles, cosmos.gl, the map data) is cached the first time it is fetched, so a first
-// visit downloads only what it uses and a view opened once still opens offline.
+// the app then loads offline. The rest of the app (the other views, the lazy library
+// bundles, cosmos.gl, the map's boundaries) is the background list below: the worker
+// fetches it once the page has started and is idle (#531), so a first visit starts with
+// only what it needs, and every view then opens offline too.
 //
 // The shell is spelled out, not "everything but a few files", so that a new file is
 // lazy until someone decides it is not. It is:
@@ -65,8 +67,9 @@ function appFiles() {
 //   - workers/ and vendor/, bar cosmos.gl (the network view loads it when it opens): the
 //     Files view starts them to parse and compute as soon as it is given data;
 //   - fonts/, which the styles refer to, and img/ bar the install icons below.
-// The install icons (#353) are the manifest's: the browser fetches them only when the app is
-// installed, so they are left out of the shell and cached the first time they are fetched.
+// The install icons (#353) and screenshots (#531) are the manifest's: the browser fetches them only
+// to install the app, so they are left out of the shell and cached the first time they are fetched.
+// They are read from manifest.json, so one added there is left out too.
 // The favicons, the apple-touch-icon and any file index.html names stay in the shell.
 const SHELL_DIRS = ["fonts", "img", "workers", "vendor"];
 // The bundles are named here by their plain names and listed as their hashed names (#355, bundle-names.js).
@@ -77,7 +80,26 @@ const SHELL_FILES = [
   "dist/bundle.primary.js", "dist/bundle.primary.css", "dist/bundles.json", "components/files.html", "components/files.js"
 ];
 const NOT_SHELL = ["vendor/cosmos.min.js"];
-const INSTALL_ICONS = ["img/android-chrome-192x192.png", "img/android-chrome-512x512.png", "img/maskable-512x512.png"];
+const webManifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+const INSTALL_ICONS = [...(webManifest.icons || []), ...(webManifest.screenshots || [])].map(entry => path.posix.normalize(entry.src));
+
+// The background list (#531): the rest of the app, fetched after startup so that every view
+// works offline, not only those opened once online. It is every file the app can load that the
+// shell lacks, so a new file is fetched in the background unless it is named here as left out:
+//   - the install icons and screenshots, which only an install fetches;
+//   - package.json, which the page doesn't fetch (#421);
+// and the map's base layer from data/ (its outlines and names), without which the map view's
+// code would open offline on an empty map. The rest of data/ (the places nodes are placed by:
+// cities, counties, ZIP codes and districts, 5 MB) and the detailed map data in geodata/
+// (#504, 200 MB) stay cached on first use.
+const NOT_BACKGROUND = [...INSTALL_ICONS, "package.json"];
+const MAP_BOUNDARIES = ["data/countries.json", "data/states.json", "data/labels.json"];
+
+function backgroundList() {
+  const shell = new Set(shellList());
+  const rest = appFiles().filter(file => !shell.has(file) && !NOT_BACKGROUND.includes(file));
+  return [...rest, ...MAP_BOUNDARIES.filter(file => fs.existsSync(path.join(root, file)))].sort();
+}
 
 // The files index.html loads
 function pageFiles() {
@@ -131,6 +153,61 @@ function cacheName(list) {
   return "microbetrace-" + hash.digest("hex").slice(0, 12);
 }
 
+// The files each view needs to open, past the shell (#532): its markup and module, the modules
+// that imports, the library bundles it names in `export const libraries`, and the scripts it
+// loads itself (cosmos.gl, for the network). The worker tells the page which views it has every
+// file of, so that offline the View menu can turn away the views it can't open. The shell is
+// left out: it is cached whenever the worker is there. What a view loads only to export (the
+// spreadsheet library, the file formats' writers) is left out too, since the view opens without it.
+// VIEW_EXTRAS is what a view needs that its code doesn't say in a way read here: the map's library
+// comes with its boundaries (MT.getMapData), and it draws nothing without them.
+const VIEW_EXTRAS = { geo_map: { libraries: ["geo"], files: MAP_BOUNDARIES } };
+
+function viewNames() {
+  return fs.readdirSync(path.join(root, "components")).filter(file => file.endsWith(".js") && file !== "files.js")
+    .map(file => file.slice(0, -3)).sort();
+}
+
+// The libraries a view declares, from its `export const libraries = [...]`
+function declaredLibraries(file) {
+  const match = /export const libraries = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(root, file), "utf8"));
+  return match ? [...match[1].matchAll(/['"]([a-z]+)['"]/g)].map(m => m[1]) : [];
+}
+
+// The scripts of vendor/ a view loads with a <script> of its own
+function vendorScripts(file) {
+  return [...fs.readFileSync(path.join(root, file), "utf8").matchAll(/scriptURL\(['"](vendor\/[^'"]+)['"]\)/g)].map(m => m[1]);
+}
+
+function viewFiles() {
+  const shell = new Set(shellList());
+  const bundles = readBundles();
+  /** @type {Record<string, string[]>} */
+  const views = {};
+  for (const view of viewNames()) {
+    const module = "components/" + view + ".js";
+    const files = new Set(["components/" + view + ".html", module]);
+    const queue = [module];
+    for (const file of queue) {
+      for (const imported of importsOf(file)) {
+        if (!files.has(imported)) {
+          files.add(imported);
+          queue.push(imported);
+        }
+      }
+    }
+    const extras = VIEW_EXTRAS[view] || { libraries: [], files: [] };
+    for (const name of [...declaredLibraries(module), ...extras.libraries]) {
+      if (!bundles[name]) throw new Error(module + " needs the library " + name + ", which has no bundle");
+      Object.values(bundles[name]).forEach(file => files.add("dist/" + file));
+    }
+    vendorScripts(module).forEach(file => files.add(file));
+    extras.files.forEach(file => files.add(file));
+    views[view] = [...files].filter(file => !shell.has(file)).sort();
+  }
+  return views;
+}
+
 // The hashed bundles of this version. A bundle's name holds its content, so the worker can
 // take one from an older cache rather than fetch it again (#355)
 function bundleFiles() {
@@ -144,9 +221,15 @@ function generatedBlock() {
     "const PRECACHE = [",
     ...shellList().map(file => "  " + JSON.stringify(file) + ","),
     "];",
+    "const BACKGROUND = [",
+    ...backgroundList().map(file => "  " + JSON.stringify(file) + ","),
+    "];",
     "const BUNDLES = [",
     ...bundleFiles().map(file => "  " + JSON.stringify(file) + ","),
     "];",
+    "const VIEWS = {",
+    ...Object.entries(viewFiles()).map(([view, files]) => "  " + JSON.stringify(view) + ": " + JSON.stringify(files) + ","),
+    "};",
     END
   ].join("\n");
 }
@@ -157,7 +240,7 @@ function render(source) {
   return source.slice(0, start) + generatedBlock() + source.slice(end + END.length);
 }
 
-module.exports = { shellList, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
+module.exports = { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
 
 if (require.main === module) {
   const next = render(fs.readFileSync(templatePath, "utf8"));

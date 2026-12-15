@@ -47,7 +47,7 @@
     <div id="file-settings" class="tab-pane fade active show" role="tabpanel" aria-labelledby="files-tab">
       <div class="form-group row">
         <div class="col-5">
-          <label for="default-distance-metric" class="me-2" title="Which genetic distance metric should MicrobeTrace use to build the network from sequences?">
+          <label for="default-distance-metric" class="me-2" title="Which genetic distance metric should MicrobeTrace Classic use to build the network from sequences?">
             Distance Metric
           </label>
         </div>
@@ -77,7 +77,7 @@
           <div id="distance-metric-help" class="form-text small"></div>
         </div>
       </div>
-      <div class="form-group row distance-metrics-also-row" title="Which other metrics should MicrobeTrace compute for the same sequences? Each is kept on the links beside the distance metric, to filter links on, color or plot by.">
+      <div class="form-group row distance-metrics-also-row" title="Which other metrics should MicrobeTrace Classic compute for the same sequences? Each is kept on the links beside the distance metric, to filter links on, color or plot by.">
         <div class="col-5">
           <label for="distance-metrics-also" class="me-2">Also Compute</label>
         </div>
@@ -88,7 +88,7 @@
       </div>
       <div class="form-group row">
         <div class="col-5">
-          <label for="ambiguity-resolution-strategy" class="me-2" title="What Strategy should MicrobeTrace use to handle ambiguities?">
+          <label for="ambiguity-resolution-strategy" class="me-2" title="What Strategy should MicrobeTrace Classic use to handle ambiguities?">
             Ambiguities
           </label>
         </div>
@@ -166,7 +166,7 @@
           <label for="default-view">View to Launch</label>
         </div>
         <div class="col-7">
-          <select id="default-view" data-setting="default-view" class="form-select form-select-sm" title="Which view should MicrobeTrace render first, once it has successfully processed the data?">
+          <select id="default-view" data-setting="default-view" class="form-select form-select-sm" title="Which view should MicrobeTrace Classic render first, once it has successfully processed the data?">
             <option value="network" selected>Network</option>
             <option value="bubbles">Bubbles</option>
             <option value="table">Table</option>
@@ -175,7 +175,7 @@
       </div>
       <div class="form-group row"
         title="Should MicrobeTrace keep a recovery copy of your session in this browser, so you can restore it if your computer or the browser crashes?
-Please note that this causes MicrobeTrace to store data on your computer's hard drive, which may have implications for PII.">
+Please note that this causes MicrobeTrace Classic to store data on your computer's hard drive, which may have implications for PII.">
         <div class="col-5" id="stash-auto-label">Session Recovery</div>
         <div class="col-7">
           <div class="btn-group btn-group-toggle btn-group-sm w-100" role="group" aria-labelledby="stash-auto-label" aria-describedby="stash-auto-help">
@@ -266,18 +266,18 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
               <div class="col-12">
                 <div class="alert alert-warning alert-dismissible" role="alert">
                   <p>
-                    MicrobeTrace is not intended to be an alignment program (although it can be used in that way).
+                    MicrobeTrace Classic is not intended to be an alignment program (although it can be used in that way).
                     For best results, please align your sequences using
                     <a href="https://en.wikipedia.org/wiki/List_of_sequence_alignment_software" class="alert-link" target="_blank" rel="noreferrer noopener">an external tool</a>
-                    before loading them into MicrobeTrace.
-                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link ifOnline" target="_blank" rel="noreferrer noopener">Read more about alignment in MicrobeTrace.</a>
+                    before loading them into MicrobeTrace Classic.
+                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link ifOnline" target="_blank" rel="noreferrer noopener">Read more about alignment in MicrobeTrace Classic.</a>
                   </p>
                   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
               </div>
             </div>
             <div class="form-group row">
-              <div class="col-2" title="Should MicrobeTrace align your sequences?">Align</div>
+              <div class="col-2" title="Should MicrobeTrace Classic align your sequences?">Align</div>
               <div class="col-10">
                 <div class="btn-group btn-group-toggle btn-group-sm w-100">
                   <label class="btn btn-light col" title="Do Not Align Sequences">
@@ -293,7 +293,7 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
               </div>
             </div>
             <div class="form-group row align-config-row">
-              <div class="col-2" title="What should MicrobeTrace use as a reference to align your sequences?">Reference Source</div>
+              <div class="col-2" title="What should MicrobeTrace Classic use as a reference to align your sequences?">Reference Source</div>
               <div class="col-10">
                 <div class="btn-group btn-group-toggle btn-group-sm w-100">
                   <label class="btn btn-light col" title="Load Reference from FASTA: pick one of its sequences">
@@ -313,7 +313,7 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
               </div>
             </div>
             <div class="form-group row reference-file-row">
-              <div class="col-2" title="Against what sequence should MicrobeTrace align your sequences?">Reference</div>
+              <div class="col-2" title="Against what sequence should MicrobeTrace Classic align your sequences?">Reference</div>
               <div class="col-5">
                 <label class="mt-overflow-hidden form-label small mb-1 reference-file-name">No file chosen</label>
                 <input type="file" class="form-control form-control-sm reference-file">
@@ -323,21 +323,21 @@ Please note that this causes MicrobeTrace to store data on your computer's hard 
               </div>
             </div>
             <div class="row align-config-row">
-              <div class="form-group col offset-2" title="How much should MicrobeTrace reward matching bases?">
+              <div class="form-group col offset-2" title="How much should MicrobeTrace Classic reward matching bases?">
                 <label>Match Reward</label>
                 <input type="number" class="form-control aligner-match" value="1" min="0" aria-describedby="aligner-match-help"><div id="aligner-match-help" class="form-text small">Score added for each matching base.</div>
               </div>
-              <div class="form-group col" title="How much should MicrobeTrace penalize non-matching bases?">
+              <div class="form-group col" title="How much should MicrobeTrace Classic penalize non-matching bases?">
                 <label>Mismatch Cost</label>
                 <input type="number" class="form-control aligner-mismatch" value="1" min="0" aria-describedby="aligner-mismatch-help"><div id="aligner-mismatch-help" class="form-text small">Score taken off for each mismatched base.</div>
               </div>
             </div>
             <div class="row align-config-row">
-              <div class="form-group col offset-2" title="How much should MicrobeTrace Penalize opening a gap?">
+              <div class="form-group col offset-2" title="How much should MicrobeTrace Classic Penalize opening a gap?">
                 <label>Gap Opening Cost</label>
                 <input type="number" class="form-control aligner-gap-open" value="5" min="0" aria-describedby="aligner-gap-open-help"><div id="aligner-gap-open-help" class="form-text small">Score taken off for starting a gap.</div>
               </div>
-              <div class="form-group col" title="How much should MicrobeTrace Penalize extending a gap?">
+              <div class="form-group col" title="How much should MicrobeTrace Classic Penalize extending a gap?">
                 <label>Gap Extension Cost</label>
                 <input type="number" class="form-control aligner-gap-extend" value="2" min="0" aria-describedby="aligner-gap-extend-help"><div id="aligner-gap-extend-help" class="form-text small">Score taken off for each further position in a gap.</div>
               </div>

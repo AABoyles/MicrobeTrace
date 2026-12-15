@@ -44,9 +44,9 @@ test('links look like links, and say where they go', async () => {
 });
 
 test("a toggle group's chosen option is marked in the primary color", async () => {
-  await openSettings('Filtering');
-  const chosen = settings().locator('label:has(> input:checked)', { has: page.locator('[data-setting="network-statistics-show"]') });
-  const other = settings().locator('label:not(:has(> input:checked))', { has: page.locator('[data-setting="network-statistics-show"]') });
+  await openSettings('Link Filtering');
+  const chosen = settings().locator('label:has(> input:checked)', { has: page.locator('[data-setting="link-prune"]') });
+  const other = settings().locator('label:not(:has(> input:checked))', { has: page.locator('[data-setting="link-prune"]') }).first();
   const [on, off] = [await style(chosen, 'borderColor', 'fontWeight', 'backgroundColor'), await style(other, 'backgroundColor')];
   expect(on.borderColor).toBe(rgb(await primary()));
   expect(on.fontWeight).toBe('500');
@@ -56,7 +56,7 @@ test("a toggle group's chosen option is marked in the primary color", async () =
 });
 
 test('settings labels have room enough not to wrap', async () => {
-  await openSettings('Filtering');
+  await openSettings('Node Filtering');
   const label = settings().locator('label', { hasText: 'Minimum Cluster Size' });
   const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
   expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);
@@ -143,8 +143,8 @@ test("a view's settings labels don't wrap", async () => {
 });
 
 test('the statistics read as sentences', async () => {
-  const stats = page.locator('#network-statistics-table');
-  await expect(stats).toContainText('310 nodes, 0 selected');
-  await expect(stats).toContainText('299 links');
+  const stats = page.locator('#network-statistics');
+  await expect(stats).toContainText('310 total nodes, 310 visible nodes, 85 singletons, 0 selected', { useInnerText: true });
+  await expect(stats).toContainText('299 visible links', { useInnerText: true });
   expect(errors).toEqual([]);
 });

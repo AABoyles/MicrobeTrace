@@ -628,6 +628,16 @@ test('says how many nodes could not be placed, and places ZIP codes that lost th
   await set('map-field-zipcode', 'None');
   await set('map-field-zipcode', 'zip');
   await expect(note).toHaveText(`None of the ${n} nodes could be placed on the map. Check the location fields under Data.`);
+  // It can be dismissed, and comes back when what it says changes
+  await note.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(note).toBeHidden();
+  await set('map-field-zipcode', 'None');
+  await set('map-field-zipcode', 'zip');
+  await expect(note).toBeHidden();
+  await page.evaluate(id => { session.data.nodes.find(d => d._id === id).zip = 2139; }, id);
+  await set('map-field-zipcode', 'None');
+  await set('map-field-zipcode', 'zip');
+  await expect(note).toHaveText(`${n - 1} of ${n} nodes couldn't be placed on the map: their locations are missing or not ones the map knows.`);
   for (const [i, kind] of kinds.entries()) await set('map-field-' + kind, before[i]);
   await expect.poll(async () => (await nodes()).length).toBe(await placed());
 });

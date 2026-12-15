@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
-const { shellList, root } = require("../../scripts/build-sw.js");
+const { shellList, backgroundList, root } = require("../../scripts/build-sw.js");
 
 const budgetPath = path.join(root, "test", "size-budget.json");
 const skip = fs.existsSync(path.join(root, "dist", "versions.json")) ? false : "dist/ is missing: run `npm run bundle`";
@@ -44,5 +44,20 @@ test("the app shell stays within its size budget (#356)", { skip }, t => {
 
   const limit = Math.round(shellGzipBytes * (1 + TOLERANCE));
   assert.ok(total <= limit, "the app shell is " + total + " bytes gzipped, more than 1% over its budget of " + shellGzipBytes +
+    " (test/size-budget.json). Make it smaller, or raise the budget on purpose.");
+});
+
+// The rest of the app, fetched in the background after startup (#531), has a budget too: it
+// doesn't slow startup, but it is downloaded by everyone who opens the app, views used or not.
+test("the background list stays within its size budget (#531)", { skip }, t => {
+  const { backgroundGzipBytes } = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
+  assert.ok(Number.isInteger(backgroundGzipBytes) && backgroundGzipBytes > 0, "test/size-budget.json has no backgroundGzipBytes");
+  const total = backgroundList().reduce((sum, file) => sum + gzipped(file), 0);
+  t.diagnostic("background: " + kb(total) + " gzipped; budget " + kb(backgroundGzipBytes));
+  if (total < backgroundGzipBytes * (1 - TOLERANCE)) {
+    t.diagnostic("the background list is well under its budget: set backgroundGzipBytes in test/size-budget.json to " + total);
+  }
+  const limit = Math.round(backgroundGzipBytes * (1 + TOLERANCE));
+  assert.ok(total <= limit, "the background list is " + total + " bytes gzipped, more than 1% over its budget of " + backgroundGzipBytes +
     " (test/size-budget.json). Make it smaller, or raise the budget on purpose.");
 });

@@ -1003,7 +1003,7 @@ MT.nodeTimes = field => {
   return times;
 };
 
-// The node filters (Settings > Filtering > Filter Nodes, #456) over the
+// The node filters (Settings > Node Filtering > Filter Nodes, #456) over the
 // nodes: null when there are none. Kept in temp for the chips' counts, the
 // Table and the visible links, with the IDs of the nodes they hide.
 MT.applyNodeFilters = () => {
@@ -1199,7 +1199,10 @@ MT.networkCounts = () => {
     clusterCount = env.session.data.clusters.filter(cluster => cluster.visible && MT.isCluster(sizes.get(cluster.id))).length;
   }
   let singletons = vnodes.filter(d => !linked.has('' + d._id) && !(d.id != null && linked.has('' + d.id))).length;
-  return { nodes: vnodes.length, selected: vnodes.filter(d => d.selected).length, links: linkCount, singletons, clusters: clusterCount };
+  return {
+    nodes: vnodes.length, selected: vnodes.filter(d => d.selected).length, links: linkCount, singletons, clusters: clusterCount,
+    totalNodes: env.session.data.nodes.length, totalLinks: g.edgeCount
+  };
 };
 
 MT.updateStatistics = () => {
@@ -1207,7 +1210,9 @@ MT.updateStatistics = () => {
   const counts = MT.networkCounts();
   const show = (id, n) => { document.getElementById(id).textContent = intl.count(n); };
   show("numberOfSelectedNodes", counts.selected);
+  show("numberOfTotalNodes", counts.totalNodes);
   show("numberOfNodes", counts.nodes);
+  show("numberOfTotalLinks", counts.totalLinks);
   show("numberOfVisibleLinks", counts.links);
   show("numberOfSingletonNodes", counts.singletons);
   show("numberOfDisjointComponents", counts.clusters); // #187

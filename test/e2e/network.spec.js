@@ -3,7 +3,7 @@
 // restoring and export.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal } = require('./helpers');
+const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -246,6 +246,7 @@ test('the tooltip variables menu takes up to three', async () => {
 });
 
 test('the search toggles flip once per click, however often the view opens', async () => {
+  await showSearch(page);
   await closeView(page, 'network');
   await launchView(page, 'network');
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0);
@@ -399,12 +400,12 @@ for (const [filetype, filename] of [['svg', 'network-test.svg'], ['png', 'networ
       expect(svg).not.toMatch(/text \{[^}]*display:/);
       // Every custom property the copied rules use is defined in the file, which is standalone
       for (const [, name] of svg.matchAll(/var\((--[\w-]+)/g)) expect(svg).toContain(name + ':');
-      // No table for a legend that isn't shown (#387), and the statistics without the panel's
-      // controls (#388)
+      // No table for a legend that isn't shown (#387), and the network summary as a line of text,
+      // without any controls (#388, #529)
       // (The nodes have no color variable here, so their table is neither on screen nor in the file)
       expect(await page.locator('#node-color-table-wrapper').isVisible()).toBe(false);
       expect(svg).not.toContain('Node None');
-      expect(svg).toContain('id="network-statistics-table"');
+      expect(svg).toMatch(/<text class="network-summary"[^>]*>310 total nodes, 310 visible nodes, \d+ singletons, \d+ selected \u00b7 \d[\d,]* total links, 299 visible links \u00b7 \d+ clusters<\/text>/);
       expect(svg).not.toMatch(/floater-menu-button|draghandle|<button/);
     } else {
       // The network, at the view's size, with more than its background

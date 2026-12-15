@@ -332,7 +332,7 @@ All of these are read-only.
 | `get_provenance` | Yes | For a node, each file's value for each field, and which one is used. |
 | `shortest_path` | Yes | The shortest path between two nodes through links. |
 | `get_degree_distribution` | Yes | A histogram of links per node, summary statistics, and the hub nodes. |
-| `get_threshold_sweep` | Yes | Links, clusters, the largest cluster and singletons at each threshold of a range (the Threshold Sweep in Settings > Filtering), by the current filter variable and pruning. |
+| `get_threshold_sweep` | Yes | Links, clusters, the largest cluster and singletons at each threshold of a range (the Threshold Sweep in Settings > Link Filtering), by the current filter variable and pruning. |
 | `get_centrality` | Yes | Degree, betweenness and closeness centrality for nodes. |
 
 ### Settings, filtering, selection and styling (`src/webmcp/style/`, 41 tools)

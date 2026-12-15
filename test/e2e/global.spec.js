@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, launchView, closeView, showSearch } = require('./helpers');
 
 let page, errors;
 // Where the saved session is kept, between the tests that save and open it
@@ -45,7 +45,7 @@ async function colorByGroup() {
 }
 
 test('the link threshold filters the links', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');
   await expect(threshold).toHaveValue('0.015');
   await threshold.fill('0.005');
@@ -65,21 +65,23 @@ test('the link threshold filters the links', async () => {
   await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
 });
 
-test('the minimum cluster size hides small clusters, and Reveal shows everything', async () => {
-  await openSettings('Filtering');
+test('the minimum cluster size, under Node Filtering, hides small clusters', async () => {
+  await openSettings('Node Filtering');
   const size = dialog().locator('input[data-setting="cluster-minimum-size"]');
   await size.fill('5');
   await size.press('Enter');
   await expect.poll(visible).toBeLessThan(310);
-  await expect(page.locator('#filtering-wrapper')).toBeHidden();
-  await dialog().locator('button', { hasText: 'Show All Hidden' }).click();
+  // Link Filtering's threshold stays, whatever the minimum cluster size
+  await openSettings('Link Filtering');
+  await expect(page.locator('#link-threshold')).toBeVisible();
+  await openSettings('Node Filtering');
+  await size.fill('1');
+  await size.press('Enter');
   await expect.poll(visible).toBe(310);
-  await expect(size).toHaveValue('1');
-  await expect(page.locator('#filtering-wrapper')).toBeVisible();
 });
 
 test('nearest neighbor and minimum spanning tree pruning each keep fewer links', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const prune = value => dialog().locator('label', { has: page.locator(`input[data-setting="link-prune"][value="${value}"]`) }).click();
   const clusters = () => page.evaluate(() => session.data.clusters.filter(c => c.visible !== false).length);
   const unpruned = await clusters();
@@ -212,17 +214,91 @@ test('the background color sets its contrasting color', async () => {
   await closeSettings();
 });
 
-test('the statistics panel hides from its menu', async () => {
-  const wrapper = page.locator('#network-statistics-wrapper');
-  await expect(wrapper).toBeVisible();
-  await wrapper.dispatchEvent('contextmenu');
-  await page.locator('#network-statistics-context button', { hasText: 'Hide' }).click();
-  await expect(wrapper).toBeHidden();
+// The network summary is one line along the bottom of the page, under every view, and the View
+// menu turns it on and off (#529)
+test('the network summary is a line under the views that the View menu turns off', async () => {
+  const summary = page.locator('#network-statistics');
+  const toggle = page.locator('#network-summary-toggle');
+  const viewsBottom = () => page.evaluate(() => document.querySelector('.lm_goldenlayout').getBoundingClientRect().bottom);
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText(/^\s*310 total nodes, 310 visible nodes, \d+ singletons, \d+ selected\s*\u00b7\s*\d[\d,]* total links, 299 visible links\s*\u00b7\s*\d+ clusters\s*$/, { useInnerText: true });
+  // One line, along the bottom of the page, with the views above it
+  const box = await summary.boundingBox();
+  const lineHeight = await summary.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  expect(box.height).toBeLessThan(lineHeight * 1.5 + 8);
+  expect(Math.round(box.y + box.height)).toBe(page.viewportSize().height);
+  await expect.poll(viewsBottom).toBeLessThanOrEqual(box.y + 1);
+  // It stays with another view in front
+  await launchView(page, 'table');
+  await expect(summary).toBeVisible();
+  // The View menu turns it off, and the views take its room
+  await page.locator('nav .dropdown-toggle', { hasText: 'View' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(summary).toBeHidden();
+  expect(await get('network-statistics-show')).toBe(false);
+  await expect.poll(viewsBottom).toBeGreaterThan(box.y + box.height - 1);
+  await page.locator('nav .dropdown-toggle', { hasText: 'View' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(summary).toBeVisible();
+  expect(await get('network-statistics-show')).toBe(true);
+  await closeView(page, 'table');
+});
+
+// Its menu hides it, and turns each figure on and off (#529)
+test('the network summary\'s menu hides it and chooses its figures', async () => {
+  const summary = page.locator('#network-statistics');
+  const menu = page.locator('#network-statistics-context');
+  const item = name => menu.getByRole('menuitemcheckbox', { name, exact: true });
+  const hide = menu.getByRole('menuitem', { name: 'Hide the Summary' });
+  await expect(summary).toBeVisible();
+  await summary.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  // Inside the window, though the summary is at its bottom
+  const box = await menu.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
+  // Turning figures off leaves the menu open, and the commas and dots follow
+  await item('Total Nodes').click();
+  await item('Singletons').click();
+  await expect(item('Total Nodes')).toHaveAttribute('aria-checked', 'false');
+  await expect(menu).toBeVisible();
+  await expect(summary).toHaveText(/^\s*310 visible nodes, \d+ selected\s*\u00b7\s*\d[\d,]* total links, 299 visible links\s*\u00b7\s*\d+ clusters\s*$/, { useInnerText: true });
+  expect(await page.evaluate(() => MT.networkSummaryText())).toMatch(/^310 visible nodes, \d+ selected · \d[\d,]* total links, 299 visible links · \d+ clusters$/);
+  // A group with nothing in it goes, with its dot
+  await item('Clusters').click();
+  await expect(summary).not.toContainText('clusters', { useInnerText: true });
+  expect(await page.evaluate(() => MT.networkSummaryText())).not.toMatch(/·\s*$/);
+  // The last figure shown can't be turned off
+  for (const name of ['Visible Nodes', 'Selected', 'Total Links']) await item(name).click();
+  await expect(item('Visible Links')).toBeDisabled();
+  await expect(summary).toHaveText(/^\s*299 visible links\s*$/, { useInnerText: true });
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 300);
+  await expect(menu).toBeHidden();
+  await set('network-statistics-items', await page.evaluate(() => MT.defaultWidgets['network-statistics-items']));
+  // By keyboard: Shift+F10 opens it on its first item, and Escape gives the focus back
+  await summary.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(hide).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(item('Total Nodes')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(summary).toBeFocused();
+  // Hide the Summary hides it, as the View menu does
+  await summary.click({ button: 'right' });
+  await hide.click();
+  await expect(summary).toBeHidden();
+  await expect(menu).toBeHidden();
+  expect(await get('network-statistics-show')).toBe(false);
   await set('network-statistics-show', true);
-  await expect(wrapper).toBeVisible();
+  await expect(summary).toBeVisible();
 });
 
 test('searching selects the matching nodes', async () => {
+  await showSearch(page);
   const selected = () => page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
   await page.fill('#search', 'S10');
   await expect.poll(selected).toBeGreaterThan(1);
@@ -248,7 +324,7 @@ test('dates are read as local days, times and spreadsheet values', async () => {
 });
 
 test('the global timeline shows the network up to its date', async () => {
-  await openSettings('Timeline');
+  await openSettings('Node Filtering');
   await dialog().locator('select[data-setting="node-timeline-variable"]').selectOption('date');
   await closeSettings();
   const timeline = page.locator('#global-timeline-wrapper');

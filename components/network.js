@@ -257,7 +257,10 @@ function keepInView(view) {
     p[2 * i + 1] = y;
   });
   view.seen = p;
-  fit(view, app.MT.reducedMotion() ? 0 : 300, p);
+  // With more room round it than the final fit leaves: the layout keeps spreading until the next
+  // fit, and with the margin a final fit leaves, its edges ran out of a short view in between
+  // (#443, #529)
+  fit(view, app.MT.reducedMotion() ? 0 : 300, p, 0.12);
 }
 
 // The layout has stopped (settled, or ended by cosmos.gl): it's fitted to the
@@ -514,7 +517,7 @@ function fitSoon(view, duration) {
   view.positions.read().then(p => { if (view.graph === graph && p.length) fit(view, duration, p); });
 }
 
-function fit(view, duration = 750, p = view.positions.get()) {
+function fit(view, duration = 750, p = view.positions.get(), padding = 0.05) {
   if (!view.graph || !view.points.length) return;
   view.lastFit = Date.now();
   const positions = Array.from(p);
@@ -527,7 +530,7 @@ function fit(view, duration = 750, p = view.positions.get()) {
     }
     positions.push(max + (max - min) * room / (width - room), positions[1]);
   }
-  view.graph.fitViewByPointPositions(positions, duration, 0.05);
+  view.graph.fitViewByPointPositions(positions, duration, padding);
 }
 
 // Selection, the node menu and pins ---------------------------------------------------
@@ -1155,7 +1158,7 @@ function showPolygonTable(view) {
 const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
 
 // An SVG copy of what's on screen, with real d3 symbols and node borders,
-// the color legends and the network statistics, for export.
+// the color legends and the network summary, for export.
 function buildExportSVG(view) {
   syncPositions(view);
   const width = view.container.clientWidth, height = view.container.clientHeight, k = zoomScale(view);
@@ -1276,24 +1279,18 @@ function exportLegends(view, svgNode) {
   return [legend('node', app.MT.createNodeColorMap(), app.MT.getVisibleNodes().length), legend('link', app.MT.createLinkColorMap(), app.MT.getVisibleLinks().length)];
 }
 
-// The network statistics panel, copied into the SVG as it looks on screen, or null when it isn't
-// shown (#388)
+// The network summary, as one line of text along the bottom of the image, or null when it isn't
+// shown. It is a line along the bottom of the page now, under every view, rather than a box over
+// the network (#529), and its words are written as text, never as markup (#388).
 function exportStatistics(view, svg) {
-  const statsDiv = document.getElementById('network-statistics-wrapper');
-  if (!shown(statsDiv)) return null;
-  const statsBox = statsDiv.getBoundingClientRect(), viewBox = view.container.getBoundingClientRect();
-  const stats = svg.append('svg:foreignObject')
-    .attr('x', statsBox.left - viewBox.left)
-    .attr('y', statsBox.top - viewBox.top)
-    .attr('width', statsBox.width)
-    .attr('height', statsBox.height);
-  // Copies of the panel's nodes, not its markup parsed again
-  const statsBody = stats.append('xhtml:body').node();
-  Array.from(statsDiv.childNodes).forEach(child => statsBody.appendChild(child.cloneNode(true)));
-  // The panel's controls (its menu button, the drag handle and anything hidden) are not part of
-  // what it shows, and an image has no use for them (#388)
-  statsBody.querySelectorAll('.floater-menu-button, .draghandle, [hidden]').forEach(el => el.remove());
-  return stats;
+  const summary = document.getElementById('network-statistics');
+  if (!shown(summary)) return null;
+  const text = app.MT.networkSummaryText();
+  return svg.append('text').attr('class', 'network-summary')
+    .attr('x', 8).attr('y', view.container.clientHeight - 8)
+    .attr('fill', view.get('background-color-contrast'))
+    .style('font-size', '12px').style('font-family', 'sans-serif')
+    .text(text).node();
 }
 
 // Overlays ----------------------------------------------------------------------
@@ -2024,7 +2021,7 @@ export function mount(root, ctx) {
 
   return {
     // The page's floating panels this view shows (see MT.placePanels)
-    panels: ['link-colors', 'node-colors', 'statistics'],
+    panels: ['link-colors', 'node-colors'],
     resize: () => drawOverlays(view),
     show: () => showView(view),
     hide: () => hideView(view),
