@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The demo session and the map's data (its outlines and names, and the cities, counties, ZIP codes and districts nodes are placed by) are fetched fresh whenever the network is up, and from the browser's saved copy only offline. A copy saved before the file changed was kept for good, through updates and a hard refresh, so a browser that had the demo before it was rebuilt kept loading the old one
 - The search box is hidden until Edit > Find or Ctrl+F opens it, with the focus in it; its close button hides it again
 - The map's note of how many nodes it couldn't place has a close button; dismissed, it stays hidden until it has something different to say
 - Settings has Node Filtering and Link Filtering tabs in place of Filtering and Timeline: Node Filtering holds Filter Nodes, Minimum Cluster Size and the timeline; Link Filtering holds Filter Links on, Link Threshold (with the threshold sweep), Prune With and Tie Tolerance. The Show All Hidden button is gone: Clear Filters and a Minimum Cluster Size of 1 show the nodes again. Filter Links on and Link Threshold stay in view whatever the Minimum Cluster Size, where they used to hide while it was above 1

@@ -4,8 +4,9 @@
 // caches the other files only when they are first used, so that a view opened once
 // opens offline. It serves the page with the network down, deletes
 // old caches (keeping data/ and demo/ files cached on first use, and fetching again
-// what the old version had cached on use), and the server revalidates files rather
-// than caching them for a year (#211).
+// what the old version had cached on use), asks the network first for data/ and demo/
+// so a kept copy can't go stale, and the server revalidates files rather than caching
+// them for a year (#211).
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
@@ -131,6 +132,34 @@ test('the worker caches the shell, then (with data saver on) each file when it i
 
 // A format's reader is not in the shell (Refs #421): with data saver on, it is cached when a file of
 // its kind is first read, and reads that kind offline after. A kind never read online can't be read offline, and says why.
+// A copy of the demo kept from an older build (#297) is replaced once online, and the fresh copy
+// answers offline: data/ and demo/ are asked of the network first
+test('the demo and data files are fetched fresh when online, and from the cache offline', async ({ page, context }) => {
+  await dataSaver(page);
+  await page.goto('/index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const demo = 'demo/Demo_outbreak_session.microbetrace';
+  await page.evaluate(async ([name, demo]) => {
+    await (await caches.open(name)).put(new URL(demo, location.href).href, new Response('{"stale":true}'));
+  }, [cacheName, demo]);
+  const read = file => page.evaluate(file => fetch(file).then(r => r.ok ? r.text() : 'HTTP ' + r.status, () => 'failed'), file);
+  const cachedText = file => page.evaluate(async ([name, file]) => {
+    const hit = await (await caches.open(name)).match(new URL(file, location.href).href);
+    return hit ? hit.text() : null;
+  }, [cacheName, file]);
+  // Online: the server's copy, which replaces the stale one in the cache
+  expect(JSON.parse(await read(demo))).toHaveProperty('formatVersion');
+  await expect.poll(async () => (await cachedText(demo) || '').includes('formatVersion')).toBe(true);
+  // A query string shares the plain URL's entry (#420)
+  expect(JSON.parse(await read(demo + '?v=2'))).toHaveProperty('formatVersion');
+  await context.setOffline(true);
+  // Offline: the cached copy, now the fresh one; a data file never fetched can't be read
+  expect(JSON.parse(await read(demo))).toHaveProperty('formatVersion');
+  expect(await read('data/cities.csv')).toBe('failed');
+  await context.setOffline(false);
+});
+
 test('with data saver on, a format read once online reads again offline; one never read says it could not be read', async ({ page, context }) => {
   await dataSaver(page);
   await open(page);

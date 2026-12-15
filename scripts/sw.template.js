@@ -169,7 +169,8 @@ sw.addEventListener("message", event => {
 // Files cached on first use that are data, not code (the map boundaries in data/
 // and the demo session in demo/) are carried into the new version's cache
 // before the old one goes, so offline use keeps them across updates (#296).
-// They are data, not code, so an older copy can't mix versions of the app.
+// They are data, not code, so an older copy can't mix versions of the app; and online
+// they are asked of the network first (FRESH_FIRST), so a carried copy is only the offline one.
 // This version's bundles are carried the same way (#355): by name they are the same bytes.
 // The map's detailed tiles (#504) are carried too: they sit in a folder named for their build
 // (geodata/<version>/), so an old tile can't be taken for a new one. The manifest that names the
@@ -177,6 +178,14 @@ sw.addEventListener("message", event => {
 const CARRIED = /\/(data|demo)\/|\/geodata\/[^/]+\//;
 
 const GEODATA_MANIFEST = /\/geodata\/manifest\.json$/;
+
+// The data/ and demo/ files are asked of the network first, and the cache only offline. Kept on
+// first use (or in the background, for the map's boundaries) and carried across updates, they
+// were served from the cache ever after: a browser that had the demo session before it was
+// rebuilt (#297), or the cities and county points before they changed (#520, #96229e8), kept the
+// old copies for good, through every update and a hard refresh. Asked with no-cache, an
+// unchanged file costs the server's "not modified", and a changed one replaces the cached copy.
+const FRESH_FIRST = /\/(data|demo)\//;
 
 sw.addEventListener("activate", event => {
   event.waitUntil(
@@ -257,6 +266,20 @@ sw.addEventListener("fetch", event => {
       if (response.ok && response.type === "basic") cache.put(request.url.split("?")[0], response.clone());
       return response;
     }, () => cache.match(request, { ignoreSearch: true }).then(hit => hit || Response.error()))));
+    return;
+  }
+  // data/ and demo/: the network first, the cache offline (see FRESH_FIRST). Stored under the
+  // plain URL, as below; a failed answer from the server falls back to the cached copy too.
+  if (FRESH_FIRST.test(new URL(request.url).pathname)) {
+    const plain = new URL(request.url);
+    plain.search = "";
+    event.respondWith(caches.open(CACHE).then(cache => fetch(request, { cache: "no-cache" }).then(response => {
+      if (response.ok && response.type === "basic") {
+        cache.put(plain.href, response.clone());
+        return response;
+      }
+      return cache.match(plain.href).then(hit => hit || response);
+    }, () => cache.match(plain.href).then(hit => hit || Response.error()))));
     return;
   }
   // A dedicated worker's script needs COEP when the page has it (#481)

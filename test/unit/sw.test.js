@@ -232,6 +232,20 @@ test("the worker carries the map's tiles across updates, and fetches their manif
   assert.match(template, /GEODATA_MANIFEST\.test\([^\n]*\{\s*event\.respondWith\(caches\.open\(CACHE\)\.then\(cache => fetch\(request\)/);
 });
 
+// The data/ and demo/ files are asked of the network first, so a copy kept from an older build
+// (the demo session before #297) is replaced once online, and the cached copy answers offline
+test("the worker asks the network first for data/ and demo/, and the cache offline", () => {
+  const fresh = new RegExp(/const FRESH_FIRST = \/(.+)\/;/.exec(template)[1]);
+  for (const file of ["/demo/Demo_outbreak_session.microbetrace", "/MicrobeTrace/data/cities.csv", "/data/countries.json"]) assert.ok(fresh.test(file), file);
+  for (const file of ["/src/data.js", "/geodata/ne-5.1.2-0123456789/land/3/4/2.json", "/components/geo_map.js"]) assert.ok(!fresh.test(file), file);
+  // Revalidated with the server, stored under the plain URL, and the cache only when the fetch fails or the server errs
+  assert.match(template, /FRESH_FIRST\.test\([^\n]*\{[\s\S]{0,200}fetch\(request, \{ cache: "no-cache" \}\)/);
+  assert.match(template, /return cache\.match\(plain\.href\)\.then\(hit => hit \|\| response\);/);
+  assert.match(template, /\(\) => cache\.match\(plain\.href\)\.then\(hit => hit \|\| Response\.error\(\)\)/);
+  // Before the cache-first answer for everything else
+  assert.ok(template.indexOf("FRESH_FIRST.test(") < template.indexOf("cache.match(request, { ignoreSearch: true }).then(hit => hit || fetch(request)"));
+});
+
 // The rest of the app is fetched in the background once the page has started (#531), so every
 // view opens offline. Every file the app can load is in the shell, in the background list, or left
 // out by name, so a new file can't be forgotten; the map's boundaries come along, its places don't.
