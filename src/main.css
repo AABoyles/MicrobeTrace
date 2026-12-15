@@ -1581,6 +1581,18 @@ button.btn.btn-light,
   border-radius: 0.25rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
+.map-unplaced:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* Its close button, dark on the note's light background in either theme */
+.map-unplaced-close {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  filter: none;
+}
 
 /* The map's word that its detailed data isn't installed (#504), at the bottom right */
 .map-detail-note {
