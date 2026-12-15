@@ -54,7 +54,7 @@ test('a skip link leads to the main region, which has a heading', async () => {
   await expect(skip).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main-panel')).toBeFocused();
-  await expect(page.locator('h1.visually-hidden')).toHaveText('MicrobeTrace');
+  await expect(page.locator('h1.visually-hidden')).toHaveText('MicrobeTrace Classic');
   expect(await page.evaluate(() => location.hash)).toBe('');
 });
 

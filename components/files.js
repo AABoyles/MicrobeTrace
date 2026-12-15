@@ -124,7 +124,7 @@ export function mount(root, app) {
     });
     launchButton.disabled = blocked;
     launchButton.title = !rows.length ? 'Add a network file (a link list, matrix, FASTA or Newick tree) to launch'
-      : blocked ? 'Fix the files marked above to launch' : 'Launch MicrobeTrace with these files';
+      : blocked ? 'Fix the files marked above to launch' : 'Launch MicrobeTrace Classic with these files';
   }
 
   // Adding files ---------------------------------------------------------------

@@ -35,12 +35,12 @@
   body.id = 'framed-notice';
   body.style.cssText = 'font-family: system-ui, sans-serif; padding: 2rem; text-align: center;';
   const text = document.createElement('p');
-  text.textContent = 'MicrobeTrace does not run inside another site\'s page, to keep your data safe.';
+  text.textContent = 'MicrobeTrace Classic does not run inside another site\'s page, to keep your data safe.';
   const link = document.createElement('a');
   link.href = location.href;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = 'Open MicrobeTrace in its own tab';
+  link.textContent = 'Open MicrobeTrace Classic in its own tab';
   body.append(text, link);
   document.documentElement.appendChild(body);
 })();

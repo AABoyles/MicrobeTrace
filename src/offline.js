@@ -21,7 +21,7 @@ export const ICONS = { network: "\u{1F5A7}", partial: "⛁", complete: "⛃" };
 export function describeOffline({ supported, fromCache, saveData, status }) {
   const loaded = fromCache ? "Loaded from this browser's cache." : "Loaded from the network.";
   if (!supported) {
-    return { kind: "network", icon: ICONS.network, label: loaded + " MicrobeTrace can't be saved for offline use in this browser." };
+    return { kind: "network", icon: ICONS.network, label: loaded + " MicrobeTrace Classic can't be saved for offline use in this browser." };
   }
   if (status && status.total > 0 && status.saved >= status.total) {
     return { kind: "complete", icon: ICONS.complete, label: loaded + " Saved for offline use: every view opens without a network connection." };
@@ -29,12 +29,12 @@ export function describeOffline({ supported, fromCache, saveData, status }) {
   // Before the worker has answered: from the cache, the shell at least is saved
   if (!status) {
     const kind = fromCache ? "partial" : "network";
-    return { kind, icon: ICONS[kind], label: loaded + (saveData ? " Not saved for offline use while data saver is on." : " Saving MicrobeTrace for offline use.") };
+    return { kind, icon: ICONS[kind], label: loaded + (saveData ? " Not saved for offline use while data saver is on." : " Saving MicrobeTrace Classic for offline use.") };
   }
   const parts = [loaded, "Saved for offline use: " + status.saved + " of " + status.total + " files."];
   if (status.newer) parts.push("A new version is waiting; it will save the rest.");
   else if (saveData) parts.push("The rest is not saved while data saver is on.");
-  else if (status.done && status.failed) parts.push(status.failed + (status.failed === 1 ? " file" : " files") + " couldn't be fetched; MicrobeTrace will try again when it is next online.");
+  else if (status.done && status.failed) parts.push(status.failed + (status.failed === 1 ? " file" : " files") + " couldn't be fetched; MicrobeTrace Classic will try again when it is next online.");
   // (Saved, the shell is in the cache: the app loads offline, if not every view)
   return { kind: status.saved > 0 ? "partial" : "network", icon: status.saved > 0 ? ICONS.partial : ICONS.network, label: parts.join(" ") };
 }

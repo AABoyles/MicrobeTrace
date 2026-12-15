@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (missing.length) {
     byId("unsupported-features").textContent = " (it lacks " + missing.join(", ") + ")";
     byId("unsupported-browser").classList.add("shown");
-    throw new Error("MicrobeTrace needs " + missing.join(", ") + ", which this browser lacks.");
+    throw new Error("MicrobeTrace Classic needs " + missing.join(", ") + ", which this browser lacks.");
   } else {
     byId("unsupported-browser").remove();
   }
@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
         reloading = true;
         location.reload();
       } else if (action === "notify") {
-        MT.toast.info("MicrobeTrace was updated in another tab; reload when you're ready.", 0, clicked => {
+        MT.toast.info("MicrobeTrace Classic was updated in another tab; reload when you're ready.", 0, clicked => {
           if (clicked) location.reload();
         }, { action: "Reload" });
         reloading = true;
@@ -441,7 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const target = self.session, saved = fileOf(target);
     if (!saved) return null;
     // (Asked first, while the key or click still counts as the user's)
-    if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
+    if (!(await mayWrite(saved.handle))) throw Object.assign(new Error('MicrobeTrace Classic was not allowed to write to "' + saved.handle.name + '", so nothing was saved. Use File > Save As to choose a file.'), { forUser: true });
     const data = await MT.sessionText(saved.format);
     await writeHandle(saved.handle, saved.compress ? new Blob([/** @type {BlobPart} */ (await gzip(data))], { type: "application/gzip" }) : new Blob([data], { type: "application/json;charset=utf-8" }));
     return saved.handle.name;

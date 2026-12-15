@@ -22,7 +22,7 @@ test("without a service worker, the app runs from the network and says it can't 
 test("before the worker answers: the network on a first visit, part saved when loaded from the cache", () => {
   const first = describeOffline({ supported: true, fromCache: false, saveData: false, status: null });
   assert.strictEqual(first.kind, "network");
-  assert.match(first.label, /Saving MicrobeTrace for offline use/);
+  assert.match(first.label, /Saving MicrobeTrace Classic for offline use/);
   const later = describeOffline({ supported: true, fromCache: true, saveData: false, status: null });
   assert.strictEqual(later.kind, "partial");
   assert.strictEqual(later.icon, ICONS.partial);
@@ -43,7 +43,7 @@ test("while saving it counts the files; when all are saved, every view opens off
 
 test("it says why the rest isn't saved: failed fetches, data saver, or a new version waiting", () => {
   const failed = describeOffline({ supported: true, fromCache: true, saveData: false, status: status(190, { done: true, failed: 10 }) });
-  assert.match(failed.label, /10 files couldn't be fetched; MicrobeTrace will try again/);
+  assert.match(failed.label, /10 files couldn't be fetched; MicrobeTrace Classic will try again/);
   assert.match(describeOffline({ supported: true, fromCache: true, saveData: false, status: status(199, { done: true, failed: 1 }) }).label, /1 file couldn't/);
   assert.match(describeOffline({ supported: true, fromCache: true, saveData: true, status: status(80, { done: true }) }).label, /not saved while data saver is on/);
   assert.match(describeOffline({ supported: true, fromCache: true, saveData: false, status: status(80, { newer: true }) }).label, /new version is waiting/);

@@ -3,18 +3,18 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="application-name" content="MicrobeTrace">
-  <meta name="Description" content="MicrobeTrace is an interactive web application that renders existing data from high-risk contact networks in an easy-to-use Graphical User Interface (GUI). The network visualization can be customized according to supplemental data sources and mathematical inferences like the most probable transmission pathways. MicrobeTrace is a highly responsive, visual sequence analytics tool which can reduce the gap between data production and analytics and help you to discover, understand, and display relationships (links) between patients (nodes). MicrobeTrace can be deployed on laptops to locations without any Internet access, thereby reducing both the startup cost and analysis time and effort.">
+  <meta name="application-name" content="MicrobeTrace Classic">
+  <meta name="Description" content="MicrobeTrace Classic is an interactive web application that renders existing data from high-risk contact networks in an easy-to-use Graphical User Interface (GUI). The network visualization can be customized according to supplemental data sources and mathematical inferences like the most probable transmission pathways. MicrobeTrace Classic is a highly responsive, visual sequence analytics tool which can reduce the gap between data production and analytics and help you to discover, understand, and display relationships (links) between patients (nodes). MicrobeTrace Classic can be deployed on laptops to locations without any Internet access, thereby reducing both the startup cost and analysis time and effort.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1d20" media="(prefers-color-scheme: dark)">
-  <meta name="apple-mobile-web-app-title" content="MicrobeTrace">
+  <meta name="apple-mobile-web-app-title" content="MicrobeTrace Classic">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data:; style-src 'self'; manifest-src 'self'; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types microbetrace default;">
-  <title>MicrobeTrace</title>
+  <title>MicrobeTrace Classic</title>
   <link rel="manifest" href="manifest.json">
   <link rel="canonical" href="https://aaboyles.github.io/MicrobeTrace/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="MicrobeTrace">
+  <meta property="og:title" content="MicrobeTrace Classic">
   <meta property="og:description" content="The Visualization Multitool for Molecular Epidemiology and Bioinformatics">
   <meta property="og:url" content="https://aaboyles.github.io/MicrobeTrace/">
   <meta property="og:image" content="https://aaboyles.github.io/MicrobeTrace/img/android-chrome-512x512.png">
@@ -32,12 +32,12 @@
 
 <body>
   <a href="#main-panel" id="skip-link" class="visually-hidden-focusable skip-link">Skip to main content</a>
-  <header><h1 class="visually-hidden">MicrobeTrace</h1></header>
+  <header><h1 class="visually-hidden">MicrobeTrace Classic</h1></header>
   <!-- The one polite live region, for announcements (MT.announce) -->
   <div id="mt-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="d-none">
     <h1>Sorry!</h1>
-    <h4>MicrobeTrace requires CSS to run, but it looks like the appropriate CSS files weren't loaded for some reason.
+    <h4>MicrobeTrace Classic requires CSS to run, but it looks like the appropriate CSS files weren't loaded for some reason.
       Please try <a href="#" id="reload-link">Refreshing the Page</a></h4>
   </div>
 
@@ -144,7 +144,7 @@
 
   <div id="unsupported-browser">
     <h1>Sorry!</h1>
-    <p>This browser can't run MicrobeTrace<span id="unsupported-features"></span>. To use MicrobeTrace, please switch to one of the following browsers:<br>
+    <p>This browser can't run MicrobeTrace Classic<span id="unsupported-features"></span>. To use MicrobeTrace Classic, please switch to one of the following browsers:<br>
     <a href='https://support.google.com/chrome/answer/95346'>Chrome</a>/
     <a href='https://www.mozilla.org/en-US/firefox/new/'>Firefox</a>/
     <a href='https://www.apple.com/safari/'>Safari</a>/
@@ -159,13 +159,13 @@
         </div>
         <div class="modal-body">
           <p>
-            MicrobeTrace is provided "as is" under the Apache License, Version 2.0, without warranties or conditions
+            MicrobeTrace Classic is provided "as is" under the Apache License, Version 2.0, without warranties or conditions
             of any kind, express or implied. In no event shall the authors or contributors be liable for any claim,
-            damages or other liability arising out of or in connection with the use of this software. MicrobeTrace
+            damages or other liability arising out of or in connection with the use of this software. MicrobeTrace Classic
             began at the US Centers for Disease Control and Prevention (CDC); CDC does not operate or endorse this copy.
           </p>
-          <p class="mb-0">Accept to agree to these terms. MicrobeTrace can't be used without accepting; to leave, close this tab.</p>
-          <p id="reject-message" class="mb-0 mt-2 text-danger" role="alert" hidden>You need to accept these terms to use MicrobeTrace. If you don't accept, close this tab.</p>
+          <p class="mb-0">Accept to agree to these terms. MicrobeTrace Classic can't be used without accepting; to leave, close this tab.</p>
+          <p id="reject-message" class="mb-0 mt-2 text-danger" role="alert" hidden>You need to accept these terms to use MicrobeTrace Classic. If you don't accept, close this tab.</p>
         </div>
         <div class="modal-footer">
           <button id="rejectAgreement" type="button" class="btn btn-danger">Reject</button>
@@ -236,7 +236,7 @@
     <noscript class="container-fluid">
       <div class="p-5 mb-4 bg-body-tertiary rounded-3">
         <h1>Sorry!</h1>
-        <p class="lead">MicrobeTrace requires Javascript to run. Please <a href="https://www.enable-javascript.com/">enable Javascript</a> and refresh MicrobeTrace.</p>
+        <p class="lead">MicrobeTrace Classic requires Javascript to run. Please <a href="https://www.enable-javascript.com/">enable Javascript</a> and refresh MicrobeTrace Classic.</p>
       </div>
     </noscript>
   </main>
@@ -482,7 +482,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-table-row" title="Should MicrobeTrace display the table of colors?">
+              <div class="form-group row node-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Node Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -517,7 +517,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row link-color-table-row" title="Should MicrobeTrace display the table of colors?">
+              <div class="form-group row link-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Link Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -554,7 +554,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="Should MicrobeTrace look light or dark? System follows your device. This is kept in this browser, not in sessions.">
+              <div class="form-group row" title="Should MicrobeTrace Classic look light or dark? System follows your device. This is kept in this browser, not in sessions.">
                 <div class="col-4"><label for="theme-choice">Theme</label></div>
                 <div class="col-8">
                   <select id="theme-choice" class="form-select form-select-sm">
@@ -579,7 +579,7 @@
             <div class="tab-pane fade" id="agents-config" role="tabpanel" aria-labelledby="agents-tab">
               <div class="form-check form-switch my-2">
                 <input class="form-check-input" type="checkbox" role="switch" id="webmcp-enabled" aria-describedby="webmcp-help webmcp-status">
-                <label class="form-check-label" for="webmcp-enabled">Let AI agents in this browser use MicrobeTrace (WebMCP)</label>
+                <label class="form-check-label" for="webmcp-enabled">Let AI agents in this browser use MicrobeTrace Classic (WebMCP)</label>
               </div>
               <p id="webmcp-status" class="small" aria-live="polite"></p>
               <div id="webmcp-help" class="small text-muted">
@@ -624,7 +624,7 @@
             <li><strong>HIV-TRACE</strong>: the network in the format HIV-TRACE writes, to use with other tools.</li>
             <li><strong>Analysis report</strong>: a web page to read, share or print to PDF. It lists the data files with their sizes and SHA-256 hashes, the settings, the counts, pictures of the views on screen and the log of how the network was made.</li>
           </ul>
-          <div id="save-compress-row" class="form-group row" title="Should MicrobeTrace compress this save file?">
+          <div id="save-compress-row" class="form-group row" title="Should MicrobeTrace Classic compress this save file?">
             <div class="col">
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" id="save-file-compress" checked aria-describedby="save-compress-help">
@@ -703,7 +703,7 @@
             <div class="col">
               <label for="stash-name" class="form-label">Stash name</label>
               <input type="text" id="stash-name" class="form-control form-control-sm" placeholder="Stash name" aria-describedby="stash-help">
-              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu. If this copy of MicrobeTrace is served from a shared address (such as github.io), any other page on that address could read your stashes. Use a copy on a host of your own, or save a file instead, for sensitive data.</div>
+              <div id="stash-help" class="form-text">Stashes are kept in this browser, on this computer. Recall them from the File menu. If this copy of MicrobeTrace Classic is served from a shared address (such as github.io), any other page on that address could read your stashes. Use a copy on a host of your own, or save a file instead, for sensitive data.</div>
             </div>
           </div>
         </div>
@@ -738,7 +738,7 @@
     <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="help-modal-title">MicrobeTrace Help</h2>
+          <h2 class="modal-title h5" id="help-modal-title">MicrobeTrace Classic Help</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -760,11 +760,11 @@
             <li><strong>Node list</strong>: a CSV or Excel sheet with one row per node, whose columns (dates, places, groups and so on) color and filter the views.</li>
             <li><strong>Distance matrix</strong>: a CSV of distances between every pair of nodes.</li>
             <li><strong>PHYLIP</strong> (<code>.phy</code>): an alignment is read as sequences (sequential or interleaved, with names up to the first space or in the first 10 characters), and a distance matrix (a count line, then one row per taxon, square or lower triangle) as a distance matrix. Both are recognised from their contents. The Heatmap and Sequences export dialogs can save PHYLIP too.</li>
-            <li><strong>Allele profile</strong> (cgMLST or wgMLST; a CSV, tab-separated or Excel table such as chewBBACA's <code>results_alleles.tsv</code>, or an export from BioNumerics, SeqSphere, EnteroBase or PubMLST): one row per isolate, an ID column, and one column per locus holding its allele call (a number or a hash). MicrobeTrace links two isolates by the number of loci at which their calls differ (the <strong>Allele Differences</strong> metric; <strong>Allele Fraction</strong> divides it by the loci compared), so the link threshold, clusters, Heatmap and tree are in loci. Calls of <code>0</code>, <code>-</code>, <code>?</code>, blank, <code>N/A</code>, or chewBBACA's <code>LNF</code>, <code>ASM</code>, <code>ALM</code>, <code>NIPH</code>, <code>NIPHEM</code>, <code>PLOT3</code>, <code>PLOT5</code>, <code>LOTSC</code> and <code>PAMA</code> are missing; <code>INF-12</code> and <code>*12</code> are allele 12. <strong>Missing Alleles</strong> in the Files settings leaves a locus missing from either isolate out of their comparison, or counts it as a difference; pairs compared over fewer than <strong>Minimum Shared Loci</strong> loci get no link. Columns that are not allele calls (a sequence type, a country) become node columns, and each node gets <code>loci_called</code>; the loci themselves are not node columns. A table with chewBBACA's <code>FILE</code> column, missing-call codes or many loci is recognised from its contents; otherwise choose <strong>Allele Profile</strong> in its row. PHYLOViZ files work too: a profile file (tab-separated, first column the key, usually <code>ST</code>, then a locus per column; a table of at least four loci with an <code>ST</code> key is recognised from its contents) and its auxiliary data file, a node list whose first column is the same key. A node is one profile (one ST), so auxiliary rows that repeat an ST are merged into that node, the first row's values kept and later rows filling blanks; auxiliary rows with an ST that has no profile become nodes without one. PHYLOViZ Online reads Newick but does not export one, so trees are loaded as Newick files as usual.</li>
-            <li><strong>FASTA</strong>: sequences. MicrobeTrace computes the distances between them (the distance metric is in the Files settings), and can align them first.</li>
-            <li><strong>Nexus</strong> (<code>.nex</code>, <code>.nexus</code>, <code>.nxs</code>, recognised by its <code>#NEXUS</code> line): the first tree in a <code>TREES</code> block (a <code>TRANSLATE</code> table is applied, and the values BEAST and MrBayes put on its tips become node columns), an alignment in a <code>DATA</code> or <code>CHARACTERS</code> block (sequential or interleaved), and a <code>DISTANCES</code> block, all from one file. A file of many trees, such as a BEAST posterior, gives only its first. A tree with no branch lengths gives no distances, so it is left out when the file has sequences or distances. Blocks MicrobeTrace does not use are skipped, and the loading log names them. The Phylogenetic Tree, Sequences and Heatmap export dialogs can save Nexus too.</li>
+            <li><strong>Allele profile</strong> (cgMLST or wgMLST; a CSV, tab-separated or Excel table such as chewBBACA's <code>results_alleles.tsv</code>, or an export from BioNumerics, SeqSphere, EnteroBase or PubMLST): one row per isolate, an ID column, and one column per locus holding its allele call (a number or a hash). MicrobeTrace Classic links two isolates by the number of loci at which their calls differ (the <strong>Allele Differences</strong> metric; <strong>Allele Fraction</strong> divides it by the loci compared), so the link threshold, clusters, Heatmap and tree are in loci. Calls of <code>0</code>, <code>-</code>, <code>?</code>, blank, <code>N/A</code>, or chewBBACA's <code>LNF</code>, <code>ASM</code>, <code>ALM</code>, <code>NIPH</code>, <code>NIPHEM</code>, <code>PLOT3</code>, <code>PLOT5</code>, <code>LOTSC</code> and <code>PAMA</code> are missing; <code>INF-12</code> and <code>*12</code> are allele 12. <strong>Missing Alleles</strong> in the Files settings leaves a locus missing from either isolate out of their comparison, or counts it as a difference; pairs compared over fewer than <strong>Minimum Shared Loci</strong> loci get no link. Columns that are not allele calls (a sequence type, a country) become node columns, and each node gets <code>loci_called</code>; the loci themselves are not node columns. A table with chewBBACA's <code>FILE</code> column, missing-call codes or many loci is recognised from its contents; otherwise choose <strong>Allele Profile</strong> in its row. PHYLOViZ files work too: a profile file (tab-separated, first column the key, usually <code>ST</code>, then a locus per column; a table of at least four loci with an <code>ST</code> key is recognised from its contents) and its auxiliary data file, a node list whose first column is the same key. A node is one profile (one ST), so auxiliary rows that repeat an ST are merged into that node, the first row's values kept and later rows filling blanks; auxiliary rows with an ST that has no profile become nodes without one. PHYLOViZ Online reads Newick but does not export one, so trees are loaded as Newick files as usual.</li>
+            <li><strong>FASTA</strong>: sequences. MicrobeTrace Classic computes the distances between them (the distance metric is in the Files settings), and can align them first.</li>
+            <li><strong>Nexus</strong> (<code>.nex</code>, <code>.nexus</code>, <code>.nxs</code>, recognised by its <code>#NEXUS</code> line): the first tree in a <code>TREES</code> block (a <code>TRANSLATE</code> table is applied, and the values BEAST and MrBayes put on its tips become node columns), an alignment in a <code>DATA</code> or <code>CHARACTERS</code> block (sequential or interleaved), and a <code>DISTANCES</code> block, all from one file. A file of many trees, such as a BEAST posterior, gives only its first. A tree with no branch lengths gives no distances, so it is left out when the file has sequences or distances. Blocks MicrobeTrace Classic does not use are skipped, and the loading log names them. The Phylogenetic Tree, Sequences and Heatmap export dialogs can save Nexus too.</li>
             <li><strong>MEGA</strong> (<code>.meg</code>, <code>.mega</code>, <code>.mas</code>): sequences, or a distance matrix, in MEGA's own format. The Sequences view exports it too.</li>
-            <li><strong>Microreact</strong> (<code>.microreact</code>): a Microreact project. Its data tables become nodes (by the table's ID column) and its first tree the Newick tree. Tables and trees that the project only names by a URL are skipped, with a message, because MicrobeTrace cannot fetch them; panels, colours and styling are not read.</li>
+            <li><strong>Microreact</strong> (<code>.microreact</code>): a Microreact project. Its data tables become nodes (by the table's ID column) and its first tree the Newick tree. Tables and trees that the project only names by a URL are skipped, with a message, because MicrobeTrace Classic cannot fetch them; panels, colours and styling are not read.</li>
             <li><strong>GenBank or EMBL</strong> (<code>.gb</code>, <code>.gbk</code>, <code>.gbff</code>, <code>.embl</code>): flat files from NCBI and ENA. Each record is a node named by its versioned accession, with its sequence and the fields of its source feature (definition, organism, host, strain, isolate, collection date, country and region, latitude and longitude, and so on); other features are not read. Where a record has several source features the first is used.</li>
             <li><strong>VCF</strong> (<code>.vcf</code>, <code>.vcf.gz</code>): variant calls for one or more samples. Each sample becomes a node whose sequence is its genotype at the file's SNP sites (the reference base where the call is 0, the alternate base where it is not, an ambiguity code such as R or Y for a heterozygous call, N for a missing one). Indels and other multi-base sites, and sites whose FILTER is not PASS (or <code>.</code>), are skipped, and the loading log says how many. The reference itself is not a node. The sequences cover only those sites, so the distance metric is set to SNPs (the number of sites at which two samples differ) when it was still the default; pick it in the Files settings if you changed it. A file of more than 20,000 samples or 200 million calls is refused.</li>
             <li><strong>Newick</strong>: a phylogenetic tree.</li>
@@ -798,16 +798,16 @@
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>
             <li><strong>File, Save</strong> writes the whole session to a <code>.microbetrace</code> file you can open later (File, Open). Nothing is sent anywhere.</li>
-            <li>In Chrome, Edge and other Chromium browsers, Save asks where to put the file, and after that <strong>File, Save</strong> writes the same file again, with no dialog and no new download; <strong>Save As</strong> chooses another file. A session opened with File, Open is saved back to its own file in the same way. If MicrobeTrace is installed as an app, you can open <code>.microbetrace</code>, FASTA, CSV and other files with it from your computer's &ldquo;Open with&rdquo; menu. Other browsers download each save, as before.</li>
+            <li>In Chrome, Edge and other Chromium browsers, Save asks where to put the file, and after that <strong>File, Save</strong> writes the same file again, with no dialog and no new download; <strong>Save As</strong> chooses another file. A session opened with File, Open is saved back to its own file in the same way. If MicrobeTrace Classic is installed as an app, you can open <code>.microbetrace</code>, FASTA, CSV and other files with it from your computer's &ldquo;Open with&rdquo; menu. Other browsers download each save, as before.</li>
             <li><strong>Share Without Identifiers</strong> makes a copy of the session, or of the node and link lists, with random pseudonyms for the IDs (and a separate key file), chosen dates cut to a month or year, and chosen columns left out. It is not anonymisation: small populations, rare values, sequences and dates can still identify people.</li>
-            <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Stashes of one dataset share one copy of its sequences, so each new stash takes little room. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace offers to restore the last session at startup.</li>
+            <li><strong>Stash in Browser</strong> keeps a named copy in this browser, on this computer, and <strong>Recall from Browser</strong> brings it back. Stashes of one dataset share one copy of its sequences, so each new stash takes little room. Clearing the browser's site data deletes stashes, so save a file for anything you need to keep. If automatic stashing is on, MicrobeTrace Classic offers to restore the last session at startup.</li>
             <li><strong>File, Save</strong> with the format <strong>Analysis report</strong> writes a web page that records how the network was made: the data files (with their sizes and SHA-256 hashes, to check they are the files you meant), the settings, the counts, pictures of the views on screen and the analysis log. The log lists each launch, each session opened and each change to the metric, threshold, pruning, cluster size or timeline, and is saved with the session. Open the report in a browser and print it to make a PDF. It holds no script and works offline.</li>
             <li>Each view's download button exports what it shows: an image (PNG, JPEG, SVG), for the network a GraphML file (its visible nodes and links, with the layout and sequences as options, for Cytoscape, Gephi, yEd or NetworkX), or for the tree a Newick file. The Table view exports its rows.</li>
           </ul>
 
           <h3 id="help-maps" class="h6">Maps</h3>
-          <p>Everything the map draws (its countries, states and places) comes with MicrobeTrace, so it works offline and asks nothing of any other server. Choose its projection in its settings: <strong>Flat</strong> or <strong>Globe</strong>; switching animates, unless your system asks for reduced motion, and the globe floats in black space. Drag it to move it (or turn the globe), and zoom with the wheel or the toolbar. The flat map goes round: drag past the Pacific and it carries on, and places either side of it (Fiji and Samoa) are shown together. It zooms out no further than the whole world, so nothing is shown twice. Under <strong>Shading</strong>, it can color countries or states by how many nodes each holds. A node's City field places it at that city, found by name (ignoring case, accents and punctuation, and the other names it goes by): where two cities share a name, the node's State or Country, or what follows a comma in the value (&quot;Springfield, IL&quot;), tells them apart, and otherwise the largest is taken. A city is more precise than a county, state or country, and a ZIP code or coordinates still take precedence over it. A node's Postcode field, with its Country, places it by its postcode, where the country's postcodes are in the detailed map data (US ZIP codes need nothing more); where a code is known only to its area, as the outward part of a UK postcode (SW1A for SW1A 1AA), the node is placed in that area. A node's District field, with its Country, places it in that district, department, municipality or county, found by name (ignoring case, accents and punctuation, and words such as County or Municipio), and its State tells apart districts that share a name; a name that still fits two districts is left unplaced. To draw other places, load your own GeoJSON file under <strong>User-Provided</strong>.</p>
-          <p>Zoom in and the map draws more: finer coasts and borders, and, as its <strong>Outlines</strong> settings choose, the <strong>States</strong> and provinces of every country (the US states show at any zoom), <strong>Cities</strong> (the largest first, and more as you zoom in), <strong>Rivers</strong>, <strong>Highways</strong> and <strong>Railways</strong>, the <strong>Built-up</strong> areas of towns and cities (a faint fill, as satellites saw them in 2002 and 2003), and, if you turn them on, <strong>Airports</strong> (crosses, named by their IATA codes) and <strong>Ports</strong> (squares). The airports are the larger commercial ones, not every airfield, and the ports the major ones. It loads only the part of the world in view, from the site MicrobeTrace is served from, and keeps it for offline use once seen. That detailed data comes with the release downloads and the published site; a copy run from the source code has it only after <code>node scripts/build-geodata.js</code>, and until then the map says so and draws its basic outlines. Under <strong>Outlines</strong>, the <strong>Labels</strong> row writes the names of countries and seas with the map zoomed out, and of states and provinces as you zoom in, each where there is room for it (seas in blue italic), and its Countries, States and Seas boxes choose which kinds show. A name that would overlap another, or a city's dot, is left out. The countries, states and detailed layers are from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="ifOnline">Natural Earth</a> (public domain), and most of the cities from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="ifOnline">GeoNames</a> (CC BY 4.0).</p>
+          <p>Everything the map draws (its countries, states and places) comes with MicrobeTrace Classic, so it works offline and asks nothing of any other server. Choose its projection in its settings: <strong>Flat</strong> or <strong>Globe</strong>; switching animates, unless your system asks for reduced motion, and the globe floats in black space. Drag it to move it (or turn the globe), and zoom with the wheel or the toolbar. The flat map goes round: drag past the Pacific and it carries on, and places either side of it (Fiji and Samoa) are shown together. It zooms out no further than the whole world, so nothing is shown twice. Under <strong>Shading</strong>, it can color countries or states by how many nodes each holds. A node's City field places it at that city, found by name (ignoring case, accents and punctuation, and the other names it goes by): where two cities share a name, the node's State or Country, or what follows a comma in the value (&quot;Springfield, IL&quot;), tells them apart, and otherwise the largest is taken. A city is more precise than a county, state or country, and a ZIP code or coordinates still take precedence over it. A node's Postcode field, with its Country, places it by its postcode, where the country's postcodes are in the detailed map data (US ZIP codes need nothing more); where a code is known only to its area, as the outward part of a UK postcode (SW1A for SW1A 1AA), the node is placed in that area. A node's District field, with its Country, places it in that district, department, municipality or county, found by name (ignoring case, accents and punctuation, and words such as County or Municipio), and its State tells apart districts that share a name; a name that still fits two districts is left unplaced. To draw other places, load your own GeoJSON file under <strong>User-Provided</strong>.</p>
+          <p>Zoom in and the map draws more: finer coasts and borders, and, as its <strong>Outlines</strong> settings choose, the <strong>States</strong> and provinces of every country (the US states show at any zoom), <strong>Cities</strong> (the largest first, and more as you zoom in), <strong>Rivers</strong>, <strong>Highways</strong> and <strong>Railways</strong>, the <strong>Built-up</strong> areas of towns and cities (a faint fill, as satellites saw them in 2002 and 2003), and, if you turn them on, <strong>Airports</strong> (crosses, named by their IATA codes) and <strong>Ports</strong> (squares). The airports are the larger commercial ones, not every airfield, and the ports the major ones. It loads only the part of the world in view, from the site MicrobeTrace Classic is served from, and keeps it for offline use once seen. That detailed data comes with the release downloads and the published site; a copy run from the source code has it only after <code>node scripts/build-geodata.js</code>, and until then the map says so and draws its basic outlines. Under <strong>Outlines</strong>, the <strong>Labels</strong> row writes the names of countries and seas with the map zoomed out, and of states and provinces as you zoom in, each where there is room for it (seas in blue italic), and its Countries, States and Seas boxes choose which kinds show. A name that would overlap another, or a city's dot, is left out. The countries, states and detailed layers are from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="ifOnline">Natural Earth</a> (public domain), and most of the cities from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="ifOnline">GeoNames</a> (CC BY 4.0).</p>
 
           <h3 id="help-shortcuts" class="h6">Mouse and keyboard shortcuts</h3>
           <ul>
@@ -845,18 +845,18 @@
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="aboutModalLabel">About MicrobeTrace</h2>
+          <h2 class="modal-title h5" id="aboutModalLabel">About MicrobeTrace Classic</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <h3>MicrobeTrace <small>v<span id="version"></span></small></h3>
+          <h3>MicrobeTrace Classic <small>v<span id="version"></span></small></h3>
           <p>
-            MicrobeTrace is an interactive web application that renders existing data from high-risk contact networks
+            MicrobeTrace Classic is an interactive web application that renders existing data from high-risk contact networks
             in an easy-to-use Graphical User Interface (GUI). The network visualization can be customized according to
             supplemental data sources and mathematical inferences like the most probable transmission pathways.
-            MicrobeTrace is a highly responsive, visual sequence analytics tool which can reduce the gap between data
+            MicrobeTrace Classic is a highly responsive, visual sequence analytics tool which can reduce the gap between data
             production and analytics and help you to discover, understand, and display relationships (links) between
-            patients (nodes). MicrobeTrace can be deployed on laptops to locations without any Internet access, thereby
+            patients (nodes). MicrobeTrace Classic can be deployed on laptops to locations without any Internet access, thereby
             reducing both the startup cost and analysis time and effort.
           </p>
           <p class="ifOnline">
@@ -906,7 +906,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          This permanently deletes all stashed and autostashed sessions, the distances kept for raising the link threshold, your accepted license and the offline copy of MicrobeTrace kept by this browser, then reloads the page. It leaves alone anything other sites kept on the same address. Unsaved work in this tab will be lost. This cannot be undone.
+          This permanently deletes all stashed and autostashed sessions, the distances kept for raising the link threshold, your accepted license and the offline copy of MicrobeTrace Classic kept by this browser, then reloads the page. It leaves alone anything other sites kept on the same address. Unsaved work in this tab will be lost. This cannot be undone.
           <p id="delete-everything-error" class="text-danger mb-0 mt-2" role="alert" hidden></p>
         </div>
         <div class="modal-footer">
@@ -963,7 +963,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Decide later"></button>
         </div>
         <div class="modal-body" id="recoverModalBody">
-          MicrobeTrace found a recovery copy of a session saved in this browser on <strong id="recover-when"></strong>. It may be there because the last session ended unexpectedly.
+          MicrobeTrace Classic found a recovery copy of a session saved in this browser on <strong id="recover-when"></strong>. It may be there because the last session ended unexpectedly.
           Discarding it deletes it from this browser.
         </div>
         <div class="modal-footer">

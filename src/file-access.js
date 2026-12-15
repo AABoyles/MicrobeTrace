@@ -83,7 +83,7 @@ export async function mayWrite(handle) {
 // temporary file and puts it in place on close, so a failed write leaves the file as it was.
 /** @param {any} handle @param {Blob | BufferSource | string} data */
 export async function writeHandle(handle, data) {
-  if (!(await mayWrite(handle))) throw userError('MicrobeTrace was not allowed to write to "' + handle.name + '", so nothing was saved.');
+  if (!(await mayWrite(handle))) throw userError('MicrobeTrace Classic was not allowed to write to "' + handle.name + '", so nothing was saved.');
   const writable = await handle.createWritable();
   try {
     await writable.write(data);
