@@ -86,6 +86,9 @@
             <button type="button" class="dropdown-item viewbutton" data-href="sankey_diagram">Sankey Diagram</button>
             <button type="button" class="dropdown-item viewbutton" data-href="heatmap">Heatmap</button>
             <button type="button" class="dropdown-item viewbutton" data-href="gantt">Gantt</button>
+            <h6 class="dropdown-header">Phylogenetics</h6>
+            <button type="button" class="dropdown-item viewbutton" data-href="phylogenetic_tree">Phylogenetic Tree</button>
+            <button type="button" class="dropdown-item viewbutton" data-href="sequences">Sequences</button>
           </div>
           <div>
             <h6 class="dropdown-header">Tables</h6>
@@ -98,9 +101,6 @@
             <button type="button" class="dropdown-item viewbutton" data-href="cluster_changes">Cluster Changes</button>
             <h6 class="dropdown-header">Maps</h6>
             <button type="button" class="dropdown-item viewbutton" data-href="geo_map">Map</button>
-            <h6 class="dropdown-header">Phylogenetics</h6>
-            <button type="button" class="dropdown-item viewbutton" data-href="phylogenetic_tree">Phylogenetic Tree</button>
-            <button type="button" class="dropdown-item viewbutton" data-href="sequences">Sequences</button>
           </div>
           <div class="view-menu-bottom">
             <div class="dropdown-divider"></div>
@@ -817,9 +817,9 @@
             <li><strong>Network</strong>: nodes and links; color, size and filter them by any column.</li>
             <li><strong>Graph</strong>: nodes, links or clusters as a histogram, a bar or column chart, a line plot, a scatterplot, or wind roses (one for each value of a column, under Stratify By). Dates can be counted by day, week, month or year. Scatterplots and line plots zoom with the wheel or the toolbar, move by dragging or with the arrow keys, and Reset Zoom shows all of them again (line plots zoom along the x axis only).</li>
             <li><strong>Bubbles</strong>: nodes as bubbles, sized and placed by the columns you choose. <strong>Sankey Diagram</strong>: flows between the values of the columns you choose. <strong>Heatmap</strong>: distances between nodes, which needs sequences or a distance matrix; its settings choose the number to show (any numeric link column) and the order of the nodes (as loaded, by cluster, by tree or by similarity). <strong>Gantt</strong>: each node's dates as bars, which needs a column of dates.</li>
+            <li><strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file. <strong>Sequences</strong>: the aligned sequences.</li>
             <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Cluster Growth</strong>: each cluster's size, dates and recent members, flagged by criteria you set (not an official classification). <strong>Conflicts</strong>: where files disagree. <strong>Cluster Changes</strong>: this session's clusters compared with an earlier run's (a session file or a stash, read beside this one): which are new, grown, shrunk, merged, split, unchanged or dissolved, and which nodes joined or left. Clusters are matched by their members' IDs, at the earlier session's own saved threshold unless you choose this session's; the network can be colored by the change, and the table exported.</li>
             <li><strong>Map</strong>: needs latitude and longitude, or country, state, district, county, city, postcode or zipcode columns. It can be flat or a globe, and can shade countries or states by their counts of nodes, or by nodes per 100,000 people (counting each node as one case; populations are estimates from about 2019 for countries and 2025 for US states, and a region with no estimate or under 100,000 people is left unshaded).</li>
-            <li><strong>Sequences</strong>: the aligned sequences. <strong>Phylogenetic Tree</strong>: needs sequences, a distance matrix, or a Newick tree file.</li>
           </ul>
           <p>The timeline (Settings, Timeline) plays the nodes along a date or number column, with a Play button.</p>
           <p>A Phylogenetic Tree built from distances (by neighbor joining) has no real root: it is drawn from where the joining ended, which can be anywhere. If you know an ancestor, such as the first of the sequences <strong>Generate</strong> makes (generation 0), right-click its leaf and choose <strong>Set As Root</strong>. <strong>Weighted Dendrogram</strong> places each leaf by its distance from the root; <strong>Tree</strong> places it by the number of branches, and neighbor joining splits groups of near-identical sequences into many short branches, so that count says little. Even with the right root, sequences of the same generation are spread across the tree, in different lineages: what they share is their distance from the root.</p>

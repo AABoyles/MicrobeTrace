@@ -198,7 +198,7 @@ test('the File menu starts with New, says where stashes go, and shows its shortc
 test('the View menu has the network above two columns of grouped views', async () => {
   await ensureData();
   const items = await openMenu('View');
-  expect(await items.locator('.dropdown-header').allInnerTexts()).toEqual(['Charts', 'Tables', 'Maps', 'Phylogenetics']);
+  expect(await items.locator('.dropdown-header').allInnerTexts()).toEqual(['Charts', 'Phylogenetics', 'Tables', 'Maps']);
   // The network spans both columns, so their headings line up
   const network = await items.locator('.view-menu-top').boundingBox();
   const headings = await items.locator(':scope > div:not(.view-menu-top):not(.view-menu-bottom) > .dropdown-header:first-child').evaluateAll(hs => hs.map(h => h.getBoundingClientRect().top));
