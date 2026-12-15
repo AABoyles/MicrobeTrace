@@ -365,21 +365,6 @@ dialog.modal.show::backdrop {
   text-align: center;
   z-index: 1000000;
 }
-@media screen and (-ms-high-contrast: active),
-  screen and (-ms-high-contrast: none) {
-  #unsupported-browser {
-    display: block;
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: lightgray;
-    padding: 150px;
-    text-align: center;
-    z-index: 1000000;
-  }
-}
 .lm_header.lm_selectable {
   z-index: 1001 !important;
 }
@@ -445,12 +430,6 @@ input[type="color"].form-control {
 .nodeVariables,
 .linkVariables {
   width: 100%;
-}
-.export_button {
-  position: absolute;
-  top: 10px;
-  left: 62px;
-  border: 1px solid var(--mt-border);
 }
 /* The threshold's histogram fills its column, above the threshold's box */
 svg#link-threshold-sparkline {
@@ -1043,9 +1022,6 @@ button.navbar-toggler {
 label[for="OpenTab"] {
   cursor: pointer;
 }
-#filtering-epsilon-row {
-  display: none;
-}
 
 /* File Panel */
 #file-panel {
@@ -1057,9 +1033,6 @@ label[for="OpenTab"] {
 }
 #file-table {
   height: calc(100% - 50px);
-}
-#warning-prompt {
-  text-align: center;
 }
 /* The empty Files view: where to drop files, or click to add them */
 .drop-zone {
@@ -1253,9 +1226,6 @@ td {
     transform: translateX(-120px);
   }
 }
-#loadCancelButton {
-  display: none;
-}
 /* Sliders fill their column, as the menus and boxes beside them do */
 input[type="range"] {
   width: 100%;
@@ -1433,26 +1403,6 @@ button.btn.btn-light,
   display: flex;
   justify-content: flex-end;
 }
-#attributeModal .modal-body {
-  max-height: 600px;
-  padding: 0;
-}
-#attributeModal .table {
-  font-family: monospace;
-  margin: 0;
-}
-#node-label-row {
-  display: none;
-}
-#node-max-radius-row, #node-min-radius-row {
-  display: none;
-}
-#link-reciprocalthickness-row {
-  display: none;
-}
-#link-max-width-row, #link-min-width-row {
-  display: none;
-}
 
 /* Graph */
 .graph-plot {
@@ -1600,20 +1550,6 @@ button.btn.btn-light,
   width: 100%;
 }
 
-#tree_tooltip {
-  color: #fff;
-  position: absolute;
-  padding: 20px;
-  max-width: 200px;
-
-  /* need i.e. rule */
-  background-color: rgba(0, 0, 0, 0.85);
-  -webkit-border-radius: 12px;
-  -moz-border-radius: 12px;
-  border-radius: 12px;
-  display: none;
-}
-
 .tidytree-link path {
   stroke: rgba(0, 0, 0, 0.6);
 }
@@ -1675,22 +1611,6 @@ button.btn.btn-light,
   white-space: nowrap;
 }
 
-/* Bubbles View */
-#bubble-view circle.selected {
-  stroke: #ff8300;
-  stroke-width: 4px;
-  /* stroke-dasharray: 6, 13;
-  animation-duration: 1s;
-  animation-name: ripple;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear; */
-}
-
-/* Auditor */
-#auditor-panel {
-  padding-top: 50px;
-}
-
 /* Aggregation */
 .aggregation-grid {
   width: calc(100% - 20px);
@@ -1709,26 +1629,6 @@ button.btn.btn-light,
 }
 .aggregation-tables {
   margin-bottom: 10px;
-}
-
-#help-panel {
-  height: 100%;
-  overflow-y: scroll;
-}
-
-#help-panel nav {
-  position: absolute;
-  width: 100%;
-  padding-right: 15px;
-}
-
-#help-panel .container {
-  padding-top: 48px;
-}
-
-#help-footer {
-  background-color: var(--mt-secondary);
-  text-align: center;
 }
 
 /* The map's shading legend, over the map at the bottom left */
@@ -1999,17 +1899,6 @@ button.btn.btn-light,
 /* The active tab's close button is drawn in its contrast color, so it is inverted only for white */
 .lm_header .lm_tab.lm_active .lm_close_tab {
   filter: var(--mt-view-ink-filter, none);
-}
-[data-bs-theme="dark"] .alertify .ajs-dialog,
-[data-bs-theme="dark"] .alertify-notifier .ajs-message {
-  color: var(--bs-body-color);
-  background: var(--mt-panel);
-}
-[data-bs-theme="dark"] .alertify .ajs-header,
-[data-bs-theme="dark"] .alertify .ajs-footer {
-  color: var(--bs-body-color);
-  background: var(--mt-surface);
-  border-color: var(--mt-border);
 }
 [data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div {
   color: var(--bs-body-color);
@@ -2290,7 +2179,6 @@ a[data-mt-name].icon-action {
 .mt-overflow-visible { overflow: visible; }
 .mt-pad-15 { padding: 15px; }
 .mt-pad-right-21 { padding-right: 21px; }
-.mt-caption-top { caption-side: top; }
 .cluster-growth-root { display: flex; flex-direction: column; height: 100%; padding: 8px; }
 .cluster-growth-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .gantt-config-pane { max-height: 900px; overflow-y: auto; }
