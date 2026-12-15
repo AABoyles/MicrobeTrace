@@ -13,6 +13,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Links are colored by their file only when they come from more than one file; with one file they keep the single link color, and the color table stays hidden (Fixes #545)
 - Settings > Styling has a Link Transparency slider under the link color when Color Links By is None, so links of one color can be see-through (Fixes #546)
 - Reopening the network keeps Color Links By as it was set, so links set to None stay one color; a loaded set of files still colors links by their file when they come from more than one, and a saved session opens with the setting it was saved with (Refs #545)
+- The map's links take the Link Transparency in Settings > Styling as the network's do, so they are see-through with links of one color (Refs #546)
 
 ## 0.9.0 (2026-12-15)
 

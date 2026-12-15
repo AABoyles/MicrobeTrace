@@ -71,10 +71,11 @@ test('legends show values as the data has them', async () => {
 });
 
 test('the map colors links by their first file, as the legend does, and docks it', async () => {
-  const byValue = new Map((await legend('link')).map(r => [r.value, r.color]));
+  // (A link's stroke can carry its alpha, as rgba(), so both sides are compared as hex colors)
+  const byValue = new Map(await page.evaluate(rows => rows.map(r => [r.value, d3.color(r.color).formatHex()]), await legend('link')));
   await launchView(page, 'geo_map');
   // Each link drawn: its first file, and its color
-  const strokes = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.links.map(l => [l.d.origin[0], l.stroke]) : []);
+  const strokes = () => page.evaluate(() => temp.geoMap ? temp.geoMap.drawn.links.map(l => [l.d.origin[0], d3.color(l.stroke).formatHex()]) : []);
   await expect.poll(async () => (await strokes()).length).toBeGreaterThan(100);
   for (const [origin, color] of await strokes()) expect([origin, color]).toEqual([origin, byValue.get(origin)]);
   expect(await docked('geo_map', 'link')).toBe(true);
@@ -84,7 +85,7 @@ test('the map colors links by their first file, as the legend does, and docks it
   for (const [origin, color] of await strokes()) expect([origin, color]).toEqual([origin, byValue.get(origin)]);
   // Without a color variable, the link color
   await page.evaluate(() => MT.settings.set('link-color-variable', 'None'));
-  const color = await page.evaluate(() => MT.settings.get('link-color'));
+  const color = await page.evaluate(() => d3.color(MT.settings.get('link-color')).formatHex());
   await expect.poll(async () => [...new Set((await strokes()).map(s => s[1]))]).toEqual([color]);
   await page.evaluate(() => { MT.settings.set('link-color-variable', 'origin'); MT.settings.set('map-projection', 'mercator'); });
   await closeView(page, 'geo_map');
