@@ -430,21 +430,13 @@ input[type="color"].form-control {
   font-size: 0.8125rem;
   color: var(--mt-muted-strong);
 }
-/* Settings labels (the first of a row's two columns) get room enough not
-   to wrap, in panes and in dialogs; the settings dialog is a little wider to
-   make that room. Labels sit on their controls' text. */
-.left-pane .row > :is(.col-3, .col-4):first-child:not(:last-child),
-.modal-body .row > :is(.col-3, .col-4):first-child:not(:last-child) {
-  width: 40%;
-}
-.left-pane .row > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child,
-.modal-body .row > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child {
-  width: 60%;
-}
+/* Labels sit on their controls' text */
 .left-pane .form-group.row,
 #global-settings-modal .form-group.row {
   align-items: baseline;
 }
+/* The Settings dialog is a little wider than Bootstrap's default, so its four tabs
+   share one row (the last, AI Agents, would wrap onto a second line) */
 @media (min-width: 640px) {
   #global-settings-modal .modal-dialog {
     max-width: 600px;
@@ -1887,13 +1879,6 @@ button.btn.btn-light,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* A row whose label is short gives its control more room */
-.left-pane .row.wide-control > :is(.col-3, .col-4):first-child:not(:last-child) {
-  width: 25%;
-}
-.left-pane .row.wide-control > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child {
-  width: 75%;
 }
 .btn-group-toggle > .btn + .btn {
   border-left: 1px solid var(--mt-border-control);
