@@ -500,6 +500,13 @@ svg#threshold-sweep-chart line.threshold-mark {
   top: 0;
   background: var(--bs-body-bg);
 }
+/* The sweep's rows, the share dialog's column list and the help's shortcuts are grids, so their
+   cells keep the cell borders that every table had until the cell rule was scoped to the tooltip */
+.threshold-sweep-table-wrap td,
+#share-fields td,
+.shortcuts-table td {
+  border: 1px solid var(--mt-border);
+}
 .threshold-sweep-table-wrap td,
 .threshold-sweep-table-wrap th:not(:first-child) {
   text-align: right;
@@ -1794,7 +1801,7 @@ button.btn.btn-light,
   border-radius: 0.25rem;
 }
 
-#tooltip table, td {
+#tooltip table, #tooltip td {
   border:1px solid var(--mt-border);
   border-radius:.25rem;
 }
