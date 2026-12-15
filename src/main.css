@@ -246,8 +246,10 @@ body {
   display: grid;
   grid-template-columns: repeat(2, auto);
 }
-/* The network, the main view, above both columns */
-.view-menu .view-menu-top {
+/* The network, the main view, above both columns, and the network summary's
+   switch below them */
+.view-menu .view-menu-top,
+.view-menu .view-menu-bottom {
   grid-column: 1 / -1;
 }
 
@@ -298,9 +300,11 @@ dialog.modal.show::backdrop {
   color: var(--bs-secondary-color);
   font-size: 0.8125rem;
 }
+/* The views end above what's along the bottom of the page (#page-bottom) */
 #main-panel {
+  align-self: flex-start;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--bottom-height, 0px));
   -webkit-transition: all 0.5s ease;
   -moz-transition: all 0.5s ease;
   -o-transition: all 0.5s ease;
@@ -578,10 +582,13 @@ body > .ts-dropdown {
   overflow-wrap: break-word;
   overflow-y: auto;
   z-index: 10000;
+  /* It only shows, and follows the mouse. Hidden (transparent), it still sat
+     in the middle of the page, where the body's flex centring put it, and
+     caught the clicks and wheel turns meant for the view under it. */
+  pointer-events: none;
 }
 /* A view's panel dock (MT.panelDock): its floating tables stacked down the
-   right-hand side, shrinking to fit rather than overlapping, with the
-   statistics at the bottom */
+   right-hand side, shrinking to fit rather than overlapping */
 .panel-dock {
   position: absolute;
   top: 10px;
@@ -611,10 +618,6 @@ body > .ts-dropdown {
 .node-symbol-table-wrapper { order: 3; }
 .link-dash-table-wrapper { order: 3; }
 .polygon-color-table-wrapper { order: 4; }
-#network-statistics-wrapper {
-  order: 5;
-  margin-top: auto;
-}
 #link-color-table-wrapper {
   max-height: 400px;
   overflow-y: auto;
@@ -722,21 +725,26 @@ body > .ts-dropdown {
   transform: rotate(270deg);
   transform-origin: top left;
 }
-#network-statistics-wrapper {
-  display: none;
-  padding: 0.25rem 0.375rem;
+/* The network summary: one line along the bottom of the page, under every
+   view, rather than a box over the network (#529) */
+.network-summary {
+  padding: 0.125rem 0.75rem;
   color: var(--mt-text);
-  background-color: var(--mt-panel) !important;
-  border: 1px solid var(--mt-border);
-  border-radius: 0.25rem;
+  background: var(--mt-page);
+  border-top: 1px solid var(--mt-rule);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#network-statistics-wrapper .draghandle {
-  width: 100%;
-  text-align: center;
+.network-summary > span + span::before {
+  content: "\00b7" / "";
+  /* (The space between the parts in the markup is the rest of the gap before it) */
+  margin: 0 0.5rem 0 0.25rem;
+  color: var(--mt-muted);
 }
-#network-statistics-table td {
-  border: none;
-  padding: 0.125rem 0.25rem;
+/* The View menu's on-and-off items show a check when they're on */
+.dropdown-item[aria-pressed="false"] > .bi-check2 {
+  visibility: hidden;
 }
 
 
@@ -1068,20 +1076,20 @@ button.btn.btn-light,
     margin-right: auto;
   }
 }
-/* The timeline's bar, along the bottom of the page; the views end above it */
-#global-timeline-wrapper {
-  display: none; /* showTimelineBar sets it from script, which the CSP allows (#488) */
-  background: var(--mt-page);
-  border-top: 1px solid var(--mt-rule);
+/* Along the bottom of the page: the timeline's bar and the network summary.
+   The views end above them (src/index.js measures them, #529). */
+#page-bottom {
   position: fixed;
   left: 0;
   bottom: 0;
   right: 0;
   z-index: 1001;
 }
-body.timeline-open #main-panel {
-  align-self: flex-start;
-  height: calc(100% - var(--timeline-height, 0px));
+#global-timeline-wrapper {
+  display: none; /* showTimelineBar sets it from script, which the CSP allows (#488) */
+  position: relative;
+  background: var(--mt-page);
+  border-top: 1px solid var(--mt-rule);
 }
 
 #timeline-play-button {

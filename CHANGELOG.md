@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The network summary (nodes, selected, links, clusters, singletons) is one line along the bottom of the page instead of a box over the network, so it takes less room and shows under every view, not only the network. View > Network Summary turns it on and off, as Settings > Filtering still does; the network's image export writes it as a line of text at the bottom. While the network's layout spreads, it is fitted with a little more room round it, so its edges stay in view (Fixes #529)
 - Offline, the View menu dims the views that aren't saved in the browser, and hovering over one says why, instead of an error when it is chosen; they can be opened again once the browser is back online (Fixes #532)
 - Installing MicrobeTrace in Chrome shows screenshots of the app, one for desktops and one for phones (Refs #531)
 - MicrobeTrace saves all of itself for offline use, not only the views opened once online: after it has started, it fetches the other views, their libraries and the map's outlines and names in the background (about 1.2 MB), and every view then opens without a network connection. The detailed map data and the places nodes are placed by are still fetched when first used, and with data saver on nothing more is fetched in the background. An indicator in the menu bar shows where the app runs from: the network (🖧), part of it from the browser's cache (⛁), or all of it (⛃); hover over it for how many files are saved (Fixes #531)

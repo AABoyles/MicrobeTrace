@@ -297,8 +297,7 @@ MT.onDockChange = (root, fn) => {
 };
 
 // A view's panel dock: a column down its right-hand side that holds its
-// floating tables, stacked so they never overlap, with the statistics at the
-// bottom.
+// floating tables, stacked so they never overlap.
 MT.panelDock = element => {
   let dock = Array.from(element.children).find(child => child.classList.contains('panel-dock'));
   if (!dock) {
@@ -311,10 +310,9 @@ MT.panelDock = element => {
 
 // The page's floating panels, and what a view says (with `panels` in what its
 // mount function returns: a list, or a function giving one) to show them: the
-// color tables in views that draw node or link colors, the statistics in the
-// network. Each sits in the dock of the view in front that shows it, or
+// color tables in views that draw node or link colors. Each sits in the dock of the view in front that shows it, or
 // nowhere if there's none. A view whose list changes calls MT.placePanels.
-const pagePanels = { 'link-colors': 'link-color-table-wrapper', 'node-colors': 'node-color-table-wrapper', 'statistics': 'network-statistics-wrapper' };
+const pagePanels = { 'link-colors': 'link-color-table-wrapper', 'node-colors': 'node-color-table-wrapper' };
 const recentViews = [];
 const parking = () => {
   let element = document.getElementById('panel-parking');

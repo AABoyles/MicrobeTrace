@@ -102,6 +102,10 @@
             <button type="button" class="dropdown-item viewbutton" data-href="phylogenetic_tree">Phylogenetic Tree</button>
             <button type="button" class="dropdown-item viewbutton" data-href="sequences">Sequences</button>
           </div>
+          <div class="view-menu-bottom">
+            <div class="dropdown-divider"></div>
+            <button type="button" id="network-summary-toggle" class="dropdown-item" aria-pressed="true"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Network Summary</button>
+          </div>
         </div>
       </li>
       <li class="nav-item dropdown">
@@ -238,11 +242,21 @@
     </noscript>
   </main>
 
-  <div id="global-timeline-wrapper">
-    <div id="global-timeline" align="center">
-      <div><button type="button" id="timeline-play-button" class="btn btn-light btn-sm">Play</button>
-      <span id="global-timeline-field" contenteditable></span></div>
+  <!-- Along the bottom of the page, under every view: the timeline's bar, and the network
+       summary's one line (#529). The views end above them. -->
+  <div id="page-bottom">
+    <div id="global-timeline-wrapper">
+      <div id="global-timeline" align="center">
+        <div><button type="button" id="timeline-play-button" class="btn btn-light btn-sm">Play</button>
+        <span id="global-timeline-field" contenteditable></span></div>
+      </div>
     </div>
+    <footer id="network-statistics" class="network-summary small" aria-label="Network summary" hidden>
+      <span><span id="numberOfNodes"></span> nodes, <span id="numberOfSelectedNodes"></span> selected</span>
+      <span><span id="numberOfVisibleLinks"></span> links</span>
+      <span><span id="numberOfDisjointComponents"></span> clusters</span>
+      <span><span id="numberOfSingletonNodes"></span> singletons</span>
+    </footer>
   </div>
 
   <div id="link-color-table-wrapper" class="floater">
@@ -278,34 +292,6 @@
 
   <div id="color-transparency-wrapper" class="floater">
     <input type="range" class="form-range" id="color-transparency" aria-label="Transparency" min="0" max="1" step="0.05" value="1">
-  </div>
-
-  <div id="network-statistics-wrapper" class="floater">
-    <div class="draghandle" hidden><span class="bi bi-arrows-move"></span></div>
-    <table id="network-statistics-table">
-      <caption class="mt-caption-top small fw-bold text-body">Network summary</caption>
-      <tr>
-        <td class="text-end"><span id="numberOfNodes"></span></td>
-        <td>nodes, <span id="numberOfSelectedNodes"></span> selected</td>
-      </tr>
-      <tr>
-        <td id="numberOfVisibleLinks" class="text-end"></td>
-        <td>links</td>
-      </tr>
-      <tr>
-        <td id="numberOfDisjointComponents" class="text-end"></td>
-        <td>clusters</td>
-      </tr>
-      <tr>
-        <td id="numberOfSingletonNodes" class="text-end"></td>
-        <td>singletons</td>
-      </tr>
-    </table>
-  </div>
-
-  <div id="network-statistics-context" class="dropdown-menu">
-    <button type="button" class="dropdown-item" data-action="drag">Drag</button>
-    <button type="button" class="dropdown-item" data-action="hide">Hide</button>
   </div>
 
   <span id="tooltip"></span>
@@ -488,15 +474,15 @@
                 </div>
               </div>
               <hr>
-              <div class="form-group row" title="Display a table of overview statistics for the network">
-                <div class="col-4">Statistics</div>
+              <div class="form-group row" title="Show a line of overview statistics for the network along the bottom of the page">
+                <div class="col-4">Network Summary</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
-                    <label class="btn btn-light col" title="Show a table of overview statistics for the network">
+                    <label class="btn btn-light col" title="Show a line of overview statistics for the network">
                       <input type="radio" name="network-statistics-visibility" data-setting="network-statistics-show" value="true" autocomplete="off" checked>
                       Show
                     </label>
-                    <label class="btn btn-light col" title="Do not show a table of overview statistics for the network">
+                    <label class="btn btn-light col" title="Do not show the overview statistics for the network">
                       <input type="radio" name="network-statistics-visibility" data-setting="network-statistics-show" value="false" autocomplete="off">
                       Hide
                     </label>
@@ -886,7 +872,6 @@
                 <tr><th scope="row">Network</th><td>Click a node</td><td>Select it</td><td>Arrow keys, N and P move between nodes; Enter or Space selects</td></tr>
                 <tr><th scope="row">Color, shape and polygon tables</th><td>Right-click the table</td><td>Menu: Drag or Pin, Rename a Value, Select These Nodes (node color table: selects the nodes with that value), Hide, Expand, Toggle Counts, Toggle Frequencies</td><td>The ... button on the table, or the menu key or Shift+F10 inside it</td></tr>
                 <tr><th scope="row">Color and polygon tables</th><td>Double-click a value</td><td>Rename it</td><td>F2 or Enter on the focused value (Enter keeps the name, Escape cancels), or Rename a Value in the menu</td></tr>
-                <tr><th scope="row">Network statistics</th><td>Right-click the box</td><td>Menu: Drag or Pin, Hide</td><td>The ... button, or the menu key or Shift+F10</td></tr>
                 <tr><th scope="row">Phylogenetic tree</th><td>Right-click a branch</td><td>Rotate, flip or set as root</td><td>Arrow keys move between branches, then Enter, the menu key or Shift+F10; or the ... Tree menu button</td></tr>
                 <tr><th scope="row">Files</th><td>Drag the grip</td><td>Reorder the files (the top file wins where they disagree)</td><td>The move up and move down buttons, or Alt+Up and Alt+Down on a file</td></tr>
               </tbody>

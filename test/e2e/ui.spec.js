@@ -85,8 +85,6 @@ test('the settings dialog opens, switches tabs and closes', async () => {
 
 test('a toggle-button group switches the statistics panel', async () => {
   await ensureLoaded();
-  // The statistics show with the network, so bring it back in front of the table
-  await page.evaluate(() => MT.launchView('network'));
   const dialog = page.locator('#global-settings-modal');
   await page.click('#SettingsTab');
   await expect(dialog).toBeVisible();
@@ -95,9 +93,9 @@ test('a toggle-button group switches the statistics panel', async () => {
   await dialog.locator('label:has([data-setting="network-statistics-show"][value="false"])').click();
   await expect(page.locator('label:has([data-setting="network-statistics-show"][value="false"])').locator('input')).toBeChecked();
   await expect(page.locator('label:has([data-setting="network-statistics-show"][value="true"])').locator('input')).not.toBeChecked();
-  await expect(page.locator('#network-statistics-wrapper')).toBeHidden();
+  await expect(page.locator('#network-statistics')).toBeHidden();
   await dialog.locator('label:has([data-setting="network-statistics-show"][value="true"])').click();
-  await expect(page.locator('#network-statistics-wrapper')).toBeVisible();
+  await expect(page.locator('#network-statistics')).toBeVisible();
   await waitForModal(page, '#global-settings-modal');
   await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();

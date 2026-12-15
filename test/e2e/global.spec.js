@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, launchView, closeView } = require('./helpers');
 
 let page, errors;
 // Where the saved session is kept, between the tests that save and open it
@@ -212,14 +212,36 @@ test('the background color sets its contrasting color', async () => {
   await closeSettings();
 });
 
-test('the statistics panel hides from its menu', async () => {
-  const wrapper = page.locator('#network-statistics-wrapper');
-  await expect(wrapper).toBeVisible();
-  await wrapper.dispatchEvent('contextmenu');
-  await page.locator('#network-statistics-context button', { hasText: 'Hide' }).click();
-  await expect(wrapper).toBeHidden();
-  await set('network-statistics-show', true);
-  await expect(wrapper).toBeVisible();
+// The network summary is one line along the bottom of the page, under every view, and the View
+// menu turns it on and off (#529)
+test('the network summary is a line under the views that the View menu turns off', async () => {
+  const summary = page.locator('#network-statistics');
+  const toggle = page.locator('#network-summary-toggle');
+  const viewsBottom = () => page.evaluate(() => document.querySelector('.lm_goldenlayout').getBoundingClientRect().bottom);
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText(/\d[\d,]* nodes, \d+ selected\s+\d[\d,]* links\s+\d+ clusters\s+\d+ singletons/);
+  // One line, along the bottom of the page, with the views above it
+  const box = await summary.boundingBox();
+  const lineHeight = await summary.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  expect(box.height).toBeLessThan(lineHeight * 1.5 + 8);
+  expect(Math.round(box.y + box.height)).toBe(page.viewportSize().height);
+  await expect.poll(viewsBottom).toBeLessThanOrEqual(box.y + 1);
+  // It stays with another view in front
+  await launchView(page, 'table');
+  await expect(summary).toBeVisible();
+  // The View menu turns it off, and the views take its room
+  await page.locator('nav .dropdown-toggle', { hasText: 'View' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(summary).toBeHidden();
+  expect(await get('network-statistics-show')).toBe(false);
+  await expect.poll(viewsBottom).toBeGreaterThan(box.y + box.height - 1);
+  await page.locator('nav .dropdown-toggle', { hasText: 'View' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(summary).toBeVisible();
+  expect(await get('network-statistics-show')).toBe(true);
+  await closeView(page, 'table');
 });
 
 test('searching selects the matching nodes', async () => {

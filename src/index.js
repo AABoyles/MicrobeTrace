@@ -933,19 +933,36 @@ document.addEventListener("DOMContentLoaded", () => {
   // Settings > Filtering > Filter Nodes (#456)
   installNodeFilterUI(MT, self);
 
-  // The network statistics -----------------------------------------------------
+  // The network summary --------------------------------------------------------
 
-  // The panel shows (when it's set to) once there's a network
-  const statistics = byId("network-statistics-wrapper");
+  // The views end above what's along the bottom of the page: the timeline's bar
+  // and the network summary. It's measured at once when either shows or hides,
+  // and again when its height changes (on the next frame, and only when it
+  // changes, as for the menu bar, #431).
+  const pageBottom = byId("page-bottom");
+  let bottomHeight = "";
+  const fitBottom = () => {
+    const height = pageBottom.offsetHeight + "px";
+    if (height === bottomHeight) return;
+    bottomHeight = height;
+    document.body.style.setProperty("--bottom-height", height);
+  };
+  new ResizeObserver(() => requestAnimationFrame(fitBottom)).observe(pageBottom);
+
+  // The summary is one line along the bottom of the page, under every view
+  // (#529). It shows (when it's set to) once there's a network, and the View
+  // menu turns it on and off.
+  const statistics = byId("network-statistics");
+  const summaryToggle = byId("network-summary-toggle");
   MT.showStatistics = () => {
-    const show = get("network-statistics-show") && session.data.nodes.length > 0;
-    statistics.style.display = show ? "block" : "none";
-    if (show) MT.updateStatistics();
+    const on = !!get("network-statistics-show");
+    summaryToggle.setAttribute("aria-pressed", String(on));
+    statistics.hidden = !(on && session.data.nodes.length > 0);
+    fitBottom();
+    if (!statistics.hidden) MT.updateStatistics();
   };
   settings.subscribe("network-statistics-show", MT.showStatistics, { reload: true });
-  MT.floatingTable(statistics, byId("network-statistics-context"), {
-    onHide: () => settings.set("network-statistics-show", false)
-  });
+  summaryToggle.addEventListener("click", () => settings.set("network-statistics-show", !get("network-statistics-show")));
   // Selection changes are announced (with the search's count, when a search made
   // them, so one message says both)
   let searchNote = "", announcedSelection = 0;
@@ -1257,10 +1274,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The timeline's bar sits below the views, which shrink to make room for it
   function showTimelineBar(open) {
-    const bar = byId("global-timeline-wrapper");
-    bar.style.display = open ? "block" : "none";
-    document.body.style.setProperty("--timeline-height", open ? bar.offsetHeight + "px" : "0px");
-    document.body.classList.toggle("timeline-open", open);
+    byId("global-timeline-wrapper").style.display = open ? "block" : "none";
+    fitBottom();
   }
 
   // A new timeline variable starts over from the whole network, if the old one
