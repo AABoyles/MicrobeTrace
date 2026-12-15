@@ -141,7 +141,10 @@ MT.defaultWidgets = {
   "generate-demographics": false,
   "generate-places": false,
   "generate-dates": false,
-  "link-color": "#a6cee3",
+  // A neutral gray, so links stand apart from the default blue nodes (#541): it is 3:1 or more
+  // against white (the bar for graphics) and about 6:1 against black (#543), where the old light
+  // blue was almost the node color's own lightness and hard to see on white
+  "link-color": "#8c8c8c",
   "link-color-table-name-sort": "ASC",
   "link-color-table-counts-sort": "DESC",
   "link-color-table-counts": true,

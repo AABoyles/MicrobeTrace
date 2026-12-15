@@ -8,6 +8,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Opening the search no longer makes the menu bar taller: its box, buttons and field are as tall as the menus
 - Settings' Background has Match the theme on from the first load, and the demo session keeps it on: the demo used to store white as its background, so opening it turned the match off and the background stayed white in dark mode (Fixes #540)
 - In dark mode the page and the default drawing background are pure black, for OLED screens, and the panel tabs take the page's color in both themes instead of their own (Fixes #543)
+- Links are gray by default, so they stand apart from the blue nodes; the old pale blue links were nearly the node color's lightness and hard to see (Fixes #541)
 
 ## 0.9.0 (2026-12-15)
 
