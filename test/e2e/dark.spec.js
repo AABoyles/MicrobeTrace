@@ -250,18 +250,24 @@ test('the active panel tab takes the drawing background, and inactive tabs are g
   expect(errors).toEqual([]);
 });
 
-test('a panel’s buttons sit on the menu bar’s color, from the top of the tab strip, in both themes', async () => {
+test('the tab strip and a panel’s buttons are the menu bar’s color, and tabs share their panel’s border, in both themes', async () => {
+  await launchView(page, 'table');
   const colors = () => page.evaluate(() => {
-    const bg = el => getComputedStyle(el).backgroundColor;
+    const css = selector => getComputedStyle(document.querySelector(selector));
     const controls = document.querySelector('.lm_header .lm_controls');
     const header = controls.closest('.lm_header');
-    return { nav: bg(document.querySelector('nav.navbar')), controls: bg(controls),
+    return { nav: css('nav.navbar').backgroundColor, header: css('.lm_header').backgroundColor,
+      controls: css('.lm_header .lm_controls').backgroundColor, panel: css('.lm_content').borderTopColor,
+      tabs: [...document.querySelectorAll('.lm_header .lm_tab')].map(tab => getComputedStyle(tab).borderTopColor),
       top: controls.getBoundingClientRect().top - header.getBoundingClientRect().top };
   });
   for (const scheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme: scheme });
-    await expect.poll(async () => { const c = await colors(); return c.controls === c.nav; }).toBe(true);
-    expect((await colors()).top).toBe(0);
+    await expect.poll(async () => { const c = await colors(); return c.header === c.nav && c.controls === c.nav; }).toBe(true);
+    const c = await colors();
+    expect(c.tabs.length).toBeGreaterThan(1);
+    expect(c.tabs.every(color => color === c.panel)).toBe(true);
+    expect(c.top).toBe(0);
   }
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(errors).toEqual([]);
