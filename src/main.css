@@ -554,7 +554,7 @@ body > .ts-dropdown {
   border-width: 2px;
   border-color: var(--mt-surface) var(--mt-surface) transparent var(--mt-surface);
 }
-.left-pane div.tab-content {
+.left-pane .tab-content {
   background: var(--mt-surface);
 }
 .ifOnline {
@@ -569,7 +569,6 @@ body > .ts-dropdown {
   padding: 0.25rem;
   opacity: 0;
   display: block;
-  max-width: 160px;
   max-width: 20%;
   max-height: 20%;
   overflow-wrap: break-word;
@@ -850,7 +849,6 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   margin-bottom: 0.625rem;
 }
 .legend-shapes {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-bottom: 0;
 }
 .legend-palette button,
@@ -942,27 +940,18 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
 .lm_goldenlayout {
   background: var(--mt-page) !important;
 }
-/* A view's frame is the drawing background, so the active panel tab joins it (#543) */
+/* A view's frame is the drawing background, so the active panel tab joins it (#543). Its border
+   is the panel's, so a panel's tabs and its frame are outlined as one shape, and it is the size
+   container for the views' layouts (#489, see the rules at the end). */
 .lm_content {
+  container: view / inline-size;
   background: var(--mt-view-bg, var(--mt-surface));
+  border-color: var(--mt-panel-border);
 }
 /* The tab strip is the menu bar's color, so the two read as one bar over the views */
 .lm_header,
 .lm_selected .lm_header {
   background: var(--bs-tertiary-bg) !important;
-}
-/* A panel's frame and its tabs share one border, so a tab and the view under it are outlined
-   as one shape */
-.lm_content {
-  border-color: var(--mt-panel-border);
-}
-/* Panel tabs, in text close to the menus' size */
-.lm_header .lm_tab {
-  font-family: inherit;
-  font-size: 13px;
-  height: 20px;
-  line-height: 20px;
-  padding-bottom: 3px;
 }
 .lm_header .lm_tab .lm_title {
   padding-top: 0;
@@ -974,7 +963,13 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
    and its contrast color (--mt-view-bg and --mt-view-ink, set in src/index.js), so it joins the
    view under it (#543). Golden Layout's own sheet gives .lm_header .lm_tab a grey, so this is as
    specific as that */
+/* Panel tabs, in text close to the menus' size */
 .lm_header .lm_tab {
+  font-family: inherit;
+  font-size: 13px;
+  height: 20px;
+  line-height: 20px;
+  padding-bottom: 3px;
   color: var(--mt-tab-text) !important;
   background-color: var(--mt-tab-inactive);
   border-color: var(--mt-panel-border);
@@ -2004,9 +1999,6 @@ html[data-bs-theme="dark"] .tabulator .tabulator-row {
    split layout is far less than the window's. Containing only the inline size
    leaves the panel's height to Golden Layout, and fixed-position dialogs still
    use the window. A new view's controls go in here too (components/AGENTS.md). */
-.lm_content {
-  container: view / inline-size;
-}
 @container view (max-width: 40rem) {
   .left-pane {
     width: 100%;
