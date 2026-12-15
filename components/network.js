@@ -1149,7 +1149,7 @@ function showPolygonTable(view) {
 // Screen pixels per unit of simulation space
 const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
 
-// An SVG copy of what's on screen, with real d3 symbols and node borders,
+// An SVG copy of what's on screen, with real d3 symbols and the selected nodes' outlines,
 // the color legends and the network summary, for export.
 function buildExportSVG(view) {
   syncPositions(view);
@@ -1233,8 +1233,9 @@ function exportNodes(view, svg, screen, k) {
       .attr('transform', `translate(${screen[i][0]}, ${screen[i][1]})`)
       .attr('fill', d3.rgb(r * 255, g * 255, b * 255).toString())
       .attr('opacity', alpha)
-      .attr('stroke', d.selected ? '#ff8300' : view.get('node-color-border'))
-      .attr('stroke-width', d.selected ? 4 : view.get('node-border-width') * k);
+      // Only the selected nodes have an outline, as on screen (#544)
+      .attr('stroke', d.selected ? '#ff8300' : 'none')
+      .attr('stroke-width', d.selected ? 4 : 0);
   });
 }
 

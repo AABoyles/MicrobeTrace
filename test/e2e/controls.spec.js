@@ -65,13 +65,13 @@ test('settings labels have room enough not to wrap', async () => {
 
 test('color settings show a swatch and its value', async () => {
   await openSettings('Styling');
-  const input = settings().locator('input[data-setting="node-color-border"]');
+  const input = settings().locator('input[data-setting="node-color"]');
   expect((await input.boundingBox()).width).toBeLessThan(60);
-  const value = settings().locator('input[data-setting="node-color-border"] + .color-value');
-  await expect(value).toHaveText('#000000');
-  await page.evaluate(() => MT.settings.set('node-color-border', '#123456'));
+  const value = settings().locator('input[data-setting="node-color"] + .color-value');
+  await expect(value).toHaveText('#1f77b4');
+  await page.evaluate(() => MT.settings.set('node-color', '#123456'));
   await expect(value).toHaveText('#123456');
-  await page.evaluate(() => MT.settings.set('node-color-border', '#000000'));
+  await page.evaluate(() => MT.settings.set('node-color', '#1f77b4'));
   await closeSettings();
 });
 

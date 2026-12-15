@@ -32,7 +32,6 @@ import sizeNodes from './size-nodes.js';
 import setNodeShape from './set-node-shape.js';
 import labelNodes from './label-nodes.js';
 import setNodeTooltip from './set-node-tooltip.js';
-import setNodeBorder from './set-node-border.js';
 import setSelectedColor from './set-selected-color.js';
 import setBackgroundColor from './set-background-color.js';
 import colorLinks from './color-links.js';
@@ -76,7 +75,6 @@ export default [
   setNodeShape,
   labelNodes,
   setNodeTooltip,
-  setNodeBorder,
   setSelectedColor,
   setBackgroundColor,
   colorLinks,

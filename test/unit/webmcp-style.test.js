@@ -706,7 +706,7 @@ test('rename_legend_value names a value and the table header, and clearing remov
 
 // ---------------------------------------------------------------------------------------------
 // Node and link appearance: size_nodes, set_node_shape, label_nodes, set_node_tooltip,
-// set_node_border, set_selected_color, set_background_color, set_link_width, label_links,
+// set_selected_color, set_background_color, set_link_width, label_links,
 // set_link_tooltip, set_link_directed, show_panels
 
 test('size_nodes sizes nodes by a numeric field, or with a fixed radius', withEnabled(async () => {
@@ -757,14 +757,8 @@ test('set_node_tooltip chooses up to three fields, defaults to the ID, and refus
   await fails('set_node_tooltip', { variables: ['state', 'age', 'date', 'id'] }, /At most 3 tooltip fields/);
 }));
 
-test('set_node_border, set_selected_color and set_background_color set colours and report their contrast', withEnabled(async () => {
-  let r = ok(await call('set_node_border', { color: 'white', width: 7 }));
-  assert.strictEqual(widget('node-color-border'), '#ffffff');
-  assert.strictEqual(widget('node-border-width'), 7);
-  assert.deepStrictEqual(r.changes['node-border-width'], { old: 2, new: 7 });
-  await fails('set_node_border', {}, /Give color and\/or width/);
-
-  r = ok(await call('set_selected_color', { color: '#abc' }));
+test('set_selected_color and set_background_color set colours and report their contrast', withEnabled(async () => {
+  let r = ok(await call('set_selected_color', { color: '#abc' }));
   assert.strictEqual(widget('selected-color'), '#aabbcc');
   assert.strictEqual(r.contrast, widget('selected-color-contrast'));
 

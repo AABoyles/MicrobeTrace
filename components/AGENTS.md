@@ -43,8 +43,8 @@ export function mount(root, ctx) {
   with every `events.on` handler, timer, observer and animation frame.
 - Never write `session.data` from a view: call `MT.session` (`src/session.js`), and redraw on its
   `session-data-change` event (detail: what changed) if the view shows loaded data outside a load
-  (the Table and Aggregation do; writes come in bunches, so redraw once, as they do). Borders have no
-  event: a view that draws them reads `node-color-border` and `node-border-width` with `settings.subscribe`.
+  (the Table and Aggregation do; writes come in bunches, so redraw once, as they do). Node
+  outlines are not a setting (#544): the network outlines only the selected nodes, in `#ff8300`.
 - `resize()` runs on size changes and when the tab is shown; hidden views should do no work.
 - Use the shared helpers rather than reinventing them: `MT.paneToggle` for the `.left-pane`
   settings pane and its gear button, `MT.fillSelect` for variable menus (it builds elements, so field names

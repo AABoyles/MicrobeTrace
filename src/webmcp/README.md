@@ -269,7 +269,7 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 105 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 104 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
@@ -369,7 +369,6 @@ All of these are read-only.
 | `set_node_shape` | No | Sets one node shape, and/or a shape for each value of a node field. |
 | `label_nodes` | No | Shows a node field as text labels, with size and orientation. `None` hides them. |
 | `set_node_tooltip` | No | Chooses up to three node fields for the network view's hover tooltip. |
-| `set_node_border` | No | Sets the node outline's color and width. |
 | `set_selected_color` | No | Sets the color that marks selected nodes. |
 | `set_background_color` | No | Sets the background color of the views. |
 | `color_links` | No | Colors links by a link field, or with one color when `variable` is `None`. Sets transparency too. |

@@ -118,6 +118,19 @@ test('a session saved with the old Nearest Neighbor switch prunes by minimum spa
   await expect.poll(() => stat('numberOfVisibleLinks'), { timeout: 30000 }).toBe(299);
 });
 
+// Node borders were settings until #544 removed them; a session that still has them opens as before
+test('a session saved with the removed node border settings still opens and draws', async () => {
+  const before = await page.evaluate(() => session.data.nodes.length);
+  await page.evaluate(() => {
+    const style = JSON.parse(JSON.stringify(session.style));
+    style.widgets['node-color-border'] = '#ff0000';
+    style.widgets['node-border-width'] = 5;
+    MT.applyStyle(style);
+  });
+  expect(await page.evaluate(() => session.data.nodes.length)).toBe(before);
+  await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
+});
+
 test('coloring nodes by a variable lists its values in the node color table', async () => {
   await openSettings('Styling');
   await dialog().locator('select[data-setting="node-color-variable"]').selectOption('group');

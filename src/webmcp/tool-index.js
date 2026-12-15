@@ -85,7 +85,6 @@ export default [
   { name: 'set_node_shape', title: 'Set node shape', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'label_nodes', title: 'Label nodes', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'set_node_tooltip', title: 'Set node tooltip', group: 'style', readOnly: false, consequential: false, asksUser: false },
-  { name: 'set_node_border', title: 'Set node border', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'set_selected_color', title: 'Set selected-node color', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'set_background_color', title: 'Set background color', group: 'style', readOnly: false, consequential: false, asksUser: false },
   { name: 'color_links', title: 'Color links', group: 'style', readOnly: false, consequential: false, asksUser: false },

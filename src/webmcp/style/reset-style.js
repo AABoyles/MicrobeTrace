@@ -5,7 +5,7 @@ import { T, counts, applySetting, KINDS, refreshTable, STYLE_KEYS } from './help
 export default {
   name: 'reset_style',
   title: 'Reset style',
-  description: 'Resets styling to MicrobeTrace\'s defaults: colors, sizes, shapes, labels, tooltips, borders, floating table options, and (by default) the per-value color tables, opacities, renamed legend values and palettes. ' +
+  description: 'Resets styling to MicrobeTrace\'s defaults: colors, sizes, shapes, labels, tooltips, floating table options, and (by default) the per-value color tables, opacities, renamed legend values and palettes. ' +
     'scope: nodes, links, page (selected and background colors), or all (default). Does not touch filters, the timeline, layout or data. This discards custom styling. Returns the settings changed.',
   inputSchema: obj({
     scope: { type: 'string', enum: ['all', 'nodes', 'links', 'page'], description: 'What to reset (default all)' },
