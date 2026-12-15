@@ -305,52 +305,86 @@
         <div class="modal-body">
           <ul class="nav nav-tabs" role="tablist">
             <li class="nav-item active" role="presentation">
-              <a class="nav-link active" id="filtering-tab" data-bs-toggle="tab" href="#filtering-config" role="tab" aria-controls="filtering-config" aria-selected="true">Filtering</a>
+              <a class="nav-link active" id="node-filtering-tab" data-bs-toggle="tab" href="#node-filtering-config" role="tab" aria-controls="node-filtering-config" aria-selected="true">Node Filtering</a>
+            </li>
+            <li class="nav-item" role="presentation">
+              <a class="nav-link" id="link-filtering-tab" data-bs-toggle="tab" href="#link-filtering-config" role="tab" aria-controls="link-filtering-config" aria-selected="false">Link Filtering</a>
             </li>
             <li class="nav-item" role="presentation">
               <a class="nav-link" id="style-tab" data-bs-toggle="tab" href="#style-config" role="tab" aria-controls="style-config" aria-selected="false">Styling</a>
-            </li>
-            <li class="nav-item" role="presentation">
-              <a class="nav-link" id="timeline-tab" data-bs-toggle="tab" href="#timeline-config" role="tab" aria-controls="timeline-config" aria-selected="false">Timeline</a>
             </li>
             <li class="nav-item" role="presentation">
               <a class="nav-link" id="agents-tab" data-bs-toggle="tab" href="#agents-config" role="tab" aria-controls="agents-config" aria-selected="false">AI Agents</a>
             </li>
           </ul>
           <div class="tab-content">
-            <div class="tab-pane fade show active" id="filtering-config" role="tabpanel" aria-labelledby="filtering-tab">
-              <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
-                <div class="col-4">Prune With</div>
+            <div class="tab-pane fade show active" id="node-filtering-config" role="tabpanel" aria-labelledby="node-filtering-tab">
+              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
+                <div class="col-4">
+                  <span id="node-filters-heading">Filter Nodes</span>
+                </div>
                 <div class="col-8">
-                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
-                    <label class="btn btn-light col" title="Show all links within threshold">
-                      <input type="radio" name="NNOptions" data-setting="link-prune" value="none" autocomplete="off" checked> None
+                  <div class="row g-1 align-items-end">
+                    <div class="col-6">
+                      <label for="node-filter-field" class="form-label small mb-0">Field</label>
+                      <select id="node-filter-field" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-6">
+                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
+                      <select id="node-filter-op" class="form-select form-select-sm">
+                        <option value="equals">is</option>
+                        <option value="one-of">is one of</option>
+                        <option value="range">is a number from, to</option>
+                        <option value="before">is a date on or before</option>
+                        <option value="after">is a date on or after</option>
+                        <option value="contains">contains</option>
+                      </select>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="equals contains before after">
+                      <label for="node-filter-value" class="form-label small mb-0">Value</label>
+                      <input id="node-filter-value" type="text" class="form-control form-control-sm" list="node-filter-suggestions" autocomplete="off">
+                      <datalist id="node-filter-suggestions"></datalist>
+                    </div>
+                    <div class="col-12 node-filter-input" data-ops="one-of" hidden>
+                      <label for="node-filter-values" class="form-label small mb-0">Values, one per line</label>
+                      <textarea id="node-filter-values" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-min" class="form-label small mb-0">From</label>
+                      <input id="node-filter-min" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                      <label for="node-filter-max" class="form-label small mb-0">To</label>
+                      <input id="node-filter-max" type="number" class="form-control form-control-sm" step="any">
+                    </div>
+                    <div class="col-12">
+                      <button id="node-filter-add" type="button" class="btn btn-light btn-sm w-100">Add Filter</button>
+                      <div id="node-filter-error" class="form-text small text-danger" role="alert" hidden></div>
+                    </div>
+                  </div>
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100 mt-2" role="group" aria-label="Show nodes that pass">
+                    <label class="btn btn-light col" title="Show the nodes that pass every filter (AND)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-all" value="all" autocomplete="off" checked> Pass All
                     </label>
-                    <label class="btn btn-light col" title="Keep only each node's links to its nearest neighbors (and near-ties, see Tie Tolerance), by the link filter variable. Can split clusters.">
-                      <input type="radio" name="NNOptions" data-setting="link-prune" value="nn" autocomplete="off"> Nearest Neighbor
-                    </label>
-                    <label class="btn btn-light col" title="Keep only the links of the minimum spanning tree (and near-ties, see Tie Tolerance), by the link filter variable. Keeps clusters connected.">
-                      <input type="radio" name="NNOptions" data-setting="link-prune" value="mst" autocomplete="off"> MST
+                    <label class="btn btn-light col" title="Show the nodes that pass at least one filter (OR)">
+                      <input type="radio" name="node-filter-match" id="node-filter-match-any" value="any" autocomplete="off"> Pass Any
                     </label>
                   </div>
+                  <ul id="node-filter-chips" class="node-filter-chips list-unstyled mt-2 mb-1" aria-labelledby="node-filters-heading"></ul>
+                  <div id="node-filter-summary" class="form-text small" role="status"></div>
+                  <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
                 </div>
               </div>
-              <div class="form-group row filtering-epsilon-row" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
-                <div class="col-4"><label for="filtering-epsilon">Tie Tolerance</label></div>
+              <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
+                <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
                 <div class="col-8">
-                  <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
-                  <input type="number" id="filtering-epsilon-copy" aria-label="Tie Tolerance, as a fraction" class="form-control form-control-sm" disabled aria-describedby="filtering-epsilon-help">
-                  <div id="filtering-epsilon-help" class="form-text small">Distances within this fraction of each other count as tied when pruning. The slider sets a power of ten; the box shows the value used.</div>
+                  <select id="node-timeline-variable" class="form-select form-select-sm nodeVariables" data-setting="node-timeline-variable">
+                    <option>None</option>
+                  </select>
                 </div>
               </div>
-              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
-                <div class="col-4">
-                  <label for="cluster-minimum-size">Minimum Cluster Size</label>
-                </div>
-                <div class="col-8">
-                  <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
-                </div>
-              </div>
+            </div>
+            <div class="tab-pane fade" id="link-filtering-config" role="tabpanel" aria-labelledby="link-filtering-tab">
               <div id="filtering-wrapper">
                 <div class="form-group row" title="By what variable would you like to prune links from the network?">
                   <div class="col-4"><label for="link-sort-variable">Filter Links on</label></div>
@@ -409,67 +443,42 @@
                   <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
                 </details>
               </div>
+              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
+                <div class="col-4">
+                  <label for="cluster-minimum-size">Minimum Cluster Size</label>
+                </div>
+                <div class="col-8">
+                  <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
+                </div>
+              </div>
+              <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
+                <div class="col-4">Prune With</div>
+                <div class="col-8">
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                    <label class="btn btn-light col" title="Show all links within threshold">
+                      <input type="radio" name="NNOptions" data-setting="link-prune" value="none" autocomplete="off" checked> None
+                    </label>
+                    <label class="btn btn-light col" title="Keep only each node's links to its nearest neighbors (and near-ties, see Tie Tolerance), by the link filter variable. Can split clusters.">
+                      <input type="radio" name="NNOptions" data-setting="link-prune" value="nn" autocomplete="off"> Nearest Neighbor
+                    </label>
+                    <label class="btn btn-light col" title="Keep only the links of the minimum spanning tree (and near-ties, see Tie Tolerance), by the link filter variable. Keeps clusters connected.">
+                      <input type="radio" name="NNOptions" data-setting="link-prune" value="mst" autocomplete="off"> MST
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group row filtering-epsilon-row" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
+                <div class="col-4"><label for="filtering-epsilon">Tie Tolerance</label></div>
+                <div class="col-8">
+                  <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
+                  <input type="number" id="filtering-epsilon-copy" aria-label="Tie Tolerance, as a fraction" class="form-control form-control-sm" disabled aria-describedby="filtering-epsilon-help">
+                  <div id="filtering-epsilon-help" class="form-text small">Distances within this fraction of each other count as tied when pruning. The slider sets a power of ten; the box shows the value used.</div>
+                </div>
+              </div>
               <div class="form-group row" title="Click to reveal all hidden elements of the network.">
                 <div class="col-4"><label for="RevealAllTab">Hidden Elements</label></div>
                 <div class="col-8">
                   <button id="RevealAllTab" type="button" class="btn btn-light btn-sm w-100">Show All Hidden</button>
-                </div>
-              </div>
-              <hr>
-              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
-                <div class="col-4">
-                  <span id="node-filters-heading">Filter Nodes</span>
-                </div>
-                <div class="col-8">
-                  <div class="row g-1 align-items-end">
-                    <div class="col-6">
-                      <label for="node-filter-field" class="form-label small mb-0">Field</label>
-                      <select id="node-filter-field" class="form-select form-select-sm"></select>
-                    </div>
-                    <div class="col-6">
-                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
-                      <select id="node-filter-op" class="form-select form-select-sm">
-                        <option value="equals">is</option>
-                        <option value="one-of">is one of</option>
-                        <option value="range">is a number from, to</option>
-                        <option value="before">is a date on or before</option>
-                        <option value="after">is a date on or after</option>
-                        <option value="contains">contains</option>
-                      </select>
-                    </div>
-                    <div class="col-12 node-filter-input" data-ops="equals contains before after">
-                      <label for="node-filter-value" class="form-label small mb-0">Value</label>
-                      <input id="node-filter-value" type="text" class="form-control form-control-sm" list="node-filter-suggestions" autocomplete="off">
-                      <datalist id="node-filter-suggestions"></datalist>
-                    </div>
-                    <div class="col-12 node-filter-input" data-ops="one-of" hidden>
-                      <label for="node-filter-values" class="form-label small mb-0">Values, one per line</label>
-                      <textarea id="node-filter-values" class="form-control form-control-sm" rows="3"></textarea>
-                    </div>
-                    <div class="col-6 node-filter-input" data-ops="range" hidden>
-                      <label for="node-filter-min" class="form-label small mb-0">From</label>
-                      <input id="node-filter-min" type="number" class="form-control form-control-sm" step="any">
-                    </div>
-                    <div class="col-6 node-filter-input" data-ops="range" hidden>
-                      <label for="node-filter-max" class="form-label small mb-0">To</label>
-                      <input id="node-filter-max" type="number" class="form-control form-control-sm" step="any">
-                    </div>
-                    <div class="col-12">
-                      <button id="node-filter-add" type="button" class="btn btn-light btn-sm w-100">Add Filter</button>
-                      <div id="node-filter-error" class="form-text small text-danger" role="alert" hidden></div>
-                    </div>
-                  </div>
-                  <div class="btn-group btn-group-toggle btn-group-sm w-100 mt-2" role="group" aria-label="Show nodes that pass">
-                    <label class="btn btn-light col" title="Show the nodes that pass every filter (AND)">
-                      <input type="radio" name="node-filter-match" id="node-filter-match-all" value="all" autocomplete="off" checked> Pass All
-                    </label>
-                    <label class="btn btn-light col" title="Show the nodes that pass at least one filter (OR)">
-                      <input type="radio" name="node-filter-match" id="node-filter-match-any" value="any" autocomplete="off"> Pass Any
-                    </label>
-                  </div>
-                  <ul id="node-filter-chips" class="node-filter-chips list-unstyled mt-2 mb-1" aria-labelledby="node-filters-heading"></ul>
-                  <div id="node-filter-summary" class="form-text small" role="status"></div>
-                  <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
                 </div>
               </div>
             </div>
@@ -561,16 +570,6 @@
                     <option value="system">System</option>
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            <div class="tab-pane fade" id="timeline-config" role="tabpanel" aria-labelledby="timeline-tab">
-              <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
-                <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
-                <div class="col-8">
-                  <select id="node-timeline-variable" class="form-select form-select-sm nodeVariables" data-setting="node-timeline-variable">
-                    <option>None</option>
                   </select>
                 </div>
               </div>
@@ -786,14 +785,14 @@
             <li><strong>Table</strong>: the nodes or links as rows. <strong>Aggregation</strong> and <strong>Crosstab</strong>: summaries of columns. <strong>Waterfall</strong>: each cluster's links. <strong>Cluster Growth</strong>: each cluster's size, dates and recent members, flagged by criteria you set (not an official classification). <strong>Conflicts</strong>: where files disagree. <strong>Cluster Changes</strong>: this session's clusters compared with an earlier run's (a session file or a stash, read beside this one): which are new, grown, shrunk, merged, split, unchanged or dissolved, and which nodes joined or left. Clusters are matched by their members' IDs, at the earlier session's own saved threshold unless you choose this session's; the network can be colored by the change, and the table exported.</li>
             <li><strong>Map</strong>: needs latitude and longitude, or country, state, district, county, city, postcode or zipcode columns. It can be flat or a globe, and can shade countries or states by their counts of nodes, or by nodes per 100,000 people (counting each node as one case; populations are estimates from about 2019 for countries and 2025 for US states, and a region with no estimate or under 100,000 people is left unshaded).</li>
           </ul>
-          <p>The timeline (Settings, Timeline) plays the nodes along a date or number column, with a Play button.</p>
+          <p>The timeline (Settings, Node Filtering) plays the nodes along a date or number column, with a Play button.</p>
           <p>A Phylogenetic Tree built from distances (by neighbor joining) has no real root: it is drawn from where the joining ended, which can be anywhere. If you know an ancestor, such as the first of the sequences <strong>Generate</strong> makes (generation 0), right-click its leaf and choose <strong>Set As Root</strong>. <strong>Weighted Dendrogram</strong> places each leaf by its distance from the root; <strong>Tree</strong> places it by the number of branches, and neighbor joining splits groups of near-identical sequences into many short branches, so that count says little. Even with the right root, sequences of the same generation are spread across the tree, in different lineages: what they share is their distance from the root.</p>
 
           <h3 id="help-thresholds" class="h6">Thresholds and links</h3>
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
           <p>With <strong>Keep Links: Within Link Threshold</strong> (or more pairs than fit in memory), only the links within the threshold are kept at first. Every pair's distance is then stored in this browser's private file storage, in the background, so raising the threshold later loads the new links from there, and loading the same sequences (or allele profiles) again with the same settings skips computing the distances. If the browser has no room for them, or has cleared them, raising the threshold past the one the links were kept at shows no more links until the data is loaded again.</p>
           <p>To see what a threshold does before choosing it, open <strong>Threshold Sweep</strong> under the Link Threshold. It charts and lists the links, the clusters (two or more nodes), the largest cluster and the singletons at each threshold in a range (by default 0 to twice the metric&rsquo;s usual threshold: 0 to 0.03 for TN93), and marks the current threshold. Click the chart or a threshold in the table to use it, and <strong>Export CSV</strong> to save the table. It counts by the variable links are filtered on and the pruning, but not the minimum cluster size or the timeline.</p>
-          <p><strong>Filter Nodes</strong> (Settings, Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Show All Hidden clears them.</p>
+          <p><strong>Filter Nodes</strong> (Settings, Node Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Show All Hidden clears them.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
           <ul>

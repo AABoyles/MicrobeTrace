@@ -44,7 +44,7 @@ test('links look like links, and say where they go', async () => {
 });
 
 test("a toggle group's chosen option is marked in the primary color", async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const chosen = settings().locator('label:has(> input:checked)', { has: page.locator('[data-setting="link-prune"]') });
   const other = settings().locator('label:not(:has(> input:checked))', { has: page.locator('[data-setting="link-prune"]') }).first();
   const [on, off] = [await style(chosen, 'borderColor', 'fontWeight', 'backgroundColor'), await style(other, 'backgroundColor')];
@@ -56,7 +56,7 @@ test("a toggle group's chosen option is marked in the primary color", async () =
 });
 
 test('settings labels have room enough not to wrap', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const label = settings().locator('label', { hasText: 'Minimum Cluster Size' });
   const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
   expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);

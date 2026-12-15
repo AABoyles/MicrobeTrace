@@ -1,4 +1,4 @@
-// Settings > Filtering > Filter Nodes (#456): rules on node values hide the
+// Settings > Node Filtering > Filter Nodes (#456): rules on node values hide the
 // nodes that fail them in the Network, the Table and its export, as chips
 // with counts, and compose with the timeline and the minimum cluster size.
 const fs = require('fs');
@@ -43,7 +43,7 @@ async function openFiltering() {
     await page.evaluate(() => MT.dialog(document.getElementById('global-settings-modal')).show());
     await waitForModal(page, '#global-settings-modal');
   }
-  await page.locator('#filtering-tab').click();
+  await page.locator('#node-filtering-tab').click();
 }
 
 test('a rule added in Settings hides the nodes that fail it in the Network and the Table, as a chip with its count', async () => {

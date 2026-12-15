@@ -902,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Settings > Filtering > Show All Hidden (and WebMCP's reveal_all). It
+  // Settings > Link Filtering > Show All Hidden (and WebMCP's reveal_all). It
   // clears the node filters too, which hide nodes as well (#456).
   MT.revealAll = () => {
     settings.set("cluster-minimum-size", 1);
@@ -915,7 +915,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   on("RevealAllTab", "click", () => MT.revealAll());
 
-  // Settings > Filtering > Filter Nodes (#456)
+  // Settings > Node Filtering > Filter Nodes (#456)
   installNodeFilterUI(MT, self);
 
   // The network summary --------------------------------------------------------

@@ -53,6 +53,7 @@ test('links with no distance get a dismissible note beside the link threshold, n
   await expect(p.locator('.toast:visible', { hasText: 'no distance' })).toHaveCount(0);
   await p.click('#SettingsTab');
   await waitForModal(p, '#global-settings-modal');
+  await p.locator('#link-filtering-tab').click();
   const note = p.locator('#unmeasured-links-note');
   await expect(note).toBeVisible();
   await expect(note).toContainText("2 links have no distance");

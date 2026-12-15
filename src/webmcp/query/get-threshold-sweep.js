@@ -3,11 +3,11 @@ import { requireData, fail } from '../core.js';
 import { RO, MT_, session_ } from './helpers.js';
 import { runThresholdSweep, sweepRange, thresholdList, MAX_STEPS } from '../../threshold-sweep.js';
 
-// The threshold sweep of Settings > Filtering (#452), for an agent choosing a threshold
+// The threshold sweep of Settings > Link Filtering (#452), for an agent choosing a threshold
 export default {
   name: 'get_threshold_sweep',
   title: 'Threshold sweep',
-  description: 'What each link threshold in a range would do to the network: for each threshold, the links, the clusters (connected groups of two or more nodes), the largest cluster\'s size and the singletons, as the Threshold Sweep in Settings > Filtering shows them. ' +
+  description: 'What each link threshold in a range would do to the network: for each threshold, the links, the clusters (connected groups of two or more nodes), the largest cluster\'s size and the singletons, as the Threshold Sweep in Settings > Link Filtering shows them. ' +
     'Counts use the current link filter variable (link-sort-variable) and pruning (link-prune), and the threshold comparison the network uses; links with no distance from a file without a distance column count at every threshold. They ignore the minimum cluster size and the timeline. ' +
     'The range defaults to the one the panel shows (0 to twice the metric\'s default threshold: 0 to 0.03 in steps of 0.0005 for TN93); at most 1000 thresholds. It doesn\'t change the threshold: use set_link_filter for that. ' +
     'Returns {field, pruned, from, to, step, current, nodes, unmeasured, storedUpTo, rows:[{threshold, links, clusters, largest_cluster, singletons}]}.',

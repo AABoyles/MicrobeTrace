@@ -1003,7 +1003,7 @@ MT.nodeTimes = field => {
   return times;
 };
 
-// The node filters (Settings > Filtering > Filter Nodes, #456) over the
+// The node filters (Settings > Node Filtering > Filter Nodes, #456) over the
 // nodes: null when there are none. Kept in temp for the chips' counts, the
 // Table and the visible links, with the IDs of the nodes they hide.
 MT.applyNodeFilters = () => {

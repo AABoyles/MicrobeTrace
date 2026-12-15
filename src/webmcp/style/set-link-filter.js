@@ -6,7 +6,7 @@ import { T, linkFields, checkVariable, linkFieldNumeric, applySetting, rank, fil
 export default {
   name: 'set_link_filter',
   title: 'Set link filter',
-  description: 'Sets how links are filtered, as the Filtering tab of the Settings dialog does: links are visible when the filter variable\'s value is at or below the threshold. ' +
+  description: 'Sets how links are filtered, as the Link Filtering tab of the Settings dialog does: links are visible when the filter variable\'s value is at or below the threshold. ' +
     'All arguments are optional; give any. Changes rerun clustering and visibility and this waits until the network has finished updating. ' +
     'Changing the variable restores that variable\'s last threshold (or its metric\'s default, e.g. TN93 0.015, SNPs 16) unless you also pass threshold. ' +
     'Returns the old/new settings and the new visible counts of nodes, links and clusters. Requires loaded data. Use get_filter_state first to see the variables and value ranges.',

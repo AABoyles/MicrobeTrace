@@ -1,5 +1,5 @@
 // @ts-check
-// The threshold sweep in Settings > Filtering (#452): a chart and a table of the links,
+// The threshold sweep in Settings > Link Filtering (#452): a chart and a table of the links,
 // clusters, largest cluster and singletons at each threshold of a range, the current one
 // marked, and a click on either setting the threshold. It sits under the threshold's
 // histogram, where the threshold is chosen, rather than in a view of its own: it answers

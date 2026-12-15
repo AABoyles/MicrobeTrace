@@ -458,7 +458,7 @@ svg#link-threshold-sparkline line.threshold-mark {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
-/* The threshold sweep (#452), under the threshold in Settings > Filtering */
+/* The threshold sweep (#452), under the threshold in Settings > Link Filtering */
 .threshold-sweep > summary {
   cursor: pointer;
 }
@@ -2049,7 +2049,7 @@ a[data-mt-name].icon-action {
   line-height: 24px;
 }
 
-/* Settings > Filtering > Filter Nodes: one chip per rule (#456) */
+/* Settings > Node Filtering > Filter Nodes: one chip per rule (#456) */
 .node-filter-chips {
   display: flex;
   flex-wrap: wrap;

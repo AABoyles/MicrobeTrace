@@ -102,6 +102,7 @@ test('a search without matches says so in the search box', async () => {
 test('the link threshold’s histogram sits in its column and marks the threshold', async () => {
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
+  await page.locator('#link-filtering-tab').click();
   const dialog = page.locator('#global-settings-modal');
   const box = el => el.evaluate(e => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: r.top, width: r.width }; });
   const sparkline = await box(dialog.locator('#link-threshold-sparkline'));

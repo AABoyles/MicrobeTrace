@@ -24,7 +24,7 @@ const rule = {
 export default {
   name: 'set_node_filters',
   title: 'Set node filters',
-  description: 'Hides the nodes whose values fail a list of rules, in every view and export, without changing the data (Settings > Filtering > Filter Nodes, setting node-filters). ' +
+  description: 'Hides the nodes whose values fail a list of rules, in every view and export, without changing the data (Settings > Node Filtering > Filter Nodes, setting node-filters). ' +
     'match "all" keeps nodes that pass every rule (AND), "any" those that pass at least one (OR); there is one match for the whole list. ' +
     'mode "replace" (default) replaces the rules, "add" appends to them. Filtered nodes are hidden as the timeline hides nodes: clusters are not recomputed, the minimum cluster size counts every node, and links to hidden nodes are hidden. ' +
     'Returns the rules with, for each, how many nodes it fails (removes, with match all) and matches, and how many nodes are kept. Use clear_node_filters to remove them. Requires loaded data.',

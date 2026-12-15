@@ -66,7 +66,7 @@ test('a color change is undone and redone from the keyboard', async () => {
 
 test('the link threshold is undone and redone from the Edit menu', async () => {
   await pause();
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const before = await get('link-threshold');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');
   await threshold.fill('0.005');

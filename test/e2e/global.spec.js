@@ -45,7 +45,7 @@ async function colorByGroup() {
 }
 
 test('the link threshold filters the links', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');
   await expect(threshold).toHaveValue('0.015');
   await threshold.fill('0.005');
@@ -66,7 +66,7 @@ test('the link threshold filters the links', async () => {
 });
 
 test('the minimum cluster size hides small clusters, and Reveal shows everything', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const size = dialog().locator('input[data-setting="cluster-minimum-size"]');
   await size.fill('5');
   await size.press('Enter');
@@ -79,7 +79,7 @@ test('the minimum cluster size hides small clusters, and Reveal shows everything
 });
 
 test('nearest neighbor and minimum spanning tree pruning each keep fewer links', async () => {
-  await openSettings('Filtering');
+  await openSettings('Link Filtering');
   const prune = value => dialog().locator('label', { has: page.locator(`input[data-setting="link-prune"][value="${value}"]`) }).click();
   const clusters = () => page.evaluate(() => session.data.clusters.filter(c => c.visible !== false).length);
   const unpruned = await clusters();
@@ -270,7 +270,7 @@ test('dates are read as local days, times and spreadsheet values', async () => {
 });
 
 test('the global timeline shows the network up to its date', async () => {
-  await openSettings('Timeline');
+  await openSettings('Node Filtering');
   await dialog().locator('select[data-setting="node-timeline-variable"]').selectOption('date');
   await closeSettings();
   const timeline = page.locator('#global-timeline-wrapper');
