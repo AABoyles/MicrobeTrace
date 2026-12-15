@@ -245,6 +245,23 @@ test('coloring links by origin lists the files', async () => {
   await expect(page.locator('#link-color-table-wrapper')).toBeHidden();
 });
 
+test('the link transparency is set in Styling while the links are one color (#546)', async () => {
+  await openSettings('Styling');
+  await set('link-color-variable', 'None');
+  const row = dialog().locator('.link-opacity-value-row');
+  await expect(row).toBeVisible();
+  await row.locator('input[type=range]').evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
+  expect(await get('link-opacity')).toBe(0.25);
+  await expect.poll(() => page.evaluate(() => temp.network.graph.config.linkOpacity)).toBe(0.75);
+  // Colored by a field, the row is hidden, as the single color picker is
+  await set('link-color-variable', 'origin');
+  await expect(row).toBeHidden();
+  await set('link-color-variable', 'None');
+  await expect(row).toBeVisible();
+  await set('link-opacity', 0);
+  await closeSettings();
+});
+
 test('the background color sets its contrasting color', async () => {
   await openSettings('Styling');
   await dialog().locator('input[data-setting="background-color"]').evaluate(el => { el.value = '#000000'; el.dispatchEvent(new Event('change')); });

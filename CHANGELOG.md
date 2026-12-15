@@ -11,6 +11,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Links are gray by default, so they stand apart from the blue nodes; the old pale blue links were nearly the node color's lightness and hard to see (Fixes #541)
 - The Node Border color and Border Width settings are gone: the network never drew node borders on screen, and its image and SVG exports now outline only the selected nodes, as the screen does. A session that saved them still opens (Fixes #544)
 - Links are colored by their file only when they come from more than one file; with one file they keep the single link color, and the color table stays hidden (Fixes #545)
+- Settings > Styling has a Link Transparency slider under the link color when Color Links By is None, so links of one color can be see-through (Fixes #546)
 
 ## 0.9.0 (2026-12-15)
 

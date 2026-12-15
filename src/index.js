@@ -811,6 +811,8 @@ document.addEventListener("DOMContentLoaded", () => {
       rows(`.${kind}-color-table-row`, !none);
       rows(`.${kind}-color-value-row`, none);
     });
+    // Links' transparency is set here only when they are all one color (#546)
+    rows(".link-opacity-value-row", get("link-color-variable") === "None");
   };
   settings.subscribe(["link-prune", "node-color-variable", "link-color-variable"], showRows, { reload: true });
 
