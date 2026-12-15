@@ -44,6 +44,13 @@ async function colorByGroup() {
   await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
 }
 
+test('links start colored by origin only when they come from several files (#545)', async () => {
+  // The fixture's links come from two files, so they are colored by origin when the network opens
+  expect(await page.evaluate(() => MT.countLinkOrigins(session.data.links))).toBe(2);
+  // The network sets it when it opens, which can follow the load a moment later
+  await expect.poll(() => get('link-color-variable')).toBe('origin');
+});
+
 test('the link threshold filters the links', async () => {
   await openSettings('Link Filtering');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');

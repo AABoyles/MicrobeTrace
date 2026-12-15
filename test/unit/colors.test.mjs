@@ -280,6 +280,15 @@ test('link origins are counted once per file, and only for links that are shown'
   assert.deepStrictEqual(MT.createLinkColorMap(), { f1: 1, f2: 1 });
 });
 
+test('links count their distinct origins, which decides whether they start out colored by origin (#545)', () => {
+  const { MT } = makeApp();
+  assert.strictEqual(MT.countLinkOrigins([]), 0);
+  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: ['f1'] }]), 1);
+  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1', 'f2'] }]), 2);
+  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: 'f2' }]), 2);
+  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: [] }, {}]), 1);
+});
+
 test('with the link variable None every link has the one colour, at the opacity set', () => {
   const { MT, env } = makeApp({ widgets: { 'link-color-variable': 'None', 'link-color': '#654321', 'link-opacity': 0.25 } });
   assert.deepStrictEqual(MT.createLinkColorMap(), []);
