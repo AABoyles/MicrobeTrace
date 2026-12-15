@@ -6,6 +6,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 - The color, shape, line and polygon legends are redrawn as one kind of card: a header with the legend's title and how many values it has, a grip to move it by, a chevron that folds it to its header, and an options button; under it the values, without the grid of borders, in the app's own type. The Value and Count headings sort it, and only the column that decides the order shows an arrow. A value's swatch opens one popover with the palette, a custom color and its opacity, in place of the transparency button on every row and the slider it opened; a shape legend shows each shape and chooses one from a grid of them, in place of a drop-down list of names. The options menu opens beside its button and stays inside the window, where it could run off the right edge; Show Counts and Show Frequencies are ticked when on, Reset Position puts a moved legend back, and Drag, Pin and Expand are gone (the grip is always there, and folding takes Expand's place). The grip moves a legend with the arrow keys too (Fixes #542)
 - Opening the search no longer makes the menu bar taller: its box, buttons and field are as tall as the menus
+- Settings' Background has Match the theme on from the first load, and the demo session keeps it on: the demo used to store white as its background, so opening it turned the match off and the background stayed white in dark mode (Fixes #540)
 
 ## 0.9.0 (2026-12-15)
 

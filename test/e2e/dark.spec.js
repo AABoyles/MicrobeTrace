@@ -165,3 +165,20 @@ test('Settings chooses Light, Dark or System, kept in this browser and not in th
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   expect(errors).toEqual([]);
 });
+
+// "Match the theme" is on from the first load (#540): the background follows the theme, and
+// the demo session (the first-run button) keeps it on rather than storing a white
+test('Match the theme is on in a fresh load, and in the demo', async ({ browser }) => {
+  const fresh = await browser.newPage({ colorScheme: 'light' });
+  await fresh.goto('/index.html');
+  await fresh.waitForFunction(() => window.MT && window.session);
+  await expect(fresh.locator('#background-color-auto')).toBeChecked();
+  expect(await fresh.evaluate(() => MT.settings.raw('background-color'))).toBe('auto');
+  await fresh.close();
+  const demo = await browser.newPage({ colorScheme: 'dark' });
+  await demo.goto('/index.html#demo');
+  await demo.waitForFunction(() => window.session && session.data.nodes.length > 10, null, { timeout: 120000 });
+  expect(await demo.evaluate(() => MT.settings.raw('background-color'))).toBe('auto');
+  await expect(demo.locator('#background-color-auto')).toBeChecked();
+  await demo.close();
+});
