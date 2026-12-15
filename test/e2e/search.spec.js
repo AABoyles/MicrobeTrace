@@ -66,3 +66,13 @@ test('a pattern that backtracks badly does not freeze the page while regex is of
   await page.fill('#search', '');
   expect(errors).toEqual([]);
 });
+
+test('opening the search does not make the menu bar taller', async () => {
+  const height = () => page.locator('nav.navbar').evaluate(el => el.getBoundingClientRect().height);
+  await page.evaluate(() => MT.showSearch(false));
+  const closed = await height();
+  await page.evaluate(() => MT.showSearch(true));
+  await expect(page.locator('#search-form')).toBeVisible();
+  expect(await height()).toBe(closed);
+  await page.evaluate(() => MT.showSearch(false));
+});

@@ -112,6 +112,24 @@ body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The form's controls are as tall as a menu (1.5rem), so opening it doesn't
+   make the menu bar taller and push the views down. Bootstrap's small controls
+   and close button are 2rem. */
+#search-form .form-control,
+#search-form .form-select,
+#search-form .btn {
+  height: 1.5rem;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+}
+#search-form .btn-close {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background-size: 0.75rem;
+}
 #search-form .search-option.active {
   background-color: var(--bs-primary-bg-subtle);
   border-color: var(--bs-primary);
