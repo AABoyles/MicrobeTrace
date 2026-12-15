@@ -57,19 +57,28 @@ test('every control has a name, the color swatches from their rows', async () =>
   await openAllViews();
   await set('polygons-show', true);
   await set('polygons-color-show', true);
-  await expect(page.locator('.polygon-color-table input[type=color]').first()).toBeAttached();
+  await expect(page.locator('.polygon-color-table .legend-swatch').first()).toBeAttached();
   expect(await unnamed()).toEqual([]);
-  // A swatch and its transparency are named for their row's value
-  const row = page.locator('#node-color-table tr:has(input[type=color])').first();
-  const value = (await row.locator('td').first().textContent()).trim();
-  await expect(row.locator('input[type=color]')).toHaveAttribute('aria-label', value + ' color');
-  await expect(row.locator('.table-control')).toHaveAttribute('aria-label', value + ' transparency');
+  // A swatch is named for its row's value
+  const row = page.locator('#node-color-table tr:has(.legend-swatch)').first();
+  const value = (await row.locator('td[data-value]').textContent()).trim();
+  await expect(row.locator('.legend-swatch')).toHaveAttribute('aria-label', value + ' color');
+  // ...and its popover for the value, with each of its controls named
+  await row.locator('.legend-swatch').click();
+  const popover = page.locator('.legend-popover');
+  await expect(popover).toHaveAccessibleName('Color for ' + value);
+  await expect(popover.getByLabel('Custom color')).toBeVisible();
+  await expect(popover.getByRole('slider', { name: 'Opacity' })).toBeVisible();
+  expect(await unnamed()).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(row.locator('.legend-swatch')).toBeFocused();
   // ...and follow it when it's renamed
-  await row.locator('td').first().dblclick();
+  await row.locator('td[data-value]').dblclick();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Renamed');
-  await row.locator('td').first().evaluate(td => td.blur());
-  await expect(row.locator('input[type=color]')).toHaveAttribute('aria-label', 'Renamed color');
+  await row.locator('td[data-value]').evaluate(td => td.blur());
+  await expect(row.locator('.legend-swatch')).toHaveAttribute('aria-label', 'Renamed color');
   // The searchable menus (Tom Select) are named for what they choose
   await expect(page.locator('#node-tooltip-variable-ts-control')).toHaveAttribute('aria-labelledby', /.+/);
   await expect(page.locator('.lm_content:has(.table-grid) .ts-control input')).toHaveAttribute('aria-label', 'Columns');

@@ -19,7 +19,7 @@ test.afterAll(() => page.close());
 const legend = kind => page.evaluate(kind => Array.from(document.querySelectorAll(`#${kind}-color-table td[data-value]`), td => ({
   value: td.dataset.value,
   label: td.textContent,
-  color: td.closest('tr').querySelector('input[type="color"]').value
+  color: d3.color(getComputedStyle(td.closest('tr').querySelector('.legend-swatch')).backgroundColor).formatHex()
 })), kind);
 const colorBy = async (kind, variable) => {
   await page.evaluate(([kind, variable]) => MT.settings.set(kind + '-color-variable', variable), [kind, variable]);

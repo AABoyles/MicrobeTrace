@@ -31,7 +31,8 @@ test('a link dash pattern by variable: each link is drawn with its value’s pat
   const expected = await page.evaluate(() => temp.network.links.map(l => String(l.contact) === 'work' ? 1 : 0));
   expect(await styles()).toEqual(expected);
   const legend = await rows();
-  expect(legend.map(r => r.cells[0])).toEqual(['Link Contact', '(Empty)', 'work']);
+  expect(legend.map(r => r.cells[1])).toEqual(['Value', '(Empty)', 'work']);
+  await expect(page.locator('.link-dash-table-wrapper .legend-title')).toHaveText('Link Contact');
   expect(legend[1].line).not.toHaveProperty('stroke-dasharray');
   expect(legend[2].line['stroke-dasharray']).toBe('15, 15');
   await expect(page.locator('.link-dash-table-wrapper')).toBeVisible();
@@ -53,7 +54,7 @@ test('past three values the patterns repeat, and dotted links are drawn dotted',
   expect(new Set(await styles())).toEqual(new Set([0, 1, 2]));
   // Each link is drawn with the pattern of its value's row in the legend
   const matches = await page.evaluate(() => {
-    const labels = Array.from(document.querySelectorAll('.link-dash-table td:first-child'), td => td.textContent);
+    const labels = Array.from(document.querySelectorAll('.link-dash-table td[data-value]'), td => td.textContent);
     const drawn = temp.network.graph.getLinkStyles();
     return temp.network.links.every((l, i) => labels.indexOf(MT.valueLabel(String(l.tn93))) % 3 === drawn[i]);
   });

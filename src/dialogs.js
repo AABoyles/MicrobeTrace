@@ -30,7 +30,8 @@
 // the arrows move between items (without wrapping), Escape closes it and gives the focus
 // back to the button, and tabbing out or clicking elsewhere closes it. A click on an item
 // closes the menu too, unless the button has data-bs-auto-close="outside". The menu gets
-// the class `show` while open, and a menu-show event (cancelable) before it opens.
+// the class `show` while open, a menu-show event (cancelable) before it opens, and a
+// menu-hidden event once it has closed.
 //
 // What each browser gets: <dialog> (showModal, ::backdrop, inert) and popover are in every
 // current browser. Anchor positioning is in Chromium and Safari 26; elsewhere (Firefox
@@ -311,6 +312,7 @@ export function closeMenu(refocus = true) {
     menu.style.removeProperty('top');
   }
   if (refocus && hadFocus && visible(toggle)) toggle.focus();
+  menu.dispatchEvent(new CustomEvent('menu-hidden'));
 }
 
 export const openMenuElement = () => (current ? current.menu : null);

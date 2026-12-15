@@ -837,38 +837,49 @@ function showSymbolTable(view) {
   app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
   const title = app.session.style.overwrite && app.session.style.overwrite.nodeSymbolHeaderTitle ? app.session.style.overwrite.nodeSymbolHeaderTitle : 'Node ' + app.MT.titleize(variable);
   const counts = view.get('node-symbol-table-counts'), frequencies = view.get('node-symbol-table-frequencies');
-  view.symbolTable.replaceChildren(html`<tbody><tr><th class="p-1" contenteditable title="Edit to rename the heading">${title}</th></tr></tbody>`);
+  view.symbolTable.replaceChildren(html`<thead><tr><th scope="col" class="legend-mark"><span class="visually-hidden">Shape</span></th><th scope="col">Value</th></tr></thead><tbody></tbody>`);
   const symbolHeader = view.symbolTable.querySelector('tr');
-  if (counts) symbolHeader.append(html`<th>Count</th>`);
-  if (frequencies) symbolHeader.append(html`<th>Frequency</th>`);
-  symbolHeader.append(html`<th>Shape</th>`);
-  const shapes = view.$('[data-setting="node-symbol"]');
+  if (counts) symbolHeader.append(html`<th scope="col" class="legend-number">Count</th>`);
+  if (frequencies) symbolHeader.append(html`<th scope="col" class="legend-number">Frequency</th>`);
+  // (Each row's choices are the Shape setting's)
+  const shapes = Array.from(view.$('[data-setting="node-symbol"]').options, option => ({ value: option.value, label: option.textContent.replace(/^.*\((.*)\)\s*$/, '$1').trim() }));
+  const body = view.symbolTable.querySelector('tbody');
   values.forEach((v, i) => {
     const row = document.createElement('tr');
-    row.append(html`<td contenteditable title="Edit to rename the value">${app.MT.valueLabel(v)}</td>`);
-    if (counts) row.append(html`<td>${aggregates[v]}</td>`);
-    if (frequencies) row.append(html`<td>${intl.count((aggregates[v] / count))}</td>`);
-    // (Each row's menu has the shapes of the Shape setting's)
-    const select = row.appendChild(document.createElement('td')).appendChild(document.createElement('select'));
-    select.append(...Array.from(shapes.childNodes, option => option.cloneNode(true)));
+    const shape = row.appendChild(html`<td class="legend-mark"><button type="button" class="legend-shape" aria-haspopup="dialog"></button></td>`.firstElementChild).firstElementChild;
+    const draw = () => shape.replaceChildren(app.MT.shapeGlyph(app.temp.style.nodeSymbolMap(v)));
+    draw();
+    row.append(html`<td data-value="${v}">${app.MT.valueLabel(v)}</td>`);
+    if (counts) row.append(html`<td class="legend-number">${aggregates[v]}</td>`);
+    if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[v] / count))}</td>`);
     app.MT.nameRow(row, app.MT.valueLabel(v));
-    select.value = app.temp.style.nodeSymbolMap(v);
-    select.addEventListener('change', () => {
-      nodeSymbols.splice(i, 1, select.value);
-      app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
-      // During the timeline, the saved shapes change too
-      if (view.get('node-timeline-variable') !== 'None') {
-        const key = app.session.style.nodeSymbolsTableKeys[variable].findIndex(k => k === v);
-        app.session.style.nodeSymbolsTable[variable].splice(key, 1, select.value);
+    shape.addEventListener('click', () => app.MT.shapePopover(shape, {
+      title: 'Shape for ' + row.querySelector('td[data-value]').textContent,
+      shape: app.temp.style.nodeSymbolMap(v),
+      shapes,
+      onShape: symbol => {
+        nodeSymbols.splice(i, 1, symbol);
+        app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
+        // During the timeline, the saved shapes change too
+        if (view.get('node-timeline-variable') !== 'None') {
+          const key = app.session.style.nodeSymbolsTableKeys[variable].findIndex(k => k === v);
+          app.session.style.nodeSymbolsTable[variable].splice(key, 1, symbol);
+        }
+        draw();
+        redrawNodes(view);
       }
-      redrawNodes(view);
+    }));
+    // Double-click a value (or press F2 or Enter on it) to rename it here
+    const name = /** @type {HTMLElement} */ (row.querySelector('td[data-value]'));
+    app.MT.renamable(name);
+    name.addEventListener('focusout', () => {
+      name.contentEditable = 'false';
+      app.MT.nameRow(row, name.textContent);
     });
-    view.symbolTable.append(row);
+    body.append(row);
   });
-  view.symbolTable.querySelector('.p-1').addEventListener('focusout', e => {
-    app.session.style.overwrite.nodeSymbolHeaderTitle = e.target.textContent;
-  });
-  app.MT.sortable(view.symbolTable, { items: 'tr' });
+  app.MT.legendHead(view.symbolWrapper, title, values.length);
+  app.MT.sortable(body, { items: 'tr' });
   view.symbolWrapper.hidden = !view.get('node-symbol-table-show');
   redrawNodes(view);
 }
@@ -953,13 +964,14 @@ function showDashTable(view) {
     view.dashTable.replaceChildren();
     return;
   }
-  view.dashTable.replaceChildren(html`<tbody><tr><th class="p-1">${'Link ' + app.MT.titleize(dash.variable)}</th><th>Line</th></tr></tbody>`);
+  view.dashTable.replaceChildren(html`<thead><tr><th scope="col" class="legend-mark legend-line"><span class="visually-hidden">Line</span></th><th scope="col">Value</th></tr></thead><tbody></tbody>`);
   view.dashTable.querySelector('tbody').append(...dash.values.map(v => {
-    const row = html`<tr><td>${app.MT.valueLabel(v)}</td><td><svg width="48" height="10" aria-hidden="true"><line x1="0" y1="5" x2="48" y2="5" stroke="currentColor" stroke-width="2"/></svg></td></tr>`;
+    const row = html`<tr><td class="legend-mark legend-line"><svg width="40" height="10" aria-hidden="true"><line x1="0" y1="5" x2="40" y2="5" stroke="currentColor" stroke-width="2"/></svg></td><td data-value="${v}">${app.MT.valueLabel(v)}</td></tr>`;
     const line = row.querySelector('line');
     Object.entries(DASH_ATTRIBUTES[dash.patterns.get(v)] || {}).forEach(([name, value]) => line.setAttribute(name, value));
     return row;
   }));
+  app.MT.legendHead(view.dashWrapper, 'Link ' + app.MT.titleize(dash.variable), dash.values.length);
 }
 
 function setLinkOpacity(view) {
@@ -1027,43 +1039,28 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// The polygon table's header row: its title (which can be edited, and is kept
-// for the grouping variable), Count with its sort button, Frequency and Color
+// The polygon table's heading row: the swatches' column, then Value and Count, which sort
+// it, and Frequency. Its title is in its header, where it can be renamed (#295).
 function polygonTableHeader(view, header, counts, frequencies) {
-  const sortLink = app.MT.sortButton;
-  const flip = key => view.settings.set(key, view.get(key) === 'ASC' ? 'DESC' : 'ASC');
-  const foci = view.get('polygons-foci');
-  const title = app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-  const nameHeader = document.createElement('th');
-  nameHeader.className = 'p-1';
-  nameHeader.contentEditable = 'true';
-  nameHeader.textContent = title;
-  const nameSort = sortLink();
-  nameSort.addEventListener('click', () => {
-    view.settings.set('polygon-color-table-counts-sort', '');
-    flip('polygon-color-table-name-sort');
+  // (Sorted by count and then by name, the name decides the order, so only its arrow shows)
+  const byname = !!view.get('polygon-color-table-name-sort');
+  // The column it's sorted by flips; the other sorts ascending
+  const sortBy = (key, other) => () => {
+    const sorted = (key === 'polygon-color-table-name-sort') === byname;
+    view.settings.set(other, '');
+    view.settings.set(key, sorted && view.get(key) === 'ASC' ? 'DESC' : 'ASC');
     showPolygonTable(view);
-  });
-  nameHeader.append(nameSort);
-  header.append(nameHeader);
-  if (counts) {
-    const countHeader = document.createElement('th');
-    countHeader.textContent = 'Count';
-    const countSort = sortLink();
-    countSort.addEventListener('click', () => {
-      view.settings.set('polygon-color-table-name-sort', '');
-      flip('polygon-color-table-counts-sort');
-      showPolygonTable(view);
-    });
-    countHeader.append(countSort);
-    header.append(countHeader);
-  }
-  if (frequencies) header.append(html`<th>Frequency</th>`);
-  header.append(html`<th>Color</th>`);
-  nameHeader.addEventListener('focusout', () => {
-    app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
-    app.session.style.overwrite.polygonColorHeaderTitle = nameHeader.firstChild.textContent;
-  });
+  };
+  header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th>`);
+  header.append(app.MT.sortHeader('Value', view.get('polygon-color-table-name-sort'), sortBy('polygon-color-table-name-sort', 'polygon-color-table-counts-sort')));
+  if (counts) header.append(app.MT.sortHeader('Count', byname ? '' : view.get('polygon-color-table-counts-sort'), sortBy('polygon-color-table-counts-sort', 'polygon-color-table-name-sort')));
+  if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
+}
+
+// The polygon table's title: the grouping variable's name, or the one it was renamed to
+function polygonTableTitle(view) {
+  const foci = view.get('polygons-foci');
+  return app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
 }
 
 // The groups, sorted by their counts in aggregates and then by name, as the
@@ -1077,44 +1074,37 @@ function sortedPolygonValues(view, aggregates) {
   return values;
 }
 
-// Opens the shared transparency slider by the click e, for the ith group;
-// remap applies the new transparency
-function editPolygonTransparency(view, i, e, remap) {
-  const wrapper = document.getElementById('color-transparency-wrapper');
-  const slider = /** @type {HTMLInputElement} */ (document.getElementById('color-transparency'));
-  Object.assign(wrapper.style, { top: (e.clientY + 129) + 'px', left: e.clientX + 'px', display: 'block' });
-  slider.value = app.session.style.polygonAlphas[i];
-  slider.addEventListener('change', () => {
-    app.session.style.polygonAlphas.splice(i, 1, parseFloat(slider.value));
-    remap();
-    wrapper.style.display = 'none';
-    drawOverlays(view);
-  }, { once: true });
-}
-
-// The polygon table's row for the ith of values: its name, count, frequency,
-// color and transparency, each of which (but the numbers) can be changed
+// The polygon table's row for the ith of values: its swatch (which sets its color and
+// transparency), name, count and frequency; the name can be changed too
 function polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }) {
   const value = values[i];
   app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
   app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
   const row = document.createElement('tr');
+  const mark = row.appendChild(document.createElement('td'));
+  mark.className = 'legend-mark';
+  mark.append(app.MT.legendSwatch({
+    value: app.session.style.polygonValueNames[value] || app.MT.valueLabel(value),
+    color: () => app.temp.style.polygonColorMap(value),
+    alpha: () => app.temp.style.polygonAlphaMap(value),
+    palette: () => app.MT.COLOR_BLIND_SAFE,
+    onColor: color => {
+      app.session.style.polygonColors.splice(i, 1, color);
+      remap();
+      drawOverlays(view);
+    },
+    onAlpha: alpha => {
+      app.session.style.polygonAlphas.splice(i, 1, alpha);
+      remap();
+      drawOverlays(view);
+    }
+  }));
   row.append(html`<td data-value="${value}">${app.session.style.polygonValueNames[value] || app.MT.valueLabel(value)}</td>`);
-  if (counts) row.append(html`<td>${aggregates[value]}</td>`);
-  if (frequencies) row.append(html`<td>${intl.count((aggregates[value] / total))}</td>`);
-  row.append(html`<td><input type="color">${app.MT.transparencyButton()}</td>`);
-  // (Set as a property: the color comes from the session, and could be markup)
-  /** @type {HTMLInputElement} */ (row.querySelector('input')).value = app.temp.style.polygonColorMap(value);
+  if (counts) row.append(html`<td class="legend-number">${aggregates[value]}</td>`);
+  if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[value] / total))}</td>`);
   app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
-  row.querySelector('input').addEventListener('change', e => {
-    app.session.style.polygonColors.splice(i, 1, /** @type {HTMLInputElement} */ (e.target).value);
-    remap();
-    drawOverlays(view);
-  });
-  // Transparency, with the shared slider
-  row.querySelector('a').addEventListener('click', e => editPolygonTransparency(view, i, e, remap));
   // Double-click a value (or press F2 or Enter on it) to rename it
-  const name = row.querySelector('td');
+  const name = /** @type {HTMLElement} */ (row.querySelector('td[data-value]'));
   app.MT.renamable(name);
   name.addEventListener('focusout', () => {
     name.contentEditable = 'false';
@@ -1132,7 +1122,7 @@ function showPolygonTable(view) {
     return;
   }
   const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
-  view.polygonTable.replaceChildren(html`<tbody><tr></tr></tbody>`);
+  view.polygonTable.replaceChildren(html`<thead><tr></tr></thead><tbody></tbody>`);
   polygonTableHeader(view, view.polygonTable.querySelector('tr'), counts, frequencies);
 
   if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
@@ -1143,11 +1133,13 @@ function showPolygonTable(view) {
     app.temp.style.polygonColorMap = d3.scaleOrdinal(app.session.style.polygonColors).domain(values);
     app.temp.style.polygonAlphaMap = d3.scaleOrdinal(app.session.style.polygonAlphas).domain(values);
   };
+  const body = view.polygonTable.querySelector('tbody');
   values.forEach((value, i) => {
-    view.polygonTable.append(polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }));
+    body.append(polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }));
   });
   remap();
-  app.MT.sortable(view.polygonTable, { items: 'tr' });
+  app.MT.legendHead(view.polygonWrapper, polygonTableTitle(view), values.length);
+  app.MT.sortable(body, { items: 'tr' });
   view.polygonWrapper.hidden = !view.get('polygon-color-table-show');
   drawOverlays(view);
 }
@@ -1872,17 +1864,27 @@ function bindControls(view) {
   const toggle = key => () => view.settings.set(key, !view.get(key));
   const floaters = [
     app.MT.floatingTable(view.symbolWrapper, view.$('.node-symbol-table-menu'), {
+      label: 'Node shape legend',
       onHide: () => view.settings.set('node-symbol-table-show', false),
       onCounts: toggle('node-symbol-table-counts'),
-      onFrequencies: toggle('node-symbol-table-frequencies')
+      onFrequencies: toggle('node-symbol-table-frequencies'),
+      checked: action => !!view.get('node-symbol-table-' + action),
+      onTitle: title => { app.session.style.overwrite.nodeSymbolHeaderTitle = title; }
     }),
     app.MT.floatingTable(view.dashWrapper, view.$('.link-dash-table-menu'), {
+      label: 'Link line legend',
       onHide: () => view.settings.set('link-dash-table-show', false)
     }),
     app.MT.floatingTable(view.polygonWrapper, view.$('.polygon-color-table-menu'), {
+      label: 'Polygon color legend',
       onHide: () => view.settings.set('polygon-color-table-show', false),
       onCounts: toggle('polygon-color-table-counts'),
-      onFrequencies: toggle('polygon-color-table-frequencies')
+      onFrequencies: toggle('polygon-color-table-frequencies'),
+      checked: action => !!view.get('polygon-color-table-' + action),
+      onTitle: title => {
+        app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
+        app.session.style.overwrite.polygonColorHeaderTitle = title;
+      }
     })
   ];
 

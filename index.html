@@ -265,38 +265,32 @@
   </div>
 
   <div id="link-color-table-wrapper" class="floater">
-    <div class="draghandle" hidden><span class="bi bi-arrows-move"></span></div>
-    <table id="link-color-table"></table>
+    <div class="legend-body"><table id="link-color-table" class="legend-table"></table></div>
   </div>
 
   <div id="link-color-table-context" class="dropdown-menu">
-    <button type="button" class="dropdown-item" data-action="drag">Drag</button>
+    <button type="button" class="dropdown-item" data-action="counts"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Counts</button>
+    <button type="button" class="dropdown-item" data-action="frequencies"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Frequencies</button>
+    <div class="dropdown-divider"></div>
     <button type="button" class="dropdown-item" data-action="rename">Rename a Value</button>
+    <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+    <div class="dropdown-divider"></div>
     <button type="button" class="dropdown-item" data-action="hide">Hide</button>
-    <button type="button" class="dropdown-item" data-action="expand">Expand</button>
-    <button type="button" class="dropdown-item" data-action="counts">Toggle Counts</button>
-    <button type="button" class="dropdown-item" data-action="frequencies">Toggle Frequencies</button>
-    <span class="dropdown-item-text small text-body-secondary">Double-click a value, or press F2, to rename it.</span>
   </div>
 
   <div id="node-color-table-wrapper" class="floater">
-    <div class="draghandle" hidden><span class="bi bi-arrows-move"></span></div>
-    <table id="node-color-table"></table>
+    <div class="legend-body"><table id="node-color-table" class="legend-table"></table></div>
   </div>
 
   <div id="node-color-table-context" class="dropdown-menu">
-    <button type="button" class="dropdown-item" data-action="drag">Drag</button>
-    <button type="button" class="dropdown-item" data-action="rename">Rename a Value</button>
+    <button type="button" class="dropdown-item" data-action="counts"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Counts</button>
+    <button type="button" class="dropdown-item" data-action="frequencies"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Frequencies</button>
+    <div class="dropdown-divider"></div>
     <button type="button" class="dropdown-item" data-action="select">Select These Nodes</button>
+    <button type="button" class="dropdown-item" data-action="rename">Rename a Value</button>
+    <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+    <div class="dropdown-divider"></div>
     <button type="button" class="dropdown-item" data-action="hide">Hide</button>
-    <button type="button" class="dropdown-item" data-action="expand">Expand</button>
-    <button type="button" class="dropdown-item" data-action="counts">Toggle Counts</button>
-    <button type="button" class="dropdown-item" data-action="frequencies">Toggle Frequencies</button>
-    <span class="dropdown-item-text small text-body-secondary">Double-click a value, or press F2, to rename it.</span>
-  </div>
-
-  <div id="color-transparency-wrapper" class="floater">
-    <input type="range" class="form-range" id="color-transparency" aria-label="Transparency" min="0" max="1" step="0.05" value="1">
   </div>
 
   <div id="network-statistics-context" class="dropdown-menu" role="menu" aria-label="Network summary options">

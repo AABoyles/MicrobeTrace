@@ -66,8 +66,8 @@ test('clicking another file\'s value uses it for that node, and the views follow
   await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
   // The color table's count of Ohio, if it has a row for it
   const ohio = () => page.evaluate(() => {
-    const row = Array.from(document.querySelectorAll('#node-color-table tr')).find(tr => tr.cells[0] && tr.cells[0].textContent.trim() === 'Ohio');
-    return row ? row.cells[1].textContent : null;
+    const row = Array.from(document.querySelectorAll('#node-color-table tbody tr')).find(tr => tr.cells[1] && tr.cells[1].textContent.trim() === 'Ohio');
+    return row ? row.cells[2].textContent : null;
   });
   await expect.poll(ohio).toBe(null); // no node uses Ohio yet
   await row('S1').locator('.conflict-value', { hasText: 'Ohio' }).click();
