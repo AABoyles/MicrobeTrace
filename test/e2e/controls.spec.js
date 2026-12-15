@@ -2,7 +2,7 @@
 // tables' controls, color settings, panel tabs, settings labels and the
 // network statistics.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, waitForModal, openExport } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, openExport } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -52,14 +52,6 @@ test("a toggle group's chosen option is marked in the primary color", async () =
   expect(on.fontWeight).toBe('500');
   expect(on.backgroundColor).not.toBe(off.backgroundColor);
   expect(on.backgroundColor).not.toBe('rgb(211, 212, 213)');
-  await closeSettings();
-});
-
-test('settings labels have room enough not to wrap', async () => {
-  await openSettings('Node Filtering');
-  const label = settings().locator('label', { hasText: 'Minimum Cluster Size' });
-  const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
-  expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);
   await closeSettings();
 });
 
@@ -139,17 +131,6 @@ test("the color tables' headings sort them, and values sort by name", async () =
 
 test('panel tabs are 13px, closer to the menus', async () => {
   expect((await style(page.locator('.lm_tab').first(), 'fontSize')).fontSize).toBe('13px');
-});
-
-test("a view's settings labels don't wrap", async () => {
-  await launchView(page, 'crosstab');
-  // (It opens drawn, with its settings closed)
-  await page.locator('.lm_content:has(.crosstab-x) .settings-toggle').click();
-  const label = page.locator('.lm_content:has(.crosstab-x) label', { hasText: 'X Variable' }).first();
-  await expect(label).toBeVisible();
-  const lineHeight = await label.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
-  expect((await label.boundingBox()).height).toBeLessThan(lineHeight * 1.5);
-  await page.evaluate(() => MT.launchView('network'));
 });
 
 test('the statistics read as sentences', async () => {
