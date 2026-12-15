@@ -3,7 +3,7 @@
 // restoring and export.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal } = require('./helpers');
+const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -246,6 +246,7 @@ test('the tooltip variables menu takes up to three', async () => {
 });
 
 test('the search toggles flip once per click, however often the view opens', async () => {
+  await showSearch(page);
   await closeView(page, 'network');
   await launchView(page, 'network');
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0);

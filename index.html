@@ -67,6 +67,8 @@
         <div class="dropdown-menu">
           <button type="button" id="UndoButton" class="dropdown-item" disabled>Undo <span class="shortcut" data-key="Z"></span></button>
           <button type="button" id="RedoButton" class="dropdown-item" disabled>Redo <span class="shortcut" data-key="Shift+Z"></span></button>
+          <div class="dropdown-divider"></div>
+          <button type="button" id="FindButton" class="dropdown-item">Find <span class="shortcut" data-key="F"></span></button>
         </div>
       </li>
       <li class="nav-item">
@@ -124,7 +126,8 @@
       <li class="d-flex align-items-center"><span id="offline-status" class="offline-status" role="img" data-state="network" aria-label="Loaded from the network." title="Loaded from the network.">&#x1F5A7;</span></li>
 
     </ul>
-    <div id="search-form" class="d-flex align-items-center navbar-form">
+    <!-- Hidden until Edit > Find or Ctrl+F opens it -->
+    <div id="search-form" class="d-flex align-items-center navbar-form" hidden>
       <label for="search" class="visually-hidden">Search nodes</label>
       <div class="autocomplete-wrapper">
         <input type="search" id="search" class="form-control form-control-sm" placeholder="Search nodes by ID" autocomplete="off" disabled
@@ -138,6 +141,7 @@
       <select id="search-field" class="form-select form-select-sm nodeValues" data-setting="search-field" title="The field to search" aria-label="Search field" disabled>
         <option value="_id">ID</option>
       </select>
+      <button type="button" id="search-close" class="btn-close" aria-label="Close search" title="Close search"></button>
     </div>
     </div>
   </nav>

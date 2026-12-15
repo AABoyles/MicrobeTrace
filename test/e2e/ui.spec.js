@@ -1,7 +1,7 @@
 // Shared UI: the license dialog, the navbar menus, the settings dialog and its
 // toggle buttons, and the search buttons.
 const { test, expect } = require('@playwright/test');
-const { fixtures, watchErrors, waitForModal, open } = require('./helpers');
+const { fixtures, watchErrors, waitForModal, open, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -98,6 +98,7 @@ test('a toggle-button group switches its setting', async () => {
 });
 
 test('single toggle buttons keep their state', async () => {
+  await showSearch(page);
   await ensureLoaded();
   await page.click('#casesensitivebutton');
   await expect(page.locator('#casesensitivebutton')).toHaveClass(/active/);

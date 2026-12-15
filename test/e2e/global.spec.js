@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { watchErrors, loadNetwork, waitForModal, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, launchView, closeView, showSearch } = require('./helpers');
 
 let page, errors;
 // Where the saved session is kept, between the tests that save and open it
@@ -298,6 +298,7 @@ test('the network summary\'s menu hides it and chooses its figures', async () =>
 });
 
 test('searching selects the matching nodes', async () => {
+  await showSearch(page);
   const selected = () => page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
   await page.fill('#search', 'S10');
   await expect.poll(selected).toBeGreaterThan(1);

@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The search box is hidden until Edit > Find or Ctrl+F opens it, with the focus in it; its close button hides it again
 - The map's note of how many nodes it couldn't place has a close button; dismissed, it stays hidden until it has something different to say
 - Settings has Node Filtering and Link Filtering tabs in place of Filtering and Timeline: Node Filtering holds Filter Nodes, Minimum Cluster Size and the timeline; Link Filtering holds Filter Links on, Link Threshold (with the threshold sweep), Prune With and Tie Tolerance. The Show All Hidden button is gone: Clear Filters and a Minimum Cluster Size of 1 show the nodes again. Filter Links on and Link Threshold stay in view whatever the Minimum Cluster Size, where they used to hide while it was above 1
 - The app is called MicrobeTrace Classic in its page title, About, license and help text, and its install name

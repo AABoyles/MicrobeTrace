@@ -1,7 +1,7 @@
 // Undo and redo for settings and the selection (#457): the keys, the Edit menu,
 // a color, the link threshold and a search selection; and what is not undoable.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, waitForModal } = require('./helpers');
+const { watchErrors, loadNetwork, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -87,6 +87,7 @@ test('the link threshold is undone and redone from the Edit menu', async () => {
 });
 
 test('a selection is undone and redone, and keys in a text box are left to it', async () => {
+  await showSearch(page);
   await pause();
   const search = page.locator('#search');
   await search.fill('S1');
@@ -108,6 +109,7 @@ test('a selection is undone and redone, and keys in a text box are left to it', 
 });
 
 test('loading data and setting values from code are not steps, and a new session clears the history', async () => {
+  await showSearch(page);
   await pause();
   // A selection is the step to undo (the test above leaves one too, so clear it first)
   const search = page.locator('#search');

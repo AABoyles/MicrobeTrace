@@ -2,7 +2,7 @@
 // the license, the empty Files view and its rows, the loading dialog, and the
 // names the Save, Stash and Export dialogs suggest.
 const { test, expect } = require('@playwright/test');
-const { fixtures, watchErrors, waitForModal, openExport, launchView } = require('./helpers');
+const { fixtures, watchErrors, waitForModal, openExport, launchView, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -166,6 +166,7 @@ test('search opens once there is data, and says which field it searches', async 
 });
 
 test('the search options show when they are on, however they were set', async () => {
+  await showSearch(page);
   await ensureData();
   const button = page.locator('#casesensitivebutton');
   await button.click();

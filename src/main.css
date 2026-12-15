@@ -89,6 +89,14 @@ body {
 #search-form {
   gap: 0.25rem;
 }
+/* (Bootstrap's d-flex would show it hidden) */
+#search-form[hidden] {
+  display: none !important;
+}
+#search-close {
+  flex: none;
+  margin-left: 0.25rem;
+}
 #search {
   width: 13rem;
 }

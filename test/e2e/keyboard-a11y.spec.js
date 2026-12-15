@@ -4,7 +4,7 @@
 // from the keyboard, icon-only buttons are named and show their name on
 // focus, and search and selection changes are announced.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, viewsReady } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, viewsReady, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -59,6 +59,7 @@ test('a skip link leads to the main region, which has a heading', async () => {
 });
 
 test('the search is a combobox over its suggestions, driven by the arrow keys', async () => {
+  await showSearch(page);
   const search = page.locator('#search');
   await expect(search).toHaveAttribute('role', 'combobox');
   await expect(search).toHaveAttribute('aria-expanded', 'false');

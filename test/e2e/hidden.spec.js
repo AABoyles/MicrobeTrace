@@ -6,7 +6,7 @@
 // histogram in its column, marking the threshold; and the table's pinned
 // selected rows in line with the rest.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, fixtures, loadNetwork, launchView, closeView, openExport, waitForModal } = require('./helpers');
+const { watchErrors, open, fixtures, loadNetwork, launchView, closeView, openExport, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -88,6 +88,7 @@ test('the table’s pinned selected rows line up with the rest', async () => {
 });
 
 test('a search without matches says so in the search box', async () => {
+  await showSearch(page);
   await page.fill('#search', 'nothing-is-called-this');
   await expect(page.locator('#search')).toHaveClass(/is-invalid/);
   await expect(page.locator('#search-results li.no-matches')).toHaveText('No matches');

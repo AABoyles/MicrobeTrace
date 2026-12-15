@@ -1773,6 +1773,22 @@ document.addEventListener("DOMContentLoaded", () => {
     hideResults();
   };
 
+  // The search form is hidden until Edit > Find or Ctrl+F opens it, which puts
+  // the focus in its box (once there is data to search); its close button hides
+  // it again and gives the focus to the page.
+  const searchForm = byId("search-form");
+  MT.showSearch = (show = true, { focus = show } = {}) => {
+    searchForm.hidden = !show;
+    if (show && focus && !search.disabled) {
+      search.focus();
+      search.select();
+    } else if (!show && searchForm.contains(document.activeElement)) {
+      byId("main-panel").focus();
+    }
+  };
+  byId("FindButton").addEventListener("click", () => MT.showSearch());
+  byId("search-close").addEventListener("click", () => MT.showSearch(false));
+
   // Keyboard shortcuts: Ctrl+F to search, Ctrl+S to save (⌘ on a Mac). The
   // menus show them in their .shortcut spans.
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -1800,9 +1816,9 @@ document.addEventListener("DOMContentLoaded", () => {
       else MT.history.undo();
       return;
     }
-    if (e.key === "f" && !search.disabled) {
+    if (key === "f" && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      search.focus();
+      MT.showSearch();
     }
     if (key === "s") {
       e.preventDefault();
