@@ -1090,11 +1090,11 @@ label[for="OpenTab"] {
   margin: auto;
 }
 .icon-action.bi-x-circle:hover {
-  color: #dc3545;
+  color: var(--bs-danger);
 }
 /* Remove, where it's a row's destructive action */
 .icon-action.icon-remove {
-  color: #dc3545;
+  color: var(--bs-danger);
 }
 .icon-action.icon-remove:hover,
 .icon-action.icon-remove:focus-visible {
@@ -1711,28 +1711,28 @@ button.btn.btn-light,
   position: relative;
 }
 .autocomplete-wrapper #search-results {
-    display: none;
-    position: absolute;
-    z-index: 1100;
-    top: 100%;
-    left: 0;
-    right: 0;
-    border: solid 1px var(--mt-border);
-    min-height: 50px;
-    max-height: 200px;
-    overflow: scroll;
-    list-style: none;
-    padding: 2px;
-    background: var(--mt-surface);
+  display: none;
+  position: absolute;
+  z-index: 1100;
+  top: 100%;
+  left: 0;
+  right: 0;
+  border: solid 1px var(--mt-border);
+  min-height: 50px;
+  max-height: 200px;
+  overflow: scroll;
+  list-style: none;
+  padding: 2px;
+  background: var(--mt-surface);
 }
 .autocomplete-wrapper #search-results li {
-      padding: 5px;
-      margin: 0;
-      font-size: 13px;
+  padding: 5px;
+  margin: 0;
+  font-size: 13px;
 }
 .autocomplete-wrapper #search-results li:hover {
-        background: var(--mt-hover);
-        cursor: pointer;
+  background: var(--mt-hover);
+  cursor: pointer;
 }
 .autocomplete-wrapper #search-results li.active {
   background: var(--mt-hover);
@@ -1869,7 +1869,7 @@ button.btn.btn-light,
   --bs-btn-disabled-border-color: #495057;
 }
 [data-bs-theme="dark"] .lm_splitter {
-  background: #343a40;
+  background: var(--mt-secondary);
 }
 [data-bs-theme="dark"] .lm_splitter:hover,
 [data-bs-theme="dark"] .lm_splitter.lm_dragging {
