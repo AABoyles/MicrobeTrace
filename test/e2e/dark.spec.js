@@ -182,3 +182,34 @@ test('Match the theme is on in a fresh load, and in the demo', async ({ browser 
   await expect(demo.locator('#background-color-auto')).toBeChecked();
   await demo.close();
 });
+
+// Dark mode is pure black, for OLED screens (#543): the page and the drawing background
+test('in dark, the page and the default drawing background are pure black', async () => {
+  await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
+  expect(await page.evaluate(() => MT.themeBackground())).toBe('#000000');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_goldenlayout')).backgroundColor)).toBe('rgb(0, 0, 0)');
+  // The views draw on this color too, since their background is automatic (the default)
+  expect(await page.evaluate(() => MT.settings.get('background-color'))).toBe('#000000');
+});
+
+// The panel tabs take the page's color in both themes, so they share its background (#543)
+test('the panel tabs share the page background in both themes', async () => {
+  // Opens a second tab, so there is an inactive one to check
+  await launchView(page, 'table');
+  // The colors ease in when the theme changes, so this is polled
+  const tabsAndPage = () => page.evaluate(() => ({
+    page: getComputedStyle(document.body).backgroundColor,
+    tabs: Array.from(document.querySelectorAll('.lm_header .lm_tab:not(.lm_active)'), el => getComputedStyle(el).backgroundColor)
+  }));
+  for (const scheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
+    await expect.poll(async () => {
+      const { page: pageColor, tabs } = await tabsAndPage();
+      return tabs.length > 0 && tabs.every(color => color === pageColor);
+    }, { message: scheme }).toBe(true);
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(errors).toEqual([]);
+});
