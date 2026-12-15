@@ -2,7 +2,7 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
-## Unreleased
+## 0.9.0 (2026-12-15)
 
 - The demo session and the map's data (its outlines and names, and the cities, counties, ZIP codes and districts nodes are placed by) are fetched fresh whenever the network is up, and from the browser's saved copy only offline. A copy saved before the file changed was kept for good, through updates and a hard refresh, so a browser that had the demo before it was rebuilt kept loading the old one
 - The search box is hidden until Edit > Find or Ctrl+F opens it, with the focus in it; its close button hides it again
