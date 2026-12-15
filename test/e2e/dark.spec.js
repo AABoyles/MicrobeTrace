@@ -193,6 +193,19 @@ test('in dark, the page and the default drawing background are pure black', asyn
   expect(await page.evaluate(() => MT.settings.get('background-color'))).toBe('#000000');
 });
 
+// Dialogs and menus are a dark gray, so they stand off the black page (#543). Bootstrap
+// paints them with --bs-body-bg, which must not be the page's black
+test('in dark, an open dialog is dark gray while the page is black', async () => {
+  await page.click('#SettingsTab');
+  await waitForModal(page, '#global-settings-modal');
+  const modal = page.locator('#global-settings-modal');
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).not.toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).toBe('rgb(33, 37, 41)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  await modal.locator('.modal-header .btn-close').click();
+  await expect(modal).toBeHidden();
+});
+
 // The panel tabs take the page's color in both themes, so they share its background (#543)
 test('the panel tabs share the page background in both themes', async () => {
   // Opens a second tab, so there is an inactive one to check

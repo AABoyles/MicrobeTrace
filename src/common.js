@@ -834,7 +834,8 @@ MT.reset = () => {
 // before that stored "#ffffff" as the default, and loads as that explicit white.
 MT.themeBackground = () => {
   try {
-    const value = getComputedStyle(document.documentElement).getPropertyValue('--bs-body-bg').trim();
+    // (Not --bs-body-bg: that is the dark gray of dialogs and menus in dark mode (#543))
+    const value = getComputedStyle(document.documentElement).getPropertyValue('--mt-drawing').trim();
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillStyle = value; // stays white if the value isn't a color

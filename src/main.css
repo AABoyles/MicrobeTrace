@@ -21,11 +21,14 @@
   --mt-track-inset: #dcdcdc;
   --mt-handle: #ffffff;
   --mt-ink: #000000;
+  /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
+  --mt-drawing: #ffffff;
 }
 [data-bs-theme="dark"] {
   --mt-page: #000000; /* pure black, for OLED screens (#543) */
-  /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
-  --bs-body-bg: #000000;
+  /* Bootstrap takes --bs-body-bg for modals, menus, popovers and toasts, which stay a dark gray
+     so they stand off the black page (#543); the drawing background reads --mt-drawing instead */
+  --mt-drawing: #000000;
   --mt-panel: #2b3035;
   --mt-surface: #212529;
   --mt-pane: #2b3035;
