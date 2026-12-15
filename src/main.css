@@ -74,22 +74,14 @@ body {
   padding-top: var(--navbar-height, 38px);
   background-color: var(--mt-page);
   -webkit-touch-callout: none; /* iOS Safari */
-  -webkit-user-select: none; /* Safari */
-  -khtml-user-select: none; /* Konqueror HTML */
-  -moz-user-select: none; /* Firefox */
-  -ms-user-select: none; /* Internet Explorer/Edge */
-  user-select: none; /* Non-prefixed version, currently
-                                supported by Chrome and Opera */
+  -webkit-user-select: none; /* WebKit's name, kept for Safari */
+  user-select: none;
 }
 .selectable,
 [type="text"] {
   -webkit-touch-callout: auto; /* iOS Safari */
-  -webkit-user-select: auto; /* Safari */
-  -khtml-user-select: auto; /* Konqueror HTML */
-  -moz-user-select: auto; /* Firefox */
-  -ms-user-select: auto; /* Internet Explorer/Edge */
-  user-select: auto; /* Non-prefixed version, currently
-                                supported by Chrome and Opera */
+  -webkit-user-select: auto; /* WebKit's name, kept for Safari */
+  user-select: auto;
 }
 .navbar {
   padding: 0.25rem;
@@ -336,9 +328,6 @@ dialog.modal.show::backdrop {
   align-self: flex-start;
   width: 100%;
   height: calc(100% - var(--bottom-height, 0px));
-  -webkit-transition: all 0.5s ease;
-  -moz-transition: all 0.5s ease;
-  -o-transition: all 0.5s ease;
   transition: all 0.5s ease;
 }
 /* Links look like links (Bootstrap's); icon-only actions, like removing a
@@ -1349,7 +1338,7 @@ button.btn.btn-light,
   margin: 0 0 0.25rem;
 }
 .nodes path {
-  cursor: -webkit-grab;
+  cursor: grab;
 }
 .nodes path.selected {
   stroke: #ff8300;
