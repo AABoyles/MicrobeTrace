@@ -26,10 +26,32 @@ export const COMPLEMENT = { A: 'T', T: 'A', C: 'G', G: 'C' };
 // A random base for each pair, on strand A's side
 export const randomBases = (count = PAIRS, r01 = Math.random) => Array.from({ length: count }, () => 'ACGT'[Math.floor(r01() * 4)]);
 
+// Steps a turn is drawn in: a pair's ends move in straight lines between them, at most 0.05
+// units from the curve
+export const STEPS = 60;
+
+// Where a pair's two halves are over a whole turn, as transform keyframes: each half is a line
+// from 0 to 1, moved down to its strand and stretched to the middle of the pair (#527)
+export function pairKeyframes(x) {
+  const halves = [[], []];
+  for (let k = 0; k <= STEPS; k++) {
+    // (The last step is the first again, exactly, so the loop has no seam)
+    const [top, bottom] = strandHeights(x, (k % STEPS) / STEPS);
+    const middle = (top + bottom) / 2;
+    const offset = k / STEPS;
+    halves[0].push({ offset, transform: `translateY(${top}px) scaleY(${middle - top})` });
+    halves[1].push({ offset, transform: `translateY(${middle}px) scaleY(${bottom - middle})` });
+  }
+  return halves;
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 // Draws the pairs in svg's .dna-bases group, and keeps them moving with the strands while the
-// dialog is open
+// dialog is open. They move by animations of their own, timed to the strands' animation, and not
+// by drawing each frame: the strands' animation runs off the page's main thread, so while the
+// page was busy (computing distances, say) the strands turned on while pairs drawn by script
+// froze, and caught up in a jump when it was free (#527).
 export function installHelix(dialog) {
   const svg = dialog && dialog.querySelector('svg.dna');
   const group = svg && svg.querySelector('.dna-bases');
@@ -37,55 +59,58 @@ export function installHelix(dialog) {
   if (!group || !strands) return;
   const doc = svg.ownerDocument;
   const halves = [];
+  const frames = [];
   for (let i = 0; i < PAIRS; i++) {
-    const x = String(SPACING / 2 + i * SPACING);
+    const x = SPACING / 2 + i * SPACING;
     const pair = [0, 1].map(() => {
       const line = doc.createElementNS(SVG, 'line');
-      line.setAttribute('x1', x);
-      line.setAttribute('x2', x);
+      line.setAttribute('x1', String(x));
+      line.setAttribute('x2', String(x));
+      line.setAttribute('y1', '0');
+      line.setAttribute('y2', '1');
       group.append(line);
       return line;
     });
     halves.push(pair);
+    frames.push(pairKeyframes(x));
   }
 
   const color = () => randomBases().forEach((base, i) => {
     halves[i][0].setAttribute('class', 'dna-base-' + base.toLowerCase());
     halves[i][1].setAttribute('class', 'dna-base-' + COMPLEMENT[base].toLowerCase());
   });
-  // How far the strands have turned: their animation's time, so the two stay together. With
-  // reduced motion there is no animation, and the helix stands still
-  const phase = () => {
-    const animation = strands.getAnimations ? strands.getAnimations()[0] : null;
-    const time = animation ? Number(animation.currentTime) : 0;
-    const duration = animation && animation.effect ? Number(animation.effect.getComputedTiming().duration) : 0;
-    return duration > 0 && Number.isFinite(time) ? (time % duration) / duration : 0;
-  };
-  const draw = () => {
-    const turned = phase();
-    halves.forEach(([a, b], i) => {
-      const [top, bottom] = strandHeights(SPACING / 2 + i * SPACING, turned);
-      const middle = String((top + bottom) / 2);
-      a.setAttribute('y1', String(top));
-      a.setAttribute('y2', middle);
-      b.setAttribute('y1', middle);
-      b.setAttribute('y2', String(bottom));
-    });
-  };
 
-  let frame = 0;
-  const loop = () => {
-    draw();
-    frame = strands.getAnimations && strands.getAnimations().length ? requestAnimationFrame(loop) : 0;
+  /** @type {Animation[]} */
+  let moving = [];
+  const stop = () => { moving.forEach(animation => animation.cancel()); moving = []; };
+  // The pairs' animations, started when the strands' did, so the two turn together. With reduced
+  // motion (or the dialog hidden) the strands have no animation, and the pairs stand still where
+  // a turn starts: set, not animated, as an animation that never ends would keep anything that
+  // waits for the page's animations waiting
+  const start = () => {
+    stop();
+    const turn = strands.getAnimations ? strands.getAnimations()[0] : null;
+    const duration = turn && turn.effect ? Number(turn.effect.getComputedTiming().duration) : 0;
+    halves.forEach((pair, i) => pair.forEach((line, side) => {
+      line.style.transform = frames[i][side][0].transform;
+      if (!turn || !(duration > 0)) return;
+      const animation = line.animate(frames[i][side], { duration, iterations: Infinity, easing: 'linear' });
+      animation.startTime = turn.startTime;
+      moving.push(animation);
+    }));
   };
-  const stop = () => { cancelAnimationFrame(frame); frame = 0; };
   dialog.addEventListener('dialog-show', () => {
     color();
     stop();
-    // (Once open: the animation starts when the helix is shown)
-    requestAnimationFrame(loop);
+    // (Once open: the strands' animation starts when the helix is shown, and has its start time
+    // once it is ready)
+    requestAnimationFrame(() => {
+      const turn = strands.getAnimations ? strands.getAnimations()[0] : null;
+      if (turn && turn.startTime === null) turn.ready.then(start, () => {});
+      else start();
+    });
   });
   dialog.addEventListener('dialog-hidden', stop);
   color();
-  draw();
+  start();
 }

@@ -207,7 +207,9 @@ test('the helix turns: its base pairs stay in place, their ends move, and their 
     const out = [];
     for (let i = 0; i < lines.length; i += 2) {
       const [a, b] = [lines[i], lines[i + 1]];
-      out.push({ x: +a.getAttribute('x1'), x2: +b.getAttribute('x1'), top: +a.getAttribute('y1'), bases: [a, b].map(l => l.getAttribute('class').slice(-1).toUpperCase()).join('') });
+      // (Each half is a line from 0 to 1, moved and stretched by its transform: matrix(1, 0, 0, length, 0, top))
+      const top = line => new DOMMatrix(getComputedStyle(line).transform).f;
+      out.push({ x: +a.getAttribute('x1'), x2: +b.getAttribute('x1'), top: top(a), bases: [a, b].map(l => l.getAttribute('class').slice(-1).toUpperCase()).join('') });
     }
     return out;
   });
@@ -238,6 +240,41 @@ test('the helix turns: its base pairs stay in place, their ends move, and their 
   await fresh.waitForTimeout(300);
   expect((await pairs()).map(p => p.top)).toEqual(still.map(p => p.top));
   await hide();
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
+});
+
+// The pairs turn with the strands even while the page is too busy to draw a frame (#527): they
+// move by animations timed to the strands', not by script each frame, which froze while
+// distances were computed as the strands turned on
+test('the helix’s base pairs keep turning with the strands when the page draws no frames', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  await fresh.evaluate(async () => { const { dialog } = await import('/src/dialogs.js'); dialog(document.getElementById('loading-information-modal')).show(); });
+  await expect(fresh.locator('#loading-information-modal')).toBeVisible();
+  // Each pair's ends against where the strands are now, from the strands' own animation
+  const offStrands = () => fresh.evaluate(async () => {
+    const { strandHeights } = await import('/src/dna.js');
+    const svg = document.querySelector('#loading-information-modal svg.dna');
+    const turn = svg.querySelector('.dna-helix').getAnimations()[0];
+    const duration = Number(turn.effect.getComputedTiming().duration);
+    const phase = (Number(turn.currentTime) % duration) / duration;
+    const lines = [...svg.querySelectorAll('.dna-bases line')];
+    let worst = 0;
+    for (let i = 0; i < lines.length; i += 2) {
+      const m = new DOMMatrix(getComputedStyle(lines[i]).transform);
+      const [top] = strandHeights(+lines[i].getAttribute('x1'), phase);
+      worst = Math.max(worst, Math.abs(m.f - top));
+    }
+    return { worst, top: new DOMMatrix(getComputedStyle(lines[0]).transform).f };
+  });
+  await expect.poll(async () => (await offStrands()).worst).toBeLessThan(0.5);
+  // No more frames for script: the pairs still move, and stay on the strands
+  await fresh.evaluate(() => { self.requestAnimationFrame = () => 0; });
+  const before = (await offStrands()).top;
+  await expect.poll(async () => Math.abs((await offStrands()).top - before)).toBeGreaterThan(1);
+  expect((await offStrands()).worst).toBeLessThan(0.5);
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });

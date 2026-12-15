@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { strandHeights, COMPLEMENT, randomBases, TURN, PAIRS } from '../../src/dna.js';
+import { strandHeights, pairKeyframes, COMPLEMENT, randomBases, TURN, PAIRS, STEPS } from '../../src/dna.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -48,4 +48,32 @@ test('each base pairs with its complement, and the bases are random', () => {
   const r01 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const many = randomBases(400, r01);
   for (const base of 'ACGT') assert.ok(many.filter(b => b === base).length > 60, base);
+});
+
+// (#527) The pairs move by transform keyframes over a turn, not by script each frame
+test('a pair\'s keyframes put its ends on the strands and its halves meet in the middle', () => {
+  const parse = t => t.match(/translateY\(([-\d.e]+)px\) scaleY\(([-\d.e]+)\)/).slice(1).map(Number);
+  for (const x of [6, 54, 114]) {
+    const [a, b] = pairKeyframes(x);
+    assert.equal(a.length, STEPS + 1);
+    assert.equal(a[0].offset, 0);
+    assert.equal(a[STEPS].offset, 1);
+    // A whole turn ends where it began, so the loop has no seam
+    assert.equal(a[0].transform, a[STEPS].transform);
+    a.forEach((frame, k) => {
+      const [top, bottom] = strandHeights(x, (k % STEPS) / STEPS);
+      const [y, length] = parse(frame.transform);
+      const [y2, length2] = parse(b[k].transform);
+      assert.ok(Math.abs(y - top) < 1e-9);
+      assert.ok(Math.abs(y + length - y2) < 1e-9, 'the halves meet');
+      assert.ok(Math.abs(y2 + length2 - bottom) < 1e-9);
+    });
+  }
+  // Between steps a straight line is close to the curve
+  const worst = Math.max(...Array.from({ length: 1000 }, (_, i) => {
+    const t = i / 1000, k = Math.floor(t * STEPS), f = t * STEPS - k;
+    const [a0] = strandHeights(30, k / STEPS), [a1] = strandHeights(30, (k + 1) / STEPS), [at] = strandHeights(30, t);
+    return Math.abs(a0 + f * (a1 - a0) - at);
+  }));
+  assert.ok(worst < 0.05, String(worst));
 });
