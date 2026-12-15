@@ -272,3 +272,14 @@ test('the tab strip and a panel’s buttons are the menu bar’s color, and tabs
   await page.emulateMedia({ colorScheme: 'dark' });
   expect(errors).toEqual([]);
 });
+
+test('the network summary along the bottom is the menu bar’s color, in both themes', async () => {
+  // (Its color, whether or not it shows now)
+  const colors = () => page.evaluate(() => [document.querySelector('nav.navbar'), document.getElementById('network-statistics')].map(el => getComputedStyle(el).backgroundColor));
+  for (const scheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect.poll(async () => { const [nav, summary] = await colors(); return nav === summary; }).toBe(true);
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(errors).toEqual([]);
+});

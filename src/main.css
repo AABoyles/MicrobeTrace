@@ -937,11 +937,12 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   background: none;
 }
 /* The network summary: one line along the bottom of the page, under every
-   view, rather than a box over the network (#529) */
+   view, rather than a box over the network (#529). It is the menu bar's color, so the views sit
+   between two bars of one color */
 .network-summary {
   padding: 0.125rem 0.75rem;
   color: var(--mt-text);
-  background: var(--mt-page);
+  background: var(--bs-tertiary-bg);
   border-top: 1px solid var(--mt-rule);
   white-space: nowrap;
   overflow: hidden;
