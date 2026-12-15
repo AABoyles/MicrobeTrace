@@ -44,9 +44,9 @@ async function shoot(browser, url, { file, viewport, scale, settings }) {
       MT.settings.set("node-color-variable", "transmission risk");
       for (const [key, value] of Object.entries(settings)) MT.settings.set(key, value);
     }, settings);
-    // What only a development server shows, and the toasts the load raised, aren't the app
+    // The toasts the load raised aren't the app
     await page.evaluate(() => {
-      for (const element of document.querySelectorAll("#development-version, .toast")) /** @type {HTMLElement} */ (element).hidden = true;
+      for (const element of document.querySelectorAll(".toast")) /** @type {HTMLElement} */ (element).hidden = true;
     });
     // (Let the network's layout settle)
     await page.waitForTimeout(5000);

@@ -60,10 +60,6 @@ document.addEventListener("DOMContentLoaded", () => {
     byId("unsupported-browser").remove();
   }
 
-  // Mark local and preview deployments, so they aren't mistaken for the real site
-  MT.isDevelopmentHost = host => host === "localhost" || host === "127.0.0.1" || /-git-.+\.vercel\.app$/.test(host);
-  byId("development-version").hidden = !MT.isDevelopmentHost(location.hostname);
-
   // Before anything else gets done, ask the user to accept the legal agreement
   db.getItem("licenseAccepted").then(function(accepted) {
     if (!accepted) {

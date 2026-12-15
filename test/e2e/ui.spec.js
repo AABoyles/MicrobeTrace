@@ -18,13 +18,6 @@ test('the license agreement shows and closes', async () => {
   await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
 });
 
-test('the development label shows only off the production site', async () => {
-  await open(page);
-  await expect(page.locator('#development-version')).toBeVisible();
-  expect(await page.evaluate(() => ['localhost', 'microbetrace-git-main-team.vercel.app', 'microbetrace.vercel.app', ''].map(MT.isDevelopmentHost)))
-    .toEqual([true, true, false, false]);
-});
-
 test('Help opens the built-in help, and the wiki is a separate link', async () => {
   await open(page);
   await expect(page.locator('#HelpTab')).toHaveAttribute('data-bs-target', '#help-modal');
