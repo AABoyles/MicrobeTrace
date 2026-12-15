@@ -806,14 +806,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const showRows = () => {
     const rows = (selector, show) => all(selector).forEach(row => row.hidden = !show);
     rows(".filtering-epsilon-row", get("link-prune") !== "none");
-    rows("#filtering-wrapper", !(get("cluster-minimum-size") > 1));
     ["node", "link"].forEach(kind => {
       const none = get(kind + "-color-variable") === "None";
       rows(`.${kind}-color-table-row`, !none);
       rows(`.${kind}-color-value-row`, none);
     });
   };
-  settings.subscribe(["link-prune", "cluster-minimum-size", "node-color-variable", "link-color-variable"], showRows, { reload: true });
+  settings.subscribe(["link-prune", "node-color-variable", "link-color-variable"], showRows, { reload: true });
 
   // A histogram of the links' values, marking the threshold, on which a click
   // or drag sets it. It's drawn 280 wide and stretched to fit its column.

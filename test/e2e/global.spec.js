@@ -71,12 +71,13 @@ test('the minimum cluster size, under Node Filtering, hides small clusters', asy
   await size.fill('5');
   await size.press('Enter');
   await expect.poll(visible).toBeLessThan(310);
-  // (Link Filtering's threshold rows hide meanwhile; they're on the other tab)
-  await expect(page.locator('#filtering-wrapper')).toHaveJSProperty('hidden', true);
+  // Link Filtering's threshold stays, whatever the minimum cluster size
+  await openSettings('Link Filtering');
+  await expect(page.locator('#link-threshold')).toBeVisible();
+  await openSettings('Node Filtering');
   await size.fill('1');
   await size.press('Enter');
   await expect.poll(visible).toBe(310);
-  await expect(page.locator('#filtering-wrapper')).toHaveJSProperty('hidden', false);
 });
 
 test('nearest neighbor and minimum spanning tree pruning each keep fewer links', async () => {

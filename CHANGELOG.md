@@ -4,7 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
-- Settings has Node Filtering and Link Filtering tabs in place of Filtering and Timeline: Node Filtering holds Filter Nodes, Minimum Cluster Size and the timeline; Link Filtering holds Filter Links on, Link Threshold (with the threshold sweep), Prune With and Tie Tolerance. The Show All Hidden button is gone: Clear Filters and a Minimum Cluster Size of 1 show the nodes again
+- Settings has Node Filtering and Link Filtering tabs in place of Filtering and Timeline: Node Filtering holds Filter Nodes, Minimum Cluster Size and the timeline; Link Filtering holds Filter Links on, Link Threshold (with the threshold sweep), Prune With and Tie Tolerance. The Show All Hidden button is gone: Clear Filters and a Minimum Cluster Size of 1 show the nodes again. Filter Links on and Link Threshold stay in view whatever the Minimum Cluster Size, where they used to hide while it was above 1
 - The app is called MicrobeTrace Classic in its page title, About, license and help text, and its install name
 - Settings no longer saves or loads palette files (Save Palette and Load Palette are gone); sessions still keep their colors and shapes
 - The network summary (nodes, selected, links, clusters, singletons) is one line along the bottom of the page instead of a box over the network, so it takes less room and shows under every view, not only the network. View > Network Summary turns it on and off; the network's image export writes it as a line of text at the bottom. While the network's layout spreads, it is fitted with a little more room round it, so its edges stay in view (Fixes #529)

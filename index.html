@@ -393,64 +393,62 @@
               </div>
             </div>
             <div class="tab-pane fade" id="link-filtering-config" role="tabpanel" aria-labelledby="link-filtering-tab">
-              <div id="filtering-wrapper">
-                <div class="form-group row" title="By what variable would you like to prune links from the network?">
-                  <div class="col-4"><label for="link-sort-variable">Filter Links on</label></div>
-                  <div class="col-8">
-                    <select id="link-sort-variable" data-setting="link-sort-variable" class="form-select form-select-sm linkVariables">
-                      <option value="tn93" selected>TN93</option>
-                    </select>
-                  </div>
+              <div class="form-group row" title="By what variable would you like to prune links from the network?">
+                <div class="col-4"><label for="link-sort-variable">Filter Links on</label></div>
+                <div class="col-8">
+                  <select id="link-sort-variable" data-setting="link-sort-variable" class="form-select form-select-sm linkVariables">
+                    <option value="tn93" selected>TN93</option>
+                  </select>
                 </div>
-                <div class="form-group row" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
-                  <div class="col-4"><label for="link-threshold">Link Threshold</label></div>
-                  <div class="col-8">
-                    <svg id="link-threshold-sparkline" title="Click or drag to set the threshold"></svg>
-                    <input type="number" class="form-control form-control-sm" id="link-threshold" data-setting="link-threshold" data-setting-on="change" value="0.015" step="0.001" aria-describedby="link-threshold-unit">
-                    <div id="link-threshold-unit" class="form-text small"></div>
-                    <div id="link-threshold-note" class="form-text small" hidden></div>
-                    <div id="unmeasured-links-note" class="alert alert-warning small py-2 mt-2 mb-0" role="status" hidden>
-                      <span id="unmeasured-links-text"></span>
-                      <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="unmeasured-links-dismiss">Dismiss</button>
-                    </div>
-                  </div>
-                </div>
-                <details id="threshold-sweep" class="threshold-sweep mb-3">
-                  <summary>Threshold Sweep</summary>
-                  <p class="form-text small mt-1">The links, clusters (two or more nodes), largest cluster and singletons at each threshold. It counts by Filter Links on and Prune With, but not Minimum Cluster Size or the timeline. Click the chart or a threshold in the table to use it.</p>
-                  <div class="row g-2 mb-2">
-                    <div class="col-4">
-                      <label for="threshold-sweep-from" class="form-label small mb-0">From</label>
-                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0">
-                    </div>
-                    <div class="col-4">
-                      <label for="threshold-sweep-to" class="form-label small mb-0">To</label>
-                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0">
-                    </div>
-                    <div class="col-4">
-                      <label for="threshold-sweep-step" class="form-label small mb-0">Step</label>
-                      <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0">
-                    </div>
-                  </div>
-                  <div id="threshold-sweep-range-help" class="form-text small">Leave a box empty for the range shown in it.</div>
-                  <svg id="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
-                  <ul class="threshold-sweep-legend list-inline small mb-1" aria-hidden="true">
-                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-clusters"></span> Clusters</li>
-                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-largest"></span> Largest Cluster</li>
-                    <li class="list-inline-item"><span class="threshold-sweep-key sweep-singletons"></span> Singletons</li>
-                  </ul>
-                  <p id="threshold-sweep-status" class="form-text small mb-1" role="status" aria-live="polite"></p>
-                  <div class="threshold-sweep-table-wrap" tabindex="0" role="region" aria-label="Threshold sweep table">
-                    <table id="threshold-sweep-table" class="table table-sm table-hover small mb-1">
-                      <thead>
-                        <tr><th scope="col">Threshold</th><th scope="col">Links</th><th scope="col">Clusters</th><th scope="col">Largest Cluster</th><th scope="col">Singletons</th></tr>
-                      </thead>
-                      <tbody></tbody>
-                    </table>
-                  </div>
-                  <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
-                </details>
               </div>
+              <div class="form-group row" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
+                <div class="col-4"><label for="link-threshold">Link Threshold</label></div>
+                <div class="col-8">
+                  <svg id="link-threshold-sparkline" title="Click or drag to set the threshold"></svg>
+                  <input type="number" class="form-control form-control-sm" id="link-threshold" data-setting="link-threshold" data-setting-on="change" value="0.015" step="0.001" aria-describedby="link-threshold-unit">
+                  <div id="link-threshold-unit" class="form-text small"></div>
+                  <div id="link-threshold-note" class="form-text small" hidden></div>
+                  <div id="unmeasured-links-note" class="alert alert-warning small py-2 mt-2 mb-0" role="status" hidden>
+                    <span id="unmeasured-links-text"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="unmeasured-links-dismiss">Dismiss</button>
+                  </div>
+                </div>
+              </div>
+              <details id="threshold-sweep" class="threshold-sweep mb-3">
+                <summary>Threshold Sweep</summary>
+                <p class="form-text small mt-1">The links, clusters (two or more nodes), largest cluster and singletons at each threshold. It counts by Filter Links on and Prune With, but not Minimum Cluster Size or the timeline. Click the chart or a threshold in the table to use it.</p>
+                <div class="row g-2 mb-2">
+                  <div class="col-4">
+                    <label for="threshold-sweep-from" class="form-label small mb-0">From</label>
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0">
+                  </div>
+                  <div class="col-4">
+                    <label for="threshold-sweep-to" class="form-label small mb-0">To</label>
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0">
+                  </div>
+                  <div class="col-4">
+                    <label for="threshold-sweep-step" class="form-label small mb-0">Step</label>
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0">
+                  </div>
+                </div>
+                <div id="threshold-sweep-range-help" class="form-text small">Leave a box empty for the range shown in it.</div>
+                <svg id="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
+                <ul class="threshold-sweep-legend list-inline small mb-1" aria-hidden="true">
+                  <li class="list-inline-item"><span class="threshold-sweep-key sweep-clusters"></span> Clusters</li>
+                  <li class="list-inline-item"><span class="threshold-sweep-key sweep-largest"></span> Largest Cluster</li>
+                  <li class="list-inline-item"><span class="threshold-sweep-key sweep-singletons"></span> Singletons</li>
+                </ul>
+                <p id="threshold-sweep-status" class="form-text small mb-1" role="status" aria-live="polite"></p>
+                <div class="threshold-sweep-table-wrap" tabindex="0" role="region" aria-label="Threshold sweep table">
+                  <table id="threshold-sweep-table" class="table table-sm table-hover small mb-1">
+                    <thead>
+                      <tr><th scope="col">Threshold</th><th scope="col">Links</th><th scope="col">Clusters</th><th scope="col">Largest Cluster</th><th scope="col">Singletons</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+                <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
+              </details>
               <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
                 <div class="col-4">Prune With</div>
                 <div class="col-8">
