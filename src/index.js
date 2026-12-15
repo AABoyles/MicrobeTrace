@@ -158,18 +158,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const settings = MT.settings, events = MT.events;
   const get = key => settings.get(key);
 
-  // The page starts below the menu bar, however many rows it wraps onto
-  // (on the next frame, and only when it changes: moving the page from inside the
+  // The page starts below the menu bar, however many rows it wraps onto, and
+  // whatever changes its height (a menu, the search form, zoom, fonts). The
+  // border-box height is used, not offsetHeight, which rounds to whole pixels and
+  // would leave the views a fraction of a pixel under the bar. It is set on the
+  // next frame, and only when it changes: moving the page from inside the
   // observer resized the views' own observed elements as it ran, which WebKit
-  // reported as an uncaught "ResizeObserver loop" error, #431)
+  // reported as an uncaught "ResizeObserver loop" error (#431)
   const navbar = /** @type {HTMLElement} */ (document.querySelector("nav.navbar"));
   let navbarHeight = "";
-  new ResizeObserver(() => requestAnimationFrame(() => {
-    const height = navbar.offsetHeight + "px";
+  new ResizeObserver(entries => requestAnimationFrame(() => {
+    const height = entries[entries.length - 1].borderBoxSize[0].blockSize + "px";
     if (height === navbarHeight) return;
     navbarHeight = height;
     document.body.style.setProperty("--navbar-height", height);
-  })).observe(navbar);
+  })).observe(navbar, { box: "border-box" });
 
   // Dialogs can be dragged by their headers
   document.addEventListener("mousedown", ev => {

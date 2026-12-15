@@ -76,3 +76,35 @@ test('opening the search does not make the menu bar taller', async () => {
   expect(await height()).toBe(closed);
   await page.evaluate(() => MT.showSearch(false));
 });
+
+// The menu bar wraps onto more rows as the window narrows and as its search form opens, and
+// the page is padded by its height, so the views always start below it (#431).
+// Each check reads the bar's current height: it settles over a few frames after a change.
+const belowBar = () => page.evaluate(() => {
+  const nav = document.querySelector('nav.navbar');
+  const bar = nav.getBoundingClientRect();
+  const padding = parseFloat(getComputedStyle(document.body).paddingTop);
+  const views = document.querySelector('.lm_goldenlayout').getBoundingClientRect().top;
+  return { padded: Math.abs(padding - bar.height) < 0.005, clear: views >= bar.bottom - 0.01 };
+});
+const expectBelowBar = () => expect.poll(belowBar).toEqual({ padded: true, clear: true });
+
+test('the views stay below the menu bar when opening the search makes it taller', async () => {
+  // At 1000 px the search form wraps the bar onto more rows
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.locator('.navbar-toggler').click();
+  await expect(page.locator('#navbar-menus')).toBeVisible();
+  await page.evaluate(() => MT.showSearch(false));
+  await expectBelowBar();
+  await page.evaluate(() => MT.showSearch(true, { focus: false }));
+  await expect(page.locator('#search-form')).toBeVisible();
+  await expectBelowBar();
+  // A change to the bar's padding changes its height but not its content, which an observer
+  // of the content box alone would miss
+  await page.evaluate(() => { document.querySelector('nav.navbar').style.paddingBottom = '20px'; });
+  await expectBelowBar();
+  await page.evaluate(() => { document.querySelector('nav.navbar').style.paddingBottom = ''; });
+  await page.evaluate(() => MT.showSearch(false));
+  await page.locator('.navbar-toggler').click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
