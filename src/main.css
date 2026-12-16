@@ -1916,6 +1916,25 @@ button.btn.btn-light,
 .mt-table .mt-table-pinned tr:last-child > td {
   border-bottom-color: var(--mt-border);
 }
+/* The Table, Aggregation and Crosstab views' tables take the type of the color legends
+   (.legend-card, .legend-table): small values, smaller medium-weight headings in the muted color,
+   and numbers in even-width figures so a column of them lines up */
+:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table {
+  font-size: 0.8125rem;
+}
+:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table th {
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--mt-muted);
+}
+:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table .mt-right {
+  font-variant-numeric: tabular-nums;
+}
+/* (The crosstab's row headings: the value's own weight, as a legend's values have, a step up
+   so they read as headings) */
+.crosstab-grid .mt-table td.crosstab-row {
+  font-weight: 500;
+}
 /* A sortable column's title is a button; its arrow follows the title, and shows on columns not
    sorted only on hover */
 .mt-table-sort {

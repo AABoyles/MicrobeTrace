@@ -67,7 +67,7 @@ export function mount(root, ctx) {
     // (Exported as shown)
     rows = data.map(row => [row.col].concat(xValues.map((x, i) => cell(row['v' + i]))));
     table.setColumns([
-      { title: MT.titleize(yVar), field: 'col', className: 'fw-bold' },
+      { title: MT.titleize(yVar), field: 'col', className: 'crosstab-row' },
       { title: MT.titleize(xVar), columns: xValues.map((x, i) => ({ title: MT.valueLabel(x), field: 'v' + i, align: 'right', format: n => String(cell(n)) })) }
     ], data);
   }

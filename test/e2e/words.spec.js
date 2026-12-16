@@ -215,3 +215,26 @@ test('the force-layout and sequence settings explain themselves in visible text 
   await expect(page.locator('#node-charge-help')).toContainText('push each other apart');
   expect(errors).toEqual([]);
 });
+
+// The Table, Aggregation and Crosstab views' tables take the node color legend's type: its
+// values' size and weight, and its headings' size, weight and color
+test('the table views use the node color legend’s fonts', async () => {
+  await set('node-color-variable', 'cluster');
+  await set('node-color-table-show', true);
+  const font = el => { const s = getComputedStyle(el); return { size: s.fontSize, weight: s.fontWeight, color: s.color }; };
+  const legend = page.locator('#node-color-table');
+  await expect(legend.locator('tbody td').first()).toBeAttached();
+  const value = await legend.locator('tbody td:not(.legend-mark)').first().evaluate(font);
+  const heading = await legend.locator('th').first().evaluate(font);
+  for (const [view, content] of [['table', '.table-grid'], ['aggregation', '.aggregation-grid'], ['crosstab', '.crosstab-grid']]) {
+    await opened(view);
+    const table = page.locator(`.lm_content:has(${content}) .mt-table`).first();
+    await expect(table.locator('tbody td').first()).toBeVisible();
+    // (Polled: a view may draw its table again as it opens)
+    await expect.poll(async () => { const cell = await table.locator('tbody td').last().evaluate(font); return [view, cell.size, cell.weight]; }).toEqual([view, value.size, value.weight]);
+    await expect.poll(async () => [view, await table.locator('thead th').first().evaluate(font)]).toEqual([view, heading]);
+    // (Counts line up)
+    if (view !== 'table') expect(await table.locator('td.mt-right').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+  }
+  expect(errors).toEqual([]);
+});
