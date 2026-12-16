@@ -215,7 +215,7 @@ test('a None variable counts by the other alone: rows of values, or one row of a
   expect((await table()).columns.length).toBe((await distinct('group')).length);
   // Both None: a note says what to choose
   await fieldX().selectOption('None');
-  await expect(view().locator('.mt-table-placeholder')).toHaveText('Choose an X or a Y variable to count by.');
+  await expect(view().locator('.mt-table-placeholder')).toHaveText('Choose a column or a row variable to count by.');
   // The export of one variable's counts
   await fieldY().selectOption('group');
   await expect.poll(async () => (await table()).total).toBe(310);
@@ -355,5 +355,42 @@ test('rows or columns of the color variable take its colors', async () => {
   await page.evaluate(before => MT.settings.set('node-color-variable', before), before);
   await openPane();
   await pane().getByLabel('Total row').uncheck();
+  expect(errors).toEqual([]);
+});
+
+// The variables are named for what they count by: columns and rows. A total of one column or one
+// row adds nothing, so its checkbox is hidden while its variable is None (and kept as it was)
+test('Column and Row Variables, each total hidden while its variable is None', async () => {
+  await page.evaluate(() => { if (!layout.contentItems.some(i => i.componentType === 'aggregation')) MT.launchView('aggregation'); });
+  await openPane();
+  const column = pane().getByLabel('Column Variable'), row = pane().getByLabel('Row Variable');
+  await expect(column).toBeVisible();
+  await expect(row).toBeVisible();
+  await expect(pane().getByText('X Variable')).toHaveCount(0);
+  const totalColumn = pane().getByLabel('Total column'), totalRow = pane().getByLabel('Total row');
+  await column.selectOption('state');
+  await row.selectOption('group');
+  await expect(totalColumn).toBeVisible();
+  await expect(totalRow).toBeVisible();
+  await totalColumn.check();
+  await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns.at(-1)).toBe('Total');
+  // Column Variable None: no Total column, nor its checkbox
+  await column.selectOption('None');
+  await expect(totalColumn).toBeHidden();
+  await expect(totalRow).toBeVisible();
+  await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns).toEqual(['Group', 'Number of Nodes']);
+  // Row Variable None too: no Totals at all
+  await column.selectOption('state');
+  await row.selectOption('None');
+  await expect(totalRow).toBeHidden();
+  await expect(totalColumn).toBeVisible();
+  await column.selectOption('None');
+  await expect(pane().getByRole('group', { name: 'Totals' })).toBeHidden();
+  // Back, the Total column is as it was
+  await column.selectOption('state');
+  await row.selectOption('group');
+  await expect(totalColumn).toBeChecked();
+  await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns.at(-1)).toBe('Total');
+  await totalColumn.uncheck();
   expect(errors).toEqual([]);
 });

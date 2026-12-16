@@ -29,7 +29,7 @@ export function mount(root, ctx) {
     fit: 'fill',
     decorate: (tr, row) => paintWith(tr, paintRows(row)),
     maxHeight: '100%',
-    placeholder: 'Choose an X or a Y variable to count by.',
+    placeholder: 'Choose a column or a row variable to count by.',
     onColumnsMove: fields => {
       const byField = new Map(shownX.map(x => [x.field, x.value]));
       arranged.set(fieldX.value, fields.filter(f => byField.has(f)).map(f => byField.get(f)));
@@ -95,14 +95,20 @@ export function mount(root, ctx) {
     return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : show.value === 'percent-count' ? `${percent} (${n})` : n;
   };
 
-  // One row per Y value, headed by the Y variable, and one column per X value, under a heading
-  // naming the X variable, counting the visible items. The columns are v0, v1… (a value, with a
+  // One row per value of the row variable (Y), headed by its name, and one column per value of the
+  // column variable (X), under a heading naming it, counting the visible items. The columns are v0, v1… (a value, with a
   // dot say, may not be a usable field). Without an X variable there is one column, the count
   // (sorted by, largest first, to start with); without a Y variable, one row, of all the items.
   // A Total column (field total) and a Total row (the table's footer) add them up when asked.
   function update() {
     const xVar = fieldX.value, yVar = fieldY.value;
     const byX = xVar !== NONE, byY = yVar !== NONE;
+    // A total of one column, or of one row, adds nothing: its checkbox is hidden (and kept as it
+    // was, for when it's back), and the Totals with it when both are
+    $('.aggregation-total-column-check').hidden = !byX;
+    $('.aggregation-total-row-check').hidden = !byY;
+    $('.aggregation-totals').hidden = !byX && !byY;
+    const withTotalColumn = byX && totalColumn.checked, withTotalRow = byY && totalRow.checked;
     if (!chosen || (!byX && !byY)) {
       data = headers = rows = shownX = [];
       table.setFooter([]);
@@ -152,17 +158,17 @@ export function mount(root, ctx) {
     data = Array.from(rowsByY.keys()).sort(natural).map(y => rowsByY.get(y));
     const fields = xValues.map(x => column.get(x));
     const sum = list => list.reduce((a, b) => a + b, 0);
-    if (totalColumn.checked) data.forEach(row => { row.total = sum(fields.map(f => row[f])); });
+    if (withTotalColumn) data.forEach(row => { row.total = sum(fields.map(f => row[f])); });
     // (Not one of the rows, so it stays last whatever they're sorted by)
     const footer = [];
-    if (totalRow.checked) {
+    if (withTotalRow) {
       const totals = { col: 'Total', total: total };
       fields.forEach(f => { totals[f] = sum(data.map(row => row[f])); });
       footer.push(totals);
     }
-    headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count], totalColumn.checked ? ['Total'] : []);
+    headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count], withTotalColumn ? ['Total'] : []);
     // (Exported as shown, totals and all)
-    const exported = row => [row.col].concat(fields.map(f => cell(row[f])), totalColumn.checked ? [cell(row.total)] : []);
+    const exported = row => [row.col].concat(fields.map(f => cell(row[f])), withTotalColumn ? [cell(row.total)] : []);
     rows = data.map(exported).concat(footer.map(exported));
     const format = n => String(cell(n));
     paintRows = row => rowColor.get(row) || null;
@@ -172,7 +178,7 @@ export function mount(root, ctx) {
       byX
         ? { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format, paint: paintColumn(x) })) }
         : { title: count, field: 'n', align: 'right', format, movable: false },
-      ...(totalColumn.checked ? [{ title: 'Total', field: 'total', align: /** @type {'right'} */ ('right'), format, className: 'aggregation-total', movable: false }] : [])
+      ...(withTotalColumn ? [{ title: 'Total', field: 'total', align: /** @type {'right'} */ ('right'), format, className: 'aggregation-total', movable: false }] : [])
     ], data);
     if (!byX && !table.sorted) table.sort('n', 'desc');
   }
