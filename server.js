@@ -345,6 +345,10 @@ function parseRange(text, size) {
 const NOT_FOUND = "<!DOCTYPE html><html><head><title>404</title></head>" +
   "<body><h1>404 - Not Found</h1>" +
   '<p><a href="/">Return to MicrobeTrace</a></p></body></html>';
+// The body of every redirect. The new address is in the Location header, which is what clients
+// follow; the body names no part of the request, so nothing the client sent is echoed back (#566,
+// CodeQL's js/reflected-xss).
+const MOVED = "Moved Permanently.";
 // The body of every error, so nothing about what went wrong reaches the client (#442)
 const ERROR_PAGE = "<!DOCTYPE html><html><head><title>Error</title></head>" +
   "<body><h1>Something went wrong</h1>" +
@@ -526,8 +530,7 @@ function createHandler(options = {}) {
       const redirect = httpsRedirectFor(req, { canonicalHost: options.canonicalHost, trusted });
       if (redirect && "bad" in redirect) return fail(req, res, null, 400);
       if (redirect && "location" in redirect) {
-        const body = "Moved Permanently. Redirecting to " + redirect.location;
-        return sendBody(req, res, 301, "text/plain; charset=utf-8", body, { Location: redirect.location });
+        return sendBody(req, res, 301, "text/plain; charset=utf-8", MOVED, { Location: redirect.location });
       }
     }
     // Only GET and HEAD read anything; the app has no other use of the server
@@ -544,7 +547,7 @@ function createHandler(options = {}) {
       // A directory asked for without its slash goes to the slash, as a web server does
       if (!target.directory && files.has(key + "/index.html")) {
         const location = "/" + target.key.split("/").map(encodeURIComponent).join("/") + "/" + target.search;
-        return sendBody(req, res, 301, "text/plain; charset=utf-8", "Redirecting to " + location, { Location: location });
+        return sendBody(req, res, 301, "text/plain; charset=utf-8", MOVED, { Location: location });
       }
       return notFound(req, res);
     }

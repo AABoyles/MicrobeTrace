@@ -188,6 +188,10 @@ test("serves files with their content types, .wasm, .mjs, .webmanifest and fonts
   const redirect = await request("/docs?x=1");
   assert.strictEqual(redirect.status, 301);
   assert.strictEqual(redirect.headers.location, "/docs/?x=1");
+  // The body echoes nothing of the request: the address is in Location only (CodeQL js/reflected-xss)
+  const reflected = await request("/docs?%3Cscript%3Ealert(1)%3C/script%3E");
+  assert.strictEqual(reflected.status, 301);
+  assert.strictEqual(reflected.body.toString(), "Moved Permanently.");
   assert.strictEqual((await request("//docs")).headers.location, "/docs/", "a double slash never makes a redirect to another host");
 });
 
