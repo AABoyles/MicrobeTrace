@@ -76,7 +76,16 @@ function findEnd(view) {
  * @returns {Promise<{ entries: ZipEntry[] }>}
  */
 export async function readZip(source) {
-  const bytes = await bytesOf(source);
+  return zipEntries(await bytesOf(source));
+}
+
+/**
+ * The same as readZip, for bytes already in hand. Synchronous, because it only reads the
+ * central directory: a workbook's declared sizes are checked before SheetJS inflates it (#596).
+ * @param {Uint8Array} bytes
+ * @returns {{ entries: ZipEntry[] }}
+ */
+export function zipEntries(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const end = bytes.length >= 22 ? findEnd(view) : -1;
   if (end < 0) throw userError('it is not a zip file');

@@ -15,11 +15,32 @@ const files = [
   'nodesFieldnameInjection.csv', 'nodesPaletteInjection.csv', 'nodesValueInjection.csv',
   'sessionInjection.microbetrace', 'hivtraceInjection.json', 'graphmlInjection.graphml', 'profileInjection.tsv'
 ];
+// Refused before anything is read, so nothing loads from them: tested on their own below (#596)
+const refused = ['bombWorkbook.xlsx'];
 
 // A file added to test/security/ must be loaded by the loop below (#173)
 test('every file in test/security/ is loaded by this spec', () => {
   const present = fs.readdirSync(path.join(__dirname, '../security')).filter(name => !/^(README\.md|pwn\.js)$/.test(name));
-  expect(present.sort()).toEqual([...files].sort());
+  expect(present.sort()).toEqual([...files, ...refused].sort());
+});
+
+// A workbook that declares 1 GB unzipped is refused with the message a .zip gets, and runs nothing (#596)
+test('a workbook that declares a huge unzipped size is refused, and runs no script', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const dialogs = [], requests = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss(); });
+  page.on('request', request => { if (/\/x$|pwn\.js/.test(request.url())) requests.push(request.url()); });
+  await open(page);
+  await page.setInputFiles('#data-files', security('bombWorkbook.xlsx'));
+  const body = page.locator('.toast-body', { hasText: 'bombWorkbook.xlsx" was not opened' });
+  await expect(body).toBeVisible({ timeout: 30000 });
+  await expect(body).toContainText('1024 MB unzipped');
+  expect(await page.locator('#file-table .file-table-row').count()).toBe(0);
+  expect(dialogs).toEqual([]);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+  await page.close();
 });
 
 for (const name of files) {

@@ -1,5 +1,5 @@
 // @ts-check
-import { claimId, cleanID, pickSheet } from './shared.js';
+import { claimId, cleanID, pickSheet, readWorkbook } from './shared.js';
 import { alleleCall, isAlleleLike } from '../allele-calls.js';
 
 // An allele profile table (cgMLST or wgMLST, #305): a row for each isolate, an ID column, and a
@@ -90,7 +90,7 @@ export function readTable(table, { idColumn = undefined, loci = undefined, origi
 export function parse(contents, { field1 = undefined, delimiter = undefined, origin = undefined, sheet = false, sheetName = undefined, loci = undefined } = {}) {
   let table;
   if (sheet) {
-    const workbook = XLSX.read(contents, { type: 'array' });
+    const workbook = readWorkbook(contents);
     const chosen = pickSheet(workbook, sheetName);
     table = chosen ? XLSX.utils.sheet_to_json(chosen, { header: 1, raw: false, defval: '' }) : [];
   } else {

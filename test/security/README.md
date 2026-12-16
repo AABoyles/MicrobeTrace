@@ -39,6 +39,12 @@ fails if a script runs, a request is made or an element appears.
 `test/unit/menus.test.js` loads the session and HIV-TRACE files through
 MicrobeTrace's loaders.
 
+`bombWorkbook.xlsx` is a small real workbook whose parts all declare 1 GB unzipped
+(#596). It is refused before it is read, so it is not an injection file: the spec
+checks the refusal (a toast, a file row not added, no script, no request) instead.
+It was made by writing a one-sheet workbook with SheetJS and patching the declared
+sizes in its central directory and local headers to 1 GB.
+
 ## Trying the files by hand
 
 To try the files yourself, launch the MicrobeTrace webserver:
