@@ -9,9 +9,14 @@ test('Reject explains instead of leaving, and no text sends users to cdc.gov', a
   await page.goto('/index.html');
   await waitForModal(page, 'dialog#licenseAgreement');
   await expect(page.locator('#reject-message')).toBeHidden();
+  // Reject is a secondary button, not a destructive one (#601)
+  await expect(page.locator('#rejectAgreement')).not.toHaveClass(/btn-danger/);
   await page.click('#rejectAgreement');
+  // The message says what happens next: the app stays closed, and Accept is still there to reconsider
   await expect(page.locator('#reject-message')).toBeVisible();
+  await expect(page.locator('#reject-message')).toContainText('To leave, close this tab. To reconsider, press Accept.');
   await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
+  await expect(page.locator('#acceptAgreement')).toBeEnabled();
   expect(new URL(page.url()).hostname).not.toMatch(/cdc\.gov$/);
   expect(await page.evaluate(() => /cdc\.gov/i.test(document.documentElement.outerHTML))).toBe(false);
   expect(errors).toEqual([]);

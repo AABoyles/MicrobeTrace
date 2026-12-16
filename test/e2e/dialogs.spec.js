@@ -29,6 +29,8 @@ test('the license is modal and stays open on Escape', async ({ browser }) => {
   await waitForModal(page, '#licenseAgreement');
   const license = page.locator('#licenseAgreement');
   expect(await license.evaluate(el => el.tagName === 'DIALOG' && el.matches(':modal'))).toBe(true);
+  // Accept has the focus, so Enter on first load agrees rather than rejects (#601)
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('acceptAgreement');
   // (Twice: a browser may close a dialog on a second Escape it couldn't cancel)
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
