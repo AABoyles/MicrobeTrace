@@ -1,6 +1,7 @@
 // @ts-check
-import { blankCell, cleanCell, countLines, isNumber, sheetText } from './shared.js';
+import { blankCell, countLines, isNumber, sheetText } from './shared.js';
 import { sniff } from './phylip.js';
+import { namesInOrder } from '../matrix-header.js';
 
 // A distance matrix: a square or triangular table, a row and a column for each node (#337).
 // Its cells are read by the matrix worker (workers/parse-csv-matrix.js) and merged by
@@ -36,7 +37,7 @@ export function detect(text, fileName, table) {
   // The corner's label is not asked to be empty: the names matching the rows is what tells
   // a matrix, and a labelled one was read as a node list (#409).
   if (header.length - 1 === lines - 1 && k >= 2 && mostlyNumbers
-    && rows.slice(1, k + 1).every((r, i) => cleanCell(r[0]) !== '' && cleanCell(r[0]) === cleanCell(header[i + 1]))) {
+    && namesInOrder(header, rows.slice(1), Infinity)) {
     return true;
   }
   return !blankCell(rows[0][0]) && !isNumber(rows[0][0]) && rows[0].length - 1 === lines && lines >= 3
