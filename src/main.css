@@ -519,10 +519,20 @@ svg#threshold-sweep-chart line.threshold-mark {
 .pane-pushed {
   padding-left: 410px !important;
 }
-/* The table's text size, in a menu from its toolbar */
-.table-text-size {
-  width: 14rem;
-  max-width: 100%;
+/* The Table view's toolbar is one row: its column picker beside the dataset's buttons, taking
+   the width left (its chosen columns wrap within it) (#553) */
+.table-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  right: 10px;
+}
+.table-controls > :not(.ts-wrapper) {
+  flex: none;
+}
+.table-controls > .ts-wrapper {
+  flex: 1 1 12rem;
+  min-width: 8rem;
 }
 /* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
 .pane-beside {
@@ -1954,18 +1964,35 @@ button.btn.btn-light,
   cursor: col-resize;
   touch-action: none;
 }
-/* Every other row striped, and the row under the pointer marked, over any color a view gives it */
-.mt-table tbody tr.mt-odd > td {
-  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 4%, transparent);
+/* Every other row striped, and the row under the pointer marked, over any color a view gives it;
+   a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both
+   are inset shadows on the cells, which paint over the row's background. */
+.mt-table tbody tr > td {
+  box-shadow: var(--mt-table-edge, 0 0 transparent), inset 0 0 0 100vmax var(--mt-table-tint, transparent);
+}
+.mt-table tbody tr.mt-odd {
+  --mt-table-tint: color-mix(in srgb, currentColor 4%, transparent);
 }
 .mt-table [role="grid"] tbody tr {
   cursor: pointer;
 }
-.mt-table [role="grid"] tbody tr:hover > td {
-  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 9%, transparent);
+.mt-table [role="grid"] tbody tr:hover {
+  --mt-table-tint: color-mix(in srgb, currentColor 9%, transparent);
 }
-.mt-table-tinted [role="grid"] tbody tr[aria-selected="true"] > td {
-  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--bs-primary) 25%, transparent);
+.mt-table-tinted [role="grid"] tbody tr[aria-selected="true"] {
+  --mt-table-tint: color-mix(in srgb, var(--bs-primary) 25%, transparent);
+}
+.mt-table tbody tr.mt-table-outlined > td {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:first-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset 3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:last-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset -3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:only-child {
+  --mt-table-edge: inset 0 0 0 3px var(--mt-table-outline);
 }
 .mt-table [role="grid"] tbody tr:focus-visible {
   outline: 2px solid var(--bs-primary);

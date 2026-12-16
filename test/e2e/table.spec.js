@@ -1,5 +1,6 @@
-// The table view: datasets, the column picker, selecting rows, text size and
+// The table view: datasets, the column picker, selecting rows, row colors and
 // export.
+const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport, tableIn } = require('./helpers');
 
@@ -74,19 +75,34 @@ test('shows links and clusters', async () => {
   await expect.poll(async () => (await table()).rows).toBe(310);
 });
 
-test('clicking a row selects its node', async () => {
+// A row's outline: the selected color, or none
+const outline = row => row.evaluate(el => el.classList.contains('mt-table-outlined') ? el.style.getPropertyValue('--mt-table-outline') : null);
+
+test('clicking a row selects its node, outlined in the selected color', async () => {
   const row = view().locator('.mt-table tbody tr').first();
   await row.click();
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(1);
   const color = await page.evaluate(() => session.style.widgets['selected-color']);
-  await expect.poll(() => view().locator('.mt-table tbody tr').first().evaluate(el => el.style.backgroundColor)).not.toBe('');
-  expect(await view().locator('.mt-table tbody tr').first().evaluate((el, color) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = color;
-    return el.style.backgroundColor === probe.style.backgroundColor;
-  }, color)).toBe(true);
+  await expect.poll(() => outline(view().locator('.mt-table tbody tr').first())).toBe(color);
   await view().locator('.mt-table tbody tr').first().click();
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(0);
+  await expect.poll(() => outline(view().locator('.mt-table tbody tr').first())).toBe(null);
+});
+
+test('rows take their node’s color by the network’s color variable, and none without one', async () => {
+  const before = await page.evaluate(() => MT.settings.get('node-color-variable'));
+  // Each row's background, and the color its node's cluster has
+  const colors = () => view().locator('.mt-table').evaluate(el => Array.from(el.querySelectorAll('tbody tr:not(.mt-table-spacer)')).slice(0, 10).map(tr => {
+    const node = session.data.nodes.find(d => String(d._id) === tr.querySelector('td[data-field="_id"]').textContent);
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = temp.style.nodeColorMap(node.cluster);
+    return [tr.style.backgroundColor, probe.style.backgroundColor];
+  }));
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'cluster'));
+  await expect.poll(async () => (await colors()).every(([shown, wanted]) => shown && shown === wanted)).toBe(true);
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'None'));
+  await expect.poll(async () => (await colors()).every(([shown]) => shown === '')).toBe(true);
+  await page.evaluate(variable => MT.settings.set('node-color-variable', variable), before);
 });
 
 test('selections made elsewhere show', async () => {
@@ -96,12 +112,12 @@ test('selections made elsewhere show', async () => {
       const id = tr.querySelector('td[data-field="_id"]');
       return id && id.textContent === String(session.data.nodes[1]._id);
     });
-    return row ? row.style.backgroundColor : null;
+    return row && row.classList.contains('mt-table-outlined');
   });
   await page.evaluate(() => { session.data.nodes[1].selected = true; MT.events.emit('node-selected'); });
-  await expect.poll(background).not.toBe('');
+  await expect.poll(background).toBe(true);
   await page.evaluate(() => { session.data.nodes[1].selected = false; MT.events.emit('node-selected'); });
-  await expect.poll(background).toBe('');
+  await expect.poll(background).toBe(false);
 });
 
 test('a column header sorts by it, ascending and then descending, numbers as numbers', async () => {
@@ -156,20 +172,37 @@ test('a selected row is kept at the top, and rows can be chosen with the keys', 
   await expect(pinned).toHaveCount(0);
 });
 
-test('the text size setting applies', async () => {
-  await view().locator('button[title="Text Size"]').click();
-  const slider = view().locator('.table-text-size input[type=range]');
-  await expect(slider).toBeVisible();
-  await slider.fill('20');
-  await expect.poll(() => view().locator('.mt-table').evaluate(el => el.closest('[style*="font-size"]') && el.closest('[style*="font-size"]').style.fontSize)).toBe('20px');
-  await page.keyboard.press('Escape');
-  await expect(slider).toBeHidden();
+test('the column picker sits beside the dataset buttons, with no text size control', async () => {
+  const top = selector => view().locator(selector).first().evaluate(el => el.getBoundingClientRect().top);
+  expect(Math.abs(await top('.view-controls .ts-wrapper') - await top('.view-controls .btn-group'))).toBeLessThan(4);
+  await expect(view().locator('button[title="Text Size"]')).toHaveCount(0);
 });
 
-test('exports CSV', async () => {
+// Exports the table as CSV, as shown or with all its columns, and gives the file's lines
+async function exportCSV(name, columns) {
   const modal = await openExport(page, view(), 'Export table data');
-  await modal.getByPlaceholder('Filename').fill('table-test');
+  await modal.getByPlaceholder('Filename').fill(name);
+  await modal.getByLabel('Columns').selectOption(columns);
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
-  expect(download.suggestedFilename()).toBe('table-test.csv');
+  expect(download.suggestedFilename()).toBe(name + '.csv');
+  return fs.readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/);
+}
+
+test('exports CSV as shown: the columns chosen, the rows in the order shown', async () => {
+  const shown = await tableIn(view().locator('.mt-table'));
+  const lines = await exportCSV('table-test', 'shown');
+  expect(lines[0]).toBe(shown.fields.join(','));
+  expect(lines.length).toBe(shown.rows.length + 1);
+  expect(lines[1].split(',')[0]).toBe(String(shown.rows[0][shown.fields[0]]));
+  expect(errors).toEqual([]);
+});
+
+test('exports CSV with all columns', async () => {
+  const fields = await page.evaluate(() => session.data.nodeFields);
+  const lines = await exportCSV('table-all', 'all');
+  const header = lines[0].split(',');
+  expect(header.length).toBeGreaterThan(5);
+  expect(fields.filter(f => header.includes(f)).length).toBeGreaterThan(5);
+  expect(lines.length).toBe(311);
   expect(errors).toEqual([]);
 });

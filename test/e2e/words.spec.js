@@ -56,9 +56,6 @@ test('the table opens without its internal index, columns sized to fit, lists co
   expect(await width('Origin')).toBeGreaterThan(await width('Degree') + 40);
   const origin = await view.locator('.mt-table tbody tr').first().locator('td[data-field="origin"]').textContent();
   expect(origin).toMatch(/\.\w+, \w/);
-  // The text size slider starts at the size shown
-  const shown = await view.locator('.table-grid').evaluate(el => Math.round(parseFloat(getComputedStyle(el).fontSize)));
-  expect(+(await view.locator('.table-font-size').inputValue())).toBe(shown);
 });
 
 test('the loading log counts a node file’s rows, and says how many links are within the threshold', async () => {

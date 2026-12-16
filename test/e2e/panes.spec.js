@@ -79,17 +79,10 @@ test('in a narrow view the pane covers the chart, which moves aside once the vie
   await pane('.graph-plot', false);
 });
 
-test('the Table view has no settings pane; its text size is in its toolbar', async () => {
+test('the Table view has no settings pane', async () => {
   await opened('table');
   const view = root('.table-grid');
   await expect(view.locator('.settings-toggle')).toHaveCount(0);
   await expect(view.locator('.left-pane')).toHaveCount(0);
-  await view.locator('button[title="Text Size"]').click();
-  const slider = view.locator('.table-text-size input[type=range]');
-  await expect(slider).toBeVisible();
-  await slider.fill('18');
-  await expect.poll(() => view.locator('.table-grid').evaluate(el => el.style.fontSize)).toBe('18px');
-  await page.keyboard.press('Escape');
-  await expect(slider).toBeHidden();
   expect(errors).toEqual([]);
 });

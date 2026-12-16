@@ -1,18 +1,9 @@
 <div class="mt-overflow-auto table-grid"></div>
 
-<div class="view-controls">
+<div class="view-controls table-controls">
   <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#table-export-modal" title="Export table data">
     <span class="bi bi-download"></span>
   </button>
-  <div class="dropdown d-inline-block">
-    <button type="button" class="btn btn-light btn-sm table-text-size-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Text Size">
-      <span class="bi bi-type"></span>
-    </button>
-    <div class="dropdown-menu p-2 table-text-size">
-      <label for="table-font-size" class="form-label small mb-1">Text Size</label>
-      <input type="range" class="form-range table-font-size" id="table-font-size" min="6" value="14" max="72" step="1">
-    </div>
-  </div>
   <div class="btn-group btn-group-toggle btn-group-sm" title="What dataset would you like to view?">
     <label class="btn btn-light">
       <input type="radio" name="table-dataset" value="nodes" autocomplete="off" checked> Nodes
@@ -46,6 +37,16 @@
               <option value="json">JSON</option>
             </select>
           </div>
+        </div>
+        <div class="form-group row mt-2">
+          <div class="col-6">
+            <label for="table-export-columns" class="form-label small mb-1">Columns</label>
+            <select id="table-export-columns" name="export-columns" class="form-select form-select-sm">
+              <option value="all" selected>All columns</option>
+              <option value="shown">As shown</option>
+            </select>
+          </div>
+          <div class="col-12 form-text">All columns: every field of every row. As shown: the columns chosen, in their order, and the rows in the order the table shows them.</div>
         </div>
       </div>
       <div class="modal-footer">
