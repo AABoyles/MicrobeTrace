@@ -7,6 +7,9 @@
 //   - a column's header sorts by it (ascending, then descending), empty values last;
 //   - columns are as wide as their contents (fit: 'content', the last taking what's left) or
 //     share the width out (fit: 'fill'), and can be dragged wider or narrower;
+//   - a table that lets them (onColumnsMove) has columns that can be moved: a header dragged
+//     along the row, or Alt+Left and Alt+Right on its button, moves its column among those
+//     beside it (a group's columns within the group);
 //   - in a scrolling table, only the rows in sight are drawn, so a million links open as
 //     quickly as a hundred (#417);
 //   - rows a view pins (the selected nodes, say) are kept at the top, and stay in sight as
@@ -30,6 +33,8 @@
  * @property {string} [className] Classes for its cells
  * @property {number} [width] A fixed width, in pixels
  * @property {(value: any, row: any) => string} [tooltip] A cell's tooltip
+ * @property {boolean} [movable] false: the column stays where it is (in a table whose columns
+ *   move). Groups themselves don't move; their columns move within them.
  */
 
 /**
@@ -48,6 +53,8 @@
  * @property {(event: Event, row: any) => void} [onRowClick]
  * @property {(row: any) => void} [onRowActivate] On a double click, or Enter
  * @property {boolean} [resizable] Whether columns can be resized (they can by default)
+ * @property {(fields: string[]) => void} [onColumnsMove] Columns can be moved, and this hears
+ *   the fields of the columns shown in their new order
  * @property {string} [label] The table's accessible name
  */
 
@@ -89,6 +96,7 @@ export function createTable(where, options = {}) {
   const fit = options.fit || 'content';
   const resizable = options.resizable !== false;
   const interactive = !!(options.onRowClick || options.onRowActivate);
+  const movable = !!options.onColumnsMove;
 
   const scroller = make('div', 'mt-table');
   if (options.maxHeight) {
@@ -98,6 +106,7 @@ export function createTable(where, options = {}) {
     scroller.classList.add('mt-table-scrolls');
   }
   if (!options.decorate) scroller.classList.add('mt-table-tinted');
+  if (movable) scroller.classList.add('mt-table-movable');
   const table = make('table');
   if (interactive) table.setAttribute('role', 'grid');
   if (options.label) table.setAttribute('aria-label', options.label);
@@ -188,8 +197,90 @@ export function createTable(where, options = {}) {
       th.append(label);
     }
     if (resizable && column.width === undefined) th.append(resizer(column));
+    if (movable && column.movable !== false) mover(th, column);
     headerOf.set(column, th);
     return th;
+  }
+
+  // The list a column is in: the table's columns, or its group's
+  const siblingsOf = column => columns.includes(column) ? columns : (columns.find(c => c.columns && c.columns.includes(column)) || { columns: [] }).columns;
+
+  // Moves a column to a place among those beside it (its index once it has left its old one),
+  // keeping the widths the columns have, and tells the view
+  function moveColumn(column, to) {
+    const siblings = siblingsOf(column), from = siblings.indexOf(column);
+    to = Math.max(0, Math.min(siblings.length - 1, to));
+    if (from < 0 || from === to) return false;
+    const widths = natural ? new Map(leaves.map((leaf, i) => [leaf, natural[i]])) : null;
+    siblings.splice(from, 1);
+    siblings.splice(to, 0, column);
+    drawHead();
+    if (widths) natural = leaves.map(leaf => widths.get(leaf));
+    draw();
+    applyWidths();
+    options.onColumnsMove(leaves.map(leaf => leaf.field));
+    return true;
+  }
+
+  // A header dragged along the row (further than a click strays) moves its column to where it
+  // is let go, a bar marking the place on the way; a click still sorts. Alt+Left and Alt+Right
+  // on its button move it one place.
+  function mover(th, column) {
+    th.classList.add('mt-table-move');
+    const button = th.querySelector('.mt-table-sort');
+    if (button) {
+      button.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');
+      button.addEventListener('keydown', event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (!event.altKey || !step) return;
+        event.preventDefault();
+        if (moveColumn(column, siblingsOf(column).indexOf(column) + step)) {
+          const moved = headerOf.get(column).querySelector('.mt-table-sort');
+          if (moved) moved.focus();
+        }
+      });
+    }
+    th.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('.mt-table-resizer'))) return;
+      const startX = event.clientX;
+      let dragging = false, to = -1;
+      const marks = () => head.querySelectorAll('.mt-table-drop-before, .mt-table-drop-after').forEach(el => el.classList.remove('mt-table-drop-before', 'mt-table-drop-after'));
+      const move = e => {
+        if (!dragging && Math.abs(e.clientX - startX) < 6) return;
+        if (!dragging) {
+          dragging = true;
+          th.classList.add('mt-table-dragging');
+        }
+        e.preventDefault();
+        // The place: before the first column beside it whose middle is right of the pointer
+        const siblings = siblingsOf(column), headers = siblings.map(c => headerOf.get(c) || null);
+        let before = headers.findIndex(h => h && e.clientX < h.getBoundingClientRect().left + h.getBoundingClientRect().width / 2);
+        if (before < 0) before = siblings.length;
+        const from = siblings.indexOf(column);
+        to = before > from ? before - 1 : before;
+        marks();
+        if (to === from) return;
+        if (before < siblings.length) headers[before].classList.add('mt-table-drop-before');
+        else headers[siblings.length - 1].classList.add('mt-table-drop-after');
+      };
+      const up = e => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        if (!dragging) return;
+        th.classList.remove('mt-table-dragging');
+        marks();
+        // (The click that ends a drag doesn't sort)
+        const swallow = e => { e.stopPropagation(); e.preventDefault(); };
+        head.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => head.removeEventListener('click', swallow, { capture: true }), 0);
+        if (to >= 0 && e.type === 'pointerup') moveColumn(column, to);
+      };
+      // (The document hears the pointer wherever it goes on the page)
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
   }
 
   function showSort() {

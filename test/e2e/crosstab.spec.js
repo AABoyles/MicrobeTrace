@@ -113,7 +113,7 @@ test('the frame ends under the last row', async () => {
   expect(frame.below).toBeGreaterThan(20);
 });
 
-// The Show menu: each cell as its count, its share of everything counted, or both
+// The Show menu: each cell as its count, its share of everything counted, or both (either first)
 test('cells show the count, the percentage or both', async () => {
   await openPane();
   await fieldX().selectOption('group');
@@ -131,6 +131,9 @@ test('cells show the count, the percentage or both', async () => {
   const sum = (await cells()).reduce((s, text) => s + parseFloat(text), 0);
   expect(Math.abs(sum - 100)).toBeLessThan(1);
 
+  await show.selectOption('percent-count');
+  await expect.poll(cells).toEqual(counts.map(n => `${percent(+n)} (${n})`));
+
   await show.selectOption('both');
   await expect.poll(cells).toEqual(counts.map(n => `${n} (${percent(+n)})`));
   // Sorting still goes by the count
@@ -145,5 +148,44 @@ test('cells show the count, the percentage or both', async () => {
 
   await show.selectOption('count');
   await expect.poll(cells).toEqual(counts);
+  expect(errors).toEqual([]);
+});
+
+// An X value's column dragged to a new place stays there as the table redraws, keeps its sort,
+// and is exported there; the row headings stay first
+test('X value columns can be dragged into another order, kept as the table redraws', async () => {
+  await openPane();
+  await pane().getByLabel('Show').selectOption('count');
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const start = (await table()).columns;
+  expect(start.length).toBeGreaterThan(2);
+  // (The pane may cover the table in a narrow view: closed for the drag)
+  await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeHidden();
+  // (The X values' headers, by place: a value's title, like "(Empty)", may hold any character)
+  const headers = view().locator('.mt-table thead tr:last-child th');
+  const a = await headers.nth(start.length - 1).boundingBox(), b = await headers.nth(0).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 - 10, a.y + a.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + 4, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const moved = [start.at(-1), ...start.slice(0, -1)];
+  await expect.poll(async () => (await table()).columns).toEqual(moved);
+  // Redrawn (as a new Show does), the order stays
+  await openPane();
+  await pane().getByLabel('Show').selectOption('percent');
+  await expect.poll(async () => (await table()).columns).toEqual(moved);
+  await pane().getByLabel('Show').selectOption('count');
+  // The row headings column doesn't move
+  expect(await view().locator('.mt-table thead tr:first-child th').first().evaluate(th => th.classList.contains('mt-table-move'))).toBe(false);
+  // The export has the columns in the order shown
+  const modal = await openExport(page, view(), 'Export crosstab data');
+  await modal.getByPlaceholder('Filename').fill('crosstab-moved');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const head = require('fs').readFileSync(await download.path(), 'utf8').split(/\r?\n/)[0];
+  expect(head.split(',').slice(1)).toEqual(moved);
   expect(errors).toEqual([]);
 });

@@ -15,6 +15,9 @@ export function mount(root, ctx) {
   // The columns checked for each dataset, kept while the view is open so that going back to a
   // dataset shows what it showed
   const chosen = new Map();
+  // The order of each dataset's checkboxes once a column has been moved: the columns shown
+  // follow it, so a column dragged in the table moves its checkbox too
+  const arranged = new Map();
 
   // A row's color: its node's or link's, as the other views color it by the chosen variable
   // (a cluster's, when nodes are colored by their cluster), with its text in the contrast
@@ -59,6 +62,14 @@ export function mount(root, ctx) {
       item.selected = !item.selected;
       table.refresh();
       events.emit('node-selected', 'table');
+    },
+    // A column dragged to a new place takes its checkbox with it: the columns shown take the
+    // places in the list the shown ones had, in their new order
+    onColumnsMove: fields => {
+      const order = Array.from(columnsList.querySelectorAll('input'), box => /** @type {HTMLInputElement} */ (box).value);
+      const moved = fields.slice();
+      arranged.set(dataset, order.map(field => fields.includes(field) ? moved.shift() : field));
+      showColumns();
     }
   });
 
@@ -74,6 +85,11 @@ export function mount(root, ctx) {
       order = [...rest.slice(0, 2), filtered, ...rest.slice(2)];
     }
     if (fields.includes('index')) order.push('index');
+    // (As the user arranged them, with any field new since at the end)
+    if (arranged.has(dataset)) {
+      const before = arranged.get(dataset).filter(f => order.includes(f));
+      order = before.concat(order.filter(f => !before.includes(f)));
+    }
     const checked = chosen.has(dataset) ? chosen.get(dataset) : new Set(order.slice(0, 5));
     chosen.set(dataset, checked);
     // (Built as elements: field names are loaded data)

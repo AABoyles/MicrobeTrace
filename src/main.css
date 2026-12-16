@@ -521,6 +521,15 @@ svg#threshold-sweep-chart line.threshold-mark {
 }
 /* The Table view's toolbar is one row: its column picker beside the dataset's buttons, taking
    the width left (its chosen columns wrap within it) (#553) */
+/* The Table view's column checkboxes, down two columns to save the pane's height */
+.table-columns {
+  columns: 2;
+  column-gap: 1rem;
+}
+.table-columns .form-check {
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
 /* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
 .pane-beside {
   margin-left: 410px !important;
@@ -1979,6 +1988,23 @@ button.btn.btn-light,
   width: 6px;
   cursor: col-resize;
   touch-action: none;
+}
+/* A header that can be dragged along the row to move its column: the column being moved is
+   faded, and a bar in the primary color marks where it will go */
+.mt-table th.mt-table-move {
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.mt-table th.mt-table-dragging {
+  cursor: grabbing;
+  opacity: 0.5;
+}
+.mt-table th.mt-table-drop-before {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+.mt-table th.mt-table-drop-after {
+  box-shadow: inset -3px 0 0 var(--bs-primary);
 }
 /* Every other row striped, and the row under the pointer marked, over any color a view gives it;
    a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both

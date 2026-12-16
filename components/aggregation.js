@@ -40,6 +40,20 @@ export function mount(root, ctx) {
       .sort((a, b) => b.n - a.n || natural(a[column], b[column]));
   }
 
+  // The columns in the order last dragged to, in any of the tables: the value, its count and
+  // its share, as 'value', 'n' and 'percent'
+  let columnOrder = ['value', 'n', 'percent'];
+  const keyOf = field => field === 'n' || field === 'percent' ? field : 'value';
+  const columnsFor = (dataset, column) => {
+    const byKey = {
+      // (Sorted naturally, so numbers, cluster IDs say, don't sort as text)
+      value: { title: MT.titleize(dataset) + ' ' + MT.titleize(column), field: column },
+      n: { title: `Number of ${MT.titleize(dataset)}s`, field: 'n', align: 'right' },
+      percent: { title: 'Percentage', field: 'percent', sort: false, align: 'right' }
+    };
+    return columnOrder.map(key => byKey[key]);
+  };
+
   function update() {
     tables.forEach(table => table.destroy());
     grid.replaceChildren();
@@ -53,13 +67,15 @@ export function mount(root, ctx) {
       grid.appendChild(element);
       tables.push(createTable(element, {
         fit: 'fill',
-        columns: [
-          // (Sorted naturally, so numbers, cluster IDs say, don't sort as text)
-          { title: MT.titleize(dataset) + ' ' + MT.titleize(column), field: column },
-          { title: `Number of ${MT.titleize(dataset)}s`, field: 'n', align: 'right' },
-          { title: 'Percentage', field: 'percent', sort: false, align: 'right' }
-        ],
+        columns: columnsFor(dataset, column),
         rows,
+        // A column moved in one table moves in them all (each keeping its sort)
+        onColumnsMove: fields => {
+          columnOrder = fields.map(keyOf);
+          tables.forEach((other, i) => {
+            if (other.columns.map(c => keyOf(c.field)).join() !== columnOrder.join()) other.setColumns(columnsFor(data[i].dataset, data[i].column));
+          });
+        },
         // One sort, by the count (rows come in that order already)
         sort: { field: 'n', dir: 'desc' }
       }));

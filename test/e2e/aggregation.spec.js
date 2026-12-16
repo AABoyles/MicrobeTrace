@@ -120,3 +120,22 @@ test('the view has a scrollbar only when its tables are taller than it', async (
   await expect.poll(() => view().evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// A column moved in one table, by the keys here, moves in every table, and stays as they redraw
+test('a column moved in one table moves in them all', async () => {
+  await ensurePane();
+  if (await selectors().count() < 2) await pane().locator('button', { hasText: 'Add Variable' }).click();
+  await expect.poll(async () => (await tables()).length).toBeGreaterThanOrEqual(2);
+  const headings = () => view().locator('.aggregation-tables .mt-table').evaluateAll(els => els.map(el => Array.from(el.querySelectorAll('thead th'), th => th.textContent.replace(/^(Node|Link|Cluster) .*/, 'value').replace(/^Number of .*/, 'n'))));
+  await expect.poll(headings).toEqual([['value', 'n', 'Percentage'], ['value', 'n', 'Percentage']]);
+  await view().locator('.aggregation-tables').first().locator('th button', { hasText: /^Number of/ }).focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect.poll(headings).toEqual([['n', 'value', 'Percentage'], ['n', 'value', 'Percentage']]);
+  // A new variable's table, and a redraw, keep the order
+  await selectors().nth(1).selectOption('node group');
+  await expect.poll(headings).toEqual([['n', 'value', 'Percentage'], ['n', 'value', 'Percentage']]);
+  await view().locator('.aggregation-tables').first().locator('th button', { hasText: /^Number of/ }).focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(headings).toEqual([['value', 'n', 'Percentage'], ['value', 'n', 'Percentage']]);
+  expect(errors).toEqual([]);
+});

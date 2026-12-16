@@ -216,3 +216,44 @@ test('exports CSV with all columns', async () => {
   expect(lines.length).toBe(311);
   expect(errors).toEqual([]);
 });
+
+// Drags a header by the mouse to the left edge of another
+async function dragHeader(from, to) {
+  const a = await from.boundingBox(), b = await to.boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 - 10, a.y + a.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + 4, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('a column dragged to a new place moves its checkbox, and Alt+arrows move it back', async () => {
+  await dataset('Nodes');
+  const start = (await table()).columns;
+  const last = start.at(-1);
+  const header = title => view().locator('.mt-table thead th', { hasText: title }).first();
+  const sorted = await view().locator('.mt-table th[aria-sort]').count();
+  await dragHeader(header(last), header(start[0]));
+  await expect.poll(async () => (await table()).columns).toEqual([last, ...start.slice(0, -1)]);
+  // The drag didn't sort
+  expect(await view().locator('.mt-table th[aria-sort]').count()).toBe(sorted);
+  // The checkboxes follow: the shown ones in the table's order
+  await settings(true);
+  expect(await checked()).toEqual([last, ...start.slice(0, -1)]);
+  await settings(false);
+  // The keys move it back, one place at a time
+  await header(last).locator('button').focus();
+  for (let i = 1; i < start.length; i++) await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(async () => (await table()).columns).toEqual(start);
+  await expect(header(last).locator('button')).toBeFocused();
+  await settings(true);
+  expect(await checked()).toEqual(start);
+  await settings(false);
+  expect(errors).toEqual([]);
+});
+
+test('the column checkboxes are in two columns', async () => {
+  await settings(true);
+  await expect(pane().locator('.table-columns')).toHaveCSS('column-count', '2');
+  await settings(false);
+});

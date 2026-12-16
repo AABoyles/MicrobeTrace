@@ -10,7 +10,19 @@ export function mount(root, ctx) {
   // data: a row per Y value; headers and rows: the same for export
   let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
 
-  const table = createTable($('.crosstab-grid'), { fit: 'fill', maxHeight: '100%' });
+  // The X values' columns can be dragged into another order, kept for that X variable while the
+  // view is open (and followed by exports); the row headings stay first
+  const arranged = new Map();
+  let shownX = [];
+  const table = createTable($('.crosstab-grid'), {
+    fit: 'fill',
+    maxHeight: '100%',
+    onColumnsMove: fields => {
+      const byField = new Map(shownX.map(x => [x.field, x.value]));
+      arranged.set(fieldX.value, fields.filter(f => byField.has(f)).map(f => byField.get(f)));
+      update();
+    }
+  });
 
   const items = () => MT['getVisible' + dataset[0].toUpperCase() + dataset.slice(1)]();
 
@@ -30,12 +42,12 @@ export function mount(root, ctx) {
   const natural = (a, b) => (Number(missing(a)) - Number(missing(b))) || a.localeCompare(b, undefined, { numeric: true });
 
   // A cell as the Show menu asks: its count, its share of everything counted (to one decimal,
-  // as the aggregation shows shares), or both, as "12 (3.4%)". The cells hold the counts, so
+  // as the aggregation shows shares), or both, as "12 (3.4%)" or "3.4% (12)". The cells hold the counts, so
   // they sort by count whichever is shown.
   let total = 0;
   const cell = n => {
     const percent = (total ? n / total * 100 : 0).toFixed(1) + '%';
-    return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : n;
+    return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : show.value === 'percent-count' ? `${percent} (${n})` : n;
   };
 
   // One row per Y value, headed by the Y variable, and one column per X value,
@@ -50,14 +62,23 @@ export function mount(root, ctx) {
     const xVar = fieldX.value, yVar = fieldY.value;
     const visible = items();
     total = visible.length;
-    const xValues = Array.from(new Set(visible.map(d => String(d[xVar])))).sort(natural);
-    const column = new Map(xValues.map((x, i) => [x, 'v' + i]));
+    const sorted = Array.from(new Set(visible.map(d => String(d[xVar])))).sort(natural);
+    // Each value's column is named for its place in natural order (v0, v1…), so it keeps its name,
+    // and its sort, wherever it's dragged
+    const column = new Map(sorted.map((x, i) => [x, 'v' + i]));
+    let xValues = sorted;
+    // (As the user arranged them, with any value new since at the end)
+    if (arranged.has(xVar)) {
+      const before = arranged.get(xVar).filter(x => column.has(x));
+      xValues = before.concat(sorted.filter(x => !before.includes(x)));
+    }
+    shownX = xValues.map(value => ({ value, field: column.get(value) }));
     const byY = new Map();
     visible.forEach(d => {
       const y = String(d[yVar]);
       if (!byY.has(y)) {
         const row = { col: MT.valueLabel(y) };
-        xValues.forEach((x, i) => row['v' + i] = 0);
+        column.forEach(field => row[field] = 0);
         byY.set(y, row);
       }
       byY.get(y)[column.get(String(d[xVar]))]++;
@@ -65,10 +86,10 @@ export function mount(root, ctx) {
     data = Array.from(byY.keys()).sort(natural).map(y => byY.get(y));
     headers = [MT.titleize(yVar)].concat(xValues.map(MT.valueLabel));
     // (Exported as shown)
-    rows = data.map(row => [row.col].concat(xValues.map((x, i) => cell(row['v' + i]))));
+    rows = data.map(row => [row.col].concat(xValues.map(x => cell(row[column.get(x)]))));
     table.setColumns([
-      { title: MT.titleize(yVar), field: 'col', className: 'crosstab-row' },
-      { title: MT.titleize(xVar), columns: xValues.map((x, i) => ({ title: MT.valueLabel(x), field: 'v' + i, align: 'right', format: n => String(cell(n)) })) }
+      { title: MT.titleize(yVar), field: 'col', className: 'crosstab-row', movable: false },
+      { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format: n => String(cell(n)) })) }
     ], data);
   }
 
