@@ -138,6 +138,11 @@ test('under server.js the page is isolated, and shared sequences give the distan
   await page.waitForTimeout(1000);
   expect(errors).toEqual([]);
 
+  // The isolated page has given its distances: it leaves its network (still laying out on software
+  // WebGL) before the second page opens, which otherwise starved that page's animation frames on a
+  // two-core runner, so its license dialog's Accept button was never "stable" to click
+  await page.goto('about:blank');
+
   // A page with no isolation copies the sequences, and computes the same distances
   const context = await browser.newContext();
   const plain = await context.newPage();
@@ -160,6 +165,10 @@ test('an isolated page shares the allele profiles, and the links equal a page th
   expect(shared.labels).toHaveLength(PROFILES);
   expect(errors).toEqual([]);
 
+  // The isolated page has given its distances: it leaves its network (still laying out on software
+  // WebGL) before the second page opens, which otherwise starved that page's animation frames on a
+  // two-core runner, so its license dialog's Accept button was never "stable" to click
+  await page.goto('about:blank');
   const context = await browser.newContext();
   const plain = await context.newPage();
   await openProxied(plain);
