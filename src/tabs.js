@@ -9,7 +9,8 @@
 // so a second copy of a view (suffixed ids) switches its own tabs and not the first copy's.
 //
 // ARIA tabs pattern: the selected tab has aria-selected="true" and tabindex 0 and the others
-// -1 (a MutationObserver sets this on views as they are added), so Tab key reaches the
+// -1 (set on the page at start and on each view's HTML as views.js renders it, with
+// prepareTabs), so the Tab key reaches the
 // selected one and the arrow keys move along the list: Left and Right, or Up and Down when
 // the list says aria-orientation="vertical". Home and End go to the first and last. Disabled
 // and hidden tabs are skipped, and the move wraps around. A move selects the tab it lands on.
@@ -126,10 +127,13 @@ function onKey(event) {
   showTab(next);
 }
 
-/** @param {Node} node */
-function roveWithin(node) {
-  if (!(node instanceof Element)) return;
-  const tabs = node.matches(TOGGLE) ? [node] : [...node.querySelectorAll(TOGGLE)];
+/**
+ * Gives the tab lists in a part of the page their roving tabindex. Tabs come only with the page
+ * and with a view's HTML, so this runs on those and the page needn't watch every node added.
+ * @param {ParentNode} root
+ */
+export function prepareTabs(root) {
+  const tabs = root.querySelectorAll(TOGGLE);
   const seen = new Set();
   for (const tab of tabs) {
     const list = tab.closest(LIST) || tab;
@@ -149,8 +153,5 @@ export function installTabs(document) {
     showTab(tab);
   });
   document.addEventListener('keydown', onKey);
-  roveWithin(document.documentElement);
-  new MutationObserver(records => {
-    for (const record of records) for (const node of record.addedNodes) roveWithin(node);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  prepareTabs(document);
 }

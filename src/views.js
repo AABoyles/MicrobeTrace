@@ -19,6 +19,7 @@
 import { MTViewSettings } from './settings.js';
 import * as intl from './format.js';
 import { fetchViewHTML, html } from './trusted.js';
+import { prepareTabs } from './tabs.js';
 
 export function installViews(MT, env) {
 let peek = ra => ra[ra.length - 1];
@@ -94,6 +95,8 @@ const renderView = contentItem => {
   template.innerHTML = env.temp.componentCache[contentItem.componentType];
   // (Before it joins the page, where its radio buttons would join the first copy's groups)
   if (contentItem.instance > 1) renumber(template.content, "-" + contentItem.instance);
+  // (Its tabs' roving tabindex, #565)
+  prepareTabs(template.content);
   contentItem.container.element.replaceChildren(template.content);
 };
 
