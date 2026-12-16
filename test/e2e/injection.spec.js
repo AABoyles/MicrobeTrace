@@ -74,8 +74,7 @@ for (const name of files) {
     expect(found).toEqual({ elements: 0, toastMarkup: 0, pwned: [] });
     expect(dialogs).toEqual([]);
     expect(requests).toEqual([]);
-    // (A crosstab opened on data with no categories, as FASTA alone is, trips Tabulator's redraw: not this test's concern)
-    expect(errors.filter(e => !/reading 'offsetWidth'/.test(e))).toEqual([]);
+    expect(errors).toEqual([]);
     await page.close();
   });
 }

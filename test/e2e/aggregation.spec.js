@@ -1,7 +1,7 @@
 // The aggregation view: one table per variable, adding, changing and removing
 // them, redraws and export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, openExport, tableIn, tablesIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -16,13 +16,8 @@ const view = () => page.locator('.lm_content:has(button[title="Export Aggregatio
 const pane = () => view().locator('.left-pane');
 const selectors = () => pane().locator('li select');
 // Each table: its first column's title, its rows and its total count
-// (A table caught mid-redraw has no Tabulator yet, and is skipped until it has)
-const tables = () => view().locator('.tabulator').evaluateAll(els => els.flatMap(el => {
-  const all = Tabulator.findTable(el) || [], t = all[all.length - 1]; // the newest, if the element was redrawn
-  if (!t) return [];
-  const data = t.getData();
-  return [{ title: t.getColumns()[0].getDefinition().title, rows: data.length, total: data.reduce((s, r) => s + r.n, 0) }];
-}));
+const tables = async () => (await tablesIn(view().locator('.mt-table')))
+  .map(t => ({ title: t.columns[0], rows: t.rows.length, total: t.rows.reduce((s, r) => s + r.n, 0) }));
 const distinct = field => page.evaluate(field => new Set(session.data.nodes.map(d => d[field])).size, field);
 
 // Each test opens the pane and makes the variables it needs unless an earlier
@@ -53,11 +48,8 @@ test('opens with node clusters', async () => {
 
 test('numbers sort as numbers', async () => {
   // Sorted by cluster: IDs 0, 1, 2 … rather than 0, 1, 10, 11 …
-  await view().locator('.tabulator-col', { hasText: 'Node Cluster' }).locator('.tabulator-col-title').click();
-  const values = await view().locator('.tabulator').first().evaluate(el => {
-    const all = Tabulator.findTable(el), t = all[all.length - 1];
-    return t.getRows('active').map(r => r.getData().cluster);
-  });
+  await view().locator('.mt-table th', { hasText: 'Node Cluster' }).locator('button').first().click();
+  const values = (await tableIn(view().locator('.mt-table'))).rows.map(r => r.cluster);
   expect(values.length).toBeGreaterThan(11);
   expect(values.map(Number)).toEqual(values.map(Number).slice().sort((a, b) => a - b));
 });

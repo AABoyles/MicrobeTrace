@@ -125,15 +125,15 @@ test('draggable rows and tables have only the roles they play', async () => {
   const roles = await page.evaluate(() => ({
     options: document.querySelectorAll('[role="option"][draggable], [aria-grabbed]').length,
     groups: document.querySelectorAll('[role="columngroup"], [aria-title]').length,
-    owns: document.querySelectorAll('.tabulator[aria-owns]').length,
-    // (An empty table's holder, with no rows to group, has no role)
-    holders: Array.from(document.querySelectorAll('.tabulator > .tabulator-tableholder'), h => h.querySelector('.tabulator-row') ? h.getAttribute('role') : 'rowgroup')
+    // Tables are native tables, with no roles put on their parts
+    tables: Array.from(document.querySelectorAll('.mt-table'), el => el.firstElementChild.localName),
+    parts: document.querySelectorAll('.mt-table :is(thead, tbody, tr, th, td)[role]').length
   }));
   expect(roles.options).toBe(0);
   expect(roles.groups).toBe(0);
-  expect(roles.owns).toBe(0);
-  expect(roles.holders.length).toBeGreaterThan(0);
-  expect(roles.holders.every(r => r === 'rowgroup')).toBe(true);
+  expect(roles.tables.length).toBeGreaterThan(0);
+  expect(roles.tables.every(t => t === 'table')).toBe(true);
+  expect(roles.parts).toBe(0);
 });
 
 // The scans below run in both themes; the app follows the system's setting

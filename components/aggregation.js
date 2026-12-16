@@ -1,14 +1,14 @@
 // @ts-check
 // The aggregation view, loaded as an ES module by src/views.js (#339). Library globals (JSZip, XLSX) stay globals; MT and the session come from ctx.
-export const libraries = ['table'];
 import { html } from '../src/trusted.js';
+import { createTable } from '../src/table.js';
 
 export function mount(root, ctx) {
   const { MT, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
   const grid = $('.aggregation-grid'), list = $('.aggregation-variables');
-  // One Tabulator per variable, and the counts they show (for export)
+  // One table per variable, and the counts they show (for export)
   let tables = [], data = [];
 
   const datasets = { node: 'nodeFields', link: 'linkFields', cluster: 'clusterFields' };
@@ -49,19 +49,19 @@ export function mount(root, ctx) {
       const column = rest.join(' ');
       const rows = count(dataset, column);
       const element = document.createElement('div');
-      element.className = 'aggregation-tables table-sm';
+      element.className = 'aggregation-tables';
       grid.appendChild(element);
-      tables.push(MT.table(element, {
-        layout: 'fitColumns',
+      tables.push(createTable(element, {
+        fit: 'fill',
         columns: [
-          // A natural sort, so numbers (cluster IDs, say) don't sort as text
-          MT.columnTitle(MT.titleize(dataset) + ' ' + MT.titleize(column), { field: column, sorter: 'alphanum' }),
-          { title: `Number of ${MT.titleize(dataset)}s`, field: 'n', sorter: 'number', hozAlign: 'right', headerHozAlign: 'right' },
-          { title: 'Percentage', field: 'percent', headerSort: false, hozAlign: 'right', headerHozAlign: 'right' }
+          // (Sorted naturally, so numbers, cluster IDs say, don't sort as text)
+          { title: MT.titleize(dataset) + ' ' + MT.titleize(column), field: column },
+          { title: `Number of ${MT.titleize(dataset)}s`, field: 'n', align: 'right' },
+          { title: 'Percentage', field: 'percent', sort: false, align: 'right' }
         ],
-        data: rows,
+        rows,
         // One sort, by the count (rows come in that order already)
-        initialSort: [{ column: 'n', dir: 'desc' }]
+        sort: { field: 'n', dir: 'desc' }
       }));
       return { dataset, column, data: rows };
     });
@@ -80,7 +80,7 @@ export function mount(root, ctx) {
   MT.sortable(list, { forcePlaceholderSize: true });
   list.addEventListener('sortupdate', update);
 
-  MT.paneToggle($('.settings-toggle'), $('.left-pane'), false, { beside: $('.aggregation-grid'), resize: () => tables.forEach(table => table.redraw()) });
+  MT.paneToggle($('.settings-toggle'), $('.left-pane'), false, { beside: $('.aggregation-grid') });
 
   const title = t => MT.titleize(t.dataset) + ' ' + MT.titleize(t.column);
   MT.tableExport(root, {
@@ -119,7 +119,6 @@ export function mount(root, ctx) {
   }));
 
   return {
-    resize: () => tables.forEach(table => table.redraw()),
     destroy() {
       stop.forEach(fn => fn());
       clearTimeout(dataTimer);

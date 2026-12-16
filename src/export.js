@@ -95,28 +95,12 @@ MT.loadScript = src => scripts[src] || (scripts[src] = new Promise((resolve, rej
 // The libraries that are not in the page's first bundle (one per lazy bundle in
 // scripts/bundle.js) are fetched the first time something needs one (#324). A bundle's
 // global tells whether it is already there (a test page, or an older script, may have put
-// it there); the ones with a stylesheet also fetch their CSS, which goes ahead of main.css
-// so that it can still override. The promise is cached, so asking again, or from several
-// views, loads it once.
+// it there). The promise is cached, so asking again, or from several views, loads it once.
 //
 // A bundle's file name holds a hash of its content (#355), so its name is read from
 // dist/bundles.json, which bundle.js writes: that is fetched once, and a failed read is
 // forgotten, as a failed load is.
-const LIBRARY_GLOBALS = { xlsx: 'XLSX', table: 'Tabulator', sankey: 'd3Sankey', tree: 'TidyTree', alignment: 'alignmentViewer', geo: 'd3Geo', force: 'd3Force' };
-const LIBRARY_STYLES = ['table'];
-const styles = {};
-MT.loadStyle = href => styles[href] || (styles[href] = new Promise((resolve, reject) => {
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  link.onload = resolve;
-  link.onerror = () => {
-    delete styles[href];
-    link.remove();
-    reject(new Error('Could not load ' + href));
-  };
-  document.head.insertBefore(link, document.querySelector('link[href$="main.css"]'));
-}));
+const LIBRARY_GLOBALS = { xlsx: 'XLSX', sankey: 'd3Sankey', tree: 'TidyTree', alignment: 'alignmentViewer', geo: 'd3Geo', force: 'd3Force' };
 let bundleFiles = null;
 const readBundleFiles = () => bundleFiles || (bundleFiles = fetch('dist/bundles.json')
   .then(response => {
@@ -129,10 +113,7 @@ const readBundleFiles = () => bundleFiles || (bundleFiles = fetch('dist/bundles.
   }));
 MT.loadLibrary = name => {
   if (!LIBRARY_GLOBALS[name]) return Promise.reject(new Error('There is no library bundle named ' + name));
-  return readBundleFiles().then(files => Promise.all([
-    env[LIBRARY_GLOBALS[name]] ? null : MT.loadScript('dist/' + files[name].js),
-    LIBRARY_STYLES.includes(name) ? MT.loadStyle('dist/' + files[name].css) : null
-  ])).then(() => {});
+  return readBundleFiles().then(files => env[LIBRARY_GLOBALS[name]] ? null : MT.loadScript('dist/' + files[name].js)).then(() => {});
 };
 
 // Wires the export dialog of a view drawn as an SVG. The dialog (inside root)

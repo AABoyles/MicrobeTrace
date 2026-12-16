@@ -2,7 +2,7 @@
 // graph), the first field of dates (graph, Gantt) or a note saying
 // what to choose, and sizes that fit the view (bubbles, tree leaves).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView, frames, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -28,10 +28,7 @@ test('the crosstab opens on two categorical variables, drawn', async () => {
   const crosstab = view('.crosstab-grid');
   await expect(crosstab.locator('.crosstab-x')).toHaveValue('state');
   await expect(crosstab.locator('.crosstab-y')).toHaveValue('group');
-  await expect.poll(() => crosstab.locator('.tabulator').evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    return t.getColumns().map(c => c.getDefinition().title).slice(1).length;
-  })).toBe(6); // five states and (Empty)
+  await expect.poll(async () => (await tableIn(crosstab.locator('.mt-table'))).columns.slice(1).length).toBe(6); // five states and (Empty)
   await expect(crosstab.locator('.left-pane')).toBeHidden();
   await closeView(page, 'crosstab');
 });

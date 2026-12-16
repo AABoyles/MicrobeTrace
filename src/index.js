@@ -237,49 +237,46 @@ document.addEventListener("DOMContentLoaded", () => {
     return parts && { key, time: +parts[1], name: parts[2] };
   };
   const stashName = stash => stash.name || "Untitled";
-  // Tabulator is fetched when the Recall dialog is first opened (#324)
-  let stashes = null;
-  const stashOptions = {
-    maxHeight: "50vh",
-    layout: "fitColumns",
-    selectableRows: 1,
-    placeholder: "Nothing is stashed in this browser yet. Stash a session from the File menu.",
-    initialSort: [{ column: "time", dir: "desc" }],
-    // (Columns resized from the cells would take the clicks choosing a stash)
-    columnDefaults: { resizable: false },
-    columns: [
-      { title: "Name", field: "name", formatter: cell => cell.getValue() ? document.createTextNode(cell.getValue()) : html`<span class="text-muted">Untitled</span>`.firstChild },
-      {
-        title: "Stashed", field: "time", width: 190, hozAlign: "right", sorter: "number",
-        formatter: cell => document.createTextNode(intl.dateTime(cell.getValue()))
-      }
-    ]
-  };
-
-  const selectedStash = () => stashes && stashes.getSelectedData()[0];
+  // The list of stashes, drawn when the Recall dialog first opens (src/table.js is fetched then,
+  // and not with the page, #324), and the stash chosen in it
+  let stashes = null, chosenStash = null;
+  const selectedStash = () => chosenStash;
   // Recall and Delete act on the stash chosen
-  const showChoice = () => ["recall-load-stash", "recall-delete-stash"].forEach(id => { byId(id).disabled = !selectedStash(); });
-  const buildStashes = () => MT.loadLibrary("table").then(() => {
+  const showChoice = () => ["recall-load-stash", "recall-delete-stash"].forEach(id => { byId(id).disabled = !chosenStash; });
+  const chooseStash = stash => {
+    chosenStash = stash;
+    stashes.refresh();
+    showChoice();
+  };
+  const buildStashes = () => import("./table.js").then(({ createTable }) => {
     if (stashes) return;
-    stashes = MT.table("#recall-stashes-available", stashOptions);
-    stashes.on("rowSelectionChanged", showChoice);
-    stashes.on("rowDblClick", (e, row) => recall(row.getData()));
+    stashes = createTable("#recall-stashes-available", {
+      maxHeight: "50vh",
+      fit: "fill",
+      label: "Stashed sessions",
+      placeholder: "Nothing is stashed in this browser yet. Stash a session from the File menu.",
+      sort: { field: "time", dir: "desc" },
+      // (Columns resized from the cells would take the clicks choosing a stash)
+      resizable: false,
+      isSelected: stash => stash === chosenStash,
+      onRowClick: (e, stash) => chooseStash(stash === chosenStash ? null : stash),
+      onRowActivate: stash => recall(stash),
+      columns: [
+        { title: "Name", field: "name", format: name => name || html`<span class="text-muted">Untitled</span>` },
+        { title: "Stashed", field: "time", width: 190, align: "right", format: time => intl.dateTime(time) }
+      ]
+    });
   });
   // `keepChoice`: the stash chosen stays chosen (and the list where it was scrolled) when it is
   // still there, for a refresh the user didn't ask for (#494)
   function updateStashes(keepChoice) {
     return buildStashes().then(() => db.keys())
       .then(keys => {
-        const chosen = keepChoice && selectedStash();
-        const holder = keepChoice && stashes.rowManager && stashes.rowManager.element;
-        const top = holder ? holder.scrollTop : 0;
-        return stashes.setData(keys.map(stashOf).filter(Boolean)).then(() => {
-          if (chosen) {
-            const row = stashes.getRows().find(r => r.getData().key === chosen.key);
-            if (row) row.select();
-            if (holder) holder.scrollTop = top;
-          }
-        });
+        const list = keys.map(stashOf).filter(Boolean);
+        const top = stashes.element.scrollTop;
+        chosenStash = keepChoice && chosenStash ? list.find(stash => stash.key === chosenStash.key) || null : null;
+        stashes.setRows(list);
+        if (keepChoice) stashes.element.scrollTop = top;
       })
       .then(showChoice);
   }
@@ -314,8 +311,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     modal("session-recall-modal").show();
   });
-  // (The table is drawn while the dialog is hidden)
-  on("session-recall-modal", "dialog-shown", () => stashes && stashes.redraw());
 
   on("recall-load-stash", "click", () => {
     const stash = selectedStash();

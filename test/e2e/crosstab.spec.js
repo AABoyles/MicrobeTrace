@@ -1,7 +1,7 @@
 // The crosstab view: choosing its variables, pivoting, datasets, redraws and
 // export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -16,16 +16,15 @@ const view = () => page.locator('.lm_content:has(button[title="Export crosstab d
 const pane = () => view().locator('.left-pane');
 const fieldX = () => pane().locator('select').nth(0), fieldY = () => pane().locator('select').nth(1);
 // The crosstab: its column titles, its first column, and the total count
-const table = () => view().locator('.tabulator').evaluate(el => {
-  const all = Tabulator.findTable(el), t = all[all.length - 1]; // the newest, if the element was redrawn
-  const data = t.getData();
-  const fields = t.getColumns().map(c => c.getField()).slice(1);
+const table = async () => {
+  const t = await tableIn(view().locator('.mt-table'));
+  const fields = t.fields.slice(1);
   return {
-    columns: t.getColumns().map(c => c.getDefinition().title).slice(1),
-    rows: data.map(r => r.col + ''),
-    total: data.reduce((sum, r) => sum + fields.reduce((s, f) => s + (+r[f] || 0), 0), 0)
+    columns: t.columns.slice(1),
+    rows: t.rows.map(r => r.col + ''),
+    total: t.rows.reduce((sum, r) => sum + fields.reduce((s, f) => s + (+r[f] || 0), 0), 0)
   };
-});
+};
 // Opens the settings if they are closed, which is how the view starts. The tests after the first
 // need them and don't rely on an earlier test having opened them (#177).
 const openPane = async () => {

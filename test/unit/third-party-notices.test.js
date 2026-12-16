@@ -17,7 +17,7 @@ const skipBuilt = fs.existsSync(versionsPath) ? false : "dist/ is missing: run `
 const DISPLAY = {
   "Bootstrap Icons": "bootstrap-icons", "Bootstrap": "bootstrap",
   "golden-layout": "golden-layout", "tom-select": "tom-select", "PapaParse": "papaparse", "JSZip": "jszip",
-  "SheetJS": "@e965/xlsx", "D3": "d3", "Tabulator": "tabulator-tables", "d3-symbol-extra": "d3-symbol-extra",
+  "SheetJS": "@e965/xlsx", "D3": "d3", "d3-symbol-extra": "d3-symbol-extra",
   "d3-sankey": "d3-sankey", "TidyTree": "tidytree", "html5sortable": "html5sortable",
   "alignment-viewer": "alignment-viewer", "bioseq": "bioseq", "Patristic": "patristic",
   "bx-distance-models": "bx-distance-models", "@cosmos.gl/graph": "@cosmos.gl/graph"
@@ -44,7 +44,7 @@ function rows() {
 
 test("every version in THIRD_PARTY_NOTICES.md is the one package-lock.json installs", () => {
   const all = rows();
-  assert.ok(all.length > 80, "found only " + all.length + " rows with a version");
+  assert.ok(all.length > 75, "found only " + all.length + " rows with a version");
   for (const { name, version, row } of all) {
     assert.ok(name, "no package for the row: " + row);
     const entry = lock["node_modules/" + name];
@@ -73,7 +73,7 @@ test("every JavaScript file in dist/ and vendor/ ends with a copyright notice (#
     ...fs.readdirSync(path.join(root, "dist")).filter(f => /^bundle\..*\.js$/.test(f)).map(f => "dist/" + f),
     ...fs.readdirSync(path.join(root, "vendor")).filter(f => /\.m?js$/.test(f)).map(f => "vendor/" + f)
   ];
-  assert.ok(files.length >= 13);
+  assert.ok(files.length >= 12);
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), "utf8");
     assert.ok(text.includes("/*! Third-party notices") && /copyright/i.test(text.slice(text.lastIndexOf("/*! Third-party notices"))), file + " has no copyright notice");

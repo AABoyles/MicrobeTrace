@@ -1,7 +1,7 @@
 // The table view: datasets, the column picker, selecting rows, text size and
 // export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -13,11 +13,11 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(button[title="Export table data"])').first();
-// What Tabulator holds: the column titles and the number of rows
-const table = () => view().locator('.tabulator').evaluate(el => {
-  const all = Tabulator.findTable(el), t = all[all.length - 1]; // the newest, if the element was redrawn
-  return { columns: t.getColumns().map(c => c.getDefinition().title), rows: t.getDataCount() };
-});
+// What the table holds: the column titles and the number of rows
+const table = async () => {
+  const t = await tableIn(view().locator('.mt-table'));
+  return { columns: t.columns, rows: t.rows.length };
+};
 const dataset = name => view().locator('.view-controls label', { hasText: name }).click();
 // The column picker, whichever multi-select draws it
 const picker = () => view().locator('.chosen-container, .ts-wrapper').first();
@@ -46,7 +46,7 @@ test('columns can be removed and added', async () => {
 });
 
 test('the table starts below its toolbar, however many columns are chosen', async () => {
-  const gap = () => view().evaluate(root => root.querySelector('.tabulator-header').getBoundingClientRect().top - root.querySelector('.view-controls').getBoundingClientRect().bottom);
+  const gap = () => view().evaluate(root => root.querySelector('.mt-table thead').getBoundingClientRect().top - root.querySelector('.view-controls').getBoundingClientRect().bottom);
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
   const height = () => view().locator('.view-controls').evaluate(el => el.offsetHeight);
   const before = await height();
@@ -75,26 +75,28 @@ test('shows links and clusters', async () => {
 });
 
 test('clicking a row selects its node', async () => {
-  const row = view().locator('.tabulator-row').first();
+  const row = view().locator('.mt-table tbody tr').first();
   await row.click();
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(1);
   const color = await page.evaluate(() => session.style.widgets['selected-color']);
-  await expect.poll(() => view().locator('.tabulator-row').first().evaluate(el => el.style.backgroundColor)).not.toBe('');
-  expect(await view().locator('.tabulator-row').first().evaluate((el, color) => {
+  await expect.poll(() => view().locator('.mt-table tbody tr').first().evaluate(el => el.style.backgroundColor)).not.toBe('');
+  expect(await view().locator('.mt-table tbody tr').first().evaluate((el, color) => {
     const probe = document.createElement('div');
     probe.style.backgroundColor = color;
     return el.style.backgroundColor === probe.style.backgroundColor;
   }, color)).toBe(true);
-  await view().locator('.tabulator-row').first().click();
+  await view().locator('.mt-table tbody tr').first().click();
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(0);
 });
 
 test('selections made elsewhere show', async () => {
   // The row of the second node (selected rows move to the top)
-  const background = () => view().locator('.tabulator').evaluate(el => {
-    const all = Tabulator.findTable(el), t = all[all.length - 1];
-    const row = t.getRows().find(r => r.getData()._id === session.data.nodes[1]._id);
-    return row.getElement().style.backgroundColor;
+  const background = () => view().locator('.mt-table').evaluate(el => {
+    const row = Array.from(el.querySelectorAll('tbody tr')).find(tr => {
+      const id = tr.querySelector('td[data-field="_id"]');
+      return id && id.textContent === String(session.data.nodes[1]._id);
+    });
+    return row ? row.style.backgroundColor : null;
   });
   await page.evaluate(() => { session.data.nodes[1].selected = true; MT.events.emit('node-selected'); });
   await expect.poll(background).not.toBe('');
@@ -102,12 +104,64 @@ test('selections made elsewhere show', async () => {
   await expect.poll(background).toBe('');
 });
 
+test('a column header sorts by it, ascending and then descending, numbers as numbers', async () => {
+  const header = view().locator('.mt-table th', { hasText: /^Degree$/ });
+  const degrees = async () => (await tableIn(view().locator('.mt-table'))).rows.map(r => r.degree);
+  await header.locator('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  const up = await degrees();
+  expect(up).toEqual(up.slice().sort((a, b) => a - b));
+  await header.locator('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'descending');
+  const down = await degrees();
+  expect(down).toEqual(down.slice().sort((a, b) => b - a));
+  // One column is sorted at a time
+  await expect(view().locator('.mt-table th[aria-sort]')).toHaveCount(1);
+  await page.evaluate(async () => (await import('/src/table.js')).tableOf(document.querySelector('.table-grid .mt-table')).sort());
+});
+
+test('a long table draws only the rows in sight, and the rest as they scroll in', async () => {
+  const scroller = view().locator('.mt-table');
+  await expect.poll(async () => (await table()).rows).toBe(310);
+  const drawn = () => scroller.locator('tbody tr:not(.mt-table-spacer)').count();
+  expect(await drawn()).toBeLessThan(310);
+  await expect(scroller.locator('table')).toHaveAttribute('aria-rowcount', '311');
+  const last = await page.evaluate(() => String(session.data.nodes[session.data.nodes.length - 1]._id));
+  await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(scroller.locator('tbody tr td[data-field="_id"]', { hasText: new RegExp('^' + last + '$') })).toBeVisible();
+  expect(await drawn()).toBeLessThan(310);
+  // (Back at the top, the first rows are drawn again, on the next frame)
+  await scroller.evaluate(el => { el.scrollTop = 0; });
+  await expect(scroller.locator('tbody:not(.mt-table-pinned) > tr').first()).not.toHaveClass(/mt-table-spacer/);
+});
+
+test('a selected row is kept at the top, and rows can be chosen with the keys', async () => {
+  const scroller = view().locator('.mt-table');
+  const selected = () => page.evaluate(() => session.data.nodes.filter(d => d.selected).map(d => String(d._id)));
+  // The fifth row, chosen by the keys: Tab to the rows, down four, and Space
+  const rows = scroller.locator('tbody tr:not(.mt-table-spacer)');
+  await expect(rows.first()).toHaveAttribute('tabindex', '0');
+  const fifth = await rows.nth(4).locator('td[data-field="_id"]').textContent();
+  await rows.first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect.poll(selected).toEqual([fifth]);
+  // It is pinned under the header, and marked selected
+  const pinned = scroller.locator('tbody.mt-table-pinned tr');
+  await expect(pinned).toHaveCount(1);
+  await expect(pinned.locator('td[data-field="_id"]')).toHaveText(fifth);
+  await expect(pinned).toHaveAttribute('aria-selected', 'true');
+  await pinned.click();
+  await expect.poll(selected).toEqual([]);
+  await expect(pinned).toHaveCount(0);
+});
+
 test('the text size setting applies', async () => {
   await view().locator('button[title="Text Size"]').click();
   const slider = view().locator('.table-text-size input[type=range]');
   await expect(slider).toBeVisible();
   await slider.fill('20');
-  await expect.poll(() => view().locator('.tabulator').evaluate(el => el.closest('[style*="font-size"]') && el.closest('[style*="font-size"]').style.fontSize)).toBe('20px');
+  await expect.poll(() => view().locator('.mt-table').evaluate(el => el.closest('[style*="font-size"]') && el.closest('[style*="font-size"]').style.fontSize)).toBe('20px');
   await page.keyboard.press('Escape');
   await expect(slider).toBeHidden();
 });

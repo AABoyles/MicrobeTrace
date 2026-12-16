@@ -8,7 +8,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -32,32 +32,29 @@ const titles = selector => page.locator(selector).evaluateAll(els => els.map(el 
 
 test('the aggregation sorts by count alone, its shares to one decimal, right-aligned', async () => {
   await opened('aggregation');
-  const table = page.locator('.lm_content:has(.aggregation-tables) .tabulator').first();
-  await expect(table.locator('.tabulator-row').first()).toBeVisible();
-  const sorted = await table.locator('.tabulator-col[aria-sort]:not([aria-sort="none"])').allTextContents();
+  const table = page.locator('.lm_content:has(.aggregation-tables) .mt-table').first();
+  await expect(table.locator('tbody tr').first()).toBeVisible();
+  const sorted = await table.locator('th[aria-sort]').allTextContents();
   expect(sorted.map(t => t.trim())).toEqual(['Number of Nodes']);
-  const rows = await table.evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    return t.getRows('active').map(r => r.getData());
-  });
+  const rows = (await tableIn(table)).rows;
   const counts = rows.map(r => r.n);
   expect(counts).toEqual(counts.slice().sort((a, b) => b - a));
   expect(rows.every(r => /^\d+\.\d%$/.test(r.percent))).toBe(true);
-  const cell = table.locator('.tabulator-row').first().locator('.tabulator-cell').nth(2);
+  const cell = table.locator('tbody tr').first().locator('td').nth(2);
   expect(await cell.evaluate(el => getComputedStyle(el).textAlign)).toBe('right');
 });
 
 test('the table opens without its internal index, columns sized to fit, lists comma-separated', async () => {
   await opened('table');
   const view = page.locator('.lm_content:has(.table-grid)').first();
-  const headers = view.locator('.tabulator-col .tabulator-col-title');
+  const headers = view.locator('.mt-table th .mt-table-title');
   await expect(headers.first()).toBeVisible();
   const names = await headers.allTextContents();
   expect(names).not.toContain('Index');
   // Columns as wide as their contents: Origin's file names need more room than Degree
-  const width = name => view.locator('.tabulator-col', { hasText: new RegExp('^' + name + '$') }).evaluate(el => el.getBoundingClientRect().width);
+  const width = name => view.locator('.mt-table th', { hasText: new RegExp('^' + name + '$') }).evaluate(el => el.getBoundingClientRect().width);
   expect(await width('Origin')).toBeGreaterThan(await width('Degree') + 40);
-  const origin = await view.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="origin"]').textContent();
+  const origin = await view.locator('.mt-table tbody tr').first().locator('td[data-field="origin"]').textContent();
   expect(origin).toMatch(/\.\w+, \w/);
   // The text size slider starts at the size shown
   const shown = await view.locator('.table-grid').evaluate(el => Math.round(parseFloat(getComputedStyle(el).fontSize)));

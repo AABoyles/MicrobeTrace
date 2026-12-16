@@ -1,7 +1,7 @@
 // @ts-check
-// The table view, loaded as an ES module by src/views.js (#339). Library globals (Tabulator,
-// XLSX) stay globals; MT, the session and temp come from ctx.
-export const libraries = ['table'];
+// The table view, loaded as an ES module by src/views.js (#339). Library globals (XLSX) stay
+// globals; MT, the session and temp come from ctx.
+import { createTable } from '../src/table.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -13,27 +13,18 @@ export function mount(root, ctx) {
   const hidden = ['selected', 'visible', 'nn'];
   let dataset = 'nodes', columnsMenu;
 
-  const highlight = row => {
-    row.getElement().style.background = row.getData().selected ? settings.get('selected-color') : '';
-  };
-  // Columns as wide as their contents, the last taking what's left
-  const table = MT.table(grid, {
+  // Columns as wide as their contents, the last taking what's left. Clicking a row selects it
+  // (or deselects it); selected rows are kept on top, in the selected color.
+  const table = createTable(grid, {
     maxHeight: '100%',
-    layout: 'fitDataStretch',
-    data: [],
-    columns: [],
-    rowFormatter: highlight
-  });
-  const built = new Promise(resolve => table.on('tableBuilt', resolve));
-
-  // Clicking a row selects it (or deselects it), keeping selected rows on top
-  table.on('rowClick', (e, row) => {
-    const item = row.getData();
-    item.selected = !item.selected;
-    highlight(row);
-    if (item.selected) row.freeze();
-    else row.unfreeze();
-    events.emit('node-selected', 'table');
+    pinned: item => !!item.selected,
+    isSelected: item => !!item.selected,
+    decorate: (tr, item) => { tr.style.background = item.selected ? settings.get('selected-color') : ''; },
+    onRowClick: (e, item) => {
+      item.selected = !item.selected;
+      table.refresh();
+      events.emit('node-selected', 'table');
+    }
   });
 
   function showColumns() {
@@ -53,12 +44,6 @@ export function mount(root, ctx) {
     columnsMenu.on('change', showData);
   }
 
-  // A cell's value as text, lists (like a node's files) joined with commas
-  const listed = cell => {
-    const value = cell.getValue();
-    return document.createTextNode(Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value));
-  };
-
   // Every node and cluster, but only the links that are visible: the full
   // set includes every computed distance (n² of them). Nodes the node filters
   // hide are left out, as in every view; the timeline and the minimum cluster
@@ -66,23 +51,15 @@ export function mount(root, ctx) {
   const items = () => dataset === 'links' ? MT.getVisibleLinks()
     : dataset === 'nodes' ? ctx.session.data.nodes.filter(MT.keptByNodeFilters) : ctx.session.data[dataset];
 
-  async function showData() {
-    await built;
+  // (Lists, like a node's files, are shown joined with commas)
+  function showData() {
     // In the order they were chosen
     const columns = columnsMenu.getValue();
-    table.setColumns(columns.map(c => MT.columnTitle(MT.titleize(c), { field: c, formatter: listed })));
-    await table.replaceData(items());
-    table.getRows().forEach(row => { if (row.getData().selected) row.freeze(); });
+    table.setColumns(columns.map(c => ({ title: MT.titleize(c), field: c })), items());
   }
 
   // Selections and colors changed elsewhere
-  function restyle() {
-    table.getRows().forEach(row => {
-      highlight(row);
-      if (row.getData().selected) row.freeze();
-      else if (row.isFrozen()) row.unfreeze();
-    });
-  }
+  const restyle = () => table.refresh();
 
   root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
     if (!input.checked) return;
@@ -97,6 +74,7 @@ export function mount(root, ctx) {
   fontSize.addEventListener('input', () => {
     grid.style.fontSize = fontSize.value + 'px';
     grid.style.lineHeight = fontSize.value / 10;
+    table.redraw(true);
   });
 
 
@@ -129,7 +107,6 @@ export function mount(root, ctx) {
     const top = controls.offsetTop + controls.offsetHeight + 8;
     if (grid.style.paddingTop === top + 'px') return;
     grid.style.paddingTop = top + 'px';
-    built.then(() => table.redraw());
   });
   belowControls.observe(controls);
 
@@ -155,7 +132,7 @@ export function mount(root, ctx) {
   showData();
 
   return {
-    resize: () => table.redraw(),
+    // (The table fits itself to its room as that changes)
     destroy() {
       stop.forEach(fn => fn());
       clearTimeout(dataTimer);

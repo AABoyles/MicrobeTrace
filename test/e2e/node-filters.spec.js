@@ -3,7 +3,7 @@
 // with counts, and compose with the timeline and the minimum cluster size.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport, waitForModal, webmcp } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, openExport, waitForModal, webmcp, tableIn } = require('./helpers');
 
 let page, errors, tools;
 test.beforeAll(async ({ browser }) => {
@@ -23,10 +23,7 @@ const counts = () => page.evaluate(() => ({
 }));
 // How many nodes pass a test, counted here (the page's CSP has no eval)
 const where = async test => (await page.evaluate(() => session.data.nodes.map(d => ({ state: d.state, date: d.date, lat: d.lat })))).filter(test).length;
-const tableRows = () => page.locator('.lm_content:has(button[title="Export table data"]) .tabulator').first().evaluate(el => {
-  const all = Tabulator.findTable(el);
-  return all[all.length - 1].getDataCount();
-});
+const tableRows = async () => (await tableIn(page.locator('.lm_content:has(button[title="Export table data"]) .mt-table'))).rows.length;
 
 // What the network draws, once it is the front tab (the Table shares its panel)
 async function inNetwork(n) {

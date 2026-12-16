@@ -72,17 +72,18 @@ test('the table’s column picker’s menu opens over the page', async () => {
 test('the table’s pinned selected rows line up with the rest', async () => {
   await launchView(page, 'table');
   const view = page.locator('.lm_content:has(.table-grid)');
-  await view.locator('.tabulator-tableholder .tabulator-row').nth(7).locator('.tabulator-cell').nth(1).click();
-  const pinned = view.locator('.tabulator-header .tabulator-frozen-rows-holder .tabulator-row');
+  const rows = view.locator('.mt-table tbody:not(.mt-table-pinned) tr:not(.mt-table-spacer)');
+  await rows.nth(7).locator('td').nth(1).click();
+  const pinned = view.locator('.mt-table .mt-table-pinned tr');
   await expect(pinned).toHaveCount(1);
-  const cell = row => row.locator('.tabulator-cell').nth(1).evaluate(el => {
+  const cell = row => row.locator('td').nth(1).evaluate(el => {
     const range = document.createRange();
     range.selectNodeContents(el);
     return { left: Math.round(range.getBoundingClientRect().left), weight: getComputedStyle(el).fontWeight };
   });
-  expect(await cell(pinned)).toEqual(await cell(view.locator('.tabulator-tableholder .tabulator-row').first()));
+  expect(await cell(pinned)).toEqual(await cell(rows.first()));
   // Deselect it again
-  await pinned.locator('.tabulator-cell').nth(1).click();
+  await pinned.locator('td').nth(1).click();
   await expect(pinned).toHaveCount(0);
   await closeView(page, 'table');
 });

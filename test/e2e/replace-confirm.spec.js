@@ -43,7 +43,7 @@ async function chooseRecall() {
     await page.click('#RecallDataTab');
   }
   await waitForModal(page, '#session-recall-modal');
-  await page.locator('#recall-stashes-available .tabulator-row', { hasText: 'replace-test' }).dblclick();
+  await page.locator('#recall-stashes-available tbody tr', { hasText: 'replace-test' }).dblclick();
 }
 const drop = () => page.evaluate(async json => {
   if (!document.querySelector('.file-panel')) MT.launchView('files');
@@ -98,7 +98,7 @@ test('Cancel in Recall brings the Recall dialog back', async () => {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');
   await waitForModal(page, '#session-recall-modal');
-  await page.locator('#recall-stashes-available .tabulator-row', { hasText: 'replace-test' }).first().dblclick();
+  await page.locator('#recall-stashes-available tbody tr', { hasText: 'replace-test' }).first().dblclick();
   await waitForModal(page, '#replace-modal');
   await dialog().getByRole('button', { name: 'Cancel' }).click();
   await waitForModal(page, '#session-recall-modal');

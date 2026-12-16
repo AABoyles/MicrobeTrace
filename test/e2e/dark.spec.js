@@ -79,9 +79,9 @@ test('in dark, dialogs, the threshold histogram and table views are dark', async
   await expect(dialog).toBeHidden();
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
-  await dark(table.locator('.tabulator-col-title').first(), 'table header');
-  await dark(table.locator('.tabulator-row .tabulator-cell').first(), 'table cell');
-  expect((await shade(table.locator('.tabulator-tableholder .tabulator-table'))).background).toBeLessThan(0.1);
+  await dark(table.locator('.mt-table th').first(), 'table header');
+  await dark(table.locator('.mt-table tbody td').first(), 'table cell');
+  expect((await shade(table.locator('.mt-table'))).background).toBeLessThan(0.1);
   expect(errors).toEqual([]);
 });
 

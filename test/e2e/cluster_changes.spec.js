@@ -4,7 +4,7 @@
 // colored by them; the table exported; and the WebMCP tool.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, viewsReady, openExport, enableWebMCP, webmcp } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, viewsReady, openExport, enableWebMCP, webmcp, tableIn } = require('./helpers');
 
 let page, errors, earlier, dropped;
 test.beforeAll(async ({ browser }) => {
@@ -29,7 +29,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(.cluster-changes-view)');
-const statuses = () => view().locator('.tabulator-row .tabulator-cell[tabulator-field="status"]').allTextContents();
+const statuses = () => view().locator('.mt-table tbody td[data-field="status"]').allTextContents();
 
 // Compares with the earlier session as a file
 async function compareWithFile() {
@@ -100,8 +100,8 @@ test('the network can be colored by the change, and the table exported', async (
   expect(download.suggestedFilename()).toBe('changes.csv');
   const text = fs.readFileSync(await download.path(), 'utf8');
   expect(text.split(/\r?\n/)[0]).toBe('Change,Cluster,Earlier clusters,Members,Members before,Joined,Left');
-  // (Tabulator draws only the rows in sight: count its data)
-  const rows = await view().locator('.cluster-changes-grid').evaluate(el => Tabulator.findTable(el)[0].getDataCount());
+  // (A long table draws only the rows in sight: count its data)
+  const rows = (await tableIn(view().locator('.cluster-changes-grid .mt-table'))).rows.length;
   expect(text.split(/\r?\n/).filter(Boolean).length).toBe(rows + 1);
 });
 

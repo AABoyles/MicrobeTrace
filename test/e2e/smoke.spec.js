@@ -12,18 +12,18 @@ const { watchErrors, open, loadNetwork, launchView, closeView, viewsReady, waitF
 // Every view, and the element it draws (as in views.spec.js, without the counts)
 const VIEWS = {
   network: 'canvas',
-  table: '.tabulator-row',
+  table: '.mt-table tbody tr',
   heatmap: '.heatmap-svg .cells',
   graph: '.graph-svg .bar',
   sankey_diagram: '.sankey-nodes rect',
   crosstab: '#crosstab-field-x option',
-  aggregation: '.tabulator-row',
+  aggregation: '.mt-table tbody tr',
   phylogenetic_tree: 'svg circle',
   geo_map: 'canvas.map-canvas',
   bubbles: 'svg circle',
   gantt: 'svg',
   waterfall: '.waterfall-clusters .list-group-item',
-  cluster_growth: '.tabulator-row',
+  cluster_growth: '.mt-table tbody tr',
   sequences: '.sequences-panel canvas',
   conflicts: '.view-message:not([hidden])'
 };
@@ -113,7 +113,7 @@ test('a stash is kept in the browser and recalled', async ({ page }) => {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');
   await waitForModal(page, '#session-recall-modal');
-  await page.locator('#session-recall-modal .tabulator-row', { hasText: 'smoke' }).click();
+  await page.locator('#session-recall-modal tbody tr', { hasText: 'smoke' }).click();
   await page.click('#recall-load-stash');
   await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   const after = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes.find(d => d.seq).seq }));

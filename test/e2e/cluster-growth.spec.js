@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(.cluster-growth)').first();
-const rows = () => view().locator('.tabulator-row');
+const rows = () => view().locator('.mt-table tbody tr');
 const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key, value), [key, value]);
 // The figures as the computation gives them, for the settings the view has
 const expected = () => page.evaluate(async () => {
@@ -68,7 +68,7 @@ test('a chosen reference date moves the measurement', async () => {
 
 test('clicking a row selects the cluster’s nodes', async () => {
   const first = rows().first();
-  const id = Number(await first.locator('[tabulator-field="cluster"]').textContent());
+  const id = Number(await first.locator('td[data-field="cluster"]').textContent());
   await first.click();
   const selected = await page.evaluate(() => session.data.nodes.filter(d => d.selected).map(d => d.cluster));
   expect(selected.length).toBeGreaterThan(1);

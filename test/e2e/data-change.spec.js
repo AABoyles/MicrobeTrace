@@ -1,7 +1,7 @@
 // Views that show loaded data redraw when it is written outside a load, through MT.session
 // (what a WebMCP edit does) (#435).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -15,14 +15,8 @@ test.afterAll(() => page.close());
 
 const tableView = () => page.locator('.lm_content:has(button[title="Export table data"])').first();
 const aggView = () => page.locator('.lm_content:has(button[title="Export Aggregation data"])').first();
-const tableRows = () => tableView().locator('.tabulator').evaluate(el => {
-  const all = Tabulator.findTable(el);
-  return all[all.length - 1].getDataCount();
-});
-const aggTotal = () => aggView().locator('.tabulator').first().evaluate(el => {
-  const all = Tabulator.findTable(el), t = all[all.length - 1];
-  return t.getData().reduce((s, r) => s + r.n, 0);
-});
+const tableRows = async () => (await tableIn(tableView().locator('.mt-table'))).rows.length;
+const aggTotal = async () => (await tableIn(aggView().locator('.mt-table'))).rows.reduce((s, r) => s + r.n, 0);
 
 test('the table and aggregation follow nodes added through MT.session', async () => {
   await expect.poll(tableRows).toBe(310);

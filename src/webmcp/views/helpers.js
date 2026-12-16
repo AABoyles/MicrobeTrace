@@ -299,7 +299,7 @@ export const publicRecord = r => Object.fromEntries(Object.entries(r).filter(([k
 export function otherControls(root) {
   const out = [];
   root.querySelectorAll('select, input, textarea').forEach(el => {
-    if (el.dataset.setting || el.closest('.modal, .tabulator, .ts-wrapper, .dropdown-menu') || el.type === 'hidden' || el.type === 'file' || el.type === 'button') return;
+    if (el.dataset.setting || el.closest('.modal, .mt-table, .ts-wrapper, .dropdown-menu') || el.type === 'hidden' || el.type === 'file' || el.type === 'button') return;
     if (el.classList.contains('ts-control') || el.closest('.btn-group-toggle')) return;
     const control = controlSelector(root, el);
     if (!control) return;
@@ -326,7 +326,7 @@ export function actionsOf(root, includeExport) {
   const seen = new Map(), out = [];
   root.querySelectorAll('button, [role="button"], a.btn, input[type="button"], .dropdown-item').forEach(el => {
     if (el.closest('.modal') || el.classList.contains('btn-close') || el.matches('label')) return;
-    if (el.closest('.tabulator, .ts-wrapper')) return;
+    if (el.closest('.mt-table, .ts-wrapper')) return;
     const toggle = el.dataset.bsToggle;
     if (toggle === 'tab' || toggle === 'collapse') return;
     if (el.dataset.setting || el.querySelector('[data-setting]') || el.closest('.btn-group-toggle')) return;

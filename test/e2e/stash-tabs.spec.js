@@ -10,7 +10,7 @@ test('a stash made or deleted in one tab shows up or goes in the Recall list of 
   await b.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await b.click('#RecallDataTab');
   await waitForModal(b, '#session-recall-modal');
-  const names = () => b.locator('#session-recall-modal .tabulator-cell[tabulator-field="name"]').allInnerTexts();
+  const names = () => b.locator('#session-recall-modal td[data-field="name"]').allInnerTexts();
   await expect.poll(names).toEqual([]);
 
   const key = 'stash-' + Date.now() + '-From the other tab';
@@ -31,15 +31,15 @@ test('a stash made or deleted in one tab shows up or goes in the Recall list of 
   const write = (k) => a.evaluate(async k => (await import('/src/db.js')).db.setItem(k, JSON.stringify(session)), k);
   await write(keep);
   await expect.poll(names).toEqual(['Keep']);
-  await b.locator('#session-recall-modal .tabulator-row', { hasText: 'Keep' }).click();
+  await b.locator('#session-recall-modal tbody tr', { hasText: 'Keep' }).click();
   await expect(b.locator('#recall-load-stash')).toBeEnabled();
   await write(other);
   await expect.poll(async () => (await names()).length).toBe(2);
-  await expect(b.locator('#session-recall-modal .tabulator-row.tabulator-selected')).toHaveText(/Keep/);
+  await expect(b.locator('#session-recall-modal tbody tr[aria-selected="true"]')).toHaveText(/Keep/);
   await expect(b.locator('#recall-delete-stash')).toBeEnabled();
   await a.evaluate(async k => (await import('/src/db.js')).db.removeItem(k), keep);
   await expect.poll(names).toEqual(['Other']);
-  await expect(b.locator('#session-recall-modal .tabulator-selected')).toHaveCount(0);
+  await expect(b.locator('#session-recall-modal tbody tr[aria-selected="true"]')).toHaveCount(0);
   await expect(b.locator('#recall-load-stash')).toBeDisabled();
   await expect(b.locator('#recall-delete-stash')).toBeDisabled();
 });

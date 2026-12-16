@@ -4,7 +4,7 @@
 // choice; and sessions keeping it.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, launchView, confirmReplace } = require('./helpers');
+const { watchErrors, open, launchView, confirmReplace, tableIn } = require('./helpers');
 
 const links = path.join(__dirname, 'fixtures', 'links.csv');
 const csv = (name, header, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from([header, ...rows].map(r => r.join(',')).join('\n')) });
@@ -30,14 +30,14 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(.conflicts-view)');
-const row = id => view().locator('.conflicts-grid .tabulator-row', { has: page.locator('.tabulator-cell[tabulator-field="id"]', { hasText: new RegExp('^' + id + '\\b') }) });
+const row = id => view().locator('.conflicts-grid tbody tr', { has: page.locator('td[data-field="id"]', { hasText: new RegExp('^' + id + '\\b') }) });
 const used = id => row(id).locator('.conflict-value.used').textContent().then(t => t.trim());
 // Opens the view if it isn't open (the notice's click is one way, but only one test takes it)
 // so each test can run alone; launching an open view leaves it be
 async function openConflicts() {
   await launchView(page, 'conflicts');
   await expect(view()).toBeVisible();
-  await expect(view().locator('.conflicts-grid .tabulator-row').first()).toBeVisible();
+  await expect(view().locator('.conflicts-grid tbody tr').first()).toBeVisible();
 }
 const state = id => page.evaluate(id => session.data.nodes.find(d => d._id === id).state, id);
 
@@ -52,11 +52,11 @@ test('after launching, a notice says how many values differ, and opens the view'
 test('the view lists the fields files disagree on, and each file\'s values', async () => {
   await openConflicts();
   expect(await view().locator('.conflicts-field option').allTextContents()).toEqual(['State (10 nodes)', 'Date (4 nodes)']);
-  await expect(view().locator('.conflicts-grid .tabulator-row')).toHaveCount(10);
+  await expect(view().locator('.conflicts-grid tbody tr')).toHaveCount(10);
   // In order of their IDs, the top file's value used
-  expect(await view().locator('.tabulator-cell[tabulator-field="id"]').allTextContents()).toEqual(ids(10).map(id => id));
+  expect(await view().locator('td[data-field="id"]').allTextContents()).toEqual(ids(10).map(id => id));
   await expect.poll(() => used('S0')).toBe('Texas');
-  expect(await view().locator('.tabulator-col-title').allTextContents()).toEqual(['Node', 'nodes-cases.csv', 'nodes-lab.csv']);
+  expect(await view().locator('.conflicts-grid th').allTextContents()).toEqual(['Node', 'nodes-cases.csv', 'nodes-lab.csv']);
   await expect(view().locator('.conflicts-rule')).toHaveValue('');
   expect(await view().locator('.conflicts-rule option').allTextContents()).toEqual(["The top file's (nodes-cases.csv)", "nodes-lab.csv's"]);
 });
@@ -94,7 +94,7 @@ test('a field can use another file\'s values, and picks can be cleared', async (
   await expect(view().locator('.conflicts-clear')).toBeDisabled();
   // The other field keeps the top file's
   await view().locator('.conflicts-field').selectOption('date');
-  await expect(view().locator('.conflicts-grid .tabulator-row')).toHaveCount(4);
+  await expect(view().locator('.conflicts-grid tbody tr')).toHaveCount(4);
   await expect.poll(() => used('S0')).toBe('2020-01-01');
 });
 
@@ -103,12 +103,11 @@ test('the table view shows the values chosen', async () => {
   await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
-  await expect(table.locator('.tabulator-row').first()).toBeVisible();
-  const shown = () => table.locator('.table-grid').evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    const row = t.getData().find(d => d._id === 'S3');
+  await expect(table.locator('.mt-table tbody tr').first()).toBeVisible();
+  const shown = async () => {
+    const row = (await tableIn(table.locator('.mt-table'))).rows.find(d => d._id === 'S3');
     return row && row.state;
-  });
+  };
   // (The table's columns may not show state, but its rows are the nodes)
   await expect.poll(shown).toBe('Ohio');
   await page.evaluate(() => MT.preferSource('state', null));

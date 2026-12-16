@@ -1,6 +1,6 @@
 // @ts-check
 // The crosstab view, loaded as an ES module by src/views.js (#339). Library globals (XLSX) stay globals; MT and the session come from ctx.
-export const libraries = ['table'];
+import { createTable } from '../src/table.js';
 
 export function mount(root, ctx) {
   const { MT, events } = ctx;
@@ -10,8 +10,7 @@ export function mount(root, ctx) {
   // data: a row per Y value; headers and rows: the same for export
   let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
 
-  const table = MT.table($('.crosstab-grid'), { layout: 'fitColumns', data: [], columns: [] });
-  const built = new Promise(resolve => table.on('tableBuilt', resolve));
+  const table = createTable($('.crosstab-grid'), { fit: 'fill', maxHeight: '100%' });
 
   const items = () => MT['getVisible' + dataset[0].toUpperCase() + dataset.slice(1)]();
 
@@ -33,12 +32,10 @@ export function mount(root, ctx) {
   // One row per Y value, headed by the Y variable, and one column per X value,
   // under a heading naming the X variable, counting the visible items. The
   // columns are v0, v1… (a value, with a dot say, may not be a usable field).
-  async function update() {
+  function update() {
     if (!chosen) {
       data = headers = rows = [];
-      await built;
-      table.setColumns([]);
-      table.replaceData([]);
+      table.setColumns([], []);
       return;
     }
     const xVar = fieldX.value, yVar = fieldY.value;
@@ -58,12 +55,10 @@ export function mount(root, ctx) {
     data = Array.from(byY.keys()).sort(natural).map(y => byY.get(y));
     headers = [MT.titleize(yVar)].concat(xValues.map(MT.valueLabel));
     rows = data.map(row => [row.col].concat(xValues.map((x, i) => row['v' + i])));
-    await built;
     table.setColumns([
-      MT.columnTitle(MT.titleize(yVar), { field: 'col', cssClass: 'fw-bold', sorter: 'alphanum' }),
-      MT.columnTitle(MT.titleize(xVar), { columns: xValues.map((x, i) => MT.columnTitle(MT.valueLabel(x), { field: 'v' + i })) })
-    ]);
-    table.replaceData(data);
+      { title: MT.titleize(yVar), field: 'col', className: 'fw-bold' },
+      { title: MT.titleize(xVar), columns: xValues.map((x, i) => ({ title: MT.valueLabel(x), field: 'v' + i, align: 'right' })) }
+    ], data);
   }
 
   root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
@@ -83,7 +78,7 @@ export function mount(root, ctx) {
 
   showFields();
   // The settings start open when there's nothing to show until a choice
-  MT.paneToggle($('.settings-toggle'), $('.left-pane'), !chosen, { beside: $('.crosstab-grid'), resize: () => table.redraw() });
+  MT.paneToggle($('.settings-toggle'), $('.left-pane'), !chosen, { beside: $('.crosstab-grid') });
 
   const title = () => MT.titleize(fieldX.value) + ' by ' + MT.titleize(fieldY.value);
   MT.tableExport(root, {
@@ -105,7 +100,6 @@ export function mount(root, ctx) {
   const stop = ['link-visibility', 'node-visibility'].map(type => events.on(type, update));
 
   return {
-    resize: () => table.redraw(),
     destroy() {
       stop.forEach(fn => fn());
       table.destroy();

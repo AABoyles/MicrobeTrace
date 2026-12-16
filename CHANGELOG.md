@@ -21,6 +21,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The map's links take the Link Transparency in Settings > Styling as the network's do, so they are see-through with links of one color (Refs #546)
 - Tables no longer get a border on every cell: only the tooltip's table draws cell borders again, and the threshold sweep, the Share Without Identifiers column list and the help's shortcuts keep theirs
 - Settings labels take Bootstrap's column widths in the panes and dialogs, so a long label wraps onto a second line instead of narrowing its control; the Settings dialog is no longer widened to make room for them
+- The tables (the Table, Aggregation, Crosstab, Cluster Growth, Cluster Changes and Conflicts views, and File > Recall's list) are the app's own, in place of the Tabulator library, so the table views no longer fetch a 500 KB library when they first open. They look and work as before: a header sorts its column (numbers as numbers, IDs with numbers in them naturally, empty values last), columns can be dragged wider, a long table draws only the rows in sight, and the Table view keeps selected rows at the top. Rows that can be clicked are reached with Tab and moved through with the arrow keys; Space chooses one and Enter recalls a stash. Screen readers hear them as tables, and a Conflicts value that can be picked is a button. Columns of the Crosstab fit its width, and its counts are right-aligned (Fixes #557)
 
 ## 0.9.0 (2026-12-15)
 

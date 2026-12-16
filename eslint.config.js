@@ -19,7 +19,7 @@ const appGlobals = {
 // MTWebMCP is the one src/ module that deliberately sets itself on `self` (#358).
 const libGlobals = {
   Cosmos: "readonly", JSZip: "readonly", Papa: "readonly",
-  Tabulator: "readonly", TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
+  TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
   bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
   sortable: "readonly", tn93: "readonly", module: "readonly",
   MTWebMCP: "readonly",
@@ -68,7 +68,7 @@ const classicScripts = ["src/theme.js"];
 
 // The views, ES modules loaded with import() by src/views.js (#339). They get MT, the session and
 // temp from the ctx their mount function is given, so those are not globals here and no-undef
-// catches a leftover. Library globals stay (Tabulator, d3, ...).
+// catches a leftover. Library globals stay (d3, XLSX, ...).
 const moduleViews = ["components/*.js"];
 
 module.exports = [

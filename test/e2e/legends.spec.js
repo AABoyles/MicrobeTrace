@@ -5,7 +5,7 @@
 // crosstab and aggregation name empty values, axes and order as the legends do.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -115,14 +115,10 @@ test('the graph colors bars by the legend of its dataset, the only one it docks'
 test('the crosstab labels empty values, names its axes and sorts both', async () => {
   await launchView(page, 'crosstab');
   const view = page.locator('.lm_content:has(button[title="Export crosstab data"])');
-  const shown = () => view.locator('.tabulator').evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    return {
-      group: t.getColumns(true).map(c => c.getDefinition().title),
-      columns: t.getColumns().map(c => c.getDefinition().title),
-      rows: t.getData().map(r => r.col)
-    };
-  });
+  const shown = async () => {
+    const t = await tableIn(view.locator('.mt-table'));
+    return { group: t.headings, columns: t.columns, rows: t.rows.map(r => r.col) };
+  };
   await expect.poll(async () => (await shown()).rows.length).toBe(5);
   // Rows are groups, columns states, as the corner and the heading say
   const t = await shown();
@@ -141,7 +137,10 @@ test('the crosstab labels empty values, names its axes and sorts both', async ()
 
 test('aggregation calls empty values (Empty) too', async () => {
   await launchView(page, 'aggregation');
-  const values = () => page.locator('.aggregation-tables').first().evaluate(el => Tabulator.findTable(el).pop().getData().map(r => r[Object.keys(r)[0]] + ''));
+  const values = async () => {
+    const t = await tableIn(page.locator('.aggregation-tables'));
+    return t ? t.rows.map(r => r[t.fields[0]] + '') : [];
+  };
   await page.locator('.lm_content:has(.aggregation-tables) .settings-toggle').click();
   await page.locator('.aggregation-variable').first().selectOption('node group');
   await expect.poll(values).toContain('(Empty)');
