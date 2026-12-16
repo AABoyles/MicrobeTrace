@@ -79,10 +79,10 @@
       </div>
       <div class="form-group row distance-metrics-also-row" title="Which other metrics should MicrobeTrace Classic compute for the same sequences? Each is kept on the links beside the distance metric, to filter links on, color or plot by.">
         <div class="col-5">
-          <label for="distance-metrics-also" class="me-2">Also Compute</label>
+          <span id="distance-metrics-also-label" class="me-2">Also Compute</span>
         </div>
         <div class="col-7">
-          <select id="distance-metrics-also" multiple></select>
+          <div id="distance-metrics-also" class="check-list" role="group" aria-labelledby="distance-metrics-also-label"></div>
           <div class="form-text small">Extra metrics kept on each link, to filter or color by later.</div>
         </div>
       </div>

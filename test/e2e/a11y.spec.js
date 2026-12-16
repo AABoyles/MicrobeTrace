@@ -79,8 +79,8 @@ test('every control has a name, the color swatches from their rows', async () =>
   await page.keyboard.type('Renamed');
   await row.locator('td[data-value]').evaluate(td => td.blur());
   await expect(row.locator('.legend-swatch')).toHaveAttribute('aria-label', 'Renamed color');
-  // The searchable menus (Tom Select) are named for what they choose
-  await expect(page.locator('#node-tooltip-variable-ts-control')).toHaveAttribute('aria-labelledby', /.+/);
+  // The checkbox lists are groups named for what they choose, their boxes by their own labels (#563)
+  await expect(page.locator('#node-tooltip-variable')).toHaveAttribute('aria-labelledby', 'node-tooltip-variable-label');
   await set('polygons-show', false);
 });
 

@@ -226,7 +226,7 @@ const typing = target => target.isContentEditable || target.tagName === 'TEXTARE
 // In the capture phase, before a menu that Escape closes has closed
 document.addEventListener('keydown', e => {
   // (Not while a legend's popover is open: Escape closes that, #542)
-  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show, .legend-popover:popover-open')) return;
+  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .dropdown-menu.show, .legend-popover:popover-open')) return;
   Array.from(openPanes.keys()).forEach(close => close());
 }, true);
 /** @param {any} button @param {any} pane @param {boolean} [open] @param {{ push?: any, beside?: any, resize?: any }} [options] */

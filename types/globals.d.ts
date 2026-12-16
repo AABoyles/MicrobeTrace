@@ -11,7 +11,6 @@ declare var d3: any;
 declare var bootstrap: any;
 declare var JSZip: any;
 declare var Tabulator: any;
-declare var TomSelect: any;
 declare var TidyTree: any;
 declare var Cosmos: any;
 declare var d3Sankey: any;

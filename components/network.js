@@ -1836,15 +1836,17 @@ async function exportGraphML(view, name) {
 
 // The tooltip variables menu, the buttons, the export and the floating tables.
 // Returns the floating tables (to be released with the settings' subscriptions)
-// and the tooltip menu.
+// and the tooltip list's subscription.
 function bindControls(view) {
   // The tooltip variables menu: up to three node variables
-  const tooltipSelect = view.$('.node-tooltip-variable');
-  const chosen = tooltipVariables(view);
-  app.MT.fillSelect(tooltipSelect, app.session.data.nodeFields);
-  const tooltipMenu = app.MT.multiSelect(tooltipSelect, { max: 3 });
-  tooltipMenu.setValue(chosen, true);
-  tooltipMenu.on('change', () => view.settings.set('node-tooltip-variable', tooltipMenu.getValue()));
+  const tooltipList = app.MT.checkList(view.$('.node-tooltip-variable'), {
+    name: 'node-tooltip-variable',
+    max: 3,
+    onChange: chosen => view.settings.set('node-tooltip-variable', chosen)
+  });
+  tooltipList.setOptions(app.session.data.nodeFields.map(field => ({ value: field, text: app.MT.titleize(field) })), tooltipVariables(view));
+  // A setting changed from elsewhere (a session, a WebMCP tool) shows in the boxes (#563)
+  const stopTooltip = view.settings.subscribe('node-tooltip-variable', () => tooltipList.setValues(tooltipVariables(view)));
 
   showPinned(view);
   view.$('.pin-button').addEventListener('click', () => pinAll(view));
@@ -1901,7 +1903,7 @@ function bindControls(view) {
     }, 150);
   };
   window.addEventListener('resize', view.onWindowResize);
-  return { floaters, tooltipMenu };
+  return { floaters, stopTooltip };
 }
 
 // Every setting and event the view redraws from, in the order they were made.
@@ -1976,7 +1978,7 @@ export function mount(root, ctx) {
   const unbindBrush = bindBrush(view);
   bindHover(view);
   const unbindKeyboard = bindKeyboard(view);
-  const { floaters, tooltipMenu } = bindControls(view);
+  const { floaters, stopTooltip } = bindControls(view);
   const stop = subscribeSettings(view, floaters);
   showRows(view);
   setBackground(view);
@@ -2038,7 +2040,7 @@ export function mount(root, ctx) {
       clearTimeout(view.calmTimer);
       clearTimeout(view.fitTimer);
       unbindKeyboard();
-      tooltipMenu.destroy();
+      stopTooltip();
       hideTooltip(view);
       if (view.graph) view.graph.destroy();
       view.graph = null;

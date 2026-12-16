@@ -1,7 +1,7 @@
 // @ts-check
 // UI helpers: modals, search, sortable lists, tooltips and toasts.
 //
-// Modals, the color options shortcut, search, multi-select, sortable
+// Modals, the color options shortcut, search, checkbox lists, sortable
 // lists, editable names, tooltips, toasts, announcements, and names for
 // icon-only buttons.
 //
@@ -82,50 +82,82 @@ MT.enableSearch = enabled => {
   ['search', 'search-field'].forEach(id => { /** @type {HTMLInputElement} */ (document.getElementById(id)).disabled = !enabled; });
 };
 
-// Turns a <select multiple> into a searchable menu of removable choices (Tom
-// Select). To change its options, destroy() it and make a new one. Its menu
-// opens in the page body, so a panel's edge doesn't cut it off.
-/** @param {any} select @param {{ max?: number }} [options] */
-MT.multiSelect = (select, { max } = {}) => {
-  const label = select.labels && select.labels[0];
-  const name = select.getAttribute('aria-label') || (label ? label.textContent.trim() : select.title);
-  // Tom Select renders its options as markup unless its renders return
-  // elements, and restores the select's markup when destroyed: given elements,
-  // and the options put back by hand, it needs no HTML from strings beyond the
-  // fixed few the default policy in trusted.js allows (Trusted Types, #486)
-  const div = (text, className) => {
-    const element = document.createElement('div');
-    if (className) element.className = className;
-    if (text != null) element.textContent = text;
-    return element;
+// A list of checkboxes to choose several values from, like the Table view's column list
+// (#553): it replaces the searchable menu this was (#563). It fills `container` with a "Find"
+// box, shown only once the list is long, and the checkboxes. With `max`, once that many are
+// checked the others are disabled, with a hover text saying why. Values are kept in the order
+// they were checked (the network's tooltip shows its variables in that order). Built as
+// elements, as the options are loaded data.
+// Returns { setOptions(options, values), setValues(values), getValues() }; onChange hears
+// the values after the user checks or unchecks a box, not after setValues.
+/** @param {HTMLElement} container @param {{ name: string, max?: number, findFrom?: number, onChange?: (values: string[]) => void }} config */
+MT.checkList = (container, { name, max, findFrom = 8, onChange }) => {
+  const find = document.createElement('input');
+  find.type = 'search';
+  find.className = 'form-control form-control-sm';
+  find.placeholder = 'Name';
+  find.title = 'List only the choices whose names have this in them';
+  const findLabel = document.createElement('label');
+  findLabel.className = 'small';
+  findLabel.textContent = 'Find';
+  find.id = 'check-list-find-' + (++checkListCount);
+  findLabel.htmlFor = find.id;
+  const findRow = document.createElement('div');
+  findRow.className = 'd-flex gap-2 align-items-center mb-2';
+  findRow.hidden = true;
+  findRow.append(findLabel, find);
+  const boxesList = document.createElement('div');
+  boxesList.className = 'check-list-boxes';
+  container.replaceChildren(findRow, boxesList);
+  /** @type {string[]} */
+  let chosen = [];
+  const boxes = () => /** @type {HTMLInputElement[]} */ (Array.from(boxesList.querySelectorAll('input')));
+  const limitText = 'Only ' + max + ' can be chosen. Uncheck one to choose another.';
+  const refresh = () => {
+    const full = max != null && chosen.length >= max;
+    const text = find.value.trim().toLowerCase();
+    boxes().forEach(box => {
+      box.checked = chosen.includes(box.value);
+      box.disabled = full && !box.checked;
+      const row = /** @type {HTMLElement} */ (box.closest('.form-check'));
+      row.title = box.disabled ? limitText : '';
+      row.hidden = !!text && !box.value.toLowerCase().includes(text) && !(row.textContent || '').toLowerCase().includes(text);
+    });
   };
-  const options = Array.from(select.childNodes, node => node.cloneNode(true));
-  const menu = new TomSelect(select, {
-    plugins: ['remove_button'],
-    maxItems: max || null,
-    hideSelected: true,
-    dropdownParent: 'body',
-    render: {
-      dropdown: () => div(),
-      option: data => div(data.text),
-      item: data => div(data.text),
-      optgroup_header: data => div(data.label, 'optgroup-header'),
-      option_create: data => div('Add ' + data.input + '…', 'create'),
-      no_results: () => div('No results found', 'no-results'),
-      loading: () => div(null, 'spinner')
-    }
+  find.addEventListener('input', refresh);
+  const setValues = values => {
+    const listed = new Set(boxes().map(box => box.value));
+    chosen = [...new Set(values.map(String))].filter(v => listed.has(v)).slice(0, max ?? Infinity);
+    refresh();
+  };
+  boxesList.addEventListener('change', event => {
+    const box = /** @type {HTMLInputElement} */ (event.target);
+    chosen = box.checked ? chosen.concat(box.value) : chosen.filter(v => v !== box.value);
+    refresh();
+    if (onChange) onChange(chosen.slice());
   });
-  const destroy = menu.destroy.bind(menu);
-  menu.destroy = () => {
-    menu.revertSettings.innerHTML = '';
-    destroy();
-    select.replaceChildren(...options);
+  return {
+    setOptions: (options, values = chosen) => {
+      boxesList.replaceChildren(...options.map(({ value, text }) => {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.className = 'form-check-input';
+        box.name = name + '-' + value;
+        box.value = value;
+        const label = document.createElement('label');
+        label.className = 'form-check-label';
+        label.append(box, text);
+        const row = document.createElement('div');
+        row.className = 'form-check';
+        row.append(label);
+        return row;
+      }));
+      findRow.hidden = options.length < findFrom;
+      setValues(values);
+    },
+    setValues,
+    getValues: () => chosen.slice()
   };
-  // Tom Select moves the label to its own field, leaving the original (kept
-  // for forms, but still read out) without a name
-  select.setAttribute('aria-label', name);
-  if (!menu.control_input.hasAttribute('aria-labelledby')) menu.control_input.setAttribute('aria-label', name);
-  return menu;
 };
 
 // A legend (#542): one of the floating tables that say what a view's colors, shapes and
@@ -279,6 +311,7 @@ MT.floatingTable = (wrapper, menu, { label = 'Legend', onHide, onCounts, onFrequ
   return () => {};
 };
 let legendCount = 0;
+let checkListCount = 0;
 
 // A legend's title and its number of values, as its table is drawn. The title isn't
 // written over while it's being renamed.

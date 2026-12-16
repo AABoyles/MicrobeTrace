@@ -82,8 +82,7 @@ test('no two elements on the page share an ID, and labels and dialogs find their
     const el = i.container.element;
     return [...el.querySelectorAll('label[for], [data-bs-target^="#"], [aria-controls]')]
       .map(e => e.getAttribute('for') || (e.dataset.bsTarget || '').slice(1) || e.getAttribute('aria-controls'))
-      // (Tom Select's menus are the page's, with IDs of their own)
-      .filter(id => id && !id.startsWith('tomselect') && document.getElementById(id) && !el.contains(document.getElementById(id)));
+      .filter(id => id && document.getElementById(id) && !el.contains(document.getElementById(id)));
   }));
   expect(astray).toEqual([]);
 });
