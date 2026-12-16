@@ -16,6 +16,7 @@
 
 import { html } from './trusted.js';
 import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
+import { showTab } from './tabs.js';
 
 export function installUI(MT, env) {
 // A value as text in markup. The app builds no HTML from strings any more: markup is made with
@@ -71,7 +72,7 @@ MT.hideModal = id => hideDialog(document.getElementById(id));
 // Opens the global settings at their Styling tab
 const TAB_SHOW_DELAY_MS = 250;
 MT.showColorOptions = () => {
-  bootstrap.Tab.getOrCreateInstance(document.getElementById("style-tab")).show();
+  showTab(document.getElementById("style-tab"));
   // The modal opens once the Styling tab has been shown (the tab's transition takes a moment)
   setTimeout(() => MT.showModal("global-settings-modal"), TAB_SHOW_DELAY_MS);
 };
