@@ -25,13 +25,13 @@
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
             <label class="btn btn-light col">
-              <input type="radio" name="aggregation-dataset" value="nodes" autocomplete="off" checked> Nodes
+              <input type="radio" name="aggregation-dataset" data-setting="aggregation-data" value="nodes" autocomplete="off" checked> Nodes
             </label>
             <label class="btn btn-light col">
-              <input type="radio" name="aggregation-dataset" value="links" autocomplete="off"> Links
+              <input type="radio" name="aggregation-dataset" data-setting="aggregation-data" value="links" autocomplete="off"> Links
             </label>
             <label class="btn btn-light col">
-              <input type="radio" name="aggregation-dataset" value="clusters" autocomplete="off"> Clusters
+              <input type="radio" name="aggregation-dataset" data-setting="aggregation-data" value="clusters" autocomplete="off"> Clusters
             </label>
           </div>
         </div>
@@ -39,19 +39,19 @@
       <div class="form-group row" title="Which variable's values should the columns count?">
         <div class="col-3"><label for="aggregation-field-x">Column Variable</label></div>
         <div class="col-9">
-          <select id="aggregation-field-x" class="form-select form-select-sm aggregation-x"></select>
+          <select id="aggregation-field-x" class="form-select form-select-sm aggregation-x" data-setting="aggregation-column-variable"></select>
         </div>
       </div>
       <div class="form-group row" title="Which variable's values should the rows count?">
         <div class="col-3"><label for="aggregation-field-y">Row Variable</label></div>
         <div class="col-9">
-          <select id="aggregation-field-y" class="form-select form-select-sm aggregation-y"></select>
+          <select id="aggregation-field-y" class="form-select form-select-sm aggregation-y" data-setting="aggregation-row-variable"></select>
         </div>
       </div>
       <div class="form-group row" title="What should each cell show?">
         <div class="col-3"><label for="aggregation-show">Show</label></div>
         <div class="col-9">
-          <select id="aggregation-show" class="form-select form-select-sm aggregation-show" aria-describedby="aggregation-show-help">
+          <select id="aggregation-show" class="form-select form-select-sm aggregation-show" data-setting="aggregation-show" aria-describedby="aggregation-show-help">
             <option value="count" selected>Count</option>
             <option value="percent">Percentage</option>
             <option value="both">Count (percentage)</option>
@@ -64,11 +64,11 @@
         <legend class="col-3 col-form-label pt-0">Totals</legend>
         <div class="col-9">
           <div class="form-check aggregation-total-column-check">
-            <input type="checkbox" class="form-check-input aggregation-total-column" id="aggregation-total-column">
+            <input type="checkbox" class="form-check-input aggregation-total-column" id="aggregation-total-column" data-setting="aggregation-total-column">
             <label class="form-check-label" for="aggregation-total-column">Total column</label>
           </div>
           <div class="form-check aggregation-total-row-check">
-            <input type="checkbox" class="form-check-input aggregation-total-row" id="aggregation-total-row">
+            <input type="checkbox" class="form-check-input aggregation-total-row" id="aggregation-total-row" data-setting="aggregation-total-row">
             <label class="form-check-label" for="aggregation-total-row">Total row</label>
           </div>
         </div>

@@ -2,6 +2,11 @@
 // The table view, loaded as an ES module by src/views.js (#339). Library globals (XLSX) stay
 // globals; MT, the session and temp come from ctx.
 import { createTable, textOn } from '../src/table.js';
+import { MTBind } from '../src/binder.js';
+
+// Each copy keeps its own settings (#365), saved with the session (#553)
+export const settingsPrefix = 'table-';
+const DATASETS = ['nodes', 'links', 'clusters'];
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -11,13 +16,23 @@ export function mount(root, ctx) {
   const columnsList = $('.table-columns');
   // Bookkeeping fields that aren't worth a column
   const hidden = ['selected', 'visible', 'nn'];
-  let dataset = 'nodes';
-  // The columns checked for each dataset, kept while the view is open so that going back to a
-  // dataset shows what it showed
-  const chosen = new Map();
-  // The order of each dataset's checkboxes once a column has been moved: the columns shown
-  // follow it, so a column dragged in the table moves its checkbox too
-  const arranged = new Map();
+  const datasetSetting = () => DATASETS.includes(settings.get('table-dataset')) ? settings.get('table-dataset') : 'nodes';
+  let dataset = datasetSetting();
+  // Settings holding a list of fields for each dataset: the columns checked (table-columns), so
+  // going back to a dataset shows what it showed, and the order of its checkboxes once a column
+  // has been moved (table-order), which the columns shown follow, so a column dragged in the
+  // table moves its checkbox too. Both are saved with the session, so they're read as loaded
+  // data: only a dataset's own list, and only the names in it, are taken.
+  const listsOf = key => {
+    const value = settings.get(key);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  };
+  const listOf = key => {
+    const lists = listsOf(key), list = Object.hasOwn(lists, dataset) ? lists[dataset] : null;
+    return Array.isArray(list) ? list.filter(field => typeof field === 'string') : null;
+  };
+  const setList = (key, list) => settings.set(key, { ...listsOf(key), [dataset]: list });
+  const boxes = () => /** @type {HTMLInputElement[]} */ (Array.from(columnsList.querySelectorAll('input')));
 
   // A row's color: its node's or link's, as the other views color it by the chosen variable
   // (a cluster's, when nodes are colored by their cluster), with its text in the contrast
@@ -59,10 +74,8 @@ export function mount(root, ctx) {
     // A column dragged to a new place takes its checkbox with it: the columns shown take the
     // places in the list the shown ones had, in their new order
     onColumnsMove: fields => {
-      const order = Array.from(columnsList.querySelectorAll('input'), box => /** @type {HTMLInputElement} */ (box).value);
       const moved = fields.slice();
-      arranged.set(dataset, order.map(field => fields.includes(field) ? moved.shift() : field));
-      showColumns();
+      setList('table-order', boxes().map(box => fields.includes(box.value) ? moved.shift() : box.value));
     }
   });
 
@@ -79,24 +92,20 @@ export function mount(root, ctx) {
     }
     if (fields.includes('index')) order.push('index');
     // (As the user arranged them, with any field new since at the end)
-    if (arranged.has(dataset)) {
-      const before = arranged.get(dataset).filter(f => order.includes(f));
+    const arranged = listOf('table-order');
+    if (arranged) {
+      const before = arranged.filter(f => order.includes(f));
       order = before.concat(order.filter(f => !before.includes(f)));
     }
-    const checked = chosen.has(dataset) ? chosen.get(dataset) : new Set(order.slice(0, 5));
-    chosen.set(dataset, checked);
-    // (Built as elements: field names are loaded data)
+    // (Built as elements: field names are loaded data. Each checkbox is named for its field, so
+    // a WebMCP agent can find it among the view's other controls.)
     columnsList.replaceChildren(...order.map(field => {
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.className = 'form-check-input';
+      box.name = 'table-column-' + field;
       box.value = field;
-      box.checked = checked.has(field);
-      box.addEventListener('change', () => {
-        if (box.checked) checked.add(field);
-        else checked.delete(field);
-        showData();
-      });
+      box.addEventListener('change', checkColumns);
       const label = document.createElement('label');
       label.className = 'form-check-label';
       label.append(box, MT.titleize(field));
@@ -105,7 +114,43 @@ export function mount(root, ctx) {
       row.append(label);
       return row;
     }));
+    showChecked();
+    filterColumns();
   }
+
+  // The checkboxes show the columns checked: the setting's, or to start with the first five (as
+  // when none of those checked are fields now, in other data; none checked shows none)
+  function showChecked() {
+    const fields = boxes().map(box => box.value), listed = listOf('table-columns');
+    const usable = listed && (listed.length === 0 || listed.some(field => fields.includes(field)));
+    const checked = new Set(usable ? listed : fields.slice(0, 5));
+    boxes().forEach(box => { box.checked = checked.has(box.value); });
+  }
+  // and set them, in the order listed (a dataset's fields can change: the list keeps any
+  // checked that aren't there now, for when they're back)
+  function checkColumns() {
+    const listed = new Set(boxes().map(box => box.value));
+    const gone = (listOf('table-columns') || []).filter(field => !listed.has(field));
+    setList('table-columns', shownColumns().concat(gone));
+  }
+
+  // The list can be narrowed to the columns whose names have some text in them, and those
+  // listed checked or unchecked at once (#553)
+  const filter = /** @type {HTMLInputElement} */ ($('.table-column-filter'));
+  function filterColumns() {
+    const text = filter.value.trim().toLowerCase();
+    boxes().forEach(box => {
+      const row = /** @type {HTMLElement} */ (box.closest('.form-check'));
+      row.hidden = !!text && !box.value.toLowerCase().includes(text) && !MT.titleize(box.value).toLowerCase().includes(text);
+    });
+  }
+  filter.addEventListener('input', filterColumns);
+  const checkListed = on => {
+    boxes().forEach(box => { if (!/** @type {HTMLElement} */ (box.closest('.form-check')).hidden) box.checked = on; });
+    checkColumns();
+  };
+  $('.table-columns-all').addEventListener('click', () => checkListed(true));
+  $('.table-columns-none').addEventListener('click', () => checkListed(false));
 
   const shownColumns = () => Array.from(columnsList.querySelectorAll('input:checked'), box => /** @type {HTMLInputElement} */ (box).value);
 
@@ -125,12 +170,24 @@ export function mount(root, ctx) {
   // Selections and colors changed elsewhere
   const restyle = () => table.refresh();
 
-  root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
-    if (!input.checked) return;
-    dataset = input.value;
-    showColumns();
-    showData();
-  }));
+  // The pane's controls show their settings and set them (MTBind), and the table follows the
+  // settings, whoever changes them (a person, a WebMCP agent, a session loaded)
+  const unbind = MTBind($('.left-pane'), settings);
+  const unsubscribe = [
+    settings.subscribe('table-dataset', () => {
+      dataset = datasetSetting();
+      showColumns();
+      showData();
+    }),
+    // (Checking a column redraws the table, but leaves the checkboxes, and the one in focus, be)
+    settings.subscribe('table-columns', () => { showChecked(); showData(); }),
+    // (A column dragged in the table is in its new place already: the table is drawn again only
+    // when it isn't, so a header moved with the keys keeps the focus)
+    settings.subscribe('table-order', () => {
+      showColumns();
+      if (shownColumns().join('\n') !== table.columns.map(c => c.field).join('\n')) showData();
+    })
+  ];
 
   // An export holds either the table as shown (the columns chosen, in their order, and the rows
   // in the order shown) or every field of every row (#553)
@@ -195,6 +252,8 @@ export function mount(root, ctx) {
     // (The table fits itself to its room as that changes)
     destroy() {
       stop.forEach(fn => fn());
+      unsubscribe.forEach(fn => fn());
+      unbind();
       clearTimeout(dataTimer);
       table.destroy();
     }

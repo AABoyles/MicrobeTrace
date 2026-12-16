@@ -119,6 +119,21 @@ MT.defaultWidgets = {
   "allele-min-shared": 1,
   "default-view": "network",
   "filtering-epsilon": -8,
+  // The Aggregation view's (each copy has its own): what it counts, by which variables (null: to
+  // be chosen from the data; "None": not by one), how the cells read, its totals, and each column
+  // variable's values in the order their columns were dragged to
+  "aggregation-data": "nodes", // or "links" or "clusters"
+  "aggregation-column-variable": null,
+  "aggregation-row-variable": null,
+  "aggregation-show": "count", // or "percent", "both" or "percent-count"
+  "aggregation-total-column": false,
+  "aggregation-total-row": false,
+  "aggregation-order": {},
+  // The Table view's (each copy has its own): its dataset, and for each dataset the columns
+  // checked (none listed: its first five) and the order of its columns once one is moved
+  "table-dataset": "nodes", // or "links" or "clusters"
+  "table-columns": {},
+  "table-order": {},
   "graph-type": "histogram", // or "bar", "line", "scatter" or "rose"
   "graph-data": "links", // or "nodes" or "clusters"
   "graph-x": null, // chosen from the data

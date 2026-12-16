@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { createMT } from '../../src/common.js';
 import { NONE, naturalOrder, tally, rowTotal, footerRow, cellText } from '../../src/tally.js';
+import { upgradeAggregation } from '../../src/loading.js';
 
 const label = v => v === undefined || v === null || v === '' || v === 'null' || v === 'undefined' ? '(Empty)' : '' + v;
 
@@ -128,4 +129,33 @@ test('the real MT.valueLabel gives the same tallies as the stand-in', () => {
   const items = ['b', '', undefined, null, 'null', 'undefined', NaN, 3].map(s => ({ s, c: s }));
   assert.deepStrictEqual(tally(items, 's', 'c', MT.valueLabel), tally(items, 's', 'c', label));
   assert.strictEqual(MT.valueLabel(undefined), '(Empty)');
+});
+
+test('an old session’s Aggregation views reopen counting the nodes by cluster, each copy its own', () => {
+  const widgets = { 'node-color-variable': 'cluster' };
+  const layout = { type: 'row', content: [{ type: 'network' }, { type: 'stack', content: [{ type: 'aggregation' }, { type: 'aggregation', instance: 3 }] }] };
+  assert.strictEqual(upgradeAggregation(widgets, layout), true);
+  assert.deepStrictEqual(widgets, {
+    'node-color-variable': 'cluster',
+    'aggregation-data': 'nodes', 'aggregation-column-variable': NONE, 'aggregation-row-variable': 'cluster',
+    'aggregation-data@3': 'nodes', 'aggregation-column-variable@3': NONE, 'aggregation-row-variable@3': 'cluster'
+  });
+});
+
+test('a session saved with the Aggregation’s own settings, or with only a Crosstab, is left as it is', () => {
+  const saved = { 'aggregation-show': 'count', 'aggregation-column-variable': 'lineage' };
+  assert.strictEqual(upgradeAggregation(saved, { type: 'aggregation' }), false);
+  assert.deepStrictEqual(saved, { 'aggregation-show': 'count', 'aggregation-column-variable': 'lineage' });
+  const crosstab = {};
+  assert.strictEqual(upgradeAggregation(crosstab, { type: 'crosstab' }), false);
+  assert.deepStrictEqual(crosstab, {});
+});
+
+test('a hostile layout upgrades only plain items, and names settings only by whole copy numbers', () => {
+  const widgets = {};
+  const layout = { type: 'row', content: [null, 'aggregation', { type: 'aggregation', instance: '2; x' }, { type: 'aggregation', instance: 1e9 }, { content: 'aggregation' }] };
+  assert.strictEqual(upgradeAggregation(widgets, layout), true);
+  assert.deepStrictEqual(Object.keys(widgets).sort(), ['aggregation-column-variable', 'aggregation-data', 'aggregation-row-variable']);
+  assert.strictEqual(upgradeAggregation(null, layout), false);
+  assert.strictEqual(upgradeAggregation({}, null), false);
 });

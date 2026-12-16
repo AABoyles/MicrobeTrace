@@ -257,3 +257,101 @@ test('the column checkboxes are in two columns', async () => {
   await expect(pane().locator('.table-columns')).toHaveCSS('column-count', '2');
   await settings(false);
 });
+
+// The list of columns can be narrowed by name, and those listed checked or unchecked at once
+test('the column list can be filtered, and the columns listed checked or unchecked at once', async () => {
+  await page.evaluate(() => MT.settings.set('table-columns', { nodes: ['_id', 'cluster'] }));
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster']);
+  await settings(true);
+  const listed = () => pane().locator('.table-columns .form-check:visible').evaluateAll(rows => rows.map(r => r.textContent));
+  await pane().getByLabel('Find', { exact: true }).fill('DE');
+  // (By the field's name or its title, in any case: Degree, Date... but not ID)
+  await expect.poll(listed).toEqual(expect.arrayContaining(['Degree']));
+  expect(await listed()).not.toContain('ID');
+  await pane().getByRole('button', { name: 'Check all', exact: true }).click();
+  const found = await listed();
+  await expect.poll(async () => (await table()).columns).toEqual(expect.arrayContaining(['ID', 'Cluster', ...found]));
+  await pane().getByRole('button', { name: 'Uncheck all', exact: true }).click();
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster']);
+  await pane().getByLabel('Find', { exact: true }).fill('');
+  await expect.poll(async () => (await listed()).length).toBeGreaterThan(found.length);
+  await pane().getByRole('button', { name: 'Uncheck all', exact: true }).click();
+  await expect.poll(async () => (await table()).columns).toEqual([]);
+  await pane().getByRole('button', { name: 'Check all', exact: true }).click();
+  await expect.poll(async () => (await table()).columns.length).toBe(await pane().locator('.table-columns input').count());
+  await page.evaluate(() => MT.settings.set('table-columns', {}));
+  await settings(false);
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+  expect(errors).toEqual([]);
+});
+
+// The dataset, the columns checked and their order are settings (#553): saved with the session,
+// and read from it as the hostile input it may be
+const saved = () => page.evaluate(() => { MT.syncLayout(); return JSON.parse(JSON.stringify(session)); });
+const reopen = session => page.evaluate(session => MT.applySession(session), session);
+
+test('a saved session keeps the dataset, the columns checked and their order', async () => {
+  await page.evaluate(() => {
+    MT.settings.set('table-columns', { nodes: ['origin', '_id'], links: ['source', 'target'] });
+    MT.settings.set('table-order', { nodes: ['origin', '_id'] });
+  });
+  await expect.poll(async () => (await table()).columns).toEqual(['Origin', 'ID']);
+  await settings(true);
+  expect(await checked()).toEqual(['Origin', 'ID']);
+  await settings(false);
+  await dataset('Links');
+  await expect.poll(async () => (await table()).columns).toEqual(['Source', 'Target']);
+  const session = await saved();
+  await page.evaluate(() => {
+    MT.settings.set('table-dataset', 'nodes');
+    MT.settings.set('table-columns', {});
+    MT.settings.set('table-order', {});
+  });
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+  await reopen(session);
+  await expect.poll(async () => (await table()).columns).toEqual(['Source', 'Target']);
+  await dataset('Nodes');
+  await expect.poll(async () => (await table()).columns).toEqual(['Origin', 'ID']);
+  await page.evaluate(() => {
+    MT.settings.set('table-columns', {});
+    MT.settings.set('table-order', {});
+  });
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+  expect(errors).toEqual([]);
+});
+
+test('hostile settings in a session are read safely', async () => {
+  const session = await saved();
+  Object.assign(session.style.widgets, {
+    'table-dataset': { toString: null },
+    'table-columns': { nodes: [{}, '_id', '<img src=x>', null], __proto__: { links: ['x'] }, constructor: ['x'] },
+    'table-order': ['nodes']
+  });
+  session.layout = { type: 'stack', content: [{ type: 'table' }] };
+  await reopen(session);
+  await expect.poll(async () => (await table()).columns).toEqual(['ID']);
+  await expect(view().locator('img')).toHaveCount(0);
+  // A list of columns none of which the data has shows the first five
+  await page.evaluate(() => MT.settings.set('table-columns', { nodes: ['not a field'] }));
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+  await page.evaluate(() => {
+    MT.settings.set('table-dataset', 'nodes');
+    MT.settings.set('table-columns', {});
+    MT.settings.set('table-order', {});
+  });
+  expect(errors).toEqual([]);
+});
+
+test('a second copy shows its own dataset and columns', async () => {
+  await page.evaluate(() => MT.launchView('table', undefined, { another: true }));
+  const second = () => page.locator('.lm_content:has(.table-grid)').nth(1);
+  await expect(second().locator('.mt-table tbody tr').first()).toBeVisible();
+  await page.evaluate(() => {
+    MT.settings.set('table-dataset@2', 'clusters');
+    MT.settings.set('table-columns@2', { clusters: ['id', 'nodes'] });
+  });
+  await expect.poll(async () => (await tableIn(second().locator('.mt-table'))).columns).toEqual(['ID', 'Nodes']);
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+  await page.evaluate(() => layout.contentItems.filter(i => i.componentType === 'table')[1].remove());
+  expect(errors).toEqual([]);
+});

@@ -210,14 +210,16 @@ function labelOf(el, root) {
   }
   const aria = el.getAttribute('aria-label');
   if (aria) return aria;
+  // (A label around the control is its own, before any other in its group: the Table's column
+  // checkboxes share a fieldset with its Find box)
+  const wrapping = el.closest('label');
+  if (wrapping && text(wrapping)) return text(wrapping);
   const group = el.closest('.form-group, .row');
   if (group) {
     const l = group.querySelector('label, .col-3, .col-4, .col-5');
     if (l && !l.contains(el) && text(l)) return text(l);
     if (l && l.querySelector('label') && text(l.querySelector('label'))) return text(l.querySelector('label'));
   }
-  const own = el.closest('label');
-  if (own && text(own)) return text(own);
   return '';
 }
 
@@ -311,7 +313,9 @@ export function otherControls(root) {
 
 function controlSelector(root, el) {
   if (el.id && root.querySelectorAll('#' + CSS.escape(el.id)).length === 1) return '#' + el.id;
-  if (el.name && root.querySelectorAll('[name="' + el.name + '"]').length === 1) return '[name="' + el.name + '"]';
+  // (A name can hold a loaded field's name, quotes and all: the Table's column checkboxes)
+  const named = el.name ? '[name="' + CSS.escape(el.name) + '"]' : '';
+  if (named && root.querySelectorAll(named).length === 1) return named;
   for (const c of el.classList) {
     if (/^(form-|btn|col-|ts-)/.test(c)) continue;
     if (root.querySelectorAll('.' + CSS.escape(c)).length === 1) return '.' + c;

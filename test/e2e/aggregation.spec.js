@@ -394,3 +394,100 @@ test('Column and Row Variables, each total hidden while its variable is None', a
   await totalColumn.uncheck();
   expect(errors).toEqual([]);
 });
+
+// The view's choices are settings (#553): saved with the session, each copy its own, and followed
+// whoever sets them (a WebMCP agent does it through MT.settings)
+const saved = () => page.evaluate(() => { MT.syncLayout(); return JSON.parse(JSON.stringify(session)); });
+const reopen = session => page.evaluate(session => MT.applySession(session), session);
+
+test('its choices follow its settings, and a saved session keeps them', async () => {
+  await openPane();
+  const states = (await distinct('state')).filter(s => s !== '(Empty)');
+  await page.evaluate(states => {
+    MT.settings.set('aggregation-column-variable', 'state');
+    MT.settings.set('aggregation-row-variable', 'group');
+    MT.settings.set('aggregation-show', 'percent');
+    MT.settings.set('aggregation-total-column', true);
+    MT.settings.set('aggregation-order', { state: states.slice().reverse() });
+  }, states);
+  await expect(fieldX()).toHaveValue('state');
+  await expect(pane().locator('.aggregation-show')).toHaveValue('percent');
+  await expect(pane().locator('.aggregation-total-column')).toBeChecked();
+  const expected = states.slice().reverse().concat('Total');
+  await expect.poll(async () => (await table()).columns.filter(c => c !== '(Empty)')).toEqual(expected);
+  const session = await saved();
+  // Changed, and then the saved session reopened
+  await page.evaluate(() => {
+    MT.settings.set('aggregation-column-variable', 'None');
+    MT.settings.set('aggregation-show', 'count');
+    MT.settings.set('aggregation-total-column', false);
+  });
+  await expect.poll(async () => (await table()).columns).toEqual(['Number of Nodes']);
+  await reopen(session);
+  await expect.poll(async () => (await table()).columns.filter(c => c !== '(Empty)')).toEqual(expected);
+  await expect(fieldX()).toHaveValue('state');
+  await expect(fieldY()).toHaveValue('group');
+  await openPane();
+  await expect(pane().locator('.aggregation-show')).toHaveValue('percent');
+  await expect(view().locator('.mt-table tbody td').nth(1)).toHaveText(/%$/);
+  await page.evaluate(() => {
+    MT.settings.set('aggregation-show', 'count');
+    MT.settings.set('aggregation-total-column', false);
+    MT.settings.set('aggregation-order', {});
+  });
+  expect(errors).toEqual([]);
+});
+
+test('a saved session keeps each copy’s own choices', async () => {
+  await page.evaluate(() => {
+    MT.settings.set('aggregation-column-variable', 'state');
+    MT.settings.set('aggregation-row-variable', 'group');
+  });
+  await page.evaluate(() => MT.launchView('aggregation', undefined, { another: true }));
+  const second = () => page.locator('.lm_content:has(.aggregation-grid)').nth(1);
+  await expect(second().locator('.mt-table tbody tr').first()).toBeVisible();
+  await page.evaluate(() => {
+    MT.settings.set('aggregation-column-variable@2', 'None');
+    MT.settings.set('aggregation-row-variable@2', 'cluster');
+  });
+  await expect.poll(async () => (await tableIn(second().locator('.mt-table'))).columns).toEqual(['Cluster', 'Number of Nodes']);
+  const session = await saved();
+  await page.evaluate(() => layout.contentItems.filter(i => i.componentType === 'aggregation')[1].remove());
+  await reopen(session);
+  await expect.poll(() => page.evaluate(() => layout.contentItems.filter(i => i.componentType === 'aggregation').length)).toBe(2);
+  await expect.poll(async () => (await tableIn(second().locator('.mt-table'))).columns).toEqual(['Cluster', 'Number of Nodes']);
+  await expect(fieldX()).toHaveValue('state');
+  await expect(fieldY()).toHaveValue('group');
+  await page.evaluate(() => layout.contentItems.filter(i => i.componentType === 'aggregation')[1].remove());
+  expect(errors).toEqual([]);
+});
+
+test('an Aggregation saved before it had settings reopens counting the nodes by cluster', async () => {
+  const session = await saved();
+  Object.keys(session.style.widgets).filter(k => k.startsWith('aggregation-')).forEach(k => delete session.style.widgets[k]);
+  session.layout = { type: 'stack', content: [{ type: 'aggregation' }] };
+  await reopen(session);
+  await expect.poll(async () => (await table()).columns).toEqual(['Number of Nodes']);
+  await expect(fieldX()).toHaveValue('None');
+  await expect(fieldY()).toHaveValue('cluster');
+  expect(errors).toEqual([]);
+});
+
+test('hostile settings in a session are read safely', async () => {
+  const session = await saved();
+  Object.assign(session.style.widgets, {
+    'aggregation-data': '__proto__', 'aggregation-column-variable': '<img src=x>', 'aggregation-row-variable': 7,
+    'aggregation-show': { toString: null }, 'aggregation-order': { state: [{}, '<b>', null], constructor: 'x' }
+  });
+  session.layout = { type: 'stack', content: [{ type: 'aggregation' }] };
+  await reopen(session);
+  await expect(fieldX()).toHaveValue('None');
+  await expect(fieldY()).toHaveValue('None');
+  await expect(view().locator('img')).toHaveCount(0);
+  await page.evaluate(() => {
+    MT.settings.set('aggregation-column-variable', 'state');
+    MT.settings.set('aggregation-row-variable', 'group');
+  });
+  await expect.poll(async () => (await table()).total).toBe(310);
+  expect(errors).toEqual([]);
+});

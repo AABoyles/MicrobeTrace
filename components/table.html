@@ -22,13 +22,13 @@
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
             <label class="btn btn-light">
-              <input type="radio" name="table-dataset" value="nodes" autocomplete="off" checked> Nodes
+              <input type="radio" name="table-dataset" value="nodes" data-setting="table-dataset" autocomplete="off" checked> Nodes
             </label>
             <label class="btn btn-light">
-              <input type="radio" name="table-dataset" value="links" autocomplete="off"> Links
+              <input type="radio" name="table-dataset" value="links" data-setting="table-dataset" autocomplete="off"> Links
             </label>
             <label class="btn btn-light">
-              <input type="radio" name="table-dataset" value="clusters" autocomplete="off"> Clusters
+              <input type="radio" name="table-dataset" value="clusters" data-setting="table-dataset" autocomplete="off"> Clusters
             </label>
           </div>
         </div>
@@ -36,7 +36,15 @@
       <fieldset class="form-group row" title="What columns would you like to see?">
         <legend class="col-3 col-form-label pt-0">Columns</legend>
         <div class="col-9">
+          <div class="d-flex gap-2 align-items-center mb-2">
+            <label for="table-column-filter" class="small">Find</label>
+            <input type="search" id="table-column-filter" class="form-control form-control-sm table-column-filter" placeholder="Column name" title="List only the columns whose names have this in them">
+          </div>
           <div class="table-columns"></div>
+          <div class="d-flex gap-2 mt-2">
+            <button type="button" class="btn btn-light btn-sm table-columns-all" title="Check every column listed">Check all</button>
+            <button type="button" class="btn btn-light btn-sm table-columns-none" title="Uncheck every column listed">Uncheck all</button>
+          </div>
           <div class="form-text small">The table shows the columns checked, in this order.</div>
         </div>
       </fieldset>

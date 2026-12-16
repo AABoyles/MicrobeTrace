@@ -519,8 +519,6 @@ svg#threshold-sweep-chart line.threshold-mark {
 .pane-pushed {
   padding-left: 410px !important;
 }
-/* The Table view's toolbar is one row: its column picker beside the dataset's buttons, taking
-   the width left (its chosen columns wrap within it) (#553) */
 /* The Table view's column checkboxes, down two columns to save the pane's height */
 .table-columns {
   columns: 2;

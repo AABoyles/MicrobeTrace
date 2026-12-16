@@ -5,6 +5,11 @@
 // come from ctx.
 import { createTable, textOn } from '../src/table.js';
 import { tally, rowTotal, footerRow, cellText } from '../src/tally.js';
+import { MTBind } from '../src/binder.js';
+
+// Each copy keeps its own settings (#365), saved with the session
+export const settingsPrefix = 'aggregation-';
+const DATASETS = ['nodes', 'links', 'clusters'];
 
 export function mount(root, ctx) {
   const { MT, events, settings } = ctx;
@@ -15,14 +20,27 @@ export function mount(root, ctx) {
   const totalColumn = /** @type {HTMLInputElement} */ ($('.aggregation-total-column'));
   const totalRow = /** @type {HTMLInputElement} */ ($('.aggregation-total-row'));
   // data: a row per Y value; headers and rows: the same for export
-  let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
+  const datasetSetting = () => DATASETS.includes(settings.get('aggregation-data')) ? settings.get('aggregation-data') : 'nodes';
+  let dataset = datasetSetting(), data = [], headers = [], rows = [], chosen = false;
   // Either variable can be None: with one of them, the table counts the items by its values
   // alone, a row (or a column) for each, as the old Aggregation view did
   const NONE = 'None';
 
-  // The X values' columns can be dragged into another order, kept for that X variable while the
-  // view is open (and followed by exports); the row headings stay first
-  const arranged = new Map();
+  // The X values' columns can be dragged into another order, kept for that X variable (and
+  // followed by exports); the row headings stay first. The orders are a setting, so a session
+  // keeps them: an object of each variable's values, read as loaded data, so only a list of its
+  // own is taken, and only plain values in it (they are only looked up, never shown).
+  const orders = () => {
+    const value = settings.get('aggregation-order');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  };
+  const arranged = {
+    get: variable => {
+      const list = Object.hasOwn(orders(), variable) ? orders()[variable] : null;
+      return Array.isArray(list) ? list.filter(x => x === null || ['string', 'number', 'boolean'].includes(typeof x)) : undefined;
+    },
+    set: (variable, list) => settings.set('aggregation-order', { ...orders(), [variable]: list })
+  };
   let shownX = [];
   // (Each row's color, as update() last worked them out)
   let paintRows = _row => null;
@@ -66,21 +84,23 @@ export function mount(root, ctx) {
     element.style.color = colors ? colors.text : '';
   };
 
-  // The menus offer None and the dataset's fields, starting on its first two categorical fields
-  // (or, with one, counting by it down the rows). Without any, the table waits for a choice.
-  // Refilled when fields come and go, they keep the choices still on offer.
-  function showFields(keep = false) {
+  // The menus offer None and the dataset's fields. A variable not chosen yet (null) starts on the
+  // dataset's first two categorical fields (or, with one, counts by it down the rows), chosen
+  // afresh as the data changes until one is; without any, the table waits for a choice. A choice
+  // the data no longer has is None.
+  const KEYS = ['aggregation-column-variable', 'aggregation-row-variable'];
+  function showFields() {
     const fields = ctx.session.data[dataset.slice(0, -1) + 'Fields'];
-    const was = [fieldX.value, fieldY.value];
     MT.fillSelect(fieldX, fields, { none: true });
     MT.fillSelect(fieldY, fields, { none: true });
-    if (keep) {
-      [fieldX, fieldY].forEach((select, i) => { select.value = fields.includes(was[i]) ? was[i] : NONE; });
-      return;
-    }
     const [x, y] = MT.categoricalFields(items(), fields);
-    chosen = !!x;
-    [fieldX.value, fieldY.value] = !x ? [NONE, NONE] : y ? [x, y] : [NONE, x];
+    const picked = !x ? [NONE, NONE] : y ? [x, y] : [NONE, x];
+    const set = KEYS.map(key => settings.get(key));
+    [fieldX, fieldY].forEach((select, i) => {
+      const value = set[i];
+      select.value = value == null ? picked[i] : value === NONE || fields.includes(value) ? value : NONE;
+    });
+    chosen = !!x || set.some(value => value != null);
   }
 
   // A cell as the Show menu asks: its count, its share of everything counted (to one decimal),
@@ -146,20 +166,24 @@ export function mount(root, ctx) {
     if (!byX && !table.sorted) table.sort('n', 'desc');
   }
 
-  root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
-    if (!input.checked) return;
-    dataset = input.value;
-    showFields();
-    update();
-  }));
-  [show, totalColumn, totalRow].forEach(control => control.addEventListener('change', update));
-  [fieldX, fieldY].forEach(select => select.addEventListener('change', () => {
-    chosen = true;
-    update();
-  }));
+  // The pane's controls show their settings, and set them (MTBind); the table follows the
+  // settings, whoever changes them (a person, a WebMCP agent, a session loaded)
+  const unbind = MTBind($('.left-pane'), settings);
+  const unsubscribe = [
+    // Another dataset has other fields: its variables are chosen from them afresh
+    settings.subscribe('aggregation-data', () => {
+      dataset = datasetSetting();
+      KEYS.forEach(key => settings.set(key, null));
+      showFields();
+      update();
+    }),
+    settings.subscribe(KEYS, () => { showFields(); update(); }),
+    settings.subscribe(['aggregation-show', 'aggregation-total-column', 'aggregation-total-row', 'aggregation-order'], () => update())
+  ];
   $('.aggregation-pivot').addEventListener('click', () => {
-    [fieldX.value, fieldY.value] = [fieldY.value, fieldX.value];
-    update();
+    const [x, y] = [fieldX.value, fieldY.value];
+    settings.set(KEYS[0], y);
+    settings.set(KEYS[1], x);
   });
 
   showFields();
@@ -190,7 +214,7 @@ export function mount(root, ctx) {
   stop.push(events.on('session-data-change', what => {
     clearTimeout(dataTimer);
     dataTimer = setTimeout(() => {
-      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) showFields(true);
+      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) showFields();
       update();
     }, 0);
   }));
@@ -198,6 +222,8 @@ export function mount(root, ctx) {
   return {
     destroy() {
       stop.forEach(fn => fn());
+      unsubscribe.forEach(fn => fn());
+      unbind();
       clearTimeout(dataTimer);
       table.destroy();
     }
