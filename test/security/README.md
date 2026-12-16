@@ -38,6 +38,9 @@ loads every file here, opens the views that show IDs, names and values, and
 fails if a script runs, a request is made or an element appears.
 `test/unit/menus.test.js` loads the session and HIV-TRACE files through
 MicrobeTrace's loaders.
+`sessionViewInjection.microbetrace` is a session whose layout names panes that aren't views
+(a path to a module, `constructor`, `__proto__`, markup). Each is dropped with a warning and
+none is fetched or imported (#597).
 
 ## Trying the files by hand
 

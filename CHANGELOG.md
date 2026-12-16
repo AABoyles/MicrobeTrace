@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- A session or layout that names a pane which is not a view (a path to a module, or a name such as `constructor`) no longer imports that module: the pane is dropped with a warning in the console, and the rest of the layout opens (Fixes #597)
 - The Sankey Diagram's variables, the Files view's files and the legends' rows are dragged into another order by the app's own code, and Alt+Up and Alt+Down on anything focused in one moves it a place, announced to screen readers; the html5sortable library, mouse-only and in every page load, is gone (Fixes #562)
 - Also Compute (in Files) and the network's tooltip variables are lists of checkboxes, like the Table view's columns, with Find when the list is long, instead of searchable menus; the tooltip's limit of three disables the other boxes, with a hover text that says why, and the settings are unchanged; Tom Select leaves the page's scripts and styles (Fixes #563)
 - Tabs switch with the app's own small script in place of Bootstrap's, and follow the keyboard pattern for tabs: Tab key lands on the selected tab, and the arrow keys, Home and End move along the row and show the tab they land on, skipping disabled and hidden ones (Refs #565)

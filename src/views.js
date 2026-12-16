@@ -20,6 +20,7 @@ import { MTViewSettings } from './settings.js';
 import * as intl from './format.js';
 import { fetchViewHTML, html } from './trusted.js';
 import { prepareTabs } from './tabs.js';
+import { VIEW_ALIASES, VIEW_NAMES, viewNameOf, isViewName } from './view-names.js';
 
 export function installViews(MT, env) {
 let peek = ra => ra[ra.length - 1];
@@ -61,7 +62,15 @@ MT.createLayout = () => {
 
 // Every view is an ES module (#339): components/NAME.js exports mount(root, ctx) and
 // optionally `libraries`, and is loaded with import(). The imported modules, by view name.
-const modules = {};
+const modules = new Map();
+
+// A view is opened only by a name in the list of views (#597). Anything else (a path such as
+// ../src/settings, or a property name such as constructor) is refused before it is fetched or
+// imported, and the pane that named it is dropped with a warning (see loadLayout).
+const refuseView = name => {
+  console.warn("Not a view: " + JSON.stringify(String(name)) + ". Its pane is not opened (#597).");
+  return new Error("Not a view: " + JSON.stringify(String(name)) + ".");
+};
 
 // Fetches a view's HTML into temp.componentCache, and imports its module (so
 // that both are cached for the worker and a missing or wrong file shows up here,
@@ -69,21 +78,22 @@ const modules = {};
 // with something other than HTML or script) is not cached, so the next attempt
 // tries again, and rejects with a message naming the view.
 const fetchView = view => {
-  if (env.temp.componentCache[view]) return Promise.resolve();
+  if (!isViewName(view)) return Promise.reject(refuseView(view));
+  if (env.temp.componentCache.has(view)) return Promise.resolve();
   const fail = () => {
     throw new Error("Could not load the " + MT.titleize(view) + " view. Check your connection and try again.");
   };
   // Importing fetches and checks the view's file as well as fetching does. Its mount is also
   // listed in MT.views, which WebMCP reads for the view names.
   const code = import("../components/" + view + ".js").then(module => {
-    modules[view] = module;
+    modules.set(view, module);
     MT.views[view] = module.mount;
   }, fail);
   // (fetchViewHTML fetches it as the one kind of HTML the CSP's Trusted Types
   // accept from a fetch: a view's own, #486; and turns away the app shell, which
   // a server may answer an unknown path with)
   return Promise.all([fetchViewHTML(view).catch(fail), code])
-    .then(([markup]) => { env.temp.componentCache[view] = markup; });
+    .then(([markup]) => { env.temp.componentCache.set(view, markup); });
 };
 const viewFailed = error => MT.toast.error(error.message);
 
@@ -92,7 +102,7 @@ const viewFailed = error => MT.toast.error(error.message);
 const renderView = contentItem => {
   const template = document.createElement("template");
   // (TrustedHTML, from fetchViewHTML, #486)
-  template.innerHTML = env.temp.componentCache[contentItem.componentType];
+  template.innerHTML = env.temp.componentCache.get(contentItem.componentType);
   // (Before it joins the page, where its radio buttons would join the first copy's groups)
   if (contentItem.instance > 1) renumber(template.content, "-" + contentItem.instance);
   // (Its tabs' roving tabindex, #565)
@@ -151,7 +161,8 @@ const VIEW_LIBRARIES = {
 // A view names its own in `export const libraries`; the table above is only for a
 // need that depends on the session.
 const librariesOf = view => {
-  const listed = VIEW_LIBRARIES[view], declared = modules[view] && modules[view].libraries;
+  const listed = Object.hasOwn(VIEW_LIBRARIES, view) ? VIEW_LIBRARIES[view] : undefined;
+  const declared = modules.get(view) && modules.get(view).libraries;
   return [].concat(typeof listed === "function" ? listed() : listed || [], declared || []);
 };
 const loadLibraries = view => Promise.all(librariesOf(view).map(MT.loadLibrary)).catch(() => {
@@ -184,9 +195,9 @@ const openView = contentItem => {
 //
 // mount runs once the view is in the layout, with the view's own element as
 // root (query inside it rather than by global ID). resize() runs when the view
-// changes size or its tab is shown, and destroy() when it closes. MT.views holds
-// the mount functions imported so far, by name.
-MT.views = {};
+// changes size or its tab is shown, and destroy() when it closes. MT.views has a key
+// for every view (VIEW_NAMES, #597), and holds each mount function once it is imported.
+MT.views = Object.fromEntries(VIEW_NAMES.map(view => [view, null]));
 
 // A settings pane (.left-pane) is this many pixels wide, and slides in from
 // this far off the left edge when closed (the -400px in main.css)
@@ -408,14 +419,14 @@ MT.viewGraphics = {
 // the view, one that keeps the view's own apart (see MTViewSettings). `module`
 // names the view's own with `export const settingsPrefix = 'map-'`.
 const settingsOf = contentItem => {
-  const { settingsPrefix } = modules[contentItem.componentType] || {};
+  const { settingsPrefix } = modules.get(contentItem.componentType) || {};
   if (!settingsPrefix || !(contentItem.instance > 1)) return MT.settings;
   return new MTViewSettings(MT.settings, settingsPrefix, contentItem.instance, MT.defaultWidgets);
 };
 
 const mountView = contentItem => {
   const view = contentItem.componentType;
-  const mount = modules[view] && modules[view].mount;
+  const mount = modules.get(view) && modules.get(view).mount;
   if (!mount) return;
   const container = contentItem.container;
   const settings = contentItem.settings = settingsOf(contentItem);
@@ -465,16 +476,21 @@ const mountView = contentItem => {
 // are types of graph; a session that had them opens a graph for each, with its
 // settings (see upgradeGraphs in charts.js). The Crosstab took the old Aggregation's place and
 // name: a session that had either opens the Aggregation.
-MT.viewAliases = { '2d_network': 'network', 'pixi': 'network', '3d_network': 'network', 'globe': 'geo_map', 'choropleth': 'geo_map',
-  'histogram': 'graph', 'scatterplot': 'graph', 'timeline': 'graph', 'flow_diagram': 'sankey_diagram', 'crosstab': 'aggregation' };
-MT.viewName = view => MT.viewAliases[view] || view;
+// (The names are in view-names.js, which is what a view name is checked against, #597.)
+MT.viewAliases = VIEW_ALIASES;
+MT.viewName = viewNameOf;
 
 // Opens a view, or brings it to the front if it's open: the copy of it named
 // (see MT.viewId), or else the one most recently in front. With `another`, it
 // opens another copy of a view that's open (if it can be open more than once).
+// A name that isn't a view is refused (#597): no callback is made, as no view opens.
 MT.launchView = (id, callback, { another = false } = {}) => {
   let { view, instance } = MT.parseViewId(id);
-  if (!env.temp.componentCache[view]) {
+  if (!isViewName(view)) {
+    console.warn("Not a view: " + JSON.stringify(String(id)) + ". No view is opened (#597).");
+    return undefined;
+  }
+  if (!env.temp.componentCache.has(view)) {
     fetchView(view).then(() => MT.launchView(id, callback, { another }), viewFailed);
   } else {
     const open = another && !MT.singleViews.includes(view) ? [] : env.layout.contentItems
@@ -614,6 +630,11 @@ MT.loadLayout = component => {
       // As launching them one by one did, the last view in each stack is active
       return c.type === "stack" ? { type: c.type, content, activeItemIndex: Math.max(content.length - 1, 0) } : { type: c.type, content };
     }
+    // A pane that names no view is dropped, and the others open (#597)
+    if (!isViewName(c.type)) {
+      console.warn("Dropped the pane " + JSON.stringify(String(c.type)) + " from the saved layout: it is not a view (#597).");
+      return null;
+    }
     const view = MT.viewName(c.type), used = instances[view] || (instances[view] = []);
     const retired = view !== c.type;
     if (used.length && (retired || MT.singleViews.includes(view)) || retired && leaves.includes(view)) return null;
@@ -624,7 +645,8 @@ MT.loadLayout = component => {
     if (!views.includes(view)) views.push(view);
     return { type: "component", componentType: view, componentState: { instance }, title: MT.viewTitle(view, instance) };
   };
-  const root = toConfig(component || emptyLayout.root);
+  // (If every pane was dropped, the layout is empty, as a new session's is)
+  const root = toConfig(component || emptyLayout.root) || emptyLayout.root;
   return Promise.all(views.map(fetchView)).then(() => {
     env.layout.loadLayout(Object.assign({}, emptyLayout, { root }));
     env.layout.contentItems.forEach(item => { item.instance = item.container.initialState.instance; });
