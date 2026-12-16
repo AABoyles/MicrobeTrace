@@ -509,10 +509,10 @@ test('a stashed session can be recalled', async () => {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');
   await waitForModal(page, '#session-recall-modal');
-  const row = page.locator('#recall-stashes-available .tabulator-row', { hasText: 'global-stash' });
+  const row = page.locator('#recall-stashes-available tbody tr', { hasText: 'global-stash' });
   await expect(row).toHaveCount(1);
   await row.click();
-  await expect(row).toHaveClass(/tabulator-selected/);
+  await expect(row).toHaveAttribute('aria-selected', 'true');
   await page.click('#recall-load-stash');
   await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('numberOfNodes').textContent === '310', null, { timeout: 60000 });
   expect(await get('node-color-variable')).toBe('group');

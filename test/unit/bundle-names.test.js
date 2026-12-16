@@ -107,7 +107,7 @@ test("the built dist/ names each bundle by its content, and holds nothing else o
   const dist = path.join(root, "dist");
   const manifest = readBundles(dist);
   const listed = Object.values(manifest).flatMap(parts => Object.values(parts));
-  assert.ok(listed.length >= 9, "the manifest lists too few bundles");
+  assert.ok(listed.length >= 8, "the manifest lists too few bundles");
   for (const [name, parts] of Object.entries(manifest)) {
     for (const [ext, file] of Object.entries(parts)) {
       assert.match(file, new RegExp("^bundle\\." + name + "\\.[0-9a-f]{10}\\." + ext + "$"));

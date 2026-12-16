@@ -143,11 +143,11 @@ test('a stashed session does too', async ({ page }) => {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');
   await waitForModal(page, '#session-recall-modal');
-  const stash = page.locator('#recall-stashes-available .tabulator-row', { hasText: 'provenance' });
+  const stash = page.locator('#recall-stashes-available tbody tr', { hasText: 'provenance' });
   await expect(stash).toHaveCount(1);
   // (Its name: the middle of the row is the columns' resize handle)
-  await stash.locator('.tabulator-cell').first().click();
-  await expect(stash).toHaveClass(/tabulator-selected/);
+  await stash.locator('td').first().click();
+  await expect(stash).toHaveAttribute('aria-selected', 'true');
   await page.click('#recall-load-stash');
   await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   expect(await traced(page)).toEqual(before);

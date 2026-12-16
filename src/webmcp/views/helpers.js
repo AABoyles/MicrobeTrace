@@ -14,8 +14,7 @@ export const VIEWS = [
   { id: 'heatmap', title: 'Heatmap', group: 'Visualizations', description: 'A pairwise distance matrix between nodes (or clusters) as a heatmap, in a chosen order (heatmap-order) and of a chosen numeric link field (heatmap-variable); can export the matrix as CSV.', requires: 'loaded data with link distances' },
   { id: 'gantt', title: 'Gantt', group: 'Visualizations', description: 'Timeline bars per node from start and end date fields.', requires: 'loaded data with date fields' },
   { id: 'table', title: 'Table', group: 'Tables', description: 'A sortable table of the nodes, links or clusters shown, with chosen columns. Exports CSV, XLSX or JSON.', requires: 'loaded data' },
-  { id: 'aggregation', title: 'Aggregation', group: 'Tables', description: 'Summary counts of nodes or links grouped by a variable, as tables.', requires: 'loaded data' },
-  { id: 'crosstab', title: 'Crosstab', group: 'Tables', description: 'A contingency table cross-tabulating two node variables.', requires: 'loaded data with categorical node fields' },
+  { id: 'aggregation', title: 'Aggregation', group: 'Tables', description: 'Counts of the nodes, links or clusters by one variable (the other None), or a contingency table of two. Open more than one for several.', requires: 'loaded data' },
   { id: 'waterfall', title: 'Waterfall', group: 'Tables', description: 'Clusters and their members listed by size, as a waterfall of the cluster structure.', requires: 'loaded data with clusters' },
   { id: 'cluster_growth', title: 'Cluster Growth', group: 'Tables', description: 'Each cluster of two or more visible nodes with its size, first and last dates, members in a short and a long recent window (12 and 36 months by default, measured back from the latest date, today or a chosen date) and growth per year, flagged by thresholds the user sets (the user\'s own criteria, not an official classification). Settings: cluster-growth-field, -reference, -reference-date, -short, -long, -flag-window, -min-recent, -min-growth. Clicking a row selects the cluster. Exports CSV or XLSX; get_cluster_growth gives the same figures.', requires: 'loaded data with a date field' },
   { id: 'conflicts', title: 'Conflicts', group: 'Tables', description: 'Where several loaded files disagree about a node field, with per-file values and a choice of which file wins.', requires: 'two or more files giving the same node different values' },
@@ -211,14 +210,16 @@ function labelOf(el, root) {
   }
   const aria = el.getAttribute('aria-label');
   if (aria) return aria;
+  // (A label around the control is its own, before any other in its group: the Table's column
+  // checkboxes share a fieldset with its Find box)
+  const wrapping = el.closest('label');
+  if (wrapping && text(wrapping)) return text(wrapping);
   const group = el.closest('.form-group, .row');
   if (group) {
     const l = group.querySelector('label, .col-3, .col-4, .col-5');
     if (l && !l.contains(el) && text(l)) return text(l);
     if (l && l.querySelector('label') && text(l.querySelector('label'))) return text(l.querySelector('label'));
   }
-  const own = el.closest('label');
-  if (own && text(own)) return text(own);
   return '';
 }
 
@@ -299,7 +300,7 @@ export const publicRecord = r => Object.fromEntries(Object.entries(r).filter(([k
 export function otherControls(root) {
   const out = [];
   root.querySelectorAll('select, input, textarea').forEach(el => {
-    if (el.dataset.setting || el.closest('.modal, .tabulator, .ts-wrapper, .dropdown-menu') || el.type === 'hidden' || el.type === 'file' || el.type === 'button') return;
+    if (el.dataset.setting || el.closest('.modal, .mt-table, .ts-wrapper, .dropdown-menu') || el.type === 'hidden' || el.type === 'file' || el.type === 'button') return;
     if (el.classList.contains('ts-control') || el.closest('.btn-group-toggle')) return;
     const control = controlSelector(root, el);
     if (!control) return;
@@ -312,7 +313,9 @@ export function otherControls(root) {
 
 function controlSelector(root, el) {
   if (el.id && root.querySelectorAll('#' + CSS.escape(el.id)).length === 1) return '#' + el.id;
-  if (el.name && root.querySelectorAll('[name="' + el.name + '"]').length === 1) return '[name="' + el.name + '"]';
+  // (A name can hold a loaded field's name, quotes and all: the Table's column checkboxes)
+  const named = el.name ? '[name="' + CSS.escape(el.name) + '"]' : '';
+  if (named && root.querySelectorAll(named).length === 1) return named;
   for (const c of el.classList) {
     if (/^(form-|btn|col-|ts-)/.test(c)) continue;
     if (root.querySelectorAll('.' + CSS.escape(c)).length === 1) return '.' + c;
@@ -326,7 +329,7 @@ export function actionsOf(root, includeExport) {
   const seen = new Map(), out = [];
   root.querySelectorAll('button, [role="button"], a.btn, input[type="button"], .dropdown-item').forEach(el => {
     if (el.closest('.modal') || el.classList.contains('btn-close') || el.matches('label')) return;
-    if (el.closest('.tabulator, .ts-wrapper')) return;
+    if (el.closest('.mt-table, .ts-wrapper')) return;
     const toggle = el.dataset.bsToggle;
     if (toggle === 'tab' || toggle === 'collapse') return;
     if (el.dataset.setting || el.querySelector('[data-setting]') || el.closest('.btn-group-toggle')) return;

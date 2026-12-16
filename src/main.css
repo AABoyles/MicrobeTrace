@@ -1,7 +1,9 @@
 /* The interface's colors, light or dark as the system is (index.html sets
    data-bs-theme). The views draw in their own colors. */
 :root {
-  --mt-page: #f8f9fa;
+  /* The page, behind and between the views, is the menu bar's and the network summary's color,
+     so the views sit on one color from top to bottom, whatever shows between them */
+  --mt-page: var(--bs-tertiary-bg);
   --mt-panel: #f8f9fa;
   --mt-surface: #ffffff;
   --mt-pane: #f1f3f5;
@@ -28,9 +30,9 @@
   --mt-drawing: #ffffff;
 }
 [data-bs-theme="dark"] {
-  --mt-page: #000000; /* pure black, for OLED screens (#543) */
   /* Bootstrap takes --bs-body-bg for modals, menus, popovers and toasts, which stay a dark gray
-     so they stand off the black page (#543); the drawing background reads --mt-drawing instead */
+     so they stand off the views' black (#543); the drawing background reads --mt-drawing instead,
+     pure black for OLED screens */
   --mt-drawing: #000000;
   --mt-panel: #2b3035;
   --mt-surface: #212529;
@@ -183,12 +185,6 @@ body {
 #help-modal .modal-body kbd {
   white-space: nowrap;
 }
-/* The Recall dialog's note when nothing is stashed, as the views' notes */
-#recall-stashes-available .tabulator-placeholder-contents {
-  font-size: inherit;
-  font-weight: normal;
-  color: var(--mt-muted);
-}
 /* The Cluster Changes view (#454): what to compare with, then the changes */
 .cluster-changes-view {
   display: flex;
@@ -257,8 +253,15 @@ body {
   flex: 1;
   min-height: 0;
 }
-.conflict-value:not(.used) {
-  cursor: pointer;
+button.conflict-value {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-decoration: underline dotted;
 }
 .conflict-value.used {
@@ -518,10 +521,14 @@ svg#threshold-sweep-chart line.threshold-mark {
 .pane-pushed {
   padding-left: 410px !important;
 }
-/* The table's text size, in a menu from its toolbar */
-.table-text-size {
-  width: 14rem;
-  max-width: 100%;
+/* The Table view's column checkboxes, down two columns to save the pane's height */
+.table-columns {
+  columns: 2;
+  column-gap: 1rem;
+}
+.table-columns .form-check {
+  break-inside: avoid;
+  overflow-wrap: anywhere;
 }
 /* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
 .pane-beside {
@@ -937,6 +944,13 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   background: var(--mt-view-bg, var(--mt-surface));
   border-color: var(--mt-panel-border);
 }
+/* The bars between views side by side, or one above another, are the page's color, the menu bar's
+   and the network summary's, so each view stands apart, framed by them (Golden Layout's theme
+   leaves them almost transparent). Dragging one, or pointing at it, still shows it. */
+.lm_splitter {
+  background: var(--bs-tertiary-bg);
+  opacity: 1;
+}
 /* The tab strip is the menu bar's color, so the two read as one bar over the views */
 .lm_header,
 .lm_selected .lm_header {
@@ -998,7 +1012,9 @@ button.navbar-toggler {
 }
 /* A view that can't open offline (#532): dimmed like a disabled item, but it keeps its hover text,
    which says why (Bootstrap's .disabled would turn off the pointer, and the hover text with it) */
-.dropdown-item.unavailable-offline {
+/* (So is a view with nothing to show, such as Conflicts when no files disagree, saying why) */
+.dropdown-item.unavailable-offline,
+.dropdown-item.unavailable {
   color: var(--bs-dropdown-link-disabled-color);
   background-color: transparent;
   cursor: not-allowed;
@@ -1417,8 +1433,7 @@ button.btn.btn-light,
   flex: 1;
   min-width: 0;
 }
-.sankey-items .bi-grip-vertical,
-.aggregation-items .bi-grip-vertical {
+.sankey-items .bi-grip-vertical {
   cursor: grab;
 }
 
@@ -1543,24 +1558,71 @@ button.btn.btn-light,
 
 /* Waterfall View */
 /* (The view draws on its own background, the theme's unless one is set, and its
-   text takes the contrast color the view sets, #427) */
+   text takes the contrast color the view sets, #427.) Its three lists look like the
+   Table and Aggregation views' tables (#553): each framed, headed in the color legends'
+   small muted type, its items in their type with a rule between, every other one
+   striped, the one under the pointer marked, and the chosen one tinted. */
 .waterfall {
   color: var(--bs-body-color);
-  padding: 30px;
-  height: 100%;
+  padding: 10px;
+  min-height: 100%;
+  font-size: 0.8125rem;
 }
-/* What to choose in an empty column, and what isn't listed */
-.waterfall-note {
-  margin: 0.75rem 0.25rem;
-  font-size: 0.875rem;
-  color: color-mix(in srgb, currentColor 80%, transparent);
-}
-.waterfall h2 {
-  padding: 0.75rem 1.25rem;
-  border: 1px solid lightgray;
+.waterfall-list {
+  border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
-  background: transparent;
-  margin-bottom: 0;
+  overflow: hidden;
+}
+.waterfall-heading {
+  display: flex;
+  margin: 0;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--mt-muted);
+  border-bottom: 1px solid var(--mt-border);
+}
+/* What to choose in an empty column, and what isn't listed, as a table's placeholder */
+.waterfall-note {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--mt-muted);
+}
+.waterfall .list-group {
+  border-radius: 0;
+}
+.waterfall .list-group-item {
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--mt-rule);
+  border-radius: 0;
+}
+.waterfall .list-group-item:last-child {
+  border-bottom: 0;
+}
+.waterfall .list-group-item:nth-child(even) {
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+.waterfall .list-group-item:hover {
+  color: inherit;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+.waterfall .list-group-item.active {
+  color: inherit;
+  background-color: color-mix(in srgb, var(--bs-primary) 25%, transparent);
+  border-color: var(--mt-rule);
+}
+.waterfall .list-group-item:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+/* Numbers line up, as a table's counts do */
+.waterfall .list-group-item small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .hideIfNotActive {
   display: none;
@@ -1577,26 +1639,6 @@ button.btn.btn-light,
   display: inline;
   overflow: hidden;
   white-space: nowrap;
-}
-
-/* Aggregation */
-.aggregation-grid {
-  width: calc(100% - 20px);
-  margin: 10px;
-  margin-top: 50px;
-}
-.aggregation-variables {
-  padding-left: 0;
-}
-.aggregation-items {
-  list-style-type: none;
-}
-.aggregation-variable {
-  width: calc(100% - 47px);
-  margin: 5px;
-}
-.aggregation-tables {
-  margin-bottom: 10px;
 }
 
 /* The map's shading legend, over the map at the bottom left */
@@ -1677,13 +1719,28 @@ button.btn.btn-light,
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
-/* Crosstab */
-.crosstab-grid {
-  height: calc(100% - 50px) !important;
+/* Aggregation */
+.aggregation-grid {
+  height: calc(100% - 60px) !important;
   width: calc(100% - 20px);
-  margin: 50px 10px 0 10px;
+  margin: 50px 10px 10px 10px;
+}
+/* The aggregation's table is framed, as are those of the Cluster Growth, Cluster Changes and
+   Conflicts views and Recall's list of stashes, which are alone in their views: the frame ends
+   under the last row (or at the foot of the view, where the table scrolls) rather than at the
+   foot of the view (#553) */
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
+}
+/* (The frame is the last row's rule, whether the last row is a total or not) */
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tfoot > tr:last-child > td {
+  border-bottom: 0;
+}
+/* The totals, a step heavier than the counts they add up, as the row headings are */
+.aggregation-grid .mt-table :is(td.aggregation-total, tfoot td) {
+  font-weight: 500;
 }
 
 #tooltip table, #tooltip td {
@@ -1730,13 +1787,6 @@ button.btn.btn-light,
 .autocomplete-wrapper #search-results li.no-matches:hover {
   background: inherit;
 }
-/* A table's selected rows are pinned in its header, where they'd take the
-   header's bold and padding: they look like the rows below instead */
-.tabulator .tabulator-header .tabulator-frozen-rows-holder .tabulator-cell {
-  padding: 5px !important;
-  font-weight: 400;
-}
-
 /* A toggle group in a pane or dialog fits its column: its options take
    their text's width and share what's left, shrinking (rather than spilling
    out) only when they must. Each is divided from the next. */
@@ -1776,26 +1826,6 @@ button.btn.btn-light,
   opacity: 1;
   color: var(--bs-secondary-color);
   background-color: var(--mt-panel);
-}
-/* A table's sort arrow follows its own column's title (not the far edge,
-   beside the next column's), and shows on columns not sorted only on hover */
-.tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-title-holder {
-  display: flex;
-  align-items: center;
-}
-.tabulator .tabulator-header .tabulator-col.tabulator-sortable .tabulator-col-content .tabulator-col-title {
-  flex: 0 1 auto;
-  width: auto;
-  padding-right: 0.375rem;
-}
-.tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-sorter {
-  position: static;
-}
-.tabulator .tabulator-header .tabulator-col.tabulator-sortable[aria-sort="none"] .tabulator-col-content .tabulator-col-sorter {
-  visibility: hidden;
-}
-.tabulator .tabulator-header .tabulator-col.tabulator-sortable[aria-sort="none"]:hover .tabulator-col-content .tabulator-col-sorter {
-  visibility: visible;
 }
 /* The heatmap's three colors, low to high, each captioned */
 .heatmap-colors {
@@ -1852,9 +1882,6 @@ button.btn.btn-light,
   --bs-btn-disabled-bg: #2b3035;
   --bs-btn-disabled-border-color: #495057;
 }
-[data-bs-theme="dark"] .lm_splitter {
-  background: var(--mt-secondary);
-}
 [data-bs-theme="dark"] .lm_splitter:hover,
 [data-bs-theme="dark"] .lm_splitter.lm_dragging {
   background: #6c757d;
@@ -1884,19 +1911,192 @@ button.btn.btn-light,
 [data-bs-theme="dark"] .ts-dropdown {
   border-color: var(--mt-border);
 }
-/* A table view draws on the drawing background, so its active tab joins it (#543). Tabulator's
-   dark theme paints its rows with --bs-body-bg, which is the dark gray now, so they follow too;
-   in light, the striped (even) rows keep their stripe */
-.tabulator {
-  background-color: var(--mt-view-bg, var(--bs-body-bg));
-}
-.tabulator .tabulator-tableholder .tabulator-table {
+/* Tables (src/table.js). A table draws on the view's background, so its active tab joins it
+   (#543). Cells keep to one line, so every row is as tall as the next (a long table draws only
+   the rows in sight, and stands in for the rest by their height); what doesn't fit is cut off
+   with an ellipsis. */
+.mt-table {
+  overflow: auto;
   color: var(--mt-view-ink, var(--bs-body-color));
   background-color: var(--mt-view-bg, var(--bs-body-bg));
 }
-.tabulator .tabulator-row:not(.tabulator-row-even),
-html[data-bs-theme="dark"] .tabulator .tabulator-row {
+.mt-table-scrolls {
+  scrollbar-gutter: stable;
+}
+.mt-table > table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.mt-table th,
+.mt-table td {
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mt-table .mt-right {
+  text-align: right;
+}
+/* The header, and the few rows pinned under it, stay in sight as the rest scroll */
+.mt-table thead,
+.mt-table .mt-table-pinned {
+  position: sticky;
+  z-index: 1;
   background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.mt-table thead {
+  top: 0;
+  z-index: 2;
+}
+.mt-table th {
+  position: relative;
+  font-weight: 600;
+  vertical-align: bottom;
+  border-bottom-color: var(--mt-border);
+}
+.mt-table th.mt-table-group {
+  text-align: center;
+}
+.mt-table .mt-table-pinned tr:last-child > td {
+  border-bottom-color: var(--mt-border);
+}
+/* Footer rows (a total) stay in sight at the bottom as the rest scroll, set off by a rule */
+.mt-table tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.mt-table tfoot tr:first-child > td {
+  border-top: 1px solid var(--mt-border);
+}
+/* Every table takes the type of the color legends (.legend-card, .legend-table), as the Table and
+   Aggregation views' do, and so do the Cluster Growth, Cluster Changes and Conflicts views' and
+   Recall's (#553): small values, smaller medium-weight headings in the muted color,
+   and numbers in even-width figures so a column of them lines up */
+.mt-table {
+  font-size: 0.8125rem;
+}
+.mt-table th {
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--mt-muted);
+}
+.mt-table .mt-right {
+  font-variant-numeric: tabular-nums;
+}
+/* (The aggregation's row headings: the value's own weight, as a legend's values have, a step up
+   so they read as headings) */
+.aggregation-grid .mt-table td.aggregation-row {
+  font-weight: 500;
+}
+/* A sortable column's title is a button; its arrow follows the title, and shows on columns not
+   sorted only on hover */
+.mt-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.mt-table-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mt-table-arrow {
+  flex: none;
+  border-inline: 5px solid transparent;
+  border-bottom: 6px solid currentColor;
+  visibility: hidden;
+  opacity: 0.5;
+}
+.mt-table-sort:hover .mt-table-arrow {
+  visibility: visible;
+}
+.mt-table th[aria-sort] .mt-table-arrow {
+  visibility: visible;
+  opacity: 1;
+}
+.mt-table th[aria-sort="descending"] .mt-table-arrow {
+  transform: rotate(180deg);
+}
+/* Dragged, a column's right edge sets its width */
+.mt-table-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* A header that can be dragged along the row to move its column: the column being moved is
+   faded, and a bar in the primary color marks where it will go */
+.mt-table th.mt-table-move {
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.mt-table th.mt-table-dragging {
+  cursor: grabbing;
+  opacity: 0.5;
+}
+.mt-table th.mt-table-drop-before {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+.mt-table th.mt-table-drop-after {
+  box-shadow: inset -3px 0 0 var(--bs-primary);
+}
+/* Every other row striped, and the row under the pointer marked, over any color a view gives it;
+   a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both
+   are inset shadows on the cells, which paint over the row's background. */
+.mt-table tbody tr > td {
+  box-shadow: var(--mt-table-edge, 0 0 transparent), inset 0 0 0 100vmax var(--mt-table-tint, transparent);
+}
+.mt-table tbody tr.mt-odd {
+  --mt-table-tint: color-mix(in srgb, currentColor 4%, transparent);
+}
+.mt-table [role="grid"] tbody tr {
+  cursor: pointer;
+}
+.mt-table [role="grid"] tbody tr:hover {
+  --mt-table-tint: color-mix(in srgb, currentColor 9%, transparent);
+}
+.mt-table-tinted [role="grid"] tbody tr[aria-selected="true"] {
+  --mt-table-tint: color-mix(in srgb, var(--bs-primary) 25%, transparent);
+}
+.mt-table tbody tr.mt-table-outlined > td {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:first-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset 3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:last-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset -3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:only-child {
+  --mt-table-edge: inset 0 0 0 3px var(--mt-table-outline);
+}
+.mt-table [role="grid"] tbody tr:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.mt-table .mt-table-spacer > td {
+  padding: 0;
+  border: 0;
+}
+/* What a table says when it has no rows, as the views' notes */
+.mt-table-placeholder {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--mt-muted);
 }
 
 /* Toast notifications (replaces alertifyjs) */

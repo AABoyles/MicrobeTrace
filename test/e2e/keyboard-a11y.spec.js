@@ -201,7 +201,7 @@ test('icon-only buttons are named, show their name on keyboard focus, and are bi
 });
 
 test('every view\'s icon-only buttons are named and at least 24 by 24 px', async () => {
-  const views = ['table', 'aggregation', 'crosstab', 'graph', 'heatmap', 'gantt', 'bubbles',
+  const views = ['table', 'aggregation', 'graph', 'heatmap', 'gantt', 'bubbles',
     'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'sequences', 'conflicts'];
   for (const view of views) await launchView(page, view);
   // Each view has laid out its toolbar once its first draw is done

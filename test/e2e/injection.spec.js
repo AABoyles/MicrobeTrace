@@ -49,12 +49,12 @@ for (const name of files) {
     await page.waitForFunction(() => session.data.nodes.length > 0 || session.data.graph.m > 0, null, { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('#loading-information-modal.show') && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
 
-    for (const view of ['table', 'aggregation', 'crosstab', 'network']) {
+    for (const view of ['table', 'aggregation', 'network']) {
       await launchView(page, view);
     }
     await page.evaluate(() => {
-      const columns = document.querySelector('.table-columns');
-      if (columns && columns.tomselect) columns.tomselect.setValue(Array.from(columns.options).map(o => o.value));
+      // Every column in the table
+      document.querySelectorAll('.table-columns input:not(:checked)').forEach(box => /** @type {HTMLInputElement} */ (box).click());
       session.data.nodeFields.forEach(field => MT.settings.set('node-color-variable', field));
       session.data.linkFields.forEach(field => MT.settings.set('link-color-variable', field));
     });
@@ -74,8 +74,7 @@ for (const name of files) {
     expect(found).toEqual({ elements: 0, toastMarkup: 0, pwned: [] });
     expect(dialogs).toEqual([]);
     expect(requests).toEqual([]);
-    // (A crosstab opened on data with no categories, as FASTA alone is, trips Tabulator's redraw: not this test's concern)
-    expect(errors.filter(e => !/reading 'offsetWidth'/.test(e))).toEqual([]);
+    expect(errors).toEqual([]);
     await page.close();
   });
 }

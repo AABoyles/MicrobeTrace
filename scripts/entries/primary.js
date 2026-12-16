@@ -3,8 +3,7 @@
 // the app's modules read. Nothing here is a module for the app: src/ and
 // components/ still read `d3`, `bootstrap` and the rest as globals.
 //
-// The other libraries are lazy bundles (xlsx, table, sankey, tree, alignment, geo,
-// force): MT.loadLibrary fetches each when a feature first needs it (#324).
+// The other libraries are lazy bundles (xlsx, sankey, tree, alignment, geo, force): MT.loadLibrary fetches each when a feature first needs it (#324).
 //
 // d3 is imported one package at a time, and only for the functions the app calls, so
 // that the ones nothing calls (brush, chord, hierarchy, ...) are left out of the bundle

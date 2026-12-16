@@ -82,7 +82,7 @@ test('network control and layout', async () => {
 });
 
 test('images of every view', async () => {
-  const views = ['network', 'graph', 'heatmap', 'sankey_diagram', 'table', 'phylogenetic_tree', 'bubbles', 'waterfall', 'sequences', 'crosstab', 'geo_map'];
+  const views = ['network', 'graph', 'heatmap', 'sankey_diagram', 'table', 'phylogenetic_tree', 'bubbles', 'waterfall', 'sequences', 'aggregation', 'geo_map'];
   for (const view of views) {
     await call('open_view', { view });
     const r = await agent('get_view_image', { view, maxWidth: 600 });
@@ -123,13 +123,35 @@ test('export_view returns content or downloads', async () => {
   await expect(call('export_view', { view: 'graph', format: 'csv', download: false })).rejects.toThrow(/exports:/);
 });
 
+// (The Aggregation's variables are settings now (#553): the Table's Find box is a control that isn't)
 test('set_view_control', async () => {
-  await call('open_view', { view: 'crosstab' });
-  const s = await call('get_view_settings', { view: 'crosstab' });
-  const menu = s.other_controls.find(c => c.type === 'choice' && c.options.length > 2);
-  expect(menu).toBeTruthy();
-  const r = await call('set_view_control', { view: 'crosstab', control: menu.control, value: menu.options[2].value });
-  expect(r.value).toBe(menu.options[2].value);
+  await call('open_view', { view: 'table' });
+  const s = await call('get_view_settings', { view: 'table' });
+  const find = s.other_controls.find(c => c.label === 'Find');
+  expect(find).toBeTruthy();
+  const r = await call('set_view_control', { view: 'table', control: find.control, value: 'deg' });
+  expect(r.value).toBe('deg');
+  await call('set_view_control', { view: 'table', control: find.control, value: '' });
+  await call('close_view', { view: 'table' });
 });
 
 test('no new errors', () => expect(errors).toEqual([]));
+
+// The Table's column checkboxes are named for their fields, so an agent finds them among the
+// view's other controls and checks them; its dataset and column lists are view settings (#553)
+test('the Table’s columns can be seen and chosen by an agent', async () => {
+  await call('open_view', { view: 'table' });
+  const found = await call('get_view_settings', { view: 'table' });
+  expect(found.settings.map(s => s.key)).toContain('table-dataset');
+  const degree = found.other_controls.find(c => c.label === 'Degree');
+  expect(degree).toMatchObject({ control: '[name="table-column-degree"]', type: 'boolean' });
+  const checkedBefore = degree.value;
+  await call('set_view_control', { view: 'table', control: degree.control, value: !checkedBefore });
+  await expect.poll(() => page.evaluate(() => MT.settings.get('table-columns').nodes.includes('degree'))).toBe(!checkedBefore);
+  await call('set_view_control', { view: 'table', control: degree.control, value: checkedBefore });
+  await call('set_view_settings', { view: 'table', settings: { 'table-dataset': 'links' } });
+  await expect.poll(async () => (await call('get_view_settings', { view: 'table' })).other_controls.some(c => c.control === '[name="table-column-source"]')).toBe(true);
+  await call('set_view_settings', { view: 'table', settings: { 'table-dataset': 'nodes' } });
+  await call('close_view', { view: 'table' });
+  expect(errors).toEqual([]);
+});

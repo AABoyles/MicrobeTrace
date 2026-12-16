@@ -1,8 +1,8 @@
 // @ts-check
 // The conflicts view, loaded as an ES module by src/views.js (#339). Library globals stay globals; MT and the session come from ctx.
-export const libraries = ['table'];
 import { html } from '../src/trusted.js';
 import * as intl from '../src/format.js';
+import { createTable } from '../src/table.js';
 
 // Where files disagree about nodes: for each field, the nodes and each file's
 // value, marking the one used. A field can use another file's values, and a
@@ -19,8 +19,7 @@ export function mount(root, ctx) {
   const fixed = field => field === 'seq';
   let conflicts = new Map(), field = null, having = [];
 
-  const table = MT.table($('.conflicts-grid'), { layout: 'fitColumns', maxHeight: '100%', data: [], columns: [] });
-  const built = new Promise(resolve => table.on('tableBuilt', resolve));
+  const table = createTable($('.conflicts-grid'), { fit: 'fill', maxHeight: '100%' });
 
   // A row per node the files disagree on, in order of their IDs: each file's
   // value, which is used, and whether the node picked it
@@ -51,7 +50,7 @@ export function mount(root, ctx) {
     showField();
   }
 
-  async function showField() {
+  function showField() {
     if (!field) return;
     // The files with this field, best ranked first
     having = sources().ranked().filter(s => s.columns.has(field));
@@ -63,26 +62,22 @@ export function mount(root, ctx) {
     note.replaceChildren(fixed(field) ?
       'Sequences are compared when files are read: to use another file\'s, drag it to the top in the Files view and launch again.' :
       html`The value marked <span class="bi bi-check2"></span> is used. Click another to use it for that node, or choose which file's to use for them all.`);
-    await built;
-    // (Cells are given as Nodes, and file names as titles as text, #486)
-    table.setColumns([{ title: 'Node', field: 'id', formatter: cell => html`${cell.getValue()}${cell.getRow().getData().picked ? html` <span class="badge text-bg-light conflict-picked" title="This node uses a value picked for it">picked</span>` : ''}` }]
-      .concat(having.map((s, i) => MT.columnTitle(s.name, {
-        field: 'v' + i,
-        formatter: cell => {
-          const value = cell.getValue();
-          if (value === undefined) return html`<span class="text-muted">—</span>`;
-          const used = cell.getRow().getData().used === i;
-          const span = html`<span class="conflict-value">${used ? html`<span class="bi bi-check2"></span> ` : ''}${value}</span>`;
-          if (used) span.firstElementChild.classList.add('used');
-          return span;
-        },
-        cellClick: (e, cell) => {
-          const row = cell.getRow().getData();
-          if (fixed(field) || cell.getValue() === undefined || row.used === i) return;
-          MT.pickSource(row.id, field, s.name);
-        }
-      }))));
-    await table.replaceData(rows());
+    // (Cells are given as Nodes, #486.) A value another file gives a node is a button that
+    // picks it.
+    /** @type {import('../src/table.js').Column[]} */
+    const node = [{ title: 'Node', field: 'id', format: (id, row) => html`${id}${row.picked ? html` <span class="badge text-bg-light conflict-picked" title="This node uses a value picked for it">picked</span>` : ''}` }];
+    table.setColumns(node.concat(having.map((s, i) => ({
+      title: s.name,
+      field: 'v' + i,
+      format: (value, row) => {
+        if (value === undefined) return html`<span class="text-muted">—</span>`;
+        if (row.used === i) return html`<span class="conflict-value used"><span class="bi bi-check2"></span> ${value}</span>`;
+        if (fixed(field)) return html`<span class="conflict-value">${value}</span>`;
+        const button = html`<button type="button" class="conflict-value" title="Use ${s.name}'s value for ${row.id}">${value}</button>`.firstElementChild;
+        button.addEventListener('click', () => MT.pickSource(row.id, field, s.name));
+        return button;
+      }
+    }))), rows());
     clear.disabled = fixed(field) || !rows().some(row => row.picked);
   }
 
@@ -115,7 +110,6 @@ export function mount(root, ctx) {
   showFields();
 
   return {
-    resize: () => table.redraw(),
     destroy() {
       stop.forEach(fn => fn());
       // A frame still waiting would redraw a table that is gone (#339)

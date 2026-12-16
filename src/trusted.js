@@ -34,10 +34,8 @@ const trustHTML = text => policy ? policy.createHTML(text) : text;
 
 // The libraries write a few strings to innerHTML themselves, which the CSP
 // hands to the policy named "default". It accepts only
-//   - text, with no "<", which can make no element or attribute: an empty
-//     string to clear an element (d3, Tom Select's dropdown, Tabulator's cells
-//     and placeholder), and Tabulator's cells and column titles, which it
-//     escapes, or "&nbsp;" for an empty title,
+//   - text, with no "<", which can make no element or attribute, as the empty
+//     string d3 and Tom Select's dropdown clear an element with,
 //   - the exact markup Tom Select builds its menu from (getDom('<div>'),
 //     getDom('<div role="listbox" tabindex="-1">') and its default
 //     controlInput, '<input type="text" autocomplete="off" size="1" />'),
@@ -48,8 +46,8 @@ const trustHTML = text => policy ? policy.createHTML(text) : text;
 //     but that option.
 // Anything else is refused, and the browser throws rather than parse it. The
 // libraries' other markup is avoided by giving them elements instead: Tom
-// Select's renders, Tabulator's sort arrow and placeholder, and html5sortable's
-// table placeholder (src/ui.js) (#486).
+// Select's renders and html5sortable's table placeholder (src/ui.js) (#486).
+// The app's tables (src/table.js) build their own elements.
 const LIBRARY_MARKUP = new Set(['<div>', '<div role="listbox" tabindex="-1">', '<input type="text" autocomplete="off" size="1" />']);
 const TOM_SELECT_OPTION = /^<option value="[^"<>]*">[^<>]*<\/option>$/;
 if (types && types.createPolicy) {

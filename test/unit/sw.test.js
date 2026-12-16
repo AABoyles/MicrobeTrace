@@ -47,7 +47,7 @@ test("the shell and the list of bundles name hashed bundles only; the plain copi
   const rendered = render(template);
   const carried = JSON.parse(rendered.match(/const BUNDLES = (\[[\s\S]*?\]);\n/)[1].replace(/,\s*\]$/, "]"));
   assert.deepStrictEqual(carried, bundleFiles());
-  assert.ok(carried.length >= 9, "the bundles are missing from the list");
+  assert.ok(carried.length >= 8, "the bundles are missing from the list");
   for (const file of carried) assert.match(file, HASHED, file + " is not a hashed name");
   for (const file of shellList().filter(f => f.startsWith("dist/bundle."))) assert.match(file, HASHED, file + " is precached under a plain name");
   assert.ok(shellList().includes(carried.find(f => /bundle\.primary\./.test(f) && f.endsWith(".js"))), "the page's bundle is not precached");
@@ -262,7 +262,7 @@ test("the shell and the background list are the whole app, with the map's bounda
     assert.ok(shell.includes(file) || background.includes(file) || NOT_BACKGROUND.includes(file), file + " is in neither list, and not left out by name");
   }
   for (const file of ["components/network.js", "components/geo_map.html", "vendor/cosmos.min.js", "src/places.js", "src/webmcp/index.js",
-    "dist/" + readBundles().xlsx.js, "dist/" + readBundles().table.css, ...MAP_BOUNDARIES]) {
+    "dist/" + readBundles().xlsx.js, "dist/" + readBundles().sankey.js, ...MAP_BOUNDARIES]) {
     assert.ok(background.includes(file), file + " is not fetched in the background");
   }
   for (const file of ["img/android-chrome-192x192.png", "package.json", "data/cities.csv", "data/zipcodes.csv", "data/districts.json"]) {
@@ -310,7 +310,7 @@ test("the worker knows each view's files, and all of them are saved in the backg
     }
   }
   assert.ok(views.network.includes("vendor/cosmos.min.js"));
-  assert.ok(views.table.includes("dist/" + bundles.table.css), "the table's styles are missing");
+  assert.ok(views.table.includes("src/table.js"), "the table's module is missing");
   for (const file of ["dist/" + bundles.geo.js, "data/countries.json", "data/states.json", "data/labels.json"]) assert.ok(views.geo_map.includes(file), file);
   // What a view loads only to export isn't needed to open it
   assert.ok(!views.table.includes("dist/" + bundles.xlsx.js));

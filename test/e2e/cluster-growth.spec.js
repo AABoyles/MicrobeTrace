@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(.cluster-growth)').first();
-const rows = () => view().locator('.tabulator-row');
+const rows = () => view().locator('.mt-table tbody tr');
 const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key, value), [key, value]);
 // The figures as the computation gives them, for the settings the view has
 const expected = () => page.evaluate(async () => {
@@ -38,6 +38,18 @@ test('lists each cluster of two or more nodes, and says the flags are the user�
   await expect(view().getByRole('columnheader', { name: 'Meets your criteria' })).toBeVisible();
   await expect(view().getByRole('columnheader', { name: /Members in the last 12 months to / })).toBeVisible();
   await expect(view().getByRole('columnheader', { name: /Members in the last 36 months to / })).toBeVisible();
+});
+
+// Its table has the color legends' type, and a frame, as the Table and Aggregation views' do (#553)
+test('the table is set in the color legends’ type, in a frame', async () => {
+  // (Polled: a table may be drawn again as its view opens)
+  const table = view().locator('.cluster-growth-grid > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  expect(errors).toEqual([]);
 });
 
 test('reports the nodes without a date', async () => {
@@ -68,7 +80,7 @@ test('a chosen reference date moves the measurement', async () => {
 
 test('clicking a row selects the cluster’s nodes', async () => {
   const first = rows().first();
-  const id = Number(await first.locator('[tabulator-field="cluster"]').textContent());
+  const id = Number(await first.locator('td[data-field="cluster"]').textContent());
   await first.click();
   const selected = await page.evaluate(() => session.data.nodes.filter(d => d.selected).map(d => d.cluster));
   expect(selected.length).toBeGreaterThan(1);

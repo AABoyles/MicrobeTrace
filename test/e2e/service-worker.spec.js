@@ -71,7 +71,8 @@ test('the worker caches the shell, then (with data saver on) each file when it i
   // Activating deletes the caches of other versions, but keeps what they had
   // cached on first use from data/ and demo/ (#296); app code is not carried
   // (a bundle is, by its hashed name, since the same name is the same bytes (#355))
-  const table = hashedFile('table', 'js');
+  // (A lazy bundle this test doesn't open: the tree's)
+  const table = hashedFile('tree', 'js');
   await page.evaluate(async table => {
     const old = await caches.open('microbetrace-old');
     await old.put(new URL('demo/carried.json', location.href).href, new Response('{"demo":1}'));
@@ -220,10 +221,11 @@ test('the rest of the app is saved in the background, and every view opens offli
     await viewsReady(page);
   }
   expect(await page.evaluate(() => [...new Set(layout.contentItems.map(i => i.componentType))].sort())).toEqual(expect.arrayContaining(views));
-  // With every view saved, the View menu marks none of them unavailable (#532)
+  // With every view saved, the View menu marks none of them unavailable offline (#532). (Conflicts
+  // may be unavailable for want of disagreements, which has nothing to do with being offline.)
   await page.locator('.view-menu').locator('xpath=preceding-sibling::button').click();
   await expect(page.locator('.view-menu .viewbutton').first()).toBeVisible();
-  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).toHaveCount(0);
+  await expect(page.locator('.view-menu .viewbutton.unavailable-offline')).toHaveCount(0);
   await page.keyboard.press('Escape');
   expect(errors.filter(text => !/\/geodata\//.test(text))).toEqual([]);
   await context.setOffline(false);
@@ -243,10 +245,10 @@ test('offline, the View menu marks the views that are not saved, and they do not
   const toggle = page.locator('.view-menu').locator('xpath=preceding-sibling::button');
   const table = page.locator('.view-menu .viewbutton[data-href="table"]');
   const sankey = page.locator('.view-menu .viewbutton[data-href="sankey_diagram"]');
-  // Online, nothing is marked
+  // Online, nothing is marked (but Conflicts, with no data to disagree)
   await toggle.click();
   await expect(table).toBeVisible();
-  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).toHaveCount(0);
+  await expect(page.locator('.view-menu .viewbutton[aria-disabled]:not([data-href="conflicts"])')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Offline, in a page that hasn't loaded either view: the saved one opens, the other is marked
@@ -259,7 +261,7 @@ test('offline, the View menu marks the views that are not saved, and they do not
   await expect(table).toHaveAttribute('title', /^Not available offline: this view isn't saved in this browser yet\./);
   await expect(table).toHaveClass(/unavailable-offline/);
   await expect(sankey).not.toHaveAttribute('aria-disabled');
-  await expect(page.locator('.view-menu .viewbutton[aria-disabled]')).not.toHaveCount(0);
+  await expect(page.locator('.view-menu .viewbutton.unavailable-offline')).not.toHaveCount(0);
   // Choosing it does nothing: no view, and no error
   await table.click({ force: true });
   await sankey.waitFor({ state: 'attached' });
@@ -273,6 +275,8 @@ test('offline, the View menu marks the views that are not saved, and they do not
   await context.setOffline(false);
   await expect(table).not.toHaveAttribute('aria-disabled');
   await expect(table).not.toHaveAttribute('title');
+  // ...but Conflicts keeps its own reason: there's nothing to disagree
+  await expect(page.locator('.view-menu .viewbutton[data-href="conflicts"]')).toHaveAttribute('title', 'No disagreements about any nodes exist in the data.');
 });
 
 test('everything a first visit fetches is in the shell, so it is cached before the second', async ({ page }) => {
@@ -313,7 +317,7 @@ test('files are revalidated, not cached for a year; a hashed bundle is, since it
     expect(headers['cache-control']).not.toMatch(/immutable/);
     expect(headers.etag || headers['last-modified'], url).toBeTruthy();
   }
-  for (const file of [hashedFile('primary', 'js'), hashedFile('primary', 'css'), hashedFile('table', 'js')]) {
+  for (const file of [hashedFile('primary', 'js'), hashedFile('primary', 'css'), hashedFile('tree', 'js')]) {
     const response = await request.get('/' + file);
     expect(response.status(), file).toBe(200);
     expect(response.headers()['cache-control'], file).toBe('public, max-age=31536000, immutable');

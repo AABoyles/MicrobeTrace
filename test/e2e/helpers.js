@@ -175,4 +175,27 @@ async function loadAxe(page) {
   await page.evaluate(() => import('/__axe.js'));
 }
 
-module.exports = { loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };
+// What the tables (src/table.js) drawn in the elements a locator finds hold, one each: their
+// columns' titles and fields, the titles heading them (a group's in place of its columns), their
+// rows in the order shown (each with its plain values) and the sort chosen. A table not drawn
+// yet is left out.
+const tablesIn = locator => locator.evaluateAll(async els => {
+  const { tableOf } = await import('/src/table.js');
+  const plain = row => Object.fromEntries(Object.entries(row).filter(([, v]) => v === null || typeof v !== 'object' || Array.isArray(v)));
+  return els.flatMap(el => {
+    const inner = el.querySelector('.mt-table');
+    const t = tableOf(el) || (inner && tableOf(inner));
+    if (!t) return [];
+    return [{
+      columns: t.columns.map(c => c.title),
+      fields: t.columns.map(c => c.field),
+      headings: Array.from(t.element.querySelectorAll('thead tr:first-child th'), th => th.textContent),
+      rows: t.rows.map(plain),
+      sorted: t.sorted
+    }];
+  });
+});
+// The same, for the first table a locator finds (null before it is drawn)
+const tableIn = async locator => (await tablesIn(locator.first()))[0] || null;
+
+module.exports = { tableIn, tablesIn, loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };

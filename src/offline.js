@@ -95,6 +95,8 @@ export function watchOffline(element, { registered, fromCache }) {
 // Offline, the View menu turns away the views it can't open (#532): those whose files the service
 // worker hasn't saved, unless the page has loaded the view already. They stay in the menu, marked
 // unavailable (aria-disabled, so they keep their hover text, which a disabled button may not show).
+// A button can be unavailable for a reason of its own too, given in data-unavailable (the
+// Conflicts view, with no disagreements to show): it keeps that when it is available offline.
 export const VIEW_OFFLINE_TITLE = "Not available offline: this view isn't saved in this browser yet. Connect to the internet to open it.";
 
 /**
@@ -109,6 +111,24 @@ export function unavailableViews(views, { online, saved, loaded }) {
 
 // How long to wait for the worker's answer before marking the views without it
 const ANSWER_WAIT = 300;
+
+/**
+ * Marks a View menu button for its own reason to be unavailable (data-unavailable), or else as
+ * available; one unavailable offline stays so until it's back online
+ * @param {HTMLElement} button
+ */
+export function markUnavailable(button) {
+  if (button.classList.contains("unavailable-offline")) return;
+  const reason = button.dataset.unavailable;
+  button.classList.toggle("unavailable", !!reason);
+  if (reason) {
+    button.setAttribute("aria-disabled", "true");
+    button.title = reason;
+  } else if (button.hasAttribute("aria-disabled")) {
+    button.removeAttribute("aria-disabled");
+    button.removeAttribute("title");
+  }
+}
 
 /**
  * Keeps the View menu's buttons marked: when the browser goes offline or online, and each time
@@ -131,10 +151,7 @@ export function watchViewMenu(buttons, { menu, registered, loaded }) {
       if (unavailable) {
         button.setAttribute("aria-disabled", "true");
         button.title = VIEW_OFFLINE_TITLE;
-      } else if (button.hasAttribute("aria-disabled")) {
-        button.removeAttribute("aria-disabled");
-        button.removeAttribute("title");
-      }
+      } else markUnavailable(button);
     });
   };
   const check = () => {

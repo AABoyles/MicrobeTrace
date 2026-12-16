@@ -23,7 +23,7 @@ export function mount(root, ctx) {
 - `ctx` is `{ settings, events, container, MT, session, temp }`. A module has no `MT`, `session`
   or `temp` globals (the linter fails on them): take `MT` from `ctx`, and read `ctx.session` and
   `ctx.temp` where you use them, not destructured up front, because loading a session replaces
-  both. Library globals from the bundles (`d3`, `Tabulator`, `XLSX`, ...) stay
+  both. Library globals from the bundles (`d3`, `XLSX`, ...) stay
   globals. The app's own leaf modules are not globals: `import` what you use (`MTBind` from
   `../src/binder.js`, `db` from `../src/db.js`, `MTAlignerScoring`, the formats, ...) (#358). Module-level helpers that need `ctx` can keep it in a module variable set by `mount`
   (`network.js` does this as `app`), but only in a view that can be open once: each copy has its own.

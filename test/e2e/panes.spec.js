@@ -1,8 +1,7 @@
 // Settings panes beside what they change: in the table and chart views, a pane
 // opening moves the content aside, redrawn at its new width, when the view is
 // wide enough to keep a good width beside it; in a narrower view the pane
-// covers it, as in the other views, until the view widens. The Table view has
-// no settings pane: its text size is in a menu on its toolbar.
+// covers it, as in the other views, until the view widens.
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView } = require('./helpers');
 
@@ -16,8 +15,8 @@ test.afterAll(() => page.close());
 
 // Each view, and the content its pane moves aside
 const views = {
+  table: '.table-grid',
   aggregation: '.aggregation-grid',
-  crosstab: '.crosstab-grid',
   graph: '.graph-plot',
   heatmap: '.heatmap-plot',
   gantt: '.gantt',
@@ -77,19 +76,5 @@ test('in a narrow view the pane covers the chart, which moves aside once the vie
   await page.setViewportSize({ width: 1400, height: 900 });
   await expect.poll(async () => (await box(chart)).left >= (await box(left)).right).toBe(true);
   await pane('.graph-plot', false);
-});
-
-test('the Table view has no settings pane; its text size is in its toolbar', async () => {
-  await opened('table');
-  const view = root('.table-grid');
-  await expect(view.locator('.settings-toggle')).toHaveCount(0);
-  await expect(view.locator('.left-pane')).toHaveCount(0);
-  await view.locator('button[title="Text Size"]').click();
-  const slider = view.locator('.table-text-size input[type=range]');
-  await expect(slider).toBeVisible();
-  await slider.fill('18');
-  await expect.poll(() => view.locator('.table-grid').evaluate(el => el.style.fontSize)).toBe('18px');
-  await page.keyboard.press('Escape');
-  await expect(slider).toBeHidden();
   expect(errors).toEqual([]);
 });

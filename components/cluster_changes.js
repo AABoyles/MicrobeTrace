@@ -2,17 +2,16 @@
 // The Cluster Changes view (#454), loaded as an ES module by src/views.js. It
 // compares this session's clusters with an earlier run's: a session file or a
 // stash, read beside this session (src/cluster-compare.js), never into it.
-// Library globals (Tabulator, XLSX, JSZip) stay globals; MT and the session come from ctx.
+// Library globals (XLSX, JSZip) stay globals; MT and the session come from ctx.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { db } from '../src/db.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { html } from '../src/trusted.js';
+import { createTable } from '../src/table.js';
 import {
   CHANGE_FIELD, STATUSES, readEarlierSession, exportRows, getEarlier, setEarlier, onEarlier, compareWithEarlier
 } from '../src/cluster-compare.js';
-
-export const libraries = ['table'];
 
 // Stashes are kept as stash-<when>-<name> (as File > Recall lists them)
 const stashOf = key => {
@@ -25,38 +24,35 @@ const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
   const $ = selector => root.querySelector(selector);
-  // Cells are given as Nodes, the text as text (#486)
-  const text = value => document.createTextNode(String(value));
   const fileInput = $('.cluster-changes-file'), stashMenu = $('.cluster-changes-stash'), compareStash = $('.cluster-changes-compare-stash');
   const result = $('.cluster-changes-result'), note = $('.cluster-changes-note');
   let latest = null;
 
-  const ids = list => text(list.join(', '));
-  const table = MT.table($('.cluster-changes-grid'), {
-    layout: 'fitColumns', maxHeight: '100%', data: [],
+  // (Lists of clusters and IDs are shown joined with commas)
+  const ids = list => list.join(', ');
+  const table = createTable($('.cluster-changes-grid'), {
+    fit: 'fill', maxHeight: '100%',
     placeholder: 'No clusters to compare yet.',
     columns: [
-      { title: 'Change', field: 'status', sorter: (a, b) => STATUSES.indexOf(a) - STATUSES.indexOf(b), formatter: cell => text(cell.getValue()) },
-      { title: 'Cluster', field: 'cluster', hozAlign: 'right', sorter: 'number', formatter: cell => cell.getValue() === null ? html`<span class="text-muted">gone</span>` : text(cell.getValue()) },
-      { title: 'Earlier Clusters', field: 'earlier', formatter: cell => text(cell.getValue().join(', ')), headerSort: false },
-      { title: 'Members', field: 'size', hozAlign: 'right', sorter: 'number' },
-      { title: 'Members Before', field: 'earlierSize', hozAlign: 'right', sorter: 'number' },
-      { title: 'Joined', field: 'joined', formatter: cell => ids(cell.getValue()), headerSort: false, tooltip: (e, cell) => cell.getValue().join(', ') },
-      { title: 'Left', field: 'left', formatter: cell => ids(cell.getValue()), headerSort: false, tooltip: (e, cell) => cell.getValue().join(', ') }
+      { title: 'Change', field: 'status', sort: (a, b) => STATUSES.indexOf(a) - STATUSES.indexOf(b) },
+      { title: 'Cluster', field: 'cluster', align: 'right', format: value => value === null ? html`<span class="text-muted">gone</span>` : String(value) },
+      { title: 'Earlier Clusters', field: 'earlier', sort: false },
+      { title: 'Members', field: 'size', align: 'right' },
+      { title: 'Members Before', field: 'earlierSize', align: 'right' },
+      { title: 'Joined', field: 'joined', sort: false, tooltip: ids },
+      { title: 'Left', field: 'left', sort: false, tooltip: ids }
     ]
   });
-  const built = new Promise(resolve => table.on('tableBuilt', resolve));
 
   // The thresholds each side was clustered at, in words
   const at = ({ field, threshold }) => MT.titleize(field) + ' ≤ ' + intl.distance(threshold);
 
-  async function show() {
+  function show() {
     const chosen = getEarlier();
     result.hidden = !latest;
     note.hidden = !!latest;
     if (!latest || !chosen) {
-      await built;
-      table.replaceData([]);
+      table.setRows([]);
       return;
     }
     $('.cluster-changes-label').textContent = 'Compared with ' + chosen.name + (chosen.savedAt ? ', saved ' + when(chosen.savedAt) : '');
@@ -67,8 +63,7 @@ export function mount(root, ctx) {
     $('.cluster-changes-summary').textContent = plural(now, 'cluster') + ' now, ' + intl.count(before) + ' before' +
       (parts.length ? ': ' + parts.join(', ') : '') + '. ' +
       plural(latest.added.length, 'node') + ' new to the data, ' + intl.count(latest.removed.length) + ' no longer in it.';
-    await built;
-    table.replaceData(latest.rows);
+    table.setRows(latest.rows);
   }
 
   // Compares again (with another earlier session, threshold or set of clusters)
@@ -194,7 +189,6 @@ export function mount(root, ctx) {
 
   return {
     resize() {
-      table.redraw();
       listStashes();
     },
     destroy() {

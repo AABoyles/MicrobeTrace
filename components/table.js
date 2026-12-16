@@ -1,63 +1,158 @@
 // @ts-check
-// The table view, loaded as an ES module by src/views.js (#339). Library globals (Tabulator,
-// XLSX) stay globals; MT, the session and temp come from ctx.
-export const libraries = ['table'];
+// The table view, loaded as an ES module by src/views.js (#339). Library globals (XLSX) stay
+// globals; MT, the session and temp come from ctx.
+import { createTable, textOn } from '../src/table.js';
+import { MTBind } from '../src/binder.js';
+
+// Each copy keeps its own settings (#365), saved with the session (#553)
+export const settingsPrefix = 'table-';
+const DATASETS = ['nodes', 'links', 'clusters'];
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
   const grid = $('.table-grid');
-  const columnsSelect = $('.table-columns');
+  const columnsList = $('.table-columns');
   // Bookkeeping fields that aren't worth a column
   const hidden = ['selected', 'visible', 'nn'];
-  let dataset = 'nodes', columnsMenu;
-
-  const highlight = row => {
-    row.getElement().style.background = row.getData().selected ? settings.get('selected-color') : '';
+  const datasetSetting = () => DATASETS.includes(settings.get('table-dataset')) ? settings.get('table-dataset') : 'nodes';
+  let dataset = datasetSetting();
+  // Settings holding a list of fields for each dataset: the columns checked (table-columns), so
+  // going back to a dataset shows what it showed, and the order of its checkboxes once a column
+  // has been moved (table-order), which the columns shown follow, so a column dragged in the
+  // table moves its checkbox too. Both are saved with the session, so they're read as loaded
+  // data: only a dataset's own list, and only the names in it, are taken.
+  const listsOf = key => {
+    const value = settings.get(key);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   };
-  // Columns as wide as their contents, the last taking what's left
-  const table = MT.table(grid, {
+  const listOf = key => {
+    const lists = listsOf(key), list = Object.hasOwn(lists, dataset) ? lists[dataset] : null;
+    return Array.isArray(list) ? list.filter(field => typeof field === 'string') : null;
+  };
+  const setList = (key, list) => settings.set(key, { ...listsOf(key), [dataset]: list });
+  const boxes = () => /** @type {HTMLInputElement[]} */ (Array.from(columnsList.querySelectorAll('input')));
+
+  // A row's color: its node's or link's, as the other views color it by the chosen variable
+  // (a cluster's, when nodes are colored by their cluster), with its text in the contrast
+  // color. Rows are left plain when there's no variable to color by (#553).
+  const colorOf = item => {
+    const style = ctx.temp.style;
+    if (dataset === 'links') {
+      const variable = settings.get('link-color-variable');
+      return variable === 'None' || !style.linkColorMap ? null : style.linkColorMap(MT.linkColorValue(item, variable));
+    }
+    const variable = settings.get('node-color-variable');
+    if (variable === 'None' || !style.nodeColorMap) return null;
+    if (dataset === 'clusters') return variable === 'cluster' ? style.nodeColorMap(item.id) : null;
+    return style.nodeColorMap(item[variable]);
+  };
+  const paint = (tr, item) => {
+    const color = colorOf(item), parsed = color ? d3.color(color) : null;
+    tr.style.backgroundColor = parsed ? parsed.formatHex() : '';
+    // (Black or white text, whichever stands out more)
+    tr.style.color = parsed ? textOn(parsed.rgb()) : '';
+    // A selected row is outlined in the selected color (#553)
+    tr.classList.toggle('mt-table-outlined', !!item.selected);
+    if (item.selected) tr.style.setProperty('--mt-table-outline', settings.get('selected-color'));
+    else tr.style.removeProperty('--mt-table-outline');
+  };
+
+  // Columns as wide as their contents, the last taking what's left. Clicking a row selects it
+  // (or deselects it); selected rows are kept on top, outlined.
+  const table = createTable(grid, {
     maxHeight: '100%',
-    layout: 'fitDataStretch',
-    data: [],
-    columns: [],
-    rowFormatter: highlight
+    pinned: item => !!item.selected,
+    isSelected: item => !!item.selected,
+    decorate: paint,
+    onRowClick: (e, item) => {
+      item.selected = !item.selected;
+      table.refresh();
+      events.emit('node-selected', 'table');
+    },
+    // A column dragged to a new place takes its checkbox with it: the columns shown take the
+    // places in the list the shown ones had, in their new order
+    onColumnsMove: fields => {
+      const moved = fields.slice();
+      setList('table-order', boxes().map(box => fields.includes(box.value) ? moved.shift() : box.value));
+    }
   });
-  const built = new Promise(resolve => table.on('tableBuilt', resolve));
 
-  // Clicking a row selects it (or deselects it), keeping selected rows on top
-  table.on('rowClick', (e, row) => {
-    const item = row.getData();
-    item.selected = !item.selected;
-    highlight(row);
-    if (item.selected) row.freeze();
-    else row.unfreeze();
-    events.emit('node-selected', 'table');
-  });
-
+  // A checkbox for each field, in the order the table shows them: the first five (less the
+  // internal counter, listed last) are checked to start with, and for links, the field they're
+  // filtered on comes after their ends (#553)
   function showColumns() {
     const fields = ctx.session.data[dataset.slice(0, -1) + 'Fields'].filter(f => !hidden.includes(f));
-    if (columnsMenu) columnsMenu.destroy();
-    // The first five, less the internal counter (still there to choose), and
-    // for links, the field they're filtered on after their ends
     let order = fields.filter(f => f !== 'index');
     const filtered = settings.get('link-sort-variable');
     if (dataset === 'links' && order.includes(filtered)) {
       const rest = order.filter(f => f !== filtered);
       order = [...rest.slice(0, 2), filtered, ...rest.slice(2)];
     }
-    const shown = order.slice(0, 5);
-    MT.fillSelect(columnsSelect, fields, { selected: shown });
-    columnsMenu = MT.multiSelect(columnsSelect);
-    columnsMenu.on('change', showData);
+    if (fields.includes('index')) order.push('index');
+    // (As the user arranged them, with any field new since at the end)
+    const arranged = listOf('table-order');
+    if (arranged) {
+      const before = arranged.filter(f => order.includes(f));
+      order = before.concat(order.filter(f => !before.includes(f)));
+    }
+    // (Built as elements: field names are loaded data. Each checkbox is named for its field, so
+    // a WebMCP agent can find it among the view's other controls.)
+    columnsList.replaceChildren(...order.map(field => {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'form-check-input';
+      box.name = 'table-column-' + field;
+      box.value = field;
+      box.addEventListener('change', checkColumns);
+      const label = document.createElement('label');
+      label.className = 'form-check-label';
+      label.append(box, MT.titleize(field));
+      const row = document.createElement('div');
+      row.className = 'form-check';
+      row.append(label);
+      return row;
+    }));
+    showChecked();
+    filterColumns();
   }
 
-  // A cell's value as text, lists (like a node's files) joined with commas
-  const listed = cell => {
-    const value = cell.getValue();
-    return document.createTextNode(Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value));
+  // The checkboxes show the columns checked: the setting's, or to start with the first five (as
+  // when none of those checked are fields now, in other data; none checked shows none)
+  function showChecked() {
+    const fields = boxes().map(box => box.value), listed = listOf('table-columns');
+    const usable = listed && (listed.length === 0 || listed.some(field => fields.includes(field)));
+    const checked = new Set(usable ? listed : fields.slice(0, 5));
+    boxes().forEach(box => { box.checked = checked.has(box.value); });
+  }
+  // and set them, in the order listed (a dataset's fields can change: the list keeps any
+  // checked that aren't there now, for when they're back)
+  function checkColumns() {
+    const listed = new Set(boxes().map(box => box.value));
+    const gone = (listOf('table-columns') || []).filter(field => !listed.has(field));
+    setList('table-columns', shownColumns().concat(gone));
+  }
+
+  // The list can be narrowed to the columns whose names have some text in them, and those
+  // listed checked or unchecked at once (#553)
+  const filter = /** @type {HTMLInputElement} */ ($('.table-column-filter'));
+  function filterColumns() {
+    const text = filter.value.trim().toLowerCase();
+    boxes().forEach(box => {
+      const row = /** @type {HTMLElement} */ (box.closest('.form-check'));
+      row.hidden = !!text && !box.value.toLowerCase().includes(text) && !MT.titleize(box.value).toLowerCase().includes(text);
+    });
+  }
+  filter.addEventListener('input', filterColumns);
+  const checkListed = on => {
+    boxes().forEach(box => { if (!/** @type {HTMLElement} */ (box.closest('.form-check')).hidden) box.checked = on; });
+    checkColumns();
   };
+  $('.table-columns-all').addEventListener('click', () => checkListed(true));
+  $('.table-columns-none').addEventListener('click', () => checkListed(false));
+
+  const shownColumns = () => Array.from(columnsList.querySelectorAll('input:checked'), box => /** @type {HTMLInputElement} */ (box).value);
 
   // Every node and cluster, but only the links that are visible: the full
   // set includes every computed distance (n² of them). Nodes the node filters
@@ -66,72 +161,68 @@ export function mount(root, ctx) {
   const items = () => dataset === 'links' ? MT.getVisibleLinks()
     : dataset === 'nodes' ? ctx.session.data.nodes.filter(MT.keptByNodeFilters) : ctx.session.data[dataset];
 
-  async function showData() {
-    await built;
-    // In the order they were chosen
-    const columns = columnsMenu.getValue();
-    table.setColumns(columns.map(c => MT.columnTitle(MT.titleize(c), { field: c, formatter: listed })));
-    await table.replaceData(items());
-    table.getRows().forEach(row => { if (row.getData().selected) row.freeze(); });
+  // (Lists, like a node's files, are shown joined with commas)
+  function showData() {
+    const columns = shownColumns();
+    table.setColumns(columns.map(c => ({ title: MT.titleize(c), field: c })), items());
   }
 
   // Selections and colors changed elsewhere
-  function restyle() {
-    table.getRows().forEach(row => {
-      highlight(row);
-      if (row.getData().selected) row.freeze();
-      else if (row.isFrozen()) row.unfreeze();
+  const restyle = () => table.refresh();
+
+  // The pane's controls show their settings and set them (MTBind), and the table follows the
+  // settings, whoever changes them (a person, a WebMCP agent, a session loaded)
+  const unbind = MTBind($('.left-pane'), settings);
+  const unsubscribe = [
+    settings.subscribe('table-dataset', () => {
+      dataset = datasetSetting();
+      showColumns();
+      showData();
+    }),
+    // (Checking a column redraws the table, but leaves the checkboxes, and the one in focus, be)
+    settings.subscribe('table-columns', () => { showChecked(); showData(); }),
+    // (A column dragged in the table is in its new place already: the table is drawn again only
+    // when it isn't, so a header moved with the keys keeps the focus)
+    settings.subscribe('table-order', () => {
+      showColumns();
+      if (shownColumns().join('\n') !== table.columns.map(c => c.field).join('\n')) showData();
+    })
+  ];
+
+  // An export holds either the table as shown (the columns chosen, in their order, and the rows
+  // in the order shown) or every field of every row (#553)
+  const columnsChoice = /** @type {HTMLSelectElement} */ (root.querySelector('[name="export-columns"]'));
+  const exported = () => columnsChoice.value === 'all'
+    ? { fields: ctx.session.data[dataset.slice(0, -1) + 'Fields'], rows: items() }
+    : { fields: shownColumns(), rows: table.rows };
+  // Each row with only the fields exported, lists joined as a spreadsheet cell holds them
+  const records = ({ fields, rows }, join) => rows.map(item => {
+    const row = {};
+    fields.forEach(field => {
+      if (field in item) row[field] = join && Array.isArray(item[field]) ? item[field].join('; ') : item[field];
     });
-  }
-
-  root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
-    if (!input.checked) return;
-    dataset = input.value;
-    showColumns();
-    showData();
-  }));
-
-  const fontSize = $('.table-font-size');
-  // It starts at the size the text is
-  fontSize.value = Math.round(parseFloat(getComputedStyle(grid).fontSize)) || fontSize.value;
-  fontSize.addEventListener('input', () => {
-    grid.style.fontSize = fontSize.value + 'px';
-    grid.style.lineHeight = fontSize.value / 10;
+    return row;
   });
-
-
-  // Exports every row shown, with all its fields, not just the columns shown
-  const rows = () => items();
   MT.tableExport(root, {
-    csv: name => MT.exportBlob(MT.toCSV(rows()), 'text/csv', name + '.csv'),
+    csv: name => {
+      const { fields, rows } = exported();
+      // (All columns writes each row as it is, as it always has)
+      const csv = columnsChoice.value === 'all' ? MT.toCSV(rows) : MT.toCSV(records({ fields, rows }), { columns: fields });
+      MT.exportBlob(csv, 'text/csv', name + '.csv');
+    },
     xlsx: async name => {
       await MT.loadLibrary('xlsx');
-      const headers = ctx.session.data[dataset.slice(0, -1) + 'Fields'];
-      const data = rows().map(item => {
-        const row = {};
-        headers.forEach(field => {
-          if (field in item) row[field] = Array.isArray(item[field]) ? item[field].join('; ') : item[field];
-        });
-        return row;
-      });
       const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(data), MT.titleize(dataset));
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(records(exported(), true)), MT.titleize(dataset));
       XLSX.writeFile(workbook, name + '.xlsx');
     },
-    json: name => MT.exportBlob(JSON.stringify(rows()), 'application/json', name + '.json')
+    json: name => {
+      const chosen = exported();
+      MT.exportBlob(JSON.stringify(columnsChoice.value === 'all' ? chosen.rows : records(chosen)), 'application/json', name + '.json');
+    }
   });
 
-
-  // The toolbar grows when the chosen columns wrap onto more lines: keep the
-  // table below it
-  const controls = $('.view-controls');
-  const belowControls = new ResizeObserver(() => {
-    const top = controls.offsetTop + controls.offsetHeight + 8;
-    if (grid.style.paddingTop === top + 'px') return;
-    grid.style.paddingTop = top + 'px';
-    built.then(() => table.redraw());
-  });
-  belowControls.observe(controls);
+  MT.paneToggle($('.settings-toggle'), $('.left-pane'), false, { beside: grid });
 
   // Data written outside a load (a WebMCP edit, an exclusion) changes the rows, and a new field
   // changes the columns on offer. Writes come in bunches, so redraw once (#435).
@@ -149,18 +240,21 @@ export function mount(root, ctx) {
     events.on('link-visibility', showData),
     events.on('node-values-change', () => { if (dataset === 'nodes') showData(); }),
     events.on('node-selected', view => { if (view !== 'table') restyle(); }),
-    events.on('selected-color-change', restyle)
+    events.on('selected-color-change', restyle),
+    // (The color maps are made again before these are told)
+    events.on('node-color-change', restyle),
+    events.on('link-color-change', restyle)
   ];
   showColumns();
   showData();
 
   return {
-    resize: () => table.redraw(),
+    // (The table fits itself to its room as that changes)
     destroy() {
       stop.forEach(fn => fn());
+      unsubscribe.forEach(fn => fn());
+      unbind();
       clearTimeout(dataTimer);
-      belowControls.disconnect();
-      if (columnsMenu) columnsMenu.destroy();
       table.destroy();
     }
   };

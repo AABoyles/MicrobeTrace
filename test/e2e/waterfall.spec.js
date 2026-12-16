@@ -76,3 +76,27 @@ test('follows the background color', async () => {
   await page.evaluate(() => { session.style.widgets['background-color'] = '#ffffff'; MT.events.emit('background-color-change'); });
   expect(errors).toEqual([]);
 });
+
+// The lists look like the Table and Aggregation views' tables (#553): framed, headed and set in
+// the color legends' type, and the chosen item tinted rather than filled
+test('the lists look like the app’s tables', async () => {
+  await page.evaluate(() => { MT.settings.set('node-color-variable', 'cluster'); MT.settings.set('node-color-table-show', true); });
+  const font = el => { const s = getComputedStyle(el); return { size: s.fontSize, weight: s.fontWeight, color: s.color }; };
+  const legend = page.locator('#node-color-table');
+  await expect(legend.locator('tbody td').first()).toBeAttached();
+  const value = await legend.locator('tbody td:not(.legend-mark)').first().evaluate(font);
+  const heading = await legend.locator('th').first().evaluate(font);
+  const list = view().locator('.waterfall-list').first();
+  await expect(list).toHaveCSS('border-top-width', '1px');
+  expect(await list.locator('h2').evaluate(font)).toEqual(heading);
+  const item = column(0).first();
+  const itemFont = await item.evaluate(font);
+  expect([itemFont.size, itemFont.weight]).toEqual([value.size, value.weight]);
+  // Chosen, an item keeps its text color, on a tint
+  await chooseCluster();
+  await expect(column(0).first()).toHaveClass(/active/);
+  const chosen = await column(0).first().evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }));
+  expect(chosen.color).toBe(itemFont.color);
+  expect(chosen.background).toMatch(/color\(srgb|rgba/);
+  expect(errors).toEqual([]);
+});

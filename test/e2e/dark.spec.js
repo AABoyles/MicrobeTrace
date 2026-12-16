@@ -18,7 +18,10 @@ test.afterAll(() => page.close());
 // An element's background (the first one, up its ancestors, that isn't
 // see-through) and text, as relative luminance from 0 (black) to 1 (white)
 const shade = locator => locator.first().evaluate(el => {
+  // (A cell read just as its table draws again has left the page and has no color: NaN, so the
+  // poll in dark() tries again)
   const lum = color => {
+    if (!/[\d.]+/.test(color)) return NaN;
     const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(v => {
       v /= 255;
       return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -31,10 +34,11 @@ const shade = locator => locator.first().evaluate(el => {
   while (bg && seeThrough(getComputedStyle(bg).backgroundColor)) bg = bg.parentElement;
   return { background: lum(getComputedStyle(bg || document.body).backgroundColor), text: lum(getComputedStyle(el).color) };
 });
-// (Polled: some colors ease in when the theme changes)
-const dark = (locator, name) => expect.poll(async () => {
+// (Polled: some colors ease in when the theme changes.) Muted text, like a table's headings,
+// is a step darker than the rest, still well clear of the background.
+const dark = (locator, name, light = 0.5) => expect.poll(async () => {
   const { background, text } = await shade(locator);
-  return [name, background < 0.1, text > 0.5];
+  return [name, background < 0.1, text > light];
 }).toEqual([name, true, true]);
 
 test('the interface follows the system’s light or dark setting, as it changes', async () => {
@@ -79,9 +83,9 @@ test('in dark, dialogs, the threshold histogram and table views are dark', async
   await expect(dialog).toBeHidden();
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
-  await dark(table.locator('.tabulator-col-title').first(), 'table header');
-  await dark(table.locator('.tabulator-row .tabulator-cell').first(), 'table cell');
-  expect((await shade(table.locator('.tabulator-tableholder .tabulator-table'))).background).toBeLessThan(0.1);
+  await dark(table.locator('.mt-table th').first(), 'table header', 0.4);
+  await dark(table.locator('.mt-table tbody td').first(), 'table cell');
+  expect((await shade(table.locator('.mt-table'))).background).toBeLessThan(0.1);
   expect(errors).toEqual([]);
 });
 
@@ -183,25 +187,29 @@ test('Match the theme is on in a fresh load, and in the demo', async ({ browser 
   await demo.close();
 });
 
-// Dark mode is pure black, for OLED screens (#543): the page and the drawing background
-test('in dark, the page and the default drawing background are pure black', async () => {
+// Dark mode draws on pure black, for OLED screens (#543); the page behind and between the views
+// is the menu bar's dark gray, so nothing past them breaks from the bars around them
+test('in dark, the default drawing background is pure black, on a page the menu bar\'s color', async () => {
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   expect(await page.evaluate(() => MT.themeBackground())).toBe('#000000');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_goldenlayout')).backgroundColor)).toBe('rgb(0, 0, 0)');
+  const navbar = await page.evaluate(() => getComputedStyle(document.querySelector('.navbar')).backgroundColor);
+  expect(navbar).toBe('rgb(43, 48, 53)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(navbar);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_goldenlayout')).backgroundColor)).toBe(navbar);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_content')).backgroundColor)).toBe('rgb(0, 0, 0)');
   // The views draw on this color too, since their background is automatic (the default)
   expect(await page.evaluate(() => MT.settings.get('background-color'))).toBe('#000000');
 });
 
-// Dialogs and menus are a dark gray, so they stand off the black page (#543). Bootstrap
-// paints them with --bs-body-bg, which must not be the page's black
-test('in dark, an open dialog is dark gray while the page is black', async () => {
+// Dialogs and menus are a dark gray, so they stand off the black views (#543). Bootstrap
+// paints them with --bs-body-bg, which must not be the views' black
+test('in dark, an open dialog is dark gray while the views are black', async () => {
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
   const modal = page.locator('#global-settings-modal');
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).not.toBe('rgb(0, 0, 0)');
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).toBe('rgb(33, 37, 41)');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_content')).backgroundColor)).toBe('rgb(0, 0, 0)');
   await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
 });

@@ -20,7 +20,7 @@ const SESSIONS = {
   'v0.8.0.microbetrace.gz': { format: 1, stats: ['50', '19', '21', '13'] },
   'format-2.microbetrace.gz': { format: 2, stats: ['50', '19', '21', '13'] }
 };
-const VIEWS = ['table', 'heatmap', 'graph', 'sankey_diagram', 'crosstab', 'aggregation', 'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'cluster_growth', 'sequences', 'conflicts'];
+const VIEWS = ['table', 'heatmap', 'graph', 'sankey_diagram', 'aggregation', 'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'cluster_growth', 'sequences', 'conflicts'];
 
 const stats = page => page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent));
 // A node's values as text, so that a date read back as a Date compares with the text it was saved as.

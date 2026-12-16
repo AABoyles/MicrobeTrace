@@ -4,7 +4,7 @@
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, frames } = require('./helpers');
 
-const views = ['network', 'table', 'heatmap', 'graph', 'sankey_diagram', 'crosstab', 'aggregation',
+const views = ['network', 'table', 'heatmap', 'graph', 'sankey_diagram', 'aggregation',
   'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'sequences', 'conflicts', 'files'];
 
 test('the policy has no unsafe-inline in script-src or style-src, in the header or the meta tag', async ({ request }) => {

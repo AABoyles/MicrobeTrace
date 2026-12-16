@@ -24,18 +24,17 @@ test('network statistics', async () => {
 // draws only the rows in sight).
 const content = {
   network: { selector: 'canvas', min: 3 }, // the graph, its overlay and the labels
-  table: { selector: '.tabulator-row', min: 20 },
+  table: { selector: '.mt-table tbody tr', min: 20 },
   heatmap: { selector: '.heatmap-svg .cells', min: 1 },
   graph: { selector: '.graph-svg .bar', min: 2 },
   sankey_diagram: { selector: '.sankey-nodes rect', min: 4 },
-  crosstab: { selector: '#crosstab-field-x option', min: 3 }, // the table waits for two fields to be chosen
-  aggregation: { selector: '.tabulator-row', min: 20 },
+  aggregation: { selector: '.mt-table tbody tr', min: 2 },
   phylogenetic_tree: { selector: 'svg circle', min: ({ nodes }) => nodes }, // a leaf for each node, and the joins
   geo_map: { selector: 'canvas.map-canvas', min: 1 },
   bubbles: { selector: 'svg circle', exact: ({ nodes }) => nodes }, // one for each node
   gantt: { selector: 'svg', min: 1 },
   waterfall: { selector: '.waterfall-clusters .list-group-item', exact: ({ components }) => components },
-  cluster_growth: { selector: '.tabulator-row', min: 1 },
+  cluster_growth: { selector: '.mt-table tbody tr', min: 1 },
   sequences: { selector: '.sequences-panel canvas', min: 2 },
   conflicts: { selector: '.view-message:not([hidden])', exact: () => 1 } // the fixture's files don't disagree
 };

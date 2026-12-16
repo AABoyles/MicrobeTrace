@@ -25,6 +25,37 @@ import { rewind, layoutViews, upgradeMapSettings, fiveDigitCode, jitterKm, moved
 import { upgradeGraphs } from './charts.js';
 import { parseInert } from './trusted.js';
 
+/**
+ * Sessions saved before the Crosstab took the Aggregation's name (#553) have no Aggregation
+ * settings. Their Aggregation views counted the nodes by cluster, so each reopens counting
+ * them that way: a row per cluster, and no column variable. (A Crosstab in them opens as the new
+ * Aggregation does, with the first two categorical fields.) A saved session is hostile input:
+ * only plain layout items are read, and only whole copy numbers name settings.
+ * @param {Record<string, any>} widgets the saved session's settings, changed in place
+ * @param {any} layout the saved session's layout (MT.cacheLayout's)
+ * @returns {boolean} whether any were upgraded
+ */
+/* eslint-disable no-restricted-syntax -- session upgrade, run before anything subscribes (#553) */
+export function upgradeAggregation(widgets, layout) {
+  if (!widgets || typeof widgets !== 'object' || Object.hasOwn(widgets, 'aggregation-show')) return false;
+  const copies = [];
+  const visit = item => {
+    if (!item || typeof item !== 'object') return;
+    if (Array.isArray(item.content)) return item.content.forEach(visit);
+    if (item.type !== 'aggregation') return;
+    copies.push(Number.isInteger(item.instance) && item.instance > 1 && item.instance < 100 ? item.instance : 1);
+  };
+  visit(layout);
+  copies.forEach(instance => {
+    const suffix = instance > 1 ? '@' + instance : '';
+    widgets['aggregation-data' + suffix] = 'nodes';
+    widgets['aggregation-column-variable' + suffix] = 'None';
+    widgets['aggregation-row-variable' + suffix] = 'cluster';
+  });
+  return copies.length > 0;
+}
+/* eslint-enable no-restricted-syntax */
+
 export function installLoading(MT, env) {
 
 MT.processSVG = svg => {
@@ -139,6 +170,8 @@ MT.applySession = oldSession => {
   upgradeMapSettings(env.session.style.widgets, [...layoutViews(env.session.layout), env.session.style.widgets['default-view']]);
   // As do those from when the histogram, scatterplot and epi curve were
   upgradeGraphs(env.session.style.widgets, env.session.layout);
+  // And those from before the Crosstab became the Aggregation (#553)
+  upgradeAggregation(env.session.style.widgets, env.session.layout);
   env.session.meta.startTime = Date.now();
   const realigned = MT.session.restoreData(oldSession.data);
   // The saved session's analysis log, and that it was opened (#453)

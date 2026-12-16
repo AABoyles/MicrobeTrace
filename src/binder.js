@@ -32,7 +32,9 @@ function read(el) {
 function write(el, value) {
   if (el.type === 'checkbox') el.checked = !!value;
   else if (el.type === 'radio') el.checked = parseRadio(el.value) === value;
-  else el.value = value == null ? '' : value;
+  // (A setting from a session file is hostile: only a plain value is shown, as text. An object,
+  // even one whose toString is gone, leaves the control empty rather than throwing.)
+  else el.value = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
   syncColorValue(el);
 }
 

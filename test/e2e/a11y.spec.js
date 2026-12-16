@@ -32,7 +32,7 @@ async function axe(page, context = null, rules) {
   }, [context, rules, TAGS]);
 }
 const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key, value), [key, value]);
-const views = ['table', 'aggregation', 'crosstab', 'graph', 'heatmap', 'gantt', 'bubbles',
+const views = ['table', 'aggregation', 'graph', 'heatmap', 'gantt', 'bubbles',
   'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'cluster_growth', 'sequences'];
 async function opened(view) {
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
@@ -81,7 +81,6 @@ test('every control has a name, the color swatches from their rows', async () =>
   await expect(row.locator('.legend-swatch')).toHaveAttribute('aria-label', 'Renamed color');
   // The searchable menus (Tom Select) are named for what they choose
   await expect(page.locator('#node-tooltip-variable-ts-control')).toHaveAttribute('aria-labelledby', /.+/);
-  await expect(page.locator('.lm_content:has(.table-grid) .ts-control input')).toHaveAttribute('aria-label', 'Columns');
   await set('polygons-show', false);
 });
 
@@ -120,20 +119,19 @@ test('the settings panes’ tabs are wired to their panels', async () => {
 });
 
 test('draggable rows and tables have only the roles they play', async () => {
-  await opened('aggregation');
   await opened('sankey_diagram');
   const roles = await page.evaluate(() => ({
     options: document.querySelectorAll('[role="option"][draggable], [aria-grabbed]').length,
     groups: document.querySelectorAll('[role="columngroup"], [aria-title]').length,
-    owns: document.querySelectorAll('.tabulator[aria-owns]').length,
-    // (An empty table's holder, with no rows to group, has no role)
-    holders: Array.from(document.querySelectorAll('.tabulator > .tabulator-tableholder'), h => h.querySelector('.tabulator-row') ? h.getAttribute('role') : 'rowgroup')
+    // Tables are native tables, with no roles put on their parts
+    tables: Array.from(document.querySelectorAll('.mt-table'), el => el.firstElementChild.localName),
+    parts: document.querySelectorAll('.mt-table :is(thead, tbody, tr, th, td)[role]').length
   }));
   expect(roles.options).toBe(0);
   expect(roles.groups).toBe(0);
-  expect(roles.owns).toBe(0);
-  expect(roles.holders.length).toBeGreaterThan(0);
-  expect(roles.holders.every(r => r === 'rowgroup')).toBe(true);
+  expect(roles.tables.length).toBeGreaterThan(0);
+  expect(roles.tables.every(t => t === 'table')).toBe(true);
+  expect(roles.parts).toBe(0);
 });
 
 // The scans below run in both themes; the app follows the system's setting

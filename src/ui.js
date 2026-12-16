@@ -1,7 +1,7 @@
 // @ts-check
-// UI helpers: modals, search, tables, sortable lists, tooltips and toasts.
+// UI helpers: modals, search, sortable lists, tooltips and toasts.
 //
-// Modals, the color options shortcut, search, tables and multi-select, sortable
+// Modals, the color options shortcut, search, multi-select, sortable
 // lists, editable names, tooltips, toasts, announcements, and names for
 // icon-only buttons.
 //
@@ -14,9 +14,6 @@
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
 
-// A column heading for a Tabulator table, shown as text (Tabulator reads a
-// plain title as markup, and names come from the loaded files)
-
 import { html } from './trusted.js';
 import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
 
@@ -26,8 +23,6 @@ export function installUI(MT, env) {
 // textContent (toasts, #398, and tooltips). What still calls this is the Files view, whose
 // pending files' names are kept escaped (and WebMCP's tools that find them by name).
 MT.escape = value => String(value).replace(/[&<>'"/\\]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "/": "&#x2F;", "\\": "&#x5C;" })[c]);
-
-MT.columnTitle = (title, definition) => ({ ...definition, title, titleFormatter: () => document.createTextNode(title) });
 
 MT.titleize = title => {
   let small = String(title).toLowerCase().replace(/_/g, " ");
@@ -89,56 +84,6 @@ MT.enableSearch = enabled => {
 // Turns a <select multiple> into a searchable menu of removable choices (Tom
 // Select). To change its options, destroy() it and make a new one. Its menu
 // opens in the page body, so a panel's edge doesn't cut it off.
-// A Tabulator table, with its ARIA tree mended: Tabulator puts its scrolling
-// holder (focusable, so it can be scrolled with the keys) between the grid
-// and its rows, and marks column groups with a role and an attribute ARIA
-// doesn't have (and puts their columns' headers inside the group's)
-MT.table = (element, options) => {
-  // Tabulator writes its sort arrow and a text placeholder as markup; given
-  // elements instead, it needs no HTML from strings (Trusted Types, #486)
-  const arrow = () => Object.assign(document.createElement('div'), { className: 'tabulator-arrow' });
-  let placeholder = options.placeholder;
-  if (typeof placeholder === 'string') {
-    placeholder = document.createElement('div');
-    placeholder.textContent = options.placeholder;
-  }
-  const table = new Tabulator(element, { headerSortElement: arrow, ...options, ...(placeholder === undefined ? {} : { placeholder }) });
-  // A view can be resized (its tab brought forward, say) between mounting and
-  // its table being built, or after the table is destroyed. Tabulator's
-  // redraw throws then; building lays the table out anyway, so skip it.
-  let ready = false;
-  table.on('tableBuilt', () => { ready = true; });
-  const redraw = table.redraw.bind(table);
-  table.redraw = force => ready && !table.destroyed ? redraw(force) : undefined;
-  const mend = () => {
-    const root = table.element, holder = root.querySelector(':scope > .tabulator-tableholder');
-    root.removeAttribute('aria-owns');
-    if (holder) {
-      // (With no rows, as when nothing is listed, it's neither a group of
-      // them nor worth a stop of its own: there's nothing to scroll)
-      if (holder.querySelector('.tabulator-row')) {
-        holder.setAttribute('role', 'rowgroup');
-        holder.setAttribute('tabindex', '0');
-      } else {
-        holder.setAttribute('role', 'none');
-        holder.removeAttribute('tabindex');
-      }
-      holder.querySelectorAll(':scope > .tabulator-table').forEach(body => body.setAttribute('role', 'none'));
-    }
-    // A group's title heads its columns, which sit beside it in the row
-    root.querySelectorAll('[role="columngroup"]').forEach(group => {
-      group.setAttribute('role', 'none');
-      group.removeAttribute('aria-title');
-      group.removeAttribute('aria-sort');
-      const title = group.querySelector(':scope > .tabulator-col-content');
-      if (title) title.setAttribute('role', 'columnheader');
-    });
-  };
-  table.on('tableBuilt', mend);
-  table.on('renderComplete', mend);
-  return table;
-};
-
 /** @param {any} select @param {{ max?: number }} [options] */
 MT.multiSelect = (select, { max } = {}) => {
   const label = select.labels && select.labels[0];

@@ -51,7 +51,7 @@ async function newSession(page) {
   await page.waitForFunction(() => session.data.nodes.length === 0);
 }
 const recallDialog = page => page.locator('#session-recall-modal');
-const recallRow = (page, name) => recallDialog(page).locator('.tabulator-row', { hasText: name });
+const recallRow = (page, name) => recallDialog(page).locator('tbody tr', { hasText: name });
 async function openRecall(page) {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
   await page.click('#RecallDataTab');

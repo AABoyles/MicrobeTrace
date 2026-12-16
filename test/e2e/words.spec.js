@@ -1,5 +1,5 @@
-// Tables and words: the aggregation sorted by count alone, its shares to one
-// decimal; the table opening on useful columns, sized to fit; a loading log
+// Tables and words: the aggregation by one variable sorted by count alone, its
+// shares to one decimal; the table opening on useful columns, sized to fit; a loading log
 // that adds up; files that can't be read saying so, and Launch waiting; a New
 // dialog that says what it does; Save's formats by name; hover text without
 // typos; one name for each thing; one pattern for dialog buttons; a View menu
@@ -8,7 +8,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, viewsReady, waitForModal, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -30,38 +30,39 @@ async function opened(view) {
 }
 const titles = selector => page.locator(selector).evaluateAll(els => els.map(el => el.getAttribute('title')));
 
-test('the aggregation sorts by count alone, its shares to one decimal, right-aligned', async () => {
+test('the aggregation by one variable sorts by count alone, its shares to one decimal, right-aligned', async () => {
   await opened('aggregation');
-  const table = page.locator('.lm_content:has(.aggregation-tables) .tabulator').first();
-  await expect(table.locator('.tabulator-row').first()).toBeVisible();
-  const sorted = await table.locator('.tabulator-col[aria-sort]:not([aria-sort="none"])').allTextContents();
+  const view = page.locator('.lm_content:has(.aggregation-grid)').first();
+  const pane = view.locator('.left-pane');
+  if (!(await view.locator('.settings-toggle').evaluate(b => b.classList.contains('active')))) await view.locator('.settings-toggle').click();
+  await pane.locator('.aggregation-x').selectOption('None');
+  await pane.locator('.aggregation-y').selectOption('cluster');
+  const table = view.locator('.mt-table');
+  await expect.poll(async () => (await tableIn(table)).columns).toEqual(['Cluster', 'Number of Nodes']);
+  const sorted = await table.locator('th[aria-sort]').allTextContents();
   expect(sorted.map(t => t.trim())).toEqual(['Number of Nodes']);
-  const rows = await table.evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    return t.getRows('active').map(r => r.getData());
-  });
-  const counts = rows.map(r => r.n);
+  const counts = (await tableIn(table)).rows.map(r => r.n);
   expect(counts).toEqual(counts.slice().sort((a, b) => b - a));
-  expect(rows.every(r => /^\d+\.\d%$/.test(r.percent))).toBe(true);
-  const cell = table.locator('.tabulator-row').first().locator('.tabulator-cell').nth(2);
-  expect(await cell.evaluate(el => getComputedStyle(el).textAlign)).toBe('right');
+  await pane.locator('.aggregation-show').selectOption('percent');
+  const shares = () => table.locator('tbody td.mt-right').allTextContents();
+  await expect.poll(async () => (await shares()).every(text => /^\d+\.\d%$/.test(text))).toBe(true);
+  expect(await table.locator('tbody td.mt-right').first().evaluate(el => getComputedStyle(el).textAlign)).toBe('right');
+  await pane.locator('.aggregation-show').selectOption('count');
+  await view.locator('.settings-toggle').click();
 });
 
 test('the table opens without its internal index, columns sized to fit, lists comma-separated', async () => {
   await opened('table');
   const view = page.locator('.lm_content:has(.table-grid)').first();
-  const headers = view.locator('.tabulator-col .tabulator-col-title');
+  const headers = view.locator('.mt-table th .mt-table-title');
   await expect(headers.first()).toBeVisible();
   const names = await headers.allTextContents();
   expect(names).not.toContain('Index');
   // Columns as wide as their contents: Origin's file names need more room than Degree
-  const width = name => view.locator('.tabulator-col', { hasText: new RegExp('^' + name + '$') }).evaluate(el => el.getBoundingClientRect().width);
+  const width = name => view.locator('.mt-table th', { hasText: new RegExp('^' + name + '$') }).evaluate(el => el.getBoundingClientRect().width);
   expect(await width('Origin')).toBeGreaterThan(await width('Degree') + 40);
-  const origin = await view.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="origin"]').textContent();
+  const origin = await view.locator('.mt-table tbody tr').first().locator('td[data-field="origin"]').textContent();
   expect(origin).toMatch(/\.\w+, \w/);
-  // The text size slider starts at the size shown
-  const shown = await view.locator('.table-grid').evaluate(el => Math.round(parseFloat(getComputedStyle(el).fontSize)));
-  expect(+(await view.locator('.table-font-size').inputValue())).toBe(shown);
 });
 
 test('the loading log counts a node file’s rows, and says how many links are within the threshold', async () => {
@@ -219,5 +220,28 @@ test('the force-layout and sequence settings explain themselves in visible text 
     expect(await page.locator(`#${id}`).getAttribute('aria-describedby')).toBe(`${id}-help`);
   }
   await expect(page.locator('#node-charge-help')).toContainText('push each other apart');
+  expect(errors).toEqual([]);
+});
+
+// The Table and Aggregation views' tables take the node color legend's type: its
+// values' size and weight, and its headings' size, weight and color
+test('the table views use the node color legend’s fonts', async () => {
+  await set('node-color-variable', 'cluster');
+  await set('node-color-table-show', true);
+  const font = el => { const s = getComputedStyle(el); return { size: s.fontSize, weight: s.fontWeight, color: s.color }; };
+  const legend = page.locator('#node-color-table');
+  await expect(legend.locator('tbody td').first()).toBeAttached();
+  const value = await legend.locator('tbody td:not(.legend-mark)').first().evaluate(font);
+  const heading = await legend.locator('th').first().evaluate(font);
+  for (const [view, content] of [['table', '.table-grid'], ['aggregation', '.aggregation-grid']]) {
+    await opened(view);
+    const table = page.locator(`.lm_content:has(${content}) .mt-table`).first();
+    await expect(table.locator('tbody td').first()).toBeVisible();
+    // (Polled: a view may draw its table again as it opens)
+    await expect.poll(async () => { const cell = await table.locator('tbody td').last().evaluate(font); return [view, cell.size, cell.weight]; }).toEqual([view, value.size, value.weight]);
+    await expect.poll(async () => [view, await table.locator('thead th').first().evaluate(font)]).toEqual([view, heading]);
+    // (Counts line up)
+    if (view !== 'table') expect(await table.locator('td.mt-right').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+  }
   expect(errors).toEqual([]);
 });

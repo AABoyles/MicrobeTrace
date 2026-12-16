@@ -5,7 +5,7 @@ import { W, RO, isEmpty, nodeSelectProps, selectNodes, groupKey } from './helper
 export default {
   name: 'crosstab',
   title: 'Crosstab',
-  description: 'Counts nodes by the combinations of two node fields, like the Crosstab view: rows are values of fieldA, columns values of fieldB, cells are counts. Also gives row and column totals. Empty values are shown as "(Empty)". Use for questions like "how many cases per state and group". ' +
+  description: 'Counts nodes by the combinations of two node fields, like the Aggregation view with two variables: rows are values of fieldA, columns values of fieldB, cells are counts. Also gives row and column totals. Empty values are shown as "(Empty)". Use for questions like "how many cases per state and group". ' +
     'Returns {rows, columns, matrix[row][col], rowTotals, columnTotals, total}.',
   inputSchema: {
     type: 'object',

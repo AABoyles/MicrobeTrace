@@ -69,9 +69,9 @@ test('each copy has its own settings, and shares the rest', async () => {
 });
 
 test('no two elements on the page share an ID, and labels and dialogs find their own', async () => {
-  await page.evaluate(() => MT.loadLayout({ type: 'stack', content: ['geo_map', 'table', 'crosstab', 'aggregation', 'bubbles', 'gantt', 'phylogenetic_tree', 'heatmap']
+  await page.evaluate(() => MT.loadLayout({ type: 'stack', content: ['geo_map', 'table', 'aggregation', 'bubbles', 'gantt', 'phylogenetic_tree', 'heatmap']
     .flatMap(type => [{ type }, { type }]) }));
-  await expect.poll(async () => (await ids()).length).toBe(16);
+  await expect.poll(async () => (await ids()).length).toBe(14);
   const twice = await page.evaluate(() => {
     const seen = new Set(), out = [];
     layout.contentItems.forEach(i => i.container.element.querySelectorAll('[id]').forEach(el => (seen.has(el.id) ? out.push(el.id) : seen.add(el.id))));

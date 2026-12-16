@@ -57,7 +57,11 @@ async function reload(browser, files) {
 
 test('the node and link tables, exported as CSV, load back with the same values', async ({ browser }) => {
   const nodesFile = await exportFrom('table', 'csv', 'roundtrip-nodes');
-  await page.locator('label', { has: page.locator('input[name="table-dataset"][value="links"]') }).click();
+  // (The dataset is chosen in the Table view's settings pane)
+  const table = page.locator('.lm_content:has(.table-grid)');
+  await table.locator('.settings-toggle').click();
+  await table.locator('.left-pane label', { has: page.locator('input[name="table-dataset"][value="links"]') }).click();
+  await table.locator('.settings-toggle').click();
   const linksFile = await exportFrom('table', 'csv', 'roundtrip-links');
   expect(errors).toEqual([]);
 

@@ -322,7 +322,7 @@ All of these are read-only.
 | `list_clusters` | Yes | Lists clusters with size, links, distance sums and visibility. |
 | `get_cluster` | Yes | One cluster in detail: statistics, paged members, internal links, and optional breakdowns by field. |
 | `get_cluster_growth` | Yes | Each cluster's size, first and last dates, members in two recent windows and growth per year, flagged by the user's own criteria (the Cluster Growth view's figures). |
-| `crosstab` | Yes | Counts nodes by the combinations of two fields, as the Crosstab view does. |
+| `crosstab` | Yes | Counts nodes by the combinations of two fields, as the Aggregation view does with two variables. |
 | `aggregate` | Yes | Groups nodes by one or more fields and computes statistics per group (a pivot table or GROUP BY). |
 | `get_distance_matrix` | Yes | Pairwise link values for a metric, as labels and a square matrix. |
 | `get_tree` | Yes | The neighbor-joining tree of the nodes, as a Newick string. |
@@ -392,7 +392,7 @@ All of these are read-only.
 | `set_layout` | No (consequential) | Replaces the whole arrangement of views with a layout tree. |
 | `get_view_settings` | Yes | Lists a view's settings: keys, labels, current values, types and allowed options. |
 | `set_view_settings` | No | Changes a view's settings by key. The view redraws. |
-| `set_view_control` | No | Sets a view's input that is not a stored setting, such as the field menus of Conflicts or Crosstab. |
+| `set_view_control` | No | Sets a view's input that is not a stored setting, such as the field menus of Conflicts or Aggregation. |
 | `list_view_actions` | Yes | Lists a view's buttons and menu items. |
 | `invoke_view_action` | No | Clicks one of a view's buttons, found by id or title. |
 | `get_view_image` | Yes | Renders a view as an image the agent can see, to check what it draws. |

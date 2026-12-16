@@ -4,7 +4,7 @@
 // choice; and sessions keeping it.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, launchView, confirmReplace } = require('./helpers');
+const { watchErrors, open, launchView, confirmReplace, tableIn } = require('./helpers');
 
 const links = path.join(__dirname, 'fixtures', 'links.csv');
 const csv = (name, header, rows) => ({ name, mimeType: 'text/csv', buffer: Buffer.from([header, ...rows].map(r => r.join(',')).join('\n')) });
@@ -30,14 +30,14 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const view = () => page.locator('.lm_content:has(.conflicts-view)');
-const row = id => view().locator('.conflicts-grid .tabulator-row', { has: page.locator('.tabulator-cell[tabulator-field="id"]', { hasText: new RegExp('^' + id + '\\b') }) });
+const row = id => view().locator('.conflicts-grid tbody tr', { has: page.locator('td[data-field="id"]', { hasText: new RegExp('^' + id + '\\b') }) });
 const used = id => row(id).locator('.conflict-value.used').textContent().then(t => t.trim());
 // Opens the view if it isn't open (the notice's click is one way, but only one test takes it)
 // so each test can run alone; launching an open view leaves it be
 async function openConflicts() {
   await launchView(page, 'conflicts');
   await expect(view()).toBeVisible();
-  await expect(view().locator('.conflicts-grid .tabulator-row').first()).toBeVisible();
+  await expect(view().locator('.conflicts-grid tbody tr').first()).toBeVisible();
 }
 const state = id => page.evaluate(id => session.data.nodes.find(d => d._id === id).state, id);
 
@@ -52,13 +52,27 @@ test('after launching, a notice says how many values differ, and opens the view'
 test('the view lists the fields files disagree on, and each file\'s values', async () => {
   await openConflicts();
   expect(await view().locator('.conflicts-field option').allTextContents()).toEqual(['State (10 nodes)', 'Date (4 nodes)']);
-  await expect(view().locator('.conflicts-grid .tabulator-row')).toHaveCount(10);
+  await expect(view().locator('.conflicts-grid tbody tr')).toHaveCount(10);
   // In order of their IDs, the top file's value used
-  expect(await view().locator('.tabulator-cell[tabulator-field="id"]').allTextContents()).toEqual(ids(10).map(id => id));
+  expect(await view().locator('td[data-field="id"]').allTextContents()).toEqual(ids(10).map(id => id));
   await expect.poll(() => used('S0')).toBe('Texas');
-  expect(await view().locator('.tabulator-col-title').allTextContents()).toEqual(['Node', 'nodes-cases.csv', 'nodes-lab.csv']);
+  expect(await view().locator('.conflicts-grid th').allTextContents()).toEqual(['Node', 'nodes-cases.csv', 'nodes-lab.csv']);
   await expect(view().locator('.conflicts-rule')).toHaveValue('');
   expect(await view().locator('.conflicts-rule option').allTextContents()).toEqual(["The top file's (nodes-cases.csv)", "nodes-lab.csv's"]);
+});
+
+test('the table is set in the color legends’ type, in a frame', async () => {
+  await openConflicts();
+  // (Polled: a table may be drawn again as its view opens)
+  const table = view().locator('.conflicts-grid > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  // (The picks are still buttons in the cells)
+  await expect(view().locator('.conflicts-grid button.conflict-value').first()).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('clicking another file\'s value uses it for that node, and the views follow', async () => {
@@ -94,7 +108,7 @@ test('a field can use another file\'s values, and picks can be cleared', async (
   await expect(view().locator('.conflicts-clear')).toBeDisabled();
   // The other field keeps the top file's
   await view().locator('.conflicts-field').selectOption('date');
-  await expect(view().locator('.conflicts-grid .tabulator-row')).toHaveCount(4);
+  await expect(view().locator('.conflicts-grid tbody tr')).toHaveCount(4);
   await expect.poll(() => used('S0')).toBe('2020-01-01');
 });
 
@@ -103,12 +117,11 @@ test('the table view shows the values chosen', async () => {
   await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
-  await expect(table.locator('.tabulator-row').first()).toBeVisible();
-  const shown = () => table.locator('.table-grid').evaluate(el => {
-    const t = Tabulator.findTable(el).pop();
-    const row = t.getData().find(d => d._id === 'S3');
+  await expect(table.locator('.mt-table tbody tr').first()).toBeVisible();
+  const shown = async () => {
+    const row = (await tableIn(table.locator('.mt-table'))).rows.find(d => d._id === 'S3');
     return row && row.state;
-  });
+  };
   // (The table's columns may not show state, but its rows are the nodes)
   await expect.poll(shown).toBe('Ohio');
   await page.evaluate(() => MT.preferSource('state', null));
@@ -136,6 +149,17 @@ test('a saved session keeps the choices', async () => {
   expect(errors).toEqual([]);
 });
 
+// The View menu's Conflicts button: available when files disagree about a node, and otherwise
+// marked unavailable, saying why, and opening nothing
+const NONE = 'No disagreements about any nodes exist in the data.';
+const conflictsButton = p => p.locator('.viewbutton[data-href="conflicts"]');
+
+test('the Conflicts button is available while files disagree', async () => {
+  await expect.poll(() => page.evaluate(() => MT.nodeConflicts().size)).toBeGreaterThan(0);
+  await expect(conflictsButton(page)).not.toHaveAttribute('aria-disabled');
+  await expect(conflictsButton(page)).not.toHaveAttribute('title');
+});
+
 test('without disagreements, or sources, the view says so', async () => {
   await page.evaluate(() => {
     const old = JSON.parse(JSON.stringify(session));
@@ -147,4 +171,40 @@ test('without disagreements, or sources, the view says so', async () => {
   await expect(view().locator('.view-message')).toContainText("isn't known");
   await expect(view().locator('.conflicts-view')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('with files that agree, or none, the Conflicts button is unavailable and says so', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  const button = conflictsButton(fresh);
+  // No data
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).toHaveAttribute('title', NONE);
+  await expect(button).toHaveClass(/\bunavailable\b/);
+  // Two files that agree about every node they share
+  const agree = csv('nodes-agree.csv', ['id', 'state'], ids(50).map(id => [id, 'Texas']));
+  for (const [i, file] of [links, cases, agree].entries()) {
+    await fresh.setInputFiles('#data-files', [file]);
+    await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(i + 1);
+  }
+  await fresh.click('#launch');
+  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await expect.poll(() => fresh.evaluate(() => session.data.sources.list.length)).toBeGreaterThan(1);
+  await expect(button).toHaveAttribute('title', NONE);
+  // Clicked, it opens nothing
+  await fresh.locator('.view-menu').evaluate(menu => menu.previousElementSibling.click());
+  // (Playwright won't click a button marked disabled, so the click is sent)
+  await button.dispatchEvent('click');
+  expect(await fresh.evaluate(() => layout.contentItems.some(i => i.componentType === 'conflicts'))).toBe(false);
+  // A node they come to disagree about makes it available
+  await fresh.evaluate(() => {
+    const s = session.data.sources.list.find(source => source.name === 'nodes-agree.csv');
+    s.columns.get('state')[s.rowOf.get('S0')] = 'Ohio';
+    MT.events.emit('session-data-change', ['nodes']);
+  });
+  await expect(button).not.toHaveAttribute('aria-disabled');
+  await expect(button).not.toHaveAttribute('title');
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
 });

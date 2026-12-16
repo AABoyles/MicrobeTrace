@@ -23,7 +23,7 @@ licence (Apache-2.0) is in `LICENSE`, and `NOTICE` gives the project's copyright
 - **Copyright notices.** Every built or copied JavaScript file ends with a `/*! Third-party notices`
   comment that `scripts/legal-notices.js` writes (#439): each package inside the file, its version and
   licence, and the copyright line from its `LICENSE` file. esbuild's own `legalComments: 'eof'` is set
-  too, but it keeps only `/*!` and `@license` comments, and D3, Tabulator, d3-sankey and others have
+  too, but it keeps only `/*!` and `@license` comments, and D3, d3-sankey and others have
   none, so on its own it left those bundles without a copyright line.
 - **Upstream URLs** come from each package's `repository` or `homepage` field. Where the field
   is missing, the URL is marked.
@@ -36,7 +36,7 @@ package in `node_modules`, and the copyright lines are in the same files. They a
 ## Top-level libraries
 
 The `primary` bundle is loaded with the page. The other bundles are lazy: each is fetched the first
-time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `sankey` d3-sankey,
+time a feature needs it. `xlsx` holds SheetJS and JSZip, `sankey` d3-sankey,
 `tree` TidyTree (with D3) and `alignment` alignment-viewer.
 
 ### `dist/` (JavaScript and CSS)
@@ -51,7 +51,6 @@ time a feature needs it. `xlsx` holds SheetJS and JSZip, `table` Tabulator, `san
 | JSZip | 3.10.2 | MIT OR GPL-3.0-or-later (dual; upstream offers either, and MIT is the one named here) | https://github.com/Stuk/jszip | `bundle.xlsx.<hash>.js` |
 | SheetJS (`xlsx`, core build, from npm as `@e965/xlsx`, an unchanged republish of the SheetJS CDN release) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
 | D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.<hash>.js` embeds all of D3 (TidyTree imports it). `bundle.primary.<hash>.js`, `bundle.geo.<hash>.js` and `bundle.force.<hash>.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
-| Tabulator (`tabulator-tables`) | 6.7.1 | MIT | https://github.com/tabulator-tables/tabulator | `bundle.table.<hash>.js`, `bundle.table.<hash>.css` |
 | d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.<hash>.js` |
 | d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.<hash>.js`. Embeds the `d3-*` modules below. |
 | TidyTree | 0.8.1 | Apache-2.0 | https://github.com/cdcgov/TidyTree | `bundle.tree.<hash>.js`, built from its TypeScript source (`tidytree/src/main.ts`). Embeds its own Patristic (below). |

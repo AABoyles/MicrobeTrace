@@ -1,14 +1,14 @@
 // MT.loadLibrary (src/export.js, #324, #355): a lazy bundle is fetched by the name that
 // dist/bundles.json gives it, since each name holds a hash of the bundle's content. The
-// manifest is read once, and a failed read is tried again. The script and stylesheet loaders
-// are stubbed, so the names are what is checked.
+// manifest is read once, and a failed read is tried again. The script loader is stubbed, so
+// the names are what is checked.
 const test = require("node:test");
 const assert = require("node:assert");
 const { loadApp } = require("../golden/harness.js");
 
 const manifest = {
   primary: { js: "bundle.primary.1111111111.js", css: "bundle.primary.2222222222.css" },
-  table: { js: "bundle.table.3333333333.js", css: "bundle.table.4444444444.css" },
+  sankey: { js: "bundle.sankey.3333333333.js" },
   xlsx: { js: "bundle.xlsx.5555555555.js" }
 };
 
@@ -29,24 +29,22 @@ function stubFetch(options = {}) {
 
 function appWithStubs() {
   const { MT } = loadApp();
-  const scripts = [], styles = [];
+  const scripts = [];
   MT.loadScript = src => { scripts.push(src); return Promise.resolve(); };
-  MT.loadStyle = href => { styles.push(href); return Promise.resolve(); };
-  return { MT, scripts, styles };
+  return { MT, scripts };
 }
 
-test("a library is loaded from the file the manifest names, with its stylesheet when it has one", async t => {
+test("a library is loaded from the file the manifest names", async t => {
   const realFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = realFetch; });
   const requested = stubFetch();
-  const { MT, scripts, styles } = appWithStubs();
+  const { MT, scripts } = appWithStubs();
 
-  await MT.loadLibrary("table");
+  await MT.loadLibrary("sankey");
   await MT.loadLibrary("xlsx");
-  await MT.loadLibrary("table");
+  await MT.loadLibrary("sankey");
 
-  assert.deepStrictEqual(scripts, ["dist/bundle.table.3333333333.js", "dist/bundle.xlsx.5555555555.js", "dist/bundle.table.3333333333.js"]);
-  assert.deepStrictEqual(styles, ["dist/bundle.table.4444444444.css", "dist/bundle.table.4444444444.css"]);
+  assert.deepStrictEqual(scripts, ["dist/bundle.sankey.3333333333.js", "dist/bundle.xlsx.5555555555.js", "dist/bundle.sankey.3333333333.js"]);
   assert.deepStrictEqual(requested, ["dist/bundles.json"], "the manifest is read once");
   for (const src of scripts) assert.doesNotMatch(src, /bundle\.[a-z]+\.js$/, src + " is a plain name");
 });

@@ -21,7 +21,6 @@ const { usedIconNames, RUNTIME_ICONS } = require('./icon-names');
 const { packageDir, packagesIn, noticeBlock } = require('./legal-notices');
 const { cosmosPlugin } = require('./patch-cosmos');
 const { tidyTreePlugin } = require('./patch-tidytree');
-const { tabulatorPlugin } = require('./patch-tabulator');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -31,11 +30,11 @@ process.chdir(path.join(__dirname, '..'));
 //
 // primary is loaded with the page and holds what the shell and the Files view need
 // at once: change it with index.html, components/files.html or src/index.js. Every
-// other bundle is lazy (#324): MT.loadLibrary (src/export.js) fetches it, and its
-// stylesheet, the first time a feature needs it, and src/views.js lists the ones
-// each view needs before it opens. To add a library, put it in the bundle that
-// loads when it is first used, or add a bundle (an entry module and a line here;
-// the lazy ones with styles are also named in LIBRARY_STYLES in src/export.js).
+// other bundle is lazy (#324): MT.loadLibrary (src/export.js) fetches it the first
+// time a feature needs it, and src/views.js lists the ones each view needs before it
+// opens. To add a library, put it in the bundle that loads when it is first used, or
+// add a bundle (an entry module, a line here and one in LIBRARY_GLOBALS in
+// src/export.js). Only primary has a stylesheet.
 //
 // Stylesheets are joined and minified separately. Entries starting with 'tmp:' are
 // files built into the scratch directory (see build() below); the rest are paths
@@ -53,15 +52,6 @@ const bundles = [
   },
   // spreadsheets and zip files
   { name: 'xlsx', lazy: true, styles: [] },
-  // Tabulator, for the table views and the recall dialog
-  {
-    name: 'table',
-    lazy: true,
-    styles: [
-      'node_modules/tabulator-tables/dist/css/tabulator.min.css',
-      'node_modules/tabulator-tables/dist/css/tabulator_bootstrap5.min.css'
-    ]
-  },
   { name: 'sankey', lazy: true, styles: [] },
   { name: 'tree', lazy: true, styles: [] },
   { name: 'alignment', lazy: true, styles: [] },
@@ -80,7 +70,7 @@ const versionedPackages = [
   'd3-polygon', 'd3-quadtree', 'd3-scale', 'd3-scale-chromatic', 'd3-selection', 'd3-shape', 'd3-time',
   'd3-time-format', 'd3-timer', 'd3-transition', 'd3-zoom',
   'd3-sankey', 'd3-symbol-extra', 'golden-layout', 'html5sortable', 'jszip',
-  'papaparse', 'patristic', 'tabulator-tables', 'tidytree', 'tom-select', '@e965/xlsx'
+  'papaparse', 'patristic', 'tidytree', 'tom-select', '@e965/xlsx'
 ];
 
 // Joins stylesheets with a newline after each, like `cat` plus `printf`. Joined as
@@ -101,7 +91,7 @@ function copyModule(from, to) {
 }
 
 // Builds with esbuild and returns the file's bytes with the copyright notices of the packages inside it
-// (#439). esbuild's legalComments keep only `/*!` comments, which D3, Tabulator and others don't have.
+// (#439). esbuild's legalComments keep only `/*!` comments, which D3 and others don't have.
 async function buildWithNotices(options, outfile) {
   const result = await esbuild.build(Object.assign({ metafile: true, write: false, outfile }, options));
   return Buffer.concat([Buffer.from(result.outputFiles[0].contents), Buffer.from(noticeBlock(packagesIn(result.metafile)))]);
@@ -231,9 +221,8 @@ async function build(tmp) {
   for (const b of bundles) {
     const js = await buildWithNotices({
       entryPoints: [`scripts/entries/${b.name}.js`],
-      // TidyTree's ruler is given CSS lengths where WebKit refuses its attributes, and Tabulator
-      // redraws outside its ResizeObserver callbacks (#177)
-      plugins: [tidyTreePlugin, tabulatorPlugin],
+      // TidyTree's ruler is given CSS lengths where WebKit refuses its attributes (#177)
+      plugins: [tidyTreePlugin],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
       logLevel: 'warning'
     }, path.join('dist', `bundle.${b.name}.js`));
