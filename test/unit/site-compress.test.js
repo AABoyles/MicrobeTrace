@@ -1,7 +1,7 @@
 // The built site carries .br and .gz copies of its text files, and server.js sends
 // them (#350). server.js compresses nothing itself, so without the copies the Docker
 // image sent every file uncompressed. Node runs each test file in its own process,
-// so this one can point server.js at a small site of its own with SITE_DIR.
+// so this one can point server.js at a small site of its own with the siteDir option.
 const test = require("node:test");
 const assert = require("node:assert");
 const http = require("node:http");
@@ -50,12 +50,12 @@ test("compressing again writes the same bytes", async () => {
   assert.deepStrictEqual(fs.readFileSync(path.join(dir, "dist/bundle.primary.js.gz")), before);
 });
 
-// Starts server.js on the site in dir (SITE_DIR is read when server.js is first required, and the
-// copies are listed then, so the site must be compressed before the first server starts)
+// Starts server.js on the site in dir (the copies are listed when the handler is made, so the site
+// must be compressed before it starts)
 async function startServer() {
   if (!exists("index.html.br")) await compressSite(dir, Object.keys(files));
-  process.env.SITE_DIR = dir;
-  const server = http.createServer(require("../../server.js"));
+  const handler = require("../../server.js").createHandler({ siteDir: dir, log: () => {} });
+  const server = http.createServer(handler);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = "http://127.0.0.1:" + server.address().port;
   // fetch decompresses what it is sent, so ask with http.get and read the raw bytes
@@ -66,7 +66,7 @@ async function startServer() {
       res.on("end", () => resolve({ res, body: Buffer.concat(chunks) }));
     }).on("error", reject);
   });
-  return { get, close: () => { server.close(); delete process.env.SITE_DIR; } };
+  return { get, close: () => { server.close(); handler.close(); } };
 }
 
 test("server.js sends the Brotli copy, or the gzip one, to a browser that accepts it, and the file to one that doesn't", async () => {

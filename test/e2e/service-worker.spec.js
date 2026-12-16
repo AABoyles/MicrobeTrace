@@ -310,7 +310,7 @@ test('the version is written into the page, so startup does not fetch package.js
 });
 
 test('files are revalidated, not cached for a year; a hashed bundle is, since its name changes with its content (#211, #355)', async ({ request }) => {
-  for (const url of ['/index.html', '/src/index.js', '/dist/bundle.primary.js', '/fonts/bootstrap-icons.woff2']) {
+  for (const url of ['/index.html', '/src/index.js', '/dist/bundles.json', '/fonts/bootstrap-icons.woff2']) {
     const response = await request.get(url);
     const headers = response.headers();
     expect(headers['cache-control'], url).toBe('no-cache');

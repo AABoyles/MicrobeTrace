@@ -43,7 +43,8 @@ answers `{"status":"ok"}`. By default it speaks plain HTTP. Behind a proxy or
 load balancer that terminates TLS and sets `X-Forwarded-Proto`, set
 `FORCE_HTTPS=1` to redirect HTTP requests to HTTPS (localhost is exempt).
 `TRUST_PROXY` says how many proxies to believe for `X-Forwarded-Proto` (default
-`1`; Express's "trust proxy" values such as `loopback` work too), and
+`1`; `true`, `false`, or addresses and subnets such as `loopback` or `10.0.0.0/8`
+work too), and
 `CANONICAL_HOST=maps.example.org` is the host the redirect goes to (otherwise the
 request's `Host`). `SITE_DIR=_site` serves a
 directory built by `npm run site` instead (the Docker image does this).
