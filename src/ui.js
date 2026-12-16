@@ -1,7 +1,7 @@
 // @ts-check
 // UI helpers: modals, search, sortable lists, tooltips and toasts.
 //
-// Modals, the color options shortcut, search, multi-select, sortable
+// Modals, the color options shortcut, search, checkbox lists, sortable
 // lists, editable names, tooltips, toasts, announcements, and names for
 // icon-only buttons.
 //
@@ -15,7 +15,10 @@
 // stays small.
 
 import { html } from './trusted.js';
+import { sortable } from './sortable.js';
 import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
+import { showTab } from './tabs.js';
+import { toastLifecycle } from './toast.js';
 
 export function installUI(MT, env) {
 // A value as text in markup. The app builds no HTML from strings any more: markup is made with
@@ -71,7 +74,7 @@ MT.hideModal = id => hideDialog(document.getElementById(id));
 // Opens the global settings at their Styling tab
 const TAB_SHOW_DELAY_MS = 250;
 MT.showColorOptions = () => {
-  bootstrap.Tab.getOrCreateInstance(document.getElementById("style-tab")).show();
+  showTab(document.getElementById("style-tab"));
   // The modal opens once the Styling tab has been shown (the tab's transition takes a moment)
   setTimeout(() => MT.showModal("global-settings-modal"), TAB_SHOW_DELAY_MS);
 };
@@ -81,50 +84,82 @@ MT.enableSearch = enabled => {
   ['search', 'search-field'].forEach(id => { /** @type {HTMLInputElement} */ (document.getElementById(id)).disabled = !enabled; });
 };
 
-// Turns a <select multiple> into a searchable menu of removable choices (Tom
-// Select). To change its options, destroy() it and make a new one. Its menu
-// opens in the page body, so a panel's edge doesn't cut it off.
-/** @param {any} select @param {{ max?: number }} [options] */
-MT.multiSelect = (select, { max } = {}) => {
-  const label = select.labels && select.labels[0];
-  const name = select.getAttribute('aria-label') || (label ? label.textContent.trim() : select.title);
-  // Tom Select renders its options as markup unless its renders return
-  // elements, and restores the select's markup when destroyed: given elements,
-  // and the options put back by hand, it needs no HTML from strings beyond the
-  // fixed few the default policy in trusted.js allows (Trusted Types, #486)
-  const div = (text, className) => {
-    const element = document.createElement('div');
-    if (className) element.className = className;
-    if (text != null) element.textContent = text;
-    return element;
+// A list of checkboxes to choose several values from, like the Table view's column list
+// (#553): it replaces the searchable menu this was (#563). It fills `container` with a "Find"
+// box, shown only once the list is long, and the checkboxes. With `max`, once that many are
+// checked the others are disabled, with a hover text saying why. Values are kept in the order
+// they were checked (the network's tooltip shows its variables in that order). Built as
+// elements, as the options are loaded data.
+// Returns { setOptions(options, values), setValues(values), getValues() }; onChange hears
+// the values after the user checks or unchecks a box, not after setValues.
+/** @param {HTMLElement} container @param {{ name: string, max?: number, findFrom?: number, onChange?: (values: string[]) => void }} config */
+MT.checkList = (container, { name, max, findFrom = 8, onChange }) => {
+  const find = document.createElement('input');
+  find.type = 'search';
+  find.className = 'form-control form-control-sm';
+  find.placeholder = 'Name';
+  find.title = 'List only the choices whose names have this in them';
+  const findLabel = document.createElement('label');
+  findLabel.className = 'small';
+  findLabel.textContent = 'Find';
+  find.id = 'check-list-find-' + (++checkListCount);
+  findLabel.htmlFor = find.id;
+  const findRow = document.createElement('div');
+  findRow.className = 'd-flex gap-2 align-items-center mb-2';
+  findRow.hidden = true;
+  findRow.append(findLabel, find);
+  const boxesList = document.createElement('div');
+  boxesList.className = 'check-list-boxes';
+  container.replaceChildren(findRow, boxesList);
+  /** @type {string[]} */
+  let chosen = [];
+  const boxes = () => /** @type {HTMLInputElement[]} */ (Array.from(boxesList.querySelectorAll('input')));
+  const limitText = 'Only ' + max + ' can be chosen. Uncheck one to choose another.';
+  const refresh = () => {
+    const full = max != null && chosen.length >= max;
+    const text = find.value.trim().toLowerCase();
+    boxes().forEach(box => {
+      box.checked = chosen.includes(box.value);
+      box.disabled = full && !box.checked;
+      const row = /** @type {HTMLElement} */ (box.closest('.form-check'));
+      row.title = box.disabled ? limitText : '';
+      row.hidden = !!text && !box.value.toLowerCase().includes(text) && !(row.textContent || '').toLowerCase().includes(text);
+    });
   };
-  const options = Array.from(select.childNodes, node => node.cloneNode(true));
-  const menu = new TomSelect(select, {
-    plugins: ['remove_button'],
-    maxItems: max || null,
-    hideSelected: true,
-    dropdownParent: 'body',
-    render: {
-      dropdown: () => div(),
-      option: data => div(data.text),
-      item: data => div(data.text),
-      optgroup_header: data => div(data.label, 'optgroup-header'),
-      option_create: data => div('Add ' + data.input + '…', 'create'),
-      no_results: () => div('No results found', 'no-results'),
-      loading: () => div(null, 'spinner')
-    }
+  find.addEventListener('input', refresh);
+  const setValues = values => {
+    const listed = new Set(boxes().map(box => box.value));
+    chosen = [...new Set(values.map(String))].filter(v => listed.has(v)).slice(0, max ?? Infinity);
+    refresh();
+  };
+  boxesList.addEventListener('change', event => {
+    const box = /** @type {HTMLInputElement} */ (event.target);
+    chosen = box.checked ? chosen.concat(box.value) : chosen.filter(v => v !== box.value);
+    refresh();
+    if (onChange) onChange(chosen.slice());
   });
-  const destroy = menu.destroy.bind(menu);
-  menu.destroy = () => {
-    menu.revertSettings.innerHTML = '';
-    destroy();
-    select.replaceChildren(...options);
+  return {
+    setOptions: (options, values = chosen) => {
+      boxesList.replaceChildren(...options.map(({ value, text }) => {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.className = 'form-check-input';
+        box.name = name + '-' + value;
+        box.value = value;
+        const label = document.createElement('label');
+        label.className = 'form-check-label';
+        label.append(box, text);
+        const row = document.createElement('div');
+        row.className = 'form-check';
+        row.append(label);
+        return row;
+      }));
+      findRow.hidden = options.length < findFrom;
+      setValues(values);
+    },
+    setValues,
+    getValues: () => chosen.slice()
   };
-  // Tom Select moves the label to its own field, leaving the original (kept
-  // for forms, but still read out) without a name
-  select.setAttribute('aria-label', name);
-  if (!menu.control_input.hasAttribute('aria-labelledby')) menu.control_input.setAttribute('aria-label', name);
-  return menu;
 };
 
 // A legend (#542): one of the floating tables that say what a view's colors, shapes and
@@ -278,6 +313,7 @@ MT.floatingTable = (wrapper, menu, { label = 'Legend', onHide, onCounts, onFrequ
   return () => {};
 };
 let legendCount = 0;
+let checkListCount = 0;
 
 // A legend's title and its number of values, as its table is drawn. The title isn't
 // written over while it's being renamed.
@@ -490,27 +526,15 @@ MT.nameRow = (row, value) => {
   if (shape) shape.setAttribute('aria-label', value + ' shape');
 };
 
-// html5sortable, without the roles it gives the list and its items: it marks
-// them as a listbox's options, which they aren't (a table's rows, a list of
-// menus), and hides from assistive technology the controls inside them.
-MT.sortable = (element, options) => {
-  // A table's placeholder row, which html5sortable would write as markup
-  // (Trusted Types, #486)
-  if (options && typeof options === 'object' && !options.placeholder && /^(TABLE|TBODY)$/.test(element.tagName)) {
-    const row = document.createElement('tr'), cell = row.appendChild(document.createElement('td'));
-    cell.colSpan = 100;
-    options = { ...options, placeholder: row };
-  }
-  const result = sortable(element, options);
-  if (options !== 'destroy') {
-    element.removeAttribute('aria-dropeffect');
-    element.querySelectorAll('[role="option"][aria-grabbed]').forEach(item => {
-      item.removeAttribute('role');
-      item.removeAttribute('aria-grabbed');
-    });
-  }
-  return result;
-};
+// Items that can be dragged, or moved with Alt+Up and Alt+Down, into another order
+// (src/sortable.js, #562), announced in the page's live region unless the caller says where.
+// Returns { move(item, by), destroy() }.
+MT.sortable = (element, options) => sortable(element, { announce: MT.announce, ...options });
+
+// A legend's rows, which can be put in any order, named for their values
+MT.sortableLegend = body => MT.sortable(body, {
+  label: row => (row.querySelector('td[data-value]') || row).textContent.trim()
+});
 
 // Shows the shared tooltip at a mouse event, or hides it (content == null).
 // The content is text, an array of lines of text, or a Node the caller built:
@@ -560,8 +584,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
   // from a string (#398, #495). options.action names the button a toast with a callback shows (default
   // "Open"). A toast with a callback is an offer the user may want to take
   // after reading, so it stays until dismissed (WCAG 2.2.1); other toasts
-  // time out, but not while the pointer or focus is in them (Bootstrap holds
-  // the timer then).
+  // time out, but not while the pointer or focus is in them (src/toast.js, #565).
   function show(message, type, duration, callback, options) {
     init();
     if (!duration && duration !== 0) duration = 5000;
@@ -580,9 +603,9 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     var el = document.createElement('div');
     el.id = id;
     el.className = 'toast toast-custom ' + bgClass;
-    el.setAttribute('role', 'alert');
+    // (A problem interrupts a screen reader; the rest wait their turn)
+    el.setAttribute('role', type === 'danger' || type === 'warning' ? 'alert' : 'status');
     el.setAttribute('aria-atomic', 'true');
-    el.setAttribute('data-bs-delay', duration);
     // Built from elements rather than markup, so that no string becomes HTML (#486)
     const make = (tag, className) => {
       const node = document.createElement(tag);
@@ -591,39 +614,44 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     };
     const inner = el.appendChild(make('div', 'toast-inner'));
     const body = inner.appendChild(make('div', 'toast-body'));
-    body.setAttribute('data-bs-dismiss', 'toast');
     const actions = inner.appendChild(make('div', 'toast-actions'));
     if (callback) {
       const action = actions.appendChild(make('button', 'btn btn-sm ' + (light ? 'btn-light' : 'btn-dark') + ' toast-action'));
       action.type = 'button';
-      action.setAttribute('data-bs-dismiss', 'toast');
     }
     const close = actions.appendChild(make('button', 'btn-close' + (light ? ' btn-close-white' : '') + ' toast-close'));
     close.type = 'button';
-    close.setAttribute('data-bs-dismiss', 'toast');
     close.setAttribute('aria-label', 'Dismiss notification');
     if (message instanceof Node) body.appendChild(message);
     else body.textContent = message;
     if (callback) el.querySelector('.toast-action').textContent = (options && options.action) || 'Open';
     container.appendChild(el);
 
-    var bsToast = new bootstrap.Toast(el, { autohide: duration > 0 });
     var callbackFired = false, clicked = false;
-    // The message and the action button dismiss the toast, and the callback
-    // is told whether that is why it closed, as alertify's was; the close
-    // button is a dismissal that isn't an answer
-    el.addEventListener('click', function (e) { clicked = !/** @type {Element} */ (e.target).closest('.toast-close'); });
-    el.addEventListener('hidden.bs.toast', function () {
+    var lifecycle = toastLifecycle(el, duration, function () {
+      el.remove();
       if (callback && !callbackFired) {
         callbackFired = true;
         var shouldClose = callback(clicked);
         if (shouldClose === false) {
-          bsToast.show(); // re-show if callback returned false (alertify compat)
+          // (A callback that returns false keeps the notice, as alertify's did)
+          callbackFired = false;
+          container.appendChild(el);
+          lifecycle.show();
         }
       }
     });
+    // The message and the action button dismiss the toast, and the callback
+    // is told whether that is why it closed, as alertify's was; the close
+    // button is a dismissal that isn't an answer
+    el.addEventListener('click', function (e) {
+      var origin = /** @type {Element} */ (e.target);
+      if (!origin.closest('.toast-body, .toast-action, .toast-close')) return;
+      clicked = !origin.closest('.toast-close');
+      lifecycle.hide();
+    });
 
-    bsToast.show();
+    lifecycle.show();
   }
 
   // Simple alertify-compatible API: success, error, warning

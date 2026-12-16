@@ -9,7 +9,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open } = require('./helpers');
+const { watchErrors, open, waitForModal } = require('./helpers');
 
 // 600 sequences, 179,700 pairs: enough for two distance workers (one per 100,000 pairs)
 const N = 600;
@@ -87,8 +87,11 @@ async function alleleDistancesOf(page) {
   await page.setInputFiles('#data-files', profileTable);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
   await expect.poll(() => page.evaluate(() => MT.settings.get('default-distance-metric'))).toBe('alleles');
-  // (A threshold the profiles' distances fall under, so there are links and clusters to wait for)
-  await page.evaluate(() => MT.settings.set('link-threshold', 3));
+  // (A threshold some of the profiles' distances fall under, so there are links and clusters to
+  // wait for: 1 makes about 3,200 links. At 3 it made about 37,000, which the network drew in
+  // software on CI's two cores while the next page opened, and that page drew nothing at all. The
+  // distances compared don't depend on it.)
+  await page.evaluate(() => MT.settings.set('link-threshold', 1));
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 80000 });
   return page.evaluate(() => {
@@ -111,6 +114,16 @@ async function distances(page) {
   });
 }
 
+// The isolated page has given its distances: it leaves its network (still laying out on software
+// WebGL) before the second page opens. The browser's GPU process is shared, and on a two-core
+// runner the first page's drawing starved the second of frames: it drew none, so its license
+// dialog's Accept button was never "stable" to click. The app asks before a page with data is
+// left (beforeunload), and that question is answered yes, or the navigation is cancelled.
+async function leave(page) {
+  page.once('dialog', dialog => dialog.accept());
+  await page.goto('about:blank');
+}
+
 // Opens the page from the proxy (with no isolation headers) and dismisses the license agreement
 async function openProxied(page) {
   await page.goto(proxyBase + '/index.html');
@@ -118,6 +131,8 @@ async function openProxied(page) {
   const accept = page.locator('#acceptAgreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
+    // (Once it has faded in, as open() in helpers.js waits)
+    await waitForModal(page, 'dialog#licenseAgreement');
     await accept.click();
     await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
   }
@@ -137,6 +152,8 @@ test('under server.js the page is isolated, and shared sequences give the distan
   await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'geo_map'));
   await page.waitForTimeout(1000);
   expect(errors).toEqual([]);
+
+  await leave(page);
 
   // A page with no isolation copies the sequences, and computes the same distances
   const context = await browser.newContext();
@@ -160,6 +177,7 @@ test('an isolated page shares the allele profiles, and the links equal a page th
   expect(shared.labels).toHaveLength(PROFILES);
   expect(errors).toEqual([]);
 
+  await leave(page);
   const context = await browser.newContext();
   const plain = await context.newPage();
   await openProxied(plain);

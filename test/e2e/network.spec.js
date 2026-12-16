@@ -233,27 +233,33 @@ test("a node's context menu copies its ID and sequence", async () => {
   expect(await clipboard()).toBe(seq);
 });
 
-test('the tooltip variables menu takes up to three', async () => {
+test('the tooltip variables list takes up to three', async () => {
   await openSettings('Nodes', 'node-controls-labels');
-  const menu = pane().locator('.ts-wrapper');
-  const choose = async title => {
-    await menu.locator('input').fill(title);
-    // (The menu opens in the page body)
-    await expect(page.locator('body > .ts-dropdown:visible .option.active').first()).toHaveText(title);
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Escape');
-  };
+  const list = pane().locator('.node-tooltip-variable');
+  const box = title => list.getByRole('checkbox', { name: title, exact: true });
   const setting = () => page.evaluate(() => [].concat(session.style.widgets['node-tooltip-variable']));
   expect(await setting()).toEqual(['_id']);
-  await choose('Group');
-  await choose('State');
+  await expect(list.getByLabel('Find')).toBeVisible();
+  await box('Group').check();
+  await box('State').check();
   await expect.poll(setting).toEqual(['_id', 'group', 'state']);
-  await menu.locator('input').fill('Degree');
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  expect(await setting()).toEqual(['_id', 'group', 'state']);
-  await menu.locator('.item[data-value="group"] .remove').click();
+  // Three are chosen: the rest are disabled, and say why on hover
+  await expect(box('Degree')).toBeDisabled();
+  await expect(box('Degree').locator('xpath=ancestor::div[contains(@class, "form-check")]')).toHaveAttribute('title', /Only 3 can be chosen/);
+  await expect(box('Group')).toBeEnabled();
+  // Unchecking one frees the others, and the order is the order chosen
+  await box('Group').uncheck();
   await expect.poll(setting).toEqual(['_id', 'state']);
+  await expect(box('Degree')).toBeEnabled();
+  await box('Degree').check();
+  await expect.poll(setting).toEqual(['_id', 'state', 'degree']);
+  // The setting changed from elsewhere (a session, a WebMCP tool) shows in the boxes
+  await page.evaluate(() => MT.settings.set('node-tooltip-variable', ['state']));
+  await expect(box('State')).toBeChecked();
+  await expect(box('Degree')).not.toBeChecked();
+  await expect(box('Degree')).toBeEnabled();
+  await page.evaluate(() => MT.settings.set('node-tooltip-variable', ['_id']));
+  await expect(box('ID')).toBeChecked();
 });
 
 test('the search toggles flip once per click, however often the view opens', async () => {
@@ -297,8 +303,10 @@ test('the network follows the panel size with reduced motion', async () => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   try {
     await set('link-length', 0.07 + Math.random() * 0.01); // reheats the layout through startLayout
-    await page.waitForTimeout(1800);
-    expect(await page.evaluate(() => temp.network.graph.isSimulationRunning)).toBe(false);
+    // Held still 1.5 s after it starts. Polled rather than a fixed wait, which a
+    // busy CI runner outlasted: the nightly run, which fails on a flaky test, did
+    // most nights
+    await expect.poll(() => page.evaluate(() => temp.network.graph.isSimulationRunning)).toBe(false);
     const width = () => view().locator('canvas').first().evaluate(c => c.getBoundingClientRect().width);
     const before = await width();
     await page.setViewportSize({ width: 1000, height: 900 });

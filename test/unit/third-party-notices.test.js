@@ -16,9 +16,9 @@ const skipBuilt = fs.existsSync(versionsPath) ? false : "dist/ is missing: run `
 // The libraries the tables name by a display name, and the package each one is
 const DISPLAY = {
   "Bootstrap Icons": "bootstrap-icons", "Bootstrap": "bootstrap",
-  "golden-layout": "golden-layout", "tom-select": "tom-select", "PapaParse": "papaparse",
+  "golden-layout": "golden-layout", "PapaParse": "papaparse",
   "SheetJS": "@e965/xlsx", "D3": "d3", "d3-symbol-extra": "d3-symbol-extra",
-  "d3-sankey": "d3-sankey", "TidyTree": "tidytree", "html5sortable": "html5sortable",
+  "d3-sankey": "d3-sankey", "TidyTree": "tidytree",
   "alignment-viewer": "alignment-viewer", "bioseq": "bioseq", "Patristic": "patristic",
   "bx-distance-models": "bx-distance-models", "@cosmos.gl/graph": "@cosmos.gl/graph"
 };
@@ -44,7 +44,8 @@ function rows() {
 
 test("every version in THIRD_PARTY_NOTICES.md is the one package-lock.json installs", () => {
   const all = rows();
-  assert.ok(all.length > 75, "found only " + all.length + " rows with a version");
+  // (A floor that catches a parse that finds nothing; it fell as #562-#565 removed libraries)
+  assert.ok(all.length > 60, "found only " + all.length + " rows with a version");
   for (const { name, version, row } of all) {
     assert.ok(name, "no package for the row: " + row);
     const entry = lock["node_modules/" + name];

@@ -530,15 +530,19 @@ svg#threshold-sweep-chart line.threshold-mark {
   break-inside: avoid;
   overflow-wrap: anywhere;
 }
+/* Checkbox lists to choose several values from (MT.checkList, #563): one column, scrolling when
+   long, as the Table view's column list is (above) in two */
+.check-list-boxes {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.check-list-boxes .form-check {
+  overflow-wrap: anywhere;
+}
 /* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
 .pane-beside {
   margin-left: 410px !important;
   width: calc(100% - 410px) !important;
-}
-/* Multi-select menus open in the page body: above the views and their panes,
-   below dialogs */
-body > .ts-dropdown {
-  z-index: 1050;
 }
 .left-pane .nav {
   /* Below the view's toolbar (MT.paneToggle measures it), which sits 10px
@@ -1895,22 +1899,6 @@ button.btn.btn-light,
 .lm_header .lm_tab.lm_active .lm_close_tab {
   filter: var(--mt-view-ink-filter, none);
 }
-[data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div {
-  color: var(--bs-body-color);
-  background: var(--mt-secondary);
-  border-color: var(--mt-border);
-}
-[data-bs-theme="dark"] .ts-control,
-[data-bs-theme="dark"] .ts-control input,
-[data-bs-theme="dark"] .ts-dropdown {
-  color: var(--bs-body-color);
-}
-[data-bs-theme="dark"] .ts-wrapper:not(.form-control, .form-select).single .ts-control {
-  background-image: var(--bs-form-select-bg-img);
-}
-[data-bs-theme="dark"] .ts-dropdown {
-  border-color: var(--mt-border);
-}
 /* Tables (src/table.js). A table draws on the view's background, so its active tab joins it
    (#543). Cells keep to one line, so every row is as tall as the next (a long table draws only
    the rows in sight, and stands in for the rest by their height); what doesn't fit is cut off
@@ -2053,6 +2041,21 @@ button.btn.btn-light,
 }
 .mt-table th.mt-table-drop-after {
   box-shadow: inset -3px 0 0 var(--bs-primary);
+}
+/* A list item or table row being dragged to a new place (src/sortable.js, #562): it moves among
+   the others as it goes, outlined in the primary color, and nothing is selected on the way */
+.mt-sorting {
+  user-select: none;
+  cursor: grabbing;
+}
+.mt-sort-dragging {
+  outline: 2px dashed var(--bs-primary);
+  outline-offset: -2px;
+  opacity: 0.7;
+}
+.file-grip,
+.sankey-items .bi-grip-vertical {
+  touch-action: none;
 }
 /* Every other row striped, and the row under the pointer marked, over any color a view gives it;
    a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both

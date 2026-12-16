@@ -19,6 +19,7 @@
 import { MTViewSettings } from './settings.js';
 import * as intl from './format.js';
 import { fetchViewHTML, html } from './trusted.js';
+import { prepareTabs } from './tabs.js';
 
 export function installViews(MT, env) {
 let peek = ra => ra[ra.length - 1];
@@ -94,6 +95,8 @@ const renderView = contentItem => {
   template.innerHTML = env.temp.componentCache[contentItem.componentType];
   // (Before it joins the page, where its radio buttons would join the first copy's groups)
   if (contentItem.instance > 1) renumber(template.content, "-" + contentItem.instance);
+  // (Its tabs' roving tabindex, #565)
+  prepareTabs(template.content);
   contentItem.container.element.replaceChildren(template.content);
 };
 
@@ -226,7 +229,7 @@ const typing = target => target.isContentEditable || target.tagName === 'TEXTARE
 // In the capture phase, before a menu that Escape closes has closed
 document.addEventListener('keydown', e => {
   // (Not while a legend's popover is open: Escape closes that, #542)
-  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .ts-wrapper.dropdown-active, .dropdown-menu.show, .legend-popover:popover-open')) return;
+  if (e.key !== 'Escape' || typing(e.target) || document.querySelector('.modal.show, .dropdown-menu.show, .legend-popover:popover-open')) return;
   Array.from(openPanes.keys()).forEach(close => close());
 }, true);
 /** @param {any} button @param {any} pane @param {boolean} [open] @param {{ push?: any, beside?: any, resize?: any }} [options] */

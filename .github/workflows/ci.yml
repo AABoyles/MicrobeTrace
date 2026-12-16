@@ -67,8 +67,22 @@ jobs:
     name: Docker image
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The base images are Docker Hardened Images on dhi.io, which takes Docker Hub credentials and
+    # refuses anonymous pulls. The runners' own Docker Hub credentials stopped being accepted there
+    # (401 on 2026-12-16), so the job logs in with the repository's: secrets DOCKERHUB_USERNAME and
+    # DOCKERHUB_TOKEN (a Docker Hub personal access token, read-only). Pull requests from forks and
+    # Dependabot get no secrets, so for them the login is skipped and the build fails as before.
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Log in to dhi.io
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build the image
         run: docker build --tag microbetrace-ci .
       - name: Run it

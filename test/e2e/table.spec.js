@@ -185,7 +185,7 @@ test('the dataset and columns are in the settings pane, with no text size contro
   await expect(pane().getByRole('group', { name: 'Dataset' }).getByRole('radio')).toHaveCount(3);
   await expect(pane().getByRole('group', { name: 'Columns' }).getByRole('checkbox').first()).toBeVisible();
   await settings(false);
-  await expect(view().locator('.ts-wrapper, button[title="Text Size"]')).toHaveCount(0);
+  await expect(view().locator('button[title="Text Size"]')).toHaveCount(0);
 });
 
 // Exports the table as CSV, as shown or with all its columns, and gives the file's lines
