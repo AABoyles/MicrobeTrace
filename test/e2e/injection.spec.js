@@ -53,8 +53,8 @@ for (const name of files) {
       await launchView(page, view);
     }
     await page.evaluate(() => {
-      const columns = document.querySelector('.table-columns');
-      if (columns && columns.tomselect) columns.tomselect.setValue(Array.from(columns.options).map(o => o.value));
+      // Every column in the table
+      document.querySelectorAll('.table-columns input:not(:checked)').forEach(box => /** @type {HTMLInputElement} */ (box).click());
       session.data.nodeFields.forEach(field => MT.settings.set('node-color-variable', field));
       session.data.linkFields.forEach(field => MT.settings.set('link-color-variable', field));
     });

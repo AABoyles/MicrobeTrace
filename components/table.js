@@ -8,10 +8,13 @@ export function mount(root, ctx) {
 
   const $ = selector => root.querySelector(selector);
   const grid = $('.table-grid');
-  const columnsSelect = $('.table-columns');
+  const columnsList = $('.table-columns');
   // Bookkeeping fields that aren't worth a column
   const hidden = ['selected', 'visible', 'nn'];
-  let dataset = 'nodes', columnsMenu;
+  let dataset = 'nodes';
+  // The columns checked for each dataset, kept while the view is open so that going back to a
+  // dataset shows what it showed
+  const chosen = new Map();
 
   // A row's color: its node's or link's, as the other views color it by the chosen variable
   // (a cluster's, when nodes are colored by their cluster), with its text in the contrast
@@ -59,24 +62,43 @@ export function mount(root, ctx) {
     }
   });
 
+  // A checkbox for each field, in the order the table shows them: the first five (less the
+  // internal counter, listed last) are checked to start with, and for links, the field they're
+  // filtered on comes after their ends (#553)
   function showColumns() {
     const fields = ctx.session.data[dataset.slice(0, -1) + 'Fields'].filter(f => !hidden.includes(f));
-    if (columnsMenu) columnsMenu.destroy();
-    // The first five, less the internal counter (still there to choose), and
-    // for links, the field they're filtered on after their ends
     let order = fields.filter(f => f !== 'index');
     const filtered = settings.get('link-sort-variable');
     if (dataset === 'links' && order.includes(filtered)) {
       const rest = order.filter(f => f !== filtered);
       order = [...rest.slice(0, 2), filtered, ...rest.slice(2)];
     }
-    const shown = order.slice(0, 5);
-    MT.fillSelect(columnsSelect, fields, { selected: shown });
-    columnsMenu = MT.multiSelect(columnsSelect);
-    columnsMenu.on('change', showData);
+    if (fields.includes('index')) order.push('index');
+    const checked = chosen.has(dataset) ? chosen.get(dataset) : new Set(order.slice(0, 5));
+    chosen.set(dataset, checked);
+    // (Built as elements: field names are loaded data)
+    columnsList.replaceChildren(...order.map(field => {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'form-check-input';
+      box.value = field;
+      box.checked = checked.has(field);
+      box.addEventListener('change', () => {
+        if (box.checked) checked.add(field);
+        else checked.delete(field);
+        showData();
+      });
+      const label = document.createElement('label');
+      label.className = 'form-check-label';
+      label.append(box, MT.titleize(field));
+      const row = document.createElement('div');
+      row.className = 'form-check';
+      row.append(label);
+      return row;
+    }));
   }
 
-  const shownColumns = () => columnsMenu.getValue();
+  const shownColumns = () => Array.from(columnsList.querySelectorAll('input:checked'), box => /** @type {HTMLInputElement} */ (box).value);
 
   // Every node and cluster, but only the links that are visible: the full
   // set includes every computed distance (n² of them). Nodes the node filters
@@ -87,7 +109,6 @@ export function mount(root, ctx) {
 
   // (Lists, like a node's files, are shown joined with commas)
   function showData() {
-    // In the order they were chosen
     const columns = shownColumns();
     table.setColumns(columns.map(c => ({ title: MT.titleize(c), field: c })), items());
   }
@@ -135,15 +156,7 @@ export function mount(root, ctx) {
     }
   });
 
-  // The toolbar grows when the chosen columns wrap onto more lines: keep the
-  // table below it
-  const controls = $('.view-controls');
-  const belowControls = new ResizeObserver(() => {
-    const top = controls.offsetTop + controls.offsetHeight + 8;
-    if (grid.style.paddingTop === top + 'px') return;
-    grid.style.paddingTop = top + 'px';
-  });
-  belowControls.observe(controls);
+  MT.paneToggle($('.settings-toggle'), $('.left-pane'), false, { beside: grid });
 
   // Data written outside a load (a WebMCP edit, an exclusion) changes the rows, and a new field
   // changes the columns on offer. Writes come in bunches, so redraw once (#435).
@@ -174,8 +187,6 @@ export function mount(root, ctx) {
     destroy() {
       stop.forEach(fn => fn());
       clearTimeout(dataTimer);
-      belowControls.disconnect();
-      if (columnsMenu) columnsMenu.destroy();
       table.destroy();
     }
   };

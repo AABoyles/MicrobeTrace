@@ -81,7 +81,6 @@ test('every control has a name, the color swatches from their rows', async () =>
   await expect(row.locator('.legend-swatch')).toHaveAttribute('aria-label', 'Renamed color');
   // The searchable menus (Tom Select) are named for what they choose
   await expect(page.locator('#node-tooltip-variable-ts-control')).toHaveAttribute('aria-labelledby', /.+/);
-  await expect(page.locator('.lm_content:has(.table-grid) .ts-control input')).toHaveAttribute('aria-label', 'Columns');
   await set('polygons-show', false);
 });
 

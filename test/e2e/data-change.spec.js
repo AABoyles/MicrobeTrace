@@ -30,7 +30,7 @@ test('the table and aggregation follow nodes added through MT.session', async ()
 
 test('the table offers a field added through MT.session', async () => {
   await page.evaluate(() => MT.session.addNodeField('added_field'));
-  // (The picker's own list of columns, whichever widget draws it)
-  await expect.poll(() => tableView().locator('.table-columns option').allTextContents()).toContain('Added Field');
+  // (A checkbox for it in the settings pane)
+  await expect.poll(() => tableView().locator('.table-columns label').allTextContents()).toContain('Added Field');
   expect(errors).toEqual([]);
 });

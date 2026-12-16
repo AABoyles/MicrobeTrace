@@ -521,19 +521,6 @@ svg#threshold-sweep-chart line.threshold-mark {
 }
 /* The Table view's toolbar is one row: its column picker beside the dataset's buttons, taking
    the width left (its chosen columns wrap within it) (#553) */
-.table-controls {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.25rem;
-  right: 10px;
-}
-.table-controls > :not(.ts-wrapper) {
-  flex: none;
-}
-.table-controls > .ts-wrapper {
-  flex: 1 1 12rem;
-  min-width: 8rem;
-}
 /* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
 .pane-beside {
   margin-left: 410px !important;

@@ -1,4 +1,4 @@
-// The table view: datasets, the column picker, selecting rows, row colors and
+// The table view: its settings pane (the dataset and a checkbox per column), selecting rows, row colors and
 // export.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
@@ -19,48 +19,55 @@ const table = async () => {
   const t = await tableIn(view().locator('.mt-table'));
   return { columns: t.columns, rows: t.rows.length };
 };
-const dataset = name => view().locator('.view-controls label', { hasText: name }).click();
-// The column picker, whichever multi-select draws it
-const picker = () => view().locator('.chosen-container, .ts-wrapper').first();
-const removeColumn = title => picker().locator(`.search-choice:has-text("${title}") .search-choice-close, .item:has-text("${title}") .remove`).first().click();
-async function addColumn(title) {
-  const input = picker().locator('input').first();
-  await input.click();
-  await input.fill(title);
-  // Enter picks the highlighted option, so wait for the menu to filter
-  // (Its menu opens in the page body)
-  await expect(page.locator('body > .ts-dropdown:visible .option.active').first()).toHaveText(title);
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
+// The settings pane, opened (it covers the table in a narrow view, so close it after)
+const pane = () => view().locator('.left-pane');
+async function settings(open) {
+  const toggle = view().locator('.settings-toggle');
+  if ((await toggle.evaluate(b => b.classList.contains('active'))) !== open) await toggle.click();
+  await (open ? expect(pane()).toBeVisible() : expect(pane()).toBeHidden());
 }
+const dataset = async name => {
+  await settings(true);
+  await pane().locator('.btn-group label', { hasText: name }).click();
+  await settings(false);
+};
+// Checks or unchecks the columns named
+async function columns(titles, on) {
+  await settings(true);
+  for (const title of titles) await pane().getByLabel(title, { exact: true }).setChecked(on);
+  await settings(false);
+}
+// The titles of the columns checked, in the pane's order
+const checked = () => pane().locator('.table-columns input:checked').evaluateAll(boxes => boxes.map(b => b.parentElement.textContent));
 
 test('shows the nodes with their first fields, less the internal Index', async () => {
   await expect.poll(async () => (await table()).rows).toBe(310);
   expect((await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
 });
 
-test('columns can be removed and added', async () => {
-  await removeColumn('Degree');
+test('columns can be removed and added, shown in the order of their checkboxes', async () => {
+  await columns(['Degree'], false);
   await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Origin', 'Date']);
-  await addColumn('Group');
-  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Origin', 'Date', 'Group']);
+  await columns(['Index', 'Group'], true);
+  await expect.poll(async () => (await table()).columns).toContain('Group');
+  // The internal counter is listed last, however it was checked
+  expect((await table()).columns).toEqual(await checked());
+  expect((await table()).columns.at(-1)).toBe('Index');
+  await columns(['Index', 'Group'], false);
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Origin', 'Date']);
 });
 
-test('the table starts below its toolbar, however many columns are chosen', async () => {
+test('a dataset keeps its columns when another is shown and it comes back', async () => {
+  await dataset('Links');
+  await expect.poll(async () => (await table()).columns).toContain('TN93');
+  await dataset('Nodes');
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Origin', 'Date']);
+  await columns(['Degree'], true);
+  await expect.poll(async () => (await table()).columns).toEqual(['ID', 'Cluster', 'Degree', 'Origin', 'Date']);
+});
+
+test('the table starts below its toolbar', async () => {
   const gap = () => view().evaluate(root => root.querySelector('.mt-table thead').getBoundingClientRect().top - root.querySelector('.view-controls').getBoundingClientRect().bottom);
-  await expect.poll(gap).toBeGreaterThanOrEqual(0);
-  const height = () => view().locator('.view-controls').evaluate(el => el.offsetHeight);
-  const before = await height();
-  const start = (await table()).columns;
-  // More columns in a narrow window, so the picker wraps onto more lines
-  await page.setViewportSize({ width: 700, height: 900 });
-  const extra = ['Lat', 'Lon', 'State', 'Index'];
-  for (const title of extra) await addColumn(title);
-  await expect.poll(height).toBeGreaterThan(before);
-  await expect.poll(gap).toBeGreaterThanOrEqual(0);
-  for (const title of extra) await removeColumn(title);
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await expect.poll(async () => (await table()).columns).toEqual(start);
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
 });
 
@@ -172,10 +179,13 @@ test('a selected row is kept at the top, and rows can be chosen with the keys', 
   await expect(pinned).toHaveCount(0);
 });
 
-test('the column picker sits beside the dataset buttons, with no text size control', async () => {
-  const top = selector => view().locator(selector).first().evaluate(el => el.getBoundingClientRect().top);
-  expect(Math.abs(await top('.view-controls .ts-wrapper') - await top('.view-controls .btn-group'))).toBeLessThan(4);
-  await expect(view().locator('button[title="Text Size"]')).toHaveCount(0);
+test('the dataset and columns are in the settings pane, with no text size control and no multi-select', async () => {
+  await expect(view().locator('.view-controls input, .view-controls select')).toHaveCount(0);
+  await settings(true);
+  await expect(pane().getByRole('group', { name: 'Dataset' }).getByRole('radio')).toHaveCount(3);
+  await expect(pane().getByRole('group', { name: 'Columns' }).getByRole('checkbox').first()).toBeVisible();
+  await settings(false);
+  await expect(view().locator('.ts-wrapper, button[title="Text Size"]')).toHaveCount(0);
 });
 
 // Exports the table as CSV, as shown or with all its columns, and gives the file's lines

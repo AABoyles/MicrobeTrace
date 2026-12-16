@@ -58,17 +58,6 @@ test('the table views’ export dialogs cover the menu bar', async () => {
   }
 });
 
-test('the table’s column picker’s menu opens over the page', async () => {
-  await launchView(page, 'table');
-  const view = page.locator('.lm_content:has(.table-grid)');
-  // The column menu is in the page body, above the views
-  await view.locator('.ts-control input').click();
-  const menu = page.locator('body > .ts-dropdown:visible');
-  await expect(menu).toBeVisible();
-  expect(await onTop(menu.locator('.option').first())).toBe(true);
-  await page.keyboard.press('Escape');
-});
-
 test('the table’s pinned selected rows line up with the rest', async () => {
   await launchView(page, 'table');
   const view = page.locator('.lm_content:has(.table-grid)');
