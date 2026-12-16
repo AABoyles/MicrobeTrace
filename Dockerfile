@@ -16,7 +16,7 @@
 # cache mount keeps npm's download cache between builds without putting it in the
 # image. The build stage runs as root, so npm's cache is /root/.npm (npm config get
 # cache). The -dev image has npm; the runtime image does not need it.
-FROM dhi.io/node:26-alpine-dev@sha256:1246202f6b3c4825b480f8978be89789f554129e59f96a3197715923fb57b821 AS build
+FROM dhi.io/node:26-alpine-dev@sha256:f0d811ce1426cf48a31495a9ea7e09fbbe202c4d885cc367af572edd774b9dc6 AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -27,7 +27,7 @@ ARG GIT_COMMIT=
 RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site && npm prune --omit=dev
 
 # Runtime: the non-dev image, which runs as the unprivileged user "node" (uid 1000)
-FROM dhi.io/node:26-alpine@sha256:abf64d4df2ba2551760b129fb9583594b5185dea5f0b3d032f4520c5d5438f4a
+FROM dhi.io/node:26-alpine@sha256:ded463c1f3ff7e02c4f74092d4800e3c015958c88bc43f93c7c518a52a9534ab
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=5000 \
