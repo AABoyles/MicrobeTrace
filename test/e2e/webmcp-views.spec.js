@@ -82,7 +82,7 @@ test('network control and layout', async () => {
 });
 
 test('images of every view', async () => {
-  const views = ['network', 'graph', 'heatmap', 'sankey_diagram', 'table', 'phylogenetic_tree', 'bubbles', 'waterfall', 'sequences', 'crosstab', 'geo_map'];
+  const views = ['network', 'graph', 'heatmap', 'sankey_diagram', 'table', 'phylogenetic_tree', 'bubbles', 'waterfall', 'sequences', 'aggregation', 'geo_map'];
   for (const view of views) {
     await call('open_view', { view });
     const r = await agent('get_view_image', { view, maxWidth: 600 });
@@ -124,11 +124,11 @@ test('export_view returns content or downloads', async () => {
 });
 
 test('set_view_control', async () => {
-  await call('open_view', { view: 'crosstab' });
-  const s = await call('get_view_settings', { view: 'crosstab' });
+  await call('open_view', { view: 'aggregation' });
+  const s = await call('get_view_settings', { view: 'aggregation' });
   const menu = s.other_controls.find(c => c.type === 'choice' && c.options.length > 2);
   expect(menu).toBeTruthy();
-  const r = await call('set_view_control', { view: 'crosstab', control: menu.control, value: menu.options[2].value });
+  const r = await call('set_view_control', { view: 'aggregation', control: menu.control, value: menu.options[2].value });
   expect(r.value).toBe(menu.options[2].value);
 });
 

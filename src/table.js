@@ -1,5 +1,5 @@
 // @ts-check
-// The app's tables: the Table, Aggregation, Crosstab, Cluster Growth, Cluster Changes and
+// The app's tables: the Table, Aggregation, Cluster Growth, Cluster Changes and
 // Conflicts views, and File > Recall's list of stashes. A native <table>, so it has a table's
 // roles without mending, and builds its markup from elements (Trusted Types, #486).
 //

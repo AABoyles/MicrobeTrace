@@ -460,9 +460,10 @@ const mountView = contentItem => {
 // modes of the map; a session that had them opens the map in that mode (see
 // upgradeMapSettings in geo.js). The histogram, the scatterplot and the epi curve
 // are types of graph; a session that had them opens a graph for each, with its
-// settings (see upgradeGraphs in charts.js).
+// settings (see upgradeGraphs in charts.js). The Crosstab took the old Aggregation's place and
+// name: a session that had either opens the Aggregation.
 MT.viewAliases = { '2d_network': 'network', 'pixi': 'network', '3d_network': 'network', 'globe': 'geo_map', 'choropleth': 'geo_map',
-  'histogram': 'graph', 'scatterplot': 'graph', 'timeline': 'graph', 'flow_diagram': 'sankey_diagram' };
+  'histogram': 'graph', 'scatterplot': 'graph', 'timeline': 'graph', 'flow_diagram': 'sankey_diagram', 'crosstab': 'aggregation' };
 MT.viewName = view => MT.viewAliases[view] || view;
 
 // Opens a view, or brings it to the front if it's open: the copy of it named

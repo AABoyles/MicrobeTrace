@@ -16,7 +16,6 @@ const VIEWS = {
   heatmap: '.heatmap-svg .cells',
   graph: '.graph-svg .bar',
   sankey_diagram: '.sankey-nodes rect',
-  crosstab: '#crosstab-field-x option',
   aggregation: '.mt-table tbody tr',
   phylogenetic_tree: 'svg circle',
   geo_map: 'canvas.map-canvas',

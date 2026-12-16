@@ -156,28 +156,31 @@ test('a disabled toolbar button stays solid', async () => {
 test('a table’s sort arrow sits beside its own title, and shows on unsorted columns only on hover', async () => {
   await launched();
   await launchView(page, 'aggregation');
-  const header = page.locator('.lm_content:has(.aggregation-tables) .mt-table th').filter({ hasText: 'Number of Nodes' });
+  // (Counted by one variable, as the old Aggregation did: rows of values and their counts)
+  const view = page.locator('.lm_content:has(.aggregation-grid)');
+  await view.locator('.settings-toggle').click();
+  await view.locator('.aggregation-x').selectOption('None');
+  await view.locator('.settings-toggle').click();
+  await expect(view.locator('.left-pane')).toBeHidden();
+  const header = view.locator('.mt-table th').filter({ hasText: 'Number of Nodes' });
   await page.mouse.move(5, 500);
   const [title, sorter] = [await box(header.locator('.mt-table-title')), await box(header.locator('.mt-table-arrow'))];
   expect(sorter.left - title.right).toBeLessThan(12);
   // Sorting by one column leaves the other unsorted
   await header.locator('button').click();
-  const unsorted = page.locator('.lm_content:has(.aggregation-tables) .mt-table th:not([aria-sort]):has(button)').first();
+  const unsorted = view.locator('.mt-table th:not([aria-sort]):has(button)').first();
   await page.mouse.move(5, 500);
   expect(await unsorted.locator('.mt-table-arrow').evaluate(el => getComputedStyle(el).visibility)).toBe('hidden');
   await unsorted.locator('button').hover();
   expect(await unsorted.locator('.mt-table-arrow').evaluate(el => getComputedStyle(el).visibility)).toBe('visible');
-  // Its drag handles are grips, as the Files view's are
-  await page.locator('.lm_content:has(.aggregation-tables) .settings-toggle').click();
-  await expect(page.locator('.aggregation-items .bi-grip-vertical').first()).toBeVisible();
   await closeView(page, 'aggregation');
 });
 
 test('Pivot and autorotate have icons of their own', async () => {
   await launched();
-  await launchView(page, 'crosstab');
-  await expect(page.locator('button[title="Pivot Crosstab"] .bi-arrow-left-right')).toBeVisible();
-  await closeView(page, 'crosstab');
+  await launchView(page, 'aggregation');
+  await expect(page.locator('button[title="Pivot Aggregation"] .bi-arrow-left-right')).toBeVisible();
+  await closeView(page, 'aggregation');
   await launchView(page, 'geo_map');
   await page.evaluate(() => MT.settings.set('map-projection', 'globe'));
   const toggle = page.locator('button[title="Toggle Autorotation"]');

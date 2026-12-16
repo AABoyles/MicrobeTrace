@@ -28,8 +28,7 @@ const content = {
   heatmap: { selector: '.heatmap-svg .cells', min: 1 },
   graph: { selector: '.graph-svg .bar', min: 2 },
   sankey_diagram: { selector: '.sankey-nodes rect', min: 4 },
-  crosstab: { selector: '#crosstab-field-x option', min: 3 }, // the table waits for two fields to be chosen
-  aggregation: { selector: '.mt-table tbody tr', min: 20 },
+  aggregation: { selector: '.mt-table tbody tr', min: 2 },
   phylogenetic_tree: { selector: 'svg circle', min: ({ nodes }) => nodes }, // a leaf for each node, and the joins
   geo_map: { selector: 'canvas.map-canvas', min: 1 },
   bubbles: { selector: 'svg circle', exact: ({ nodes }) => nodes }, // one for each node

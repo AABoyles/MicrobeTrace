@@ -49,7 +49,7 @@ for (const name of files) {
     await page.waitForFunction(() => session.data.nodes.length > 0 || session.data.graph.m > 0, null, { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('#loading-information-modal.show') && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
 
-    for (const view of ['table', 'aggregation', 'crosstab', 'network']) {
+    for (const view of ['table', 'aggregation', 'network']) {
       await launchView(page, view);
     }
     await page.evaluate(() => {

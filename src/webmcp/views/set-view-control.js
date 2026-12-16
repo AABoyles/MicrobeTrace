@@ -5,7 +5,7 @@ import { viewSchema, openSchema, settle, rootOf, need, otherControls } from './h
 export default {
   name: 'set_view_control',
   title: 'Set view control',
-  description: 'Sets an input of a view that is not a stored setting (listed as other_controls by get_view_settings, for example the field menus of Conflicts or Crosstab), by writing the control and firing its input/change events. control is the selector given there (such as "#conflicts-field"). value: a string (an option value or its label for menus), number, boolean (checkboxes) or an array (multi-select menus). Returns the control\'s resulting value.',
+  description: 'Sets an input of a view that is not a stored setting (listed as other_controls by get_view_settings, for example the field menus of Conflicts or Aggregation), by writing the control and firing its input/change events. control is the selector given there (such as "#conflicts-field"). value: a string (an option value or its label for menus), number, boolean (checkboxes) or an array (multi-select menus). Returns the control\'s resulting value.',
   inputSchema: {
     type: 'object',
     properties: {

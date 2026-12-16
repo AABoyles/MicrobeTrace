@@ -1424,8 +1424,7 @@ button.btn.btn-light,
   flex: 1;
   min-width: 0;
 }
-.sankey-items .bi-grip-vertical,
-.aggregation-items .bi-grip-vertical {
+.sankey-items .bi-grip-vertical {
   cursor: grab;
 }
 
@@ -1586,26 +1585,6 @@ button.btn.btn-light,
   white-space: nowrap;
 }
 
-/* Aggregation */
-.aggregation-grid {
-  width: calc(100% - 20px);
-  margin: 10px;
-  margin-top: 50px;
-}
-.aggregation-variables {
-  padding-left: 0;
-}
-.aggregation-items {
-  list-style-type: none;
-}
-.aggregation-variable {
-  width: calc(100% - 47px);
-  margin: 5px;
-}
-.aggregation-tables {
-  margin-bottom: 10px;
-}
-
 /* The map's shading legend, over the map at the bottom left */
 .map-legend {
   position: absolute;
@@ -1684,22 +1663,20 @@ button.btn.btn-light,
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
-/* Crosstab */
-.crosstab-grid {
+/* Aggregation */
+.aggregation-grid {
   height: calc(100% - 60px) !important;
   width: calc(100% - 20px);
   margin: 50px 10px 10px 10px;
 }
-/* The crosstab's and the aggregation's tables are framed, the frame ending under the last row
-   (or at the foot of the view, where the table scrolls) rather than at the foot of the view
-   (#553) */
-.crosstab-grid > .mt-table,
-.aggregation-tables > .mt-table {
+/* The aggregation's table is framed, the frame ending under the last row (or at the foot of the
+   view, where the table scrolls) rather than at the foot of the view (#553) */
+.aggregation-grid > .mt-table {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
 }
 /* (The frame is the last row's rule) */
-:is(.crosstab-grid, .aggregation-tables) > .mt-table tbody:last-child > tr:last-child > td {
+.aggregation-grid > .mt-table tbody:last-child > tr:last-child > td {
   border-bottom: 0;
 }
 
@@ -1925,23 +1902,23 @@ button.btn.btn-light,
 .mt-table .mt-table-pinned tr:last-child > td {
   border-bottom-color: var(--mt-border);
 }
-/* The Table, Aggregation and Crosstab views' tables take the type of the color legends
+/* The Table and Aggregation views' tables take the type of the color legends
    (.legend-card, .legend-table): small values, smaller medium-weight headings in the muted color,
    and numbers in even-width figures so a column of them lines up */
-:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table {
+:is(.table-grid, .aggregation-grid) .mt-table {
   font-size: 0.8125rem;
 }
-:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table th {
+:is(.table-grid, .aggregation-grid) .mt-table th {
   font-size: 0.71875rem;
   font-weight: 500;
   color: var(--mt-muted);
 }
-:is(.table-grid, .aggregation-grid, .crosstab-grid) .mt-table .mt-right {
+:is(.table-grid, .aggregation-grid) .mt-table .mt-right {
   font-variant-numeric: tabular-nums;
 }
-/* (The crosstab's row headings: the value's own weight, as a legend's values have, a step up
+/* (The aggregation's row headings: the value's own weight, as a legend's values have, a step up
    so they read as headings) */
-.crosstab-grid .mt-table td.crosstab-row {
+.aggregation-grid .mt-table td.aggregation-row {
   font-weight: 500;
 }
 /* A sortable column's title is a button; its arrow follows the title, and shows on columns not

@@ -206,10 +206,11 @@ test('the View menu has the network above two columns of grouped views', async (
   expect(headings.length).toBe(2);
   expect(Math.abs(headings[0] - headings[1])).toBeLessThan(2);
   expect(network.y + network.height).toBeLessThanOrEqual(headings[0] + 1);
-  await expect(items.locator('.viewbutton')).toHaveCount(16);
+  await expect(items.locator('.viewbutton')).toHaveCount(15);
   const views = await items.locator('.viewbutton').allInnerTexts();
-  expect(views).toContain('Crosstab');
-  expect(views).not.toContain('CrossTab');
+  // (The Crosstab became the Aggregation, and there's one of it)
+  expect(views.filter(v => v === 'Aggregation')).toHaveLength(1);
+  expect(views).not.toContain('Crosstab');
   const [first, second] = await items.locator(':scope > div:not(.view-menu-top):not(.view-menu-bottom)').evaluateAll(cols => cols.map(c => c.getBoundingClientRect().toJSON()));
   expect(second.left).toBeGreaterThanOrEqual(first.right - 1);
   expect(Math.abs(second.top - first.top)).toBeLessThan(2);

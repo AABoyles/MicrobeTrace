@@ -1,7 +1,7 @@
-// The aggregation view: one table per variable, adding, changing and removing
-// them, redraws and export.
+// The Aggregation view (once the Crosstab): choosing its variables, either of them None,
+// pivoting, datasets, redraws, export, more than one copy, and old layouts' Crosstab.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport, tableIn, tablesIn } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -12,130 +12,243 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(() => page.close());
 
-const view = () => page.locator('.lm_content:has(button[title="Export Aggregation data"])').first();
+const view = () => page.locator('.lm_content:has(button[title="Export aggregation data"])').first();
 const pane = () => view().locator('.left-pane');
-const selectors = () => pane().locator('li select');
-// Each table: its first column's title, its rows and its total count
-const tables = async () => (await tablesIn(view().locator('.mt-table')))
-  .map(t => ({ title: t.columns[0], rows: t.rows.length, total: t.rows.reduce((s, r) => s + r.n, 0) }));
-const distinct = field => page.evaluate(field => new Set(session.data.nodes.map(d => d[field])).size, field);
-
-// Each test opens the pane and makes the variables it needs unless an earlier
-// one has, so it passes alone (#177). (The pane stays "visible" to Playwright
-// while slid out of sight, so the button's active class says if it is open.)
-async function ensurePane() {
-  const button = view().locator('.view-controls button').first();
-  if (!await button.evaluate(b => b.classList.contains('active'))) await button.click();
+const fieldX = () => pane().locator('select').nth(0), fieldY = () => pane().locator('select').nth(1);
+// The aggregation: its column titles, its first column, and the total count
+const table = async () => {
+  const t = await tableIn(view().locator('.mt-table'));
+  const fields = t.fields.slice(1);
+  return {
+    columns: t.columns.slice(1),
+    rows: t.rows.map(r => r.col + ''),
+    total: t.rows.reduce((sum, r) => sum + fields.reduce((s, f) => s + (+r[f] || 0), 0), 0)
+  };
+};
+// Opens the settings if they are closed, which is how the view starts. The tests after the first
+// need them and don't rely on an earlier test having opened them (#177).
+const openPane = async () => {
+  if (!(await pane().isVisible())) await view().locator('.settings-toggle').click();
   await expect(pane()).toBeVisible();
-}
-async function ensureTwoVariables() {
-  await ensurePane();
-  if (await selectors().count() < 2) {
-    await pane().locator('button', { hasText: 'Add Variable' }).click();
-    await expect(selectors()).toHaveCount(2);
-    await selectors().nth(1).selectOption('node group');
-    await expect.poll(async () => (await tables()).map(t => t.title)).toEqual(['Node Cluster', 'Node Group']);
-  }
-}
+};
+// Each value of a field, as the aggregation labels it
+const distinct = field => page.evaluate(field => Array.from(new Set(session.data.nodes.map(d => MT.valueLabel(d[field])))), field);
 
-test('opens with node clusters', async () => {
-  await expect.poll(async () => (await tables()).length).toBe(1);
-  const [t] = await tables();
-  expect(t.title).toBe('Node Cluster');
-  expect(t.rows).toBe(await distinct('cluster'));
-  expect(t.total).toBe(310);
+test('opens on its first two categorical variables, drawn', async () => {
+  await expect.poll(async () => (await table()).total).toBe(310);
+  await expect(fieldX()).toHaveValue('state');
+  await expect(fieldY()).toHaveValue('group');
+  // With a table to show, the settings start closed
+  await expect(pane()).toBeHidden();
+  await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeVisible();
+  await expect.poll(() => fieldX().evaluate(el => Array.from(el.options).map(o => o.value))).toContain('group');
 });
 
-test('numbers sort as numbers', async () => {
-  // Sorted by cluster: IDs 0, 1, 2 … rather than 0, 1, 10, 11 …
-  await view().locator('.mt-table th', { hasText: 'Node Cluster' }).locator('button').first().click();
-  const values = (await tableIn(view().locator('.mt-table'))).rows.map(r => r.cluster);
-  expect(values.length).toBeGreaterThan(11);
-  expect(values.map(Number)).toEqual(values.map(Number).slice().sort((a, b) => a - b));
+test('aggregations two node variables', async () => {
+  await openPane();
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const t = await table();
+  expect(t.columns.length).toBe((await distinct('group')).length);
+  expect(t.rows.sort()).toEqual((await distinct('state')).sort());
 });
 
-test('a variable can be added and changed', async () => {
-  await ensurePane();
-  await pane().locator('button', { hasText: 'Add Variable' }).click();
-  await expect(selectors()).toHaveCount(2);
-  await selectors().nth(1).selectOption('node group');
-  await expect.poll(async () => (await tables()).map(t => t.title)).toEqual(['Node Cluster', 'Node Group']);
-  expect((await tables())[1].rows).toBe(await distinct('group'));
+test('pivoting swaps the variables', async () => {
+  await openPane();
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  await view().locator('button[title="Pivot Aggregation"]').click();
+  await expect(fieldX()).toHaveValue('state');
+  await expect(fieldY()).toHaveValue('group');
+  await expect.poll(async () => (await table()).rows.sort()).toEqual((await distinct('group')).sort());
+  expect((await table()).total).toBe(310);
 });
 
-test('removing a variable removes its table', async () => {
-  await ensureTwoVariables();
-  await pane().locator('li .aggregation-remove').first().click();
-  await expect(selectors()).toHaveCount(1);
-  await expect.poll(async () => (await tables()).map(t => t.title)).toEqual(['Node Group']);
-});
-
-test('link variables count the visible links', async () => {
-  await ensurePane();
-  await selectors().nth(0).selectOption('link contact');
-  await expect.poll(async () => (await tables())[0].total).toBe(299);
-  // (The network follows a moment after the change, the tables redrawn then)
+test('the links dataset aggregations link variables, and redraws with the visible links', async () => {
+  await openPane();
+  await pane().locator('label', { hasText: 'Links' }).click();
+  await expect.poll(() => fieldX().evaluate(el => Array.from(el.options).map(o => o.value))).toContain('distance');
+  await fieldX().selectOption('origin');
+  await fieldY().selectOption('contact');
+  await expect.poll(async () => (await table()).total).toBe(299);
   await page.evaluate(() => (el => { el.value = 0.005; el.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('link-threshold')));
-  await expect.poll(async () => (await tables())[0]?.total ?? 299).toBeLessThan(299);
+  await expect.poll(async () => (await table()).total).toBeLessThan(299);
   await page.evaluate(() => (el => { el.value = 0.015; el.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('link-threshold')));
-  await expect.poll(async () => (await tables())[0]?.total).toBe(299);
+  await expect.poll(async () => (await table()).total).toBe(299);
 });
 
-for (const [filetype, filename] of [['csv.zip', 'aggregation-test.zip'], ['xlsx', 'aggregation-test.xlsx']]) {
-  test(`exports ${filetype}`, async () => {
-    const modal = await openExport(page, view(), 'Export Aggregation data');
-    await modal.getByPlaceholder('Filename').fill('aggregation-test');
-    await modal.locator('select').selectOption(filetype);
-    const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
-    expect(download.suggestedFilename()).toBe(filename);
-    await expect(modal).toBeHidden();
-    expect(errors).toEqual([]);
+test('exports CSV', async () => {
+  const modal = await openExport(page, view(), 'Export aggregation data');
+  await modal.getByPlaceholder('Filename').fill('aggregation-test');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  expect(download.suggestedFilename()).toBe('aggregation-test.csv');
+  expect(errors).toEqual([]);
+});
+
+test('clusters can be counted', async () => {
+  await openPane();
+  await pane().locator('label', { hasText: 'Clusters' }).click();
+  await fieldX().selectOption('nodes');
+  await fieldY().selectOption('visible');
+  await expect.poll(async () => (await table()).total).toBe(await page.evaluate(() => session.data.clusters.filter(c => c.visible).length));
+  expect(errors).toEqual([]);
+  await pane().locator('label', { hasText: 'Nodes' }).click();
+  await expect.poll(async () => (await table()).total).toBe(310);
+});
+
+// The frame around the table ends under its last row, not at the foot of the view, unless the
+// table scrolls (#553)
+test('the frame ends under the last row', async () => {
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const frame = await view().locator('.aggregation-grid > .mt-table').evaluate(el => {
+    const box = el.getBoundingClientRect(), table = el.querySelector('table').getBoundingClientRect();
+    return { border: getComputedStyle(el).borderBottomWidth, gap: box.bottom - table.bottom, scrolls: el.scrollHeight > el.clientHeight, below: el.closest('.lm_content').getBoundingClientRect().bottom - box.bottom };
   });
-}
+  expect(frame.border).toBe('1px');
+  expect(frame.scrolls).toBe(false);
+  expect(frame.gap).toBeLessThan(3);
+  expect(frame.below).toBeGreaterThan(20);
+});
 
-// Each table is framed, as the crosstab is, the frame ending under its last row (#553)
-test('each table is framed, the frame ending under its last row', async () => {
-  // (Two tables, whichever variables they count)
-  await ensurePane();
-  if (await selectors().count() < 2) await pane().locator('button', { hasText: 'Add Variable' }).click();
-  await expect.poll(async () => (await tables()).length).toBeGreaterThanOrEqual(2);
-  const frames = await view().locator('.aggregation-tables > .mt-table').evaluateAll(els => els.map(el => ({
-    border: getComputedStyle(el).borderBottomWidth,
-    gap: el.getBoundingClientRect().bottom - el.querySelector('table').getBoundingClientRect().bottom
-  })));
-  for (const frame of frames) {
-    expect(frame.border).toBe('1px');
-    expect(frame.gap).toBeLessThan(3);
-  }
+// The Show menu: each cell as its count, its share of everything counted, or both (either first)
+test('cells show the count, the percentage or both', async () => {
+  await openPane();
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const show = pane().getByLabel('Show');
+  await expect(show).toHaveValue('count');
+  const cells = () => view().locator('.mt-table tbody td.mt-right').allTextContents();
+  const counts = await cells();
+  expect(counts.every(text => /^\d+$/.test(text))).toBe(true);
+  const percent = n => (n / 310 * 100).toFixed(1) + '%';
+
+  await show.selectOption('percent');
+  await expect.poll(cells).toEqual(counts.map(n => percent(+n)));
+  const sum = (await cells()).reduce((s, text) => s + parseFloat(text), 0);
+  expect(Math.abs(sum - 100)).toBeLessThan(1);
+
+  await show.selectOption('percent-count');
+  await expect.poll(cells).toEqual(counts.map(n => `${percent(+n)} (${n})`));
+
+  await show.selectOption('both');
+  await expect.poll(cells).toEqual(counts.map(n => `${n} (${percent(+n)})`));
+  // Sorting still goes by the count
+  expect((await table()).total).toBe(310);
+
+  // The export holds the cells as shown
+  const modal = await openExport(page, view(), 'Export aggregation data');
+  await modal.getByPlaceholder('Filename').fill('aggregation-both');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const csv = require('fs').readFileSync(await download.path(), 'utf8');
+  expect(csv).toContain(`${counts[0]} (${percent(+counts[0])})`);
+
+  await show.selectOption('count');
+  await expect.poll(cells).toEqual(counts);
   expect(errors).toEqual([]);
 });
 
-test('the view has a scrollbar only when its tables are taller than it', async () => {
-  await expect(view()).toHaveCSS('overflow-y', 'auto');
-  // One small table fits, so there's nothing to scroll
-  await ensurePane();
-  await selectors().first().selectOption('node group');
-  while (await selectors().count() > 1) await pane().locator('li .aggregation-remove').last().click();
-  await expect.poll(async () => (await tables()).length).toBe(1);
-  await expect.poll(() => view().evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+// An X value's column dragged to a new place stays there as the table redraws, keeps its sort,
+// and is exported there; the row headings stay first
+test('X value columns can be dragged into another order, kept as the table redraws', async () => {
+  await openPane();
+  await pane().getByLabel('Show').selectOption('count');
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const start = (await table()).columns;
+  expect(start.length).toBeGreaterThan(2);
+  // (The pane may cover the table in a narrow view: closed for the drag)
+  await view().locator('.settings-toggle').click();
+  await expect(pane()).toBeHidden();
+  // (The X values' headers, by place: a value's title, like "(Empty)", may hold any character)
+  const headers = view().locator('.mt-table thead tr:last-child th');
+  const a = await headers.nth(start.length - 1).boundingBox(), b = await headers.nth(0).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 - 10, a.y + a.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + 4, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const moved = [start.at(-1), ...start.slice(0, -1)];
+  await expect.poll(async () => (await table()).columns).toEqual(moved);
+  // Redrawn (as a new Show does), the order stays
+  await openPane();
+  await pane().getByLabel('Show').selectOption('percent');
+  await expect.poll(async () => (await table()).columns).toEqual(moved);
+  await pane().getByLabel('Show').selectOption('count');
+  // The row headings column doesn't move
+  expect(await view().locator('.mt-table thead tr:first-child th').first().evaluate(th => th.classList.contains('mt-table-move'))).toBe(false);
+  // The export has the columns in the order shown
+  const modal = await openExport(page, view(), 'Export aggregation data');
+  await modal.getByPlaceholder('Filename').fill('aggregation-moved');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const head = require('fs').readFileSync(await download.path(), 'utf8').split(/\r?\n/)[0];
+  expect(head.split(',').slice(1)).toEqual(moved);
   expect(errors).toEqual([]);
 });
 
-// A column moved in one table, by the keys here, moves in every table, and stays as they redraw
-test('a column moved in one table moves in them all', async () => {
-  await ensurePane();
-  if (await selectors().count() < 2) await pane().locator('button', { hasText: 'Add Variable' }).click();
-  await expect.poll(async () => (await tables()).length).toBeGreaterThanOrEqual(2);
-  const headings = () => view().locator('.aggregation-tables .mt-table').evaluateAll(els => els.map(el => Array.from(el.querySelectorAll('thead th'), th => th.textContent.replace(/^(Node|Link|Cluster) .*/, 'value').replace(/^Number of .*/, 'n'))));
-  await expect.poll(headings).toEqual([['value', 'n', 'Percentage'], ['value', 'n', 'Percentage']]);
-  await view().locator('.aggregation-tables').first().locator('th button', { hasText: /^Number of/ }).focus();
-  await page.keyboard.press('Alt+ArrowLeft');
-  await expect.poll(headings).toEqual([['n', 'value', 'Percentage'], ['n', 'value', 'Percentage']]);
-  // A new variable's table, and a redraw, keep the order
-  await selectors().nth(1).selectOption('node group');
-  await expect.poll(headings).toEqual([['n', 'value', 'Percentage'], ['n', 'value', 'Percentage']]);
-  await view().locator('.aggregation-tables').first().locator('th button', { hasText: /^Number of/ }).focus();
-  await page.keyboard.press('Alt+ArrowRight');
-  await expect.poll(headings).toEqual([['value', 'n', 'Percentage'], ['value', 'n', 'Percentage']]);
+// With one variable None, the view counts by the other alone, as the old Aggregation view did
+test('a None variable counts by the other alone: rows of values, or one row of all', async () => {
+  await openPane();
+  await pane().getByLabel('Show').selectOption('count');
+  await expect(fieldX().locator('option').first()).toHaveText('None');
+  await expect(fieldY().locator('option').first()).toHaveText('None');
+  // X None: a row for each value, with its count, largest first
+  await fieldX().selectOption('None');
+  await fieldY().selectOption('group');
+  await expect.poll(async () => (await table()).columns).toEqual(['Number of Nodes']);
+  expect((await table()).total).toBe(310);
+  expect((await table()).rows.sort()).toEqual((await distinct('group')).sort());
+  const counts = (await tableIn(view().locator('.mt-table'))).rows.map(r => r.n);
+  expect(counts).toEqual(counts.slice().sort((a, b) => b - a));
+  await expect(view().locator('.mt-table th[aria-sort="descending"]')).toHaveText('Number of Nodes');
+  // Y None: one row of all the nodes, a column for each value
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('None');
+  await expect.poll(async () => (await table()).rows).toEqual(['All']);
+  expect((await table()).total).toBe(310);
+  expect((await table()).columns.length).toBe((await distinct('group')).length);
+  // Both None: a note says what to choose
+  await fieldX().selectOption('None');
+  await expect(view().locator('.mt-table-placeholder')).toHaveText('Choose an X or a Y variable to count by.');
+  // The export of one variable's counts
+  await fieldY().selectOption('group');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const modal = await openExport(page, view(), 'Export aggregation data');
+  await modal.getByPlaceholder('Filename').fill('aggregation-one');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const lines = require('fs').readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/);
+  expect(lines[0]).toBe('Group,Number of Nodes');
+  expect(lines.slice(1).reduce((s, line) => s + +line.split(',').at(-1), 0)).toBe(310);
+  expect(errors).toEqual([]);
+});
+
+// Several aggregations at once are several copies of the view, each with its own variables
+test('a second copy counts by its own variables', async () => {
+  await openPane();
+  await fieldX().selectOption('state');
+  await fieldY().selectOption('group');
+  await page.evaluate(() => MT.launchView('aggregation', undefined, { another: true }));
+  const second = page.locator('.lm_content:has(.aggregation-grid)').nth(1);
+  await expect(second.locator('.mt-table tbody tr').first()).toBeVisible();
+  if (!(await second.locator('.left-pane').isVisible())) await second.locator('.settings-toggle').click();
+  await second.locator('.aggregation-x').selectOption('None');
+  await second.locator('.aggregation-y').selectOption('cluster');
+  await expect.poll(async () => (await tableIn(second.locator('.mt-table'))).columns).toEqual(['Cluster', 'Number of Nodes']);
+  // The first is as it was
+  await expect(fieldX()).toHaveValue('state');
+  await expect(fieldY()).toHaveValue('group');
+  await page.evaluate(() => { const item = layout.contentItems.filter(i => i.componentType === 'aggregation')[1]; item.remove(); });
+  expect(errors).toEqual([]);
+});
+
+// The Crosstab became the Aggregation: a layout that has it opens the Aggregation
+test('a saved layout with the old Crosstab opens the Aggregation', async () => {
+  await page.evaluate(() => MT.loadLayout({ type: 'stack', content: [{ type: 'crosstab' }] }));
+  await expect.poll(() => page.evaluate(() => layout.contentItems.map(i => i.componentType))).toEqual(['aggregation']);
+  await expect(view().locator('.mt-table tbody tr').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

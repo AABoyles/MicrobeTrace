@@ -53,7 +53,7 @@ test('a closed view is let go, with or without its settings pane open', async ({
   await closeAll(page);
   // Each view's first copies are checked; another is opened after them because
   // a view's module may keep its last copy (the network keeps its ctx)
-  for (const view of ['table', 'bubbles', 'crosstab', 'gantt', 'phylogenetic_tree', 'network']) {
+  for (const view of ['table', 'bubbles', 'aggregation', 'gantt', 'phylogenetic_tree', 'network']) {
     await cycle(page, view, { weak: true });
     await cycle(page, view, { weak: true, pane: true });
     await cycle(page, view);
@@ -71,7 +71,7 @@ test('the heap stays level as views open and close', { tag: '@slow' }, async ({ 
   await loadNetwork(page);
   const heap = await heapReader(page);
   await closeAll(page);
-  const views = ['table', 'bubbles', 'crosstab', 'gantt', 'network'];
+  const views = ['table', 'bubbles', 'aggregation', 'gantt', 'network'];
   // Some rounds first, for the libraries, caches and compiled code the views
   // keep once they've been opened (the table's settle after about ten)
   for (let round = 0; round < 4; round++) for (const view of views) await cycle(page, view, { pane: true });

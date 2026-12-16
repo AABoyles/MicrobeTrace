@@ -4,28 +4,60 @@
   <button type="button" class="btn btn-light btn-sm settings-toggle" title="Aggregation Settings">
     <span class="bi bi-gear"></span>
   </button>
-  <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#aggregation-export-modal" title="Export Aggregation data">
+  <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#aggregation-export-modal" title="Export aggregation data">
     <span class="bi bi-download"></span>
+  </button>
+  <button type="button" class="btn btn-light btn-sm aggregation-pivot" title="Pivot Aggregation">
+    <span class="bi bi-arrow-left-right"></span>
   </button>
 </div>
 
 <div class="left-pane">
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item active" role="presentation">
-      <a href="#aggregation-settings" id="aggregation-tab" class="nav-link active" role="tab" data-bs-toggle="tab" aria-controls="aggregation-settings" aria-selected="true">
-        Aggregation
-      </a>
+      <a href="#aggregation-settings" id="aggregation-tab" class="nav-link active" role="tab" data-bs-toggle="tab" aria-controls="aggregation-settings" aria-selected="true">Aggregation</a>
     </li>
   </ul>
   <div class="tab-content">
     <div id="aggregation-settings" class="tab-pane fade show active" role="tabpanel" aria-labelledby="aggregation-tab">
-      <div class="form-group row" title="What data field would you like to aggregate on?">
-        <div class="col-3">Tables</div>
+      <div class="form-group row" title="What data fields would you like to aggregate on?">
+        <div class="col-3">Dataset</div>
         <div class="col-9">
-          <ul class="aggregation-variables"></ul>
-          <button type="button" class="btn btn-outline-primary btn-sm w-100 aggregation-add-variable">
-            Add Variable
-          </button>
+          <div class="btn-group btn-group-toggle btn-group-sm w-100">
+            <label class="btn btn-light col">
+              <input type="radio" name="aggregation-dataset" value="nodes" autocomplete="off" checked> Nodes
+            </label>
+            <label class="btn btn-light col">
+              <input type="radio" name="aggregation-dataset" value="links" autocomplete="off"> Links
+            </label>
+            <label class="btn btn-light col">
+              <input type="radio" name="aggregation-dataset" value="clusters" autocomplete="off"> Clusters
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="form-group row" title="What data fields would you like to aggregate on?">
+        <div class="col-3"><label for="aggregation-field-x">X Variable</label></div>
+        <div class="col-9">
+          <select id="aggregation-field-x" class="form-select form-select-sm aggregation-x"></select>
+        </div>
+      </div>
+      <div class="form-group row" title="What data fields would you like to aggregate on?">
+        <div class="col-3"><label for="aggregation-field-y">Y Variable</label></div>
+        <div class="col-9">
+          <select id="aggregation-field-y" class="form-select form-select-sm aggregation-y"></select>
+        </div>
+      </div>
+      <div class="form-group row" title="What should each cell show?">
+        <div class="col-3"><label for="aggregation-show">Show</label></div>
+        <div class="col-9">
+          <select id="aggregation-show" class="form-select form-select-sm aggregation-show" aria-describedby="aggregation-show-help">
+            <option value="count" selected>Count</option>
+            <option value="percent">Percentage</option>
+            <option value="both">Count (percentage)</option>
+            <option value="percent-count">Percentage (count)</option>
+          </select>
+          <div id="aggregation-show-help" class="form-text small">Percentages are of everything counted in the table.</div>
         </div>
       </div>
     </div>
@@ -46,7 +78,7 @@
           </div>
           <div class="col-3">
             <select name="export-filetype" aria-label="Format" class="form-select form-select-sm">
-              <option value="csv.zip" selected>CSV (zipped)</option>
+              <option value="csv" selected>CSV</option>
               <option value="xlsx">Excel (XLSX)</option>
               <option value="json">JSON</option>
             </select>

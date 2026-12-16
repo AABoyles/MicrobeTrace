@@ -1,4 +1,4 @@
-// What views open on: variables chosen from the data (crosstab, Sankey diagram,
+// What views open on: variables chosen from the data (aggregation, Sankey diagram,
 // graph), the first field of dates (graph, Gantt) or a note saying
 // what to choose, and sizes that fit the view (bubbles, tree leaves).
 const { test, expect } = require('@playwright/test');
@@ -23,14 +23,14 @@ test("the data's categorical, numeric and date fields are found", async () => {
   expect(fields).toEqual({ categorical: ['state', 'group'], numeric: ['tn93'], dates: ['date'] });
 });
 
-test('the crosstab opens on two categorical variables, drawn', async () => {
-  await launchView(page, 'crosstab');
-  const crosstab = view('.crosstab-grid');
-  await expect(crosstab.locator('.crosstab-x')).toHaveValue('state');
-  await expect(crosstab.locator('.crosstab-y')).toHaveValue('group');
-  await expect.poll(async () => (await tableIn(crosstab.locator('.mt-table'))).columns.slice(1).length).toBe(6); // five states and (Empty)
-  await expect(crosstab.locator('.left-pane')).toBeHidden();
-  await closeView(page, 'crosstab');
+test('the aggregation opens on two categorical variables, drawn', async () => {
+  await launchView(page, 'aggregation');
+  const aggregation = view('.aggregation-grid');
+  await expect(aggregation.locator('.aggregation-x')).toHaveValue('state');
+  await expect(aggregation.locator('.aggregation-y')).toHaveValue('group');
+  await expect.poll(async () => (await tableIn(aggregation.locator('.mt-table'))).columns.slice(1).length).toBe(6); // five states and (Empty)
+  await expect(aggregation.locator('.left-pane')).toBeHidden();
+  await closeView(page, 'aggregation');
 });
 
 test('the Sankey diagram opens on two categorical variables', async () => {

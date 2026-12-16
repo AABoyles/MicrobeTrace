@@ -1,125 +1,155 @@
 // @ts-check
-// The aggregation view, loaded as an ES module by src/views.js (#339). Library globals (JSZip, XLSX) stay globals; MT and the session come from ctx.
-import { html } from '../src/trusted.js';
+// The Aggregation view: counts of the items by two variables, or by one with the other None. It
+// was the Crosstab, and took the place of the old Aggregation view, which counted by one. Loaded
+// as an ES module by src/views.js (#339). Library globals (XLSX) stay globals; MT and the session
+// come from ctx.
 import { createTable } from '../src/table.js';
 
 export function mount(root, ctx) {
   const { MT, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
-  const grid = $('.aggregation-grid'), list = $('.aggregation-variables');
-  // One table per variable, and the counts they show (for export)
-  let tables = [], data = [];
+  const fieldX = $('.aggregation-x'), fieldY = $('.aggregation-y'), show = $('.aggregation-show');
+  // data: a row per Y value; headers and rows: the same for export
+  let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
+  // Either variable can be None: with one of them, the table counts the items by its values
+  // alone, a row (or a column) for each, as the old Aggregation view did
+  const NONE = 'None';
 
-  const datasets = { node: 'nodeFields', link: 'linkFields', cluster: 'clusterFields' };
-  const fill = (select, value) => Object.entries(datasets).forEach(([dataset, fields], i) =>
-    MT.fillSelect(select, ctx.session.data[fields], { prefix: dataset + ' ', label: MT.titleize(dataset) + ' ', selected: value, append: i > 0 }));
+  // The X values' columns can be dragged into another order, kept for that X variable while the
+  // view is open (and followed by exports); the row headings stay first
+  const arranged = new Map();
+  let shownX = [];
+  const table = createTable($('.aggregation-grid'), {
+    fit: 'fill',
+    maxHeight: '100%',
+    placeholder: 'Choose an X or a Y variable to count by.',
+    onColumnsMove: fields => {
+      const byField = new Map(shownX.map(x => [x.field, x.value]));
+      arranged.set(fieldX.value, fields.filter(f => byField.has(f)).map(f => byField.get(f)));
+      update();
+    }
+  });
 
-  function addVariable(value) {
-    const item = document.createElement('li');
-    item.className = 'd-inline-flex aggregation-items';
-    item.append(html`<span class="bi bi-x pt-2 aggregation-remove" title="Remove this table"></span>
-      <select class="flex-grow-1 form-select form-select-sm aggregation-variable" aria-label="Table variable"></select>
-      <span class="pt-2 bi bi-grip-vertical" title="Drag to reorder"></span>`);
-    fill(item.querySelector('select'), value);
-    list.appendChild(item);
-    MT.sortable(list, 'reload');
+  const items = () => MT['getVisible' + dataset[0].toUpperCase() + dataset.slice(1)]();
+
+  // The menus offer None and the dataset's fields, starting on its first two categorical fields
+  // (or, with one, counting by it down the rows). Without any, the table waits for a choice.
+  // Refilled when fields come and go, they keep the choices still on offer.
+  function showFields(keep = false) {
+    const fields = ctx.session.data[dataset.slice(0, -1) + 'Fields'];
+    const was = [fieldX.value, fieldY.value];
+    MT.fillSelect(fieldX, fields, { none: true });
+    MT.fillSelect(fieldY, fields, { none: true });
+    if (keep) {
+      [fieldX, fieldY].forEach((select, i) => { select.value = fields.includes(was[i]) ? was[i] : NONE; });
+      return;
+    }
+    const [x, y] = MT.categoricalFields(items(), fields);
+    chosen = !!x;
+    [fieldX.value, fieldY.value] = !x ? [NONE, NONE] : y ? [x, y] : [NONE, x];
   }
 
-  // How many of the visible items have each value of a variable
-  function count(dataset, column) {
-    const items = MT['getVisible' + dataset[0].toUpperCase() + dataset.slice(1) + 's']();
-    const counts = new Map();
-    items.forEach(d => {
-      const value = MT.valueLabel(d[column]) === '(Empty)' ? '(Empty)' : d[column];
-      counts.set(value, (counts.get(value) || 0) + 1);
-    });
-    // Most common first (ties in the values' order), each a share to one decimal
-    const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
-    return Array.from(counts, ([value, n]) => ({ [column]: value, n, percent: (n / items.length * 100).toFixed(1) + '%' }))
-      .sort((a, b) => b.n - a.n || natural(a[column], b[column]));
-  }
+  // Values in natural order (2 before 10), missing ones last
+  const missing = v => MT.valueLabel(v) === '(Empty)';
+  const natural = (a, b) => (Number(missing(a)) - Number(missing(b))) || a.localeCompare(b, undefined, { numeric: true });
 
-  // The columns in the order last dragged to, in any of the tables: the value, its count and
-  // its share, as 'value', 'n' and 'percent'
-  let columnOrder = ['value', 'n', 'percent'];
-  const keyOf = field => field === 'n' || field === 'percent' ? field : 'value';
-  const columnsFor = (dataset, column) => {
-    const byKey = {
-      // (Sorted naturally, so numbers, cluster IDs say, don't sort as text)
-      value: { title: MT.titleize(dataset) + ' ' + MT.titleize(column), field: column },
-      n: { title: `Number of ${MT.titleize(dataset)}s`, field: 'n', align: 'right' },
-      percent: { title: 'Percentage', field: 'percent', sort: false, align: 'right' }
-    };
-    return columnOrder.map(key => byKey[key]);
+  // A cell as the Show menu asks: its count, its share of everything counted (to one decimal),
+  // or both, as "12 (3.4%)" or "3.4% (12)". The cells hold the counts, so they sort by count
+  // whichever is shown.
+  let total = 0;
+  const cell = n => {
+    const percent = (total ? n / total * 100 : 0).toFixed(1) + '%';
+    return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : show.value === 'percent-count' ? `${percent} (${n})` : n;
   };
 
+  // One row per Y value, headed by the Y variable, and one column per X value, under a heading
+  // naming the X variable, counting the visible items. The columns are v0, v1… (a value, with a
+  // dot say, may not be a usable field). Without an X variable there is one column, the count
+  // (sorted by, largest first, to start with); without a Y variable, one row, of all the items.
   function update() {
-    tables.forEach(table => table.destroy());
-    grid.replaceChildren();
-    tables = [];
-    data = Array.from(list.querySelectorAll('select'), select => {
-      const [dataset, ...rest] = select.value.split(' ');
-      const column = rest.join(' ');
-      const rows = count(dataset, column);
-      const element = document.createElement('div');
-      element.className = 'aggregation-tables';
-      grid.appendChild(element);
-      tables.push(createTable(element, {
-        fit: 'fill',
-        columns: columnsFor(dataset, column),
-        rows,
-        // A column moved in one table moves in them all (each keeping its sort)
-        onColumnsMove: fields => {
-          columnOrder = fields.map(keyOf);
-          tables.forEach((other, i) => {
-            if (other.columns.map(c => keyOf(c.field)).join() !== columnOrder.join()) other.setColumns(columnsFor(data[i].dataset, data[i].column));
-          });
-        },
-        // One sort, by the count (rows come in that order already)
-        sort: { field: 'n', dir: 'desc' }
-      }));
-      return { dataset, column, data: rows };
+    const xVar = fieldX.value, yVar = fieldY.value;
+    const byX = xVar !== NONE, byY = yVar !== NONE;
+    if (!chosen || (!byX && !byY)) {
+      data = headers = rows = shownX = [];
+      table.setColumns([], []);
+      return;
+    }
+    const visible = items();
+    total = visible.length;
+    const what = MT.titleize(dataset), count = 'Number of ' + what;
+    const xOf = d => byX ? String(d[xVar]) : '';
+    const yOf = d => byY ? String(d[yVar]) : '';
+    const sorted = byX ? Array.from(new Set(visible.map(xOf))).sort(natural) : [''];
+    // Each value's column is named for its place in natural order (v0, v1…), so it keeps its name,
+    // and its sort, wherever it's dragged
+    const column = new Map(sorted.map((x, i) => [x, byX ? 'v' + i : 'n']));
+    let xValues = sorted;
+    // (As the user arranged them, with any value new since at the end)
+    if (byX && arranged.has(xVar)) {
+      const before = arranged.get(xVar).filter(x => column.has(x));
+      xValues = before.concat(sorted.filter(x => !before.includes(x)));
+    }
+    shownX = byX ? xValues.map(value => ({ value, field: column.get(value) })) : [];
+    const rowsByY = new Map();
+    visible.forEach(d => {
+      const y = yOf(d);
+      if (!rowsByY.has(y)) {
+        const row = { col: byY ? MT.valueLabel(y) : 'All' };
+        column.forEach(field => row[field] = 0);
+        rowsByY.set(y, row);
+      }
+      rowsByY.get(y)[column.get(xOf(d))]++;
     });
+    data = Array.from(rowsByY.keys()).sort(natural).map(y => rowsByY.get(y));
+    headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count]);
+    // (Exported as shown)
+    rows = data.map(row => [row.col].concat(xValues.map(x => cell(row[column.get(x)]))));
+    const format = n => String(cell(n));
+    table.setColumns([
+      { title: byY ? MT.titleize(yVar) : what, field: 'col', className: 'aggregation-row', movable: false },
+      byX
+        ? { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format })) }
+        : { title: count, field: 'n', align: 'right', format, movable: false }
+    ], data);
+    if (!byX && !table.sorted) table.sort('n', 'desc');
   }
 
-  $('.aggregation-add-variable').addEventListener('click', () => {
-    addVariable('node cluster');
+  root.querySelectorAll('input[type="radio"]').forEach(input => input.addEventListener('change', () => {
+    if (!input.checked) return;
+    dataset = input.value;
+    showFields();
+    update();
+  }));
+  show.addEventListener('change', update);
+  [fieldX, fieldY].forEach(select => select.addEventListener('change', () => {
+    chosen = true;
+    update();
+  }));
+  $('.aggregation-pivot').addEventListener('click', () => {
+    [fieldX.value, fieldY.value] = [fieldY.value, fieldX.value];
     update();
   });
-  list.addEventListener('change', update);
-  list.addEventListener('click', e => {
-    if (!e.target.classList.contains('aggregation-remove')) return;
-    e.target.closest('li').remove();
-    update();
-  });
-  MT.sortable(list, { forcePlaceholderSize: true });
-  list.addEventListener('sortupdate', update);
 
-  MT.paneToggle($('.settings-toggle'), $('.left-pane'), false, { beside: $('.aggregation-grid') });
+  showFields();
+  // The settings start open when there's nothing to show until a choice
+  MT.paneToggle($('.settings-toggle'), $('.left-pane'), !chosen, { beside: $('.aggregation-grid') });
 
-  const title = t => MT.titleize(t.dataset) + ' ' + MT.titleize(t.column);
+  const title = () => [fieldX.value, fieldY.value].filter(v => v !== NONE).map(MT.titleize).join(' by ') || 'Aggregation';
   MT.tableExport(root, {
-    'csv.zip': async name => {
-      await MT.loadLibrary('xlsx');
-      const zip = new JSZip();
-      data.forEach(t => zip.file(t.dataset + '_' + t.column + '.csv', MT.toCSV(t.data)));
-      zip.generateAsync({ type: 'blob' }).then(content => MT.saveAs(content, name + '.zip'));
-    },
+    csv: name => MT.exportBlob(MT.toCSV({ fields: headers, data: rows }), 'text/csv', name + '.csv'),
     xlsx: async name => {
       await MT.loadLibrary('xlsx');
       const workbook = XLSX.utils.book_new();
-      // Sheet names must be unique and at most 31 characters
-      data.forEach((t, i) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(t.data), (i + 1) + ' ' + title(t).slice(0, 27)));
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headers].concat(rows)), title().slice(0, 31));
       XLSX.writeFile(workbook, name + '.xlsx');
     },
-    json: name => MT.exportBlob(JSON.stringify(data), 'application/json', name + '.json')
+    json: name => {
+      const objects = rows.map(row => Object.fromEntries(headers.map((h, i) => [h, row[i]])));
+      MT.exportBlob(JSON.stringify(objects), 'application/json', name + '.json');
+    }
   });
 
-  // The tables scroll down the view when they're taller than it, with no scrollbar when they aren't
-  root.style.overflowY = 'auto';
-
-  addVariable('node cluster');
   update();
   const stop = ['link-visibility', 'node-visibility'].map(type => events.on(type, update));
   // Data written outside a load changes the counts, and a new field the variables on offer (#435).
@@ -128,9 +158,7 @@ export function mount(root, ctx) {
   stop.push(events.on('session-data-change', what => {
     clearTimeout(dataTimer);
     dataTimer = setTimeout(() => {
-      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) {
-        list.querySelectorAll('select').forEach(select => fill(select, select.value));
-      }
+      if (Array.isArray(what) && (what.includes('fields') || what.includes('reset'))) showFields(true);
       update();
     }, 0);
   }));
@@ -139,8 +167,7 @@ export function mount(root, ctx) {
     destroy() {
       stop.forEach(fn => fn());
       clearTimeout(dataTimer);
-      MT.sortable(list, 'destroy');
-      tables.forEach(table => table.destroy());
+      table.destroy();
     }
   };
 }

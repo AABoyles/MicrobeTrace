@@ -17,7 +17,6 @@ test.afterAll(() => page.close());
 const views = {
   table: '.table-grid',
   aggregation: '.aggregation-grid',
-  crosstab: '.crosstab-grid',
   graph: '.graph-plot',
   heatmap: '.heatmap-plot',
   gantt: '.gantt',

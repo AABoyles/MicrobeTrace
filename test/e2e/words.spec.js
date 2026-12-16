@@ -1,5 +1,5 @@
-// Tables and words: the aggregation sorted by count alone, its shares to one
-// decimal; the table opening on useful columns, sized to fit; a loading log
+// Tables and words: the aggregation by one variable sorted by count alone, its
+// shares to one decimal; the table opening on useful columns, sized to fit; a loading log
 // that adds up; files that can't be read saying so, and Launch waiting; a New
 // dialog that says what it does; Save's formats by name; hover text without
 // typos; one name for each thing; one pattern for dialog buttons; a View menu
@@ -30,18 +30,25 @@ async function opened(view) {
 }
 const titles = selector => page.locator(selector).evaluateAll(els => els.map(el => el.getAttribute('title')));
 
-test('the aggregation sorts by count alone, its shares to one decimal, right-aligned', async () => {
+test('the aggregation by one variable sorts by count alone, its shares to one decimal, right-aligned', async () => {
   await opened('aggregation');
-  const table = page.locator('.lm_content:has(.aggregation-tables) .mt-table').first();
-  await expect(table.locator('tbody tr').first()).toBeVisible();
+  const view = page.locator('.lm_content:has(.aggregation-grid)').first();
+  const pane = view.locator('.left-pane');
+  if (!(await view.locator('.settings-toggle').evaluate(b => b.classList.contains('active')))) await view.locator('.settings-toggle').click();
+  await pane.locator('.aggregation-x').selectOption('None');
+  await pane.locator('.aggregation-y').selectOption('cluster');
+  const table = view.locator('.mt-table');
+  await expect.poll(async () => (await tableIn(table)).columns).toEqual(['Cluster', 'Number of Nodes']);
   const sorted = await table.locator('th[aria-sort]').allTextContents();
   expect(sorted.map(t => t.trim())).toEqual(['Number of Nodes']);
-  const rows = (await tableIn(table)).rows;
-  const counts = rows.map(r => r.n);
+  const counts = (await tableIn(table)).rows.map(r => r.n);
   expect(counts).toEqual(counts.slice().sort((a, b) => b - a));
-  expect(rows.every(r => /^\d+\.\d%$/.test(r.percent))).toBe(true);
-  const cell = table.locator('tbody tr').first().locator('td').nth(2);
-  expect(await cell.evaluate(el => getComputedStyle(el).textAlign)).toBe('right');
+  await pane.locator('.aggregation-show').selectOption('percent');
+  const shares = () => table.locator('tbody td.mt-right').allTextContents();
+  await expect.poll(async () => (await shares()).every(text => /^\d+\.\d%$/.test(text))).toBe(true);
+  expect(await table.locator('tbody td.mt-right').first().evaluate(el => getComputedStyle(el).textAlign)).toBe('right');
+  await pane.locator('.aggregation-show').selectOption('count');
+  await view.locator('.settings-toggle').click();
 });
 
 test('the table opens without its internal index, columns sized to fit, lists comma-separated', async () => {
@@ -216,7 +223,7 @@ test('the force-layout and sequence settings explain themselves in visible text 
   expect(errors).toEqual([]);
 });
 
-// The Table, Aggregation and Crosstab views' tables take the node color legend's type: its
+// The Table and Aggregation views' tables take the node color legend's type: its
 // values' size and weight, and its headings' size, weight and color
 test('the table views use the node color legend’s fonts', async () => {
   await set('node-color-variable', 'cluster');
@@ -226,7 +233,7 @@ test('the table views use the node color legend’s fonts', async () => {
   await expect(legend.locator('tbody td').first()).toBeAttached();
   const value = await legend.locator('tbody td:not(.legend-mark)').first().evaluate(font);
   const heading = await legend.locator('th').first().evaluate(font);
-  for (const [view, content] of [['table', '.table-grid'], ['aggregation', '.aggregation-grid'], ['crosstab', '.crosstab-grid']]) {
+  for (const [view, content] of [['table', '.table-grid'], ['aggregation', '.aggregation-grid']]) {
     await opened(view);
     const table = page.locator(`.lm_content:has(${content}) .mt-table`).first();
     await expect(table.locator('tbody td').first()).toBeVisible();

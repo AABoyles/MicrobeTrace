@@ -48,7 +48,7 @@ test('in a narrow window, the menu bar wraps above the view tabs, not over them'
 });
 
 test('the table views’ export dialogs cover the menu bar', async () => {
-  for (const [view, title] of [['table', 'Export table data'], ['aggregation', 'Export Aggregation data'], ['crosstab', 'Export crosstab data']]) {
+  for (const [view, title] of [['table', 'Export table data'], ['aggregation', 'Export aggregation data']]) {
     await launchView(page, view);
     const modal = await openExport(page, page.locator(`.lm_content:has(button[title="${title}"])`), title);
     expect([view, await menuBarCovered()]).toEqual([view, true]);

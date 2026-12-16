@@ -14,9 +14,10 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const tableView = () => page.locator('.lm_content:has(button[title="Export table data"])').first();
-const aggView = () => page.locator('.lm_content:has(button[title="Export Aggregation data"])').first();
+const aggView = () => page.locator('.lm_content:has(button[title="Export aggregation data"])').first();
 const tableRows = async () => (await tableIn(tableView().locator('.mt-table'))).rows.length;
-const aggTotal = async () => (await tableIn(aggView().locator('.mt-table'))).rows.reduce((s, r) => s + r.n, 0);
+// (Every count in the aggregation, whatever its variables)
+const aggTotal = async () => (await tableIn(aggView().locator('.mt-table'))).rows.reduce((s, r) => s + Object.entries(r).reduce((t, [k, v]) => t + (k === 'col' ? 0 : +v || 0), 0), 0);
 
 test('the table and aggregation follow nodes added through MT.session', async () => {
   await expect.poll(tableRows).toBe(310);

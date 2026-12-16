@@ -2,7 +2,7 @@
 // empty values are their legend rows', with and without the timeline; links
 // on the map and globe and bars in the graph follow the link legend, which
 // those views dock; legends show values as the data has them; and the
-// crosstab and aggregation name empty values, axes and order as the legends do.
+// aggregation names empty values, axes and order as the legends do.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport, tableIn } = require('./helpers');
@@ -112,9 +112,9 @@ test('the graph colors bars by the legend of its dataset, the only one it docks'
   await closeView(page, 'graph');
 });
 
-test('the crosstab labels empty values, names its axes and sorts both', async () => {
-  await launchView(page, 'crosstab');
-  const view = page.locator('.lm_content:has(button[title="Export crosstab data"])');
+test('the aggregation labels empty values, names its axes and sorts both', async () => {
+  await launchView(page, 'aggregation');
+  const view = page.locator('.lm_content:has(button[title="Export aggregation data"])');
   const shown = async () => {
     const t = await tableIn(view.locator('.mt-table'));
     return { group: t.headings, columns: t.columns, rows: t.rows.map(r => r.col) };
@@ -126,23 +126,25 @@ test('the crosstab labels empty values, names its axes and sorts both', async ()
   expect(t.columns).toEqual(['Group', 'Georgia', 'Maine', 'Ohio', 'Texas', 'Utah', '(Empty)']);
   expect(t.rows).toEqual(['g0', 'g1', 'g2', 'g3', '(Empty)']);
   // The export says the same
-  const modal = await openExport(page, view, 'Export crosstab data');
+  const modal = await openExport(page, view, 'Export aggregation data');
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
   const csv = fs.readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/);
   expect(csv[0]).toBe('Group,Georgia,Maine,Ohio,Texas,Utah,(Empty)');
   expect(csv[5].split(',')[0]).toBe('(Empty)');
   expect(csv[5].split(',').slice(1).map(Number).reduce((a, b) => a + b)).toBe(10);
-  await closeView(page, 'crosstab');
+  await closeView(page, 'aggregation');
 });
 
-test('aggregation calls empty values (Empty) too', async () => {
+test('the aggregation by one variable calls empty values (Empty) too', async () => {
   await launchView(page, 'aggregation');
+  const view = page.locator('.lm_content:has(.aggregation-grid)');
   const values = async () => {
-    const t = await tableIn(page.locator('.aggregation-tables'));
-    return t ? t.rows.map(r => r[t.fields[0]] + '') : [];
+    const t = await tableIn(view.locator('.mt-table'));
+    return t ? t.rows.map(r => r.col + '') : [];
   };
-  await page.locator('.lm_content:has(.aggregation-tables) .settings-toggle').click();
-  await page.locator('.aggregation-variable').first().selectOption('node group');
+  await view.locator('.settings-toggle').click();
+  await view.locator('.aggregation-x').selectOption('None');
+  await view.locator('.aggregation-y').selectOption('group');
   await expect.poll(values).toContain('(Empty)');
   expect(await values()).not.toContain('_Unknown');
   await closeView(page, 'aggregation');

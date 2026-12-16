@@ -1174,8 +1174,8 @@ MT.getVisibleLinks = copy => {
   return links;
 };
 
-// The visible clusters, lone nodes among them. (The Crosstab, Aggregation and
-// Graph views name this by their dataset, so a search for its name may not find it.)
+// The visible clusters, lone nodes among them. (The Aggregation and Graph
+// views name this by their dataset, so a search for its name may not find it.)
 MT.getVisibleClusters = () => env.session.data.clusters.filter(cluster => cluster.visible);
 
 // What the statistics panel counts, of what is visible: nodes, the selected ones, links,
