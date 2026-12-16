@@ -9,7 +9,7 @@
 //
 // All values are JSON-serialized. Dates are preserved via toJSON.
 
-var DB_NAME = 'MicrobeTrace';
+export var DB_NAME = 'MicrobeTrace';
 var DB_STORE = 'items';
 var DB_VERSION = 1;
 var _db; // Promise<IDBDatabase>
