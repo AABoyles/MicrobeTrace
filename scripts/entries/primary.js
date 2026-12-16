@@ -44,7 +44,6 @@ import Tab from 'bootstrap/js/src/tab.js';
 import Collapse from 'bootstrap/js/src/collapse.js';
 import Toast from 'bootstrap/js/src/toast.js';
 import Alert from 'bootstrap/js/src/alert.js';
-import TomSelect from 'tom-select';
 import Papa from 'papaparse';
 import sortable from 'html5sortable/dist/html5sortable.es.js';
 
@@ -62,6 +61,5 @@ globalThis.d3 = Object.assign({
 }, symbolExtra);
 globalThis.goldenLayout = goldenLayout;
 globalThis.bootstrap = { Tab, Collapse, Toast, Alert };
-globalThis.TomSelect = TomSelect;
 globalThis.Papa = Papa;
 globalThis.sortable = sortable;

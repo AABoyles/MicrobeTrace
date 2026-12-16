@@ -65,8 +65,6 @@ test('in dark, the menu bar, tabs, toolbar and settings pane are dark', async ()
   await expect(pane).toBeVisible();
   await dark(pane.locator('label').first(), 'settings pane');
   await dark(pane.locator('.card-header button').first(), 'pane section header');
-  // A chosen value in a multi-select
-  await dark(pane.locator('.ts-wrapper.multi .ts-control > div').first(), 'multi-select item');
   await network.locator('.settings-toggle').first().click();
   // The floating color table
   await dark(page.locator('#link-color-table td').first(), 'color table');

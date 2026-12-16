@@ -46,7 +46,6 @@ time a feature needs it. `xlsx` holds SheetJS, `sankey` d3-sankey,
 | Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.js` (its tab, collapse, toast and alert scripts), `bundle.primary.<hash>.css` |
 | Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.<hash>.css` (its CSS, with font paths rewritten to `../fonts/`) |
 | golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css` (base and light theme CSS) |
-| tom-select | 2.7.0 | Apache-2.0 | https://github.com/orchidjs/tom-select | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css`. Embeds the two `@orchidjs` packages below. |
 | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.mjs` |
 | SheetJS (`xlsx`, core build, from npm as `@e965/xlsx`, an unchanged republish of the SheetJS CDN release) | 0.20.3 | Apache-2.0 | https://git.sheetjs.com/SheetJS/sheetjs | `bundle.xlsx.<hash>.js` |
 | D3 | 7.9.2 | ISC | https://github.com/d3/d3 | `bundle.tree.<hash>.js` embeds all of D3 (TidyTree imports it). `bundle.primary.<hash>.js`, `bundle.geo.<hash>.js` and `bundle.force.<hash>.js` embed only the `d3-*` modules they use, which are direct dependencies (#354). |
@@ -116,13 +115,6 @@ in `package.json`, but D3 depends on it, so it is still shipped.
 | d3-timer | 3.0.2 | ISC | https://github.com/d3/d3-timer |
 | d3-transition | 3.0.2 | ISC | https://github.com/d3/d3-transition |
 | d3-zoom | 3.0.1 | ISC | https://github.com/d3/d3-zoom |
-
-### Packages inside tom-select (`dist/bundle.primary.<hash>.js`)
-
-| Package | Version | Licence | Upstream |
-|---|---|---|---|
-| @orchidjs/sifter | 1.2.0 | Apache-2.0 (no licence file in package) | https://github.com/orchidjs/sifter.js |
-| @orchidjs/unicode-variants | 1.2.2 | Apache-2.0 | https://github.com/orchidjs/unicode-variants |
 
 ### Packages inside TidyTree (`dist/bundle.tree.<hash>.js`)
 
@@ -225,8 +217,8 @@ The states' populations (`data/states.json`) are the US Census Bureau's Vintage 
   those texts are not included in this repository (the MIT, BSD, ISC and Apache-2.0 notice
   conditions apply to redistribution). That has not been done here.
 - Packages marked "no licence file in package" have no licence file in `node_modules`. For them,
-  the `license` field in `package.json` is the only source checked here. There are 4 such
-  packages: 3 in cosmos.gl and `@orchidjs/sifter`.
+  the `license` field in `package.json` is the only source checked here. There are 3 such
+  packages, all in cosmos.gl.
 - Every JavaScript file in `dist/` and `vendor/` carries a copyright-notice block at the end (see
   "How this was checked"), in addition to any licence comment the library had itself. This file
   gives the licence names and upstream projects. `test/unit/third-party-notices.test.js` checks

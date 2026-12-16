@@ -1685,24 +1685,20 @@ export function mount(root, app) {
   }
 
   // Other metrics to compute too: any but the distance metric
-  const alsoMenu = MT.multiSelect($('#distance-metrics-also'));
+  const alsoList = MT.checkList($('#distance-metrics-also'), {
+    name: 'distance-metrics-also',
+    onChange: chosen => {
+      settings.set('distance-metrics-also', chosen);
+      db.setItem('distance-metrics-also', chosen);
+    }
+  });
   const showAlso = () => {
     const metric = get('default-distance-metric');
     const chosen = (get('distance-metrics-also') || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m));
-    alsoMenu.clear(true);
-    alsoMenu.clearOptions();
-    alsoMenu.addOptions(Array.from($('#default-distance-metric').options)
+    alsoList.setOptions(Array.from($('#default-distance-metric').options)
       .filter(o => o.value !== metric)
-      .map(o => ({ value: o.value, text: o.text })));
-    alsoMenu.setValue(chosen, true);
-    // (Rebuilding a focused menu opens it)
-    alsoMenu.close();
+      .map(o => ({ value: o.value, text: o.text })), chosen);
   };
-  alsoMenu.on('change', () => {
-    const chosen = alsoMenu.getValue();
-    settings.set('distance-metrics-also', chosen);
-    db.setItem('distance-metrics-also', chosen);
-  });
 
   // The metric menu shows short names; its tooltip, the chosen one's full name
   const metricMenu = $('#default-distance-metric');
@@ -1745,6 +1741,8 @@ export function mount(root, app) {
       db.setItem('default-view', view);
       setDefaultView(view);
     }),
+    // A change from elsewhere (the cache, a WebMCP tool) shows in the boxes (#563)
+    settings.subscribe('distance-metrics-also', showAlso),
     settings.subscribe('align-sw', () => {
       settings.set('align-none', !get('align-sw'));
       showAlignmentRows();
@@ -1774,7 +1772,7 @@ export function mount(root, app) {
   // Closing the view lets go of its observer (#418). The "still working" note
   // belongs to a load, which ends before Files closes; one left set would
   // otherwise pop up after the view is gone.
-  stop.push(() => MT.sortable(table, 'destroy'), () => alsoMenu.destroy(), () => rowWatcher.disconnect(),
+  stop.push(() => MT.sortable(table, 'destroy'), () => rowWatcher.disconnect(),
     () => clearTimeout(app.temp.messageTimeout));
 
   // A programmatic way to do what the view does, for scripts and agents (see

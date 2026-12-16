@@ -26,14 +26,9 @@ const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key,
 const also = () => page.locator('.distance-metrics-also-row');
 // Chooses a metric in Also Compute
 async function choose(metric) {
-  const option = page.locator(`#distance-metrics-also-ts-dropdown .option[data-value="${metric}"]`);
-  await expect(async () => {
-    if (!(await option.isVisible())) await also().locator('.ts-control input').click();
-    await expect(option).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await option.click();
-  await page.keyboard.press('Escape');
+  await also().locator(`input[value="${metric}"]`).check();
 }
+const boxes = () => also().locator('input[type="checkbox"]');
 // Loads the fixtures, and waits for the network
 async function launch(page) {
   await page.setInputFiles('#data-files', fixtures);
@@ -71,26 +66,32 @@ const visibleLinks = () => page.evaluate(() => MT.getVisibleLinks().length);
 test('Also Compute offers every metric but the distance metric, with any ambiguity strategy', async () => {
   await page.locator('.lm_content:has(#file-table) .settings-toggle').click();
   await expect(also()).toBeVisible();
-  await also().locator('.ts-control input').click();
-  const offered = () => page.locator('#distance-metrics-also-ts-dropdown .option').evaluateAll(os => os.map(o => o.dataset.value));
+  const offered = () => boxes().evaluateAll(bs => bs.map(b => b.value));
   await expect.poll(offered).toEqual(expect.arrayContaining(['snps', 'k2p', 'tn92', 'jc69', 'hamming']));
   expect(await offered()).not.toContain('tn93');
-  await page.keyboard.press('Escape');
+  // A long list can be narrowed with Find (#563)
+  const find = also().getByLabel('Find');
+  await expect(find).toBeVisible();
+  await find.fill('k2p');
+  await expect(also().locator('.form-check:not([hidden])')).toHaveCount(1);
+  await find.fill('');
+  await expect(also().locator('.form-check[hidden]')).toHaveCount(0);
   await choose('snps');
   await choose('k2p');
   expect(await get('distance-metrics-also')).toEqual(['snps', 'k2p']);
   // Choosing one as the distance metric takes it off the others
   await set('default-distance-metric', 'k2p');
-  await expect.poll(() => also().locator('.ts-control .item').evaluateAll(is => is.map(i => i.dataset.value))).toEqual(['snps']);
+  await expect.poll(() => also().locator('input:checked').evaluateAll(bs => bs.map(b => b.value))).toEqual(['snps']);
+  await expect(also().locator('input[value="k2p"]')).toHaveCount(0);
   await set('default-distance-metric', 'tn93');
   await choose('k2p');
   expect(await get('distance-metrics-also')).toEqual(['snps', 'k2p']);
   // GapMM computes every metric, as the other strategies do
   await set('ambiguity-resolution-strategy', 'GAPMM');
-  await expect(also().locator('.ts-wrapper')).not.toHaveClass(/disabled/);
+  await expect(boxes().first()).toBeEnabled();
   expect(await page.evaluate(() => MT.computedMetrics())).toEqual(['tn93', 'snps', 'k2p']);
   await set('ambiguity-resolution-strategy', 'AVERAGE');
-  await expect(also().locator('.ts-wrapper')).not.toHaveClass(/disabled/);
+  await expect(boxes().first()).toBeEnabled();
   expect(await page.evaluate(() => MT.computedMetrics())).toEqual(['tn93', 'snps', 'k2p']);
 });
 
