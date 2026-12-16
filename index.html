@@ -168,11 +168,13 @@
             began at the US Centers for Disease Control and Prevention (CDC); CDC does not operate or endorse this copy.
           </p>
           <p class="mb-0">Accept to agree to these terms. MicrobeTrace Classic can't be used without accepting; to leave, close this tab.</p>
-          <p id="reject-message" class="mb-0 mt-2 text-danger" role="alert" hidden>You need to accept these terms to use MicrobeTrace Classic. If you don't accept, close this tab.</p>
+          <p id="reject-message" class="mb-0 mt-2" role="alert" hidden>You chose not to accept, so MicrobeTrace Classic stays closed. To leave, close this tab. To reconsider, press Accept.</p>
         </div>
         <div class="modal-footer">
-          <button id="rejectAgreement" type="button" class="btn btn-danger">Reject</button>
-          <button id="acceptAgreement" type="button" class="btn btn-primary" data-bs-dismiss="modal">Accept</button>
+          <!-- Accept is the primary action and takes the focus when the dialog opens (#601): a
+               first-time user who presses Enter agrees, and Reject is not a destructive action -->
+          <button id="rejectAgreement" type="button" class="btn btn-secondary">Reject</button>
+          <button id="acceptAgreement" type="button" class="btn btn-primary" data-bs-dismiss="modal" autofocus>Accept</button>
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
