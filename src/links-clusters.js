@@ -9,6 +9,7 @@
 // (#341). It uses these MT names from the other files at run time, through MT:
 //   common.js: addNodeField, debug, events, linkObject, nodeConflicts,
 //     parseDate, progress, progressDone, runWorker, settings, time
+//   colors.js: countLinkOrigins
 //   loading.js: align, reportDateColumns
 //   ui.js: enableSearch, fillSelect, hideModal
 //   views.js: launchView, loadLayout, updateAllViewNeeds
@@ -811,6 +812,12 @@ MT.finishUp = async (oldSession) => {
     setTimeout(() => MT.reload(), 5000); // the 5 seconds the message above names
   }
   MT.setLinkVisibility(true);
+  // A fresh load colors links by their file when they come from more than one (#545). It is
+  // decided here, once per load, so that reopening the network keeps the setting the user chose.
+  // A saved session keeps its own setting as saved, so this is not done for it.
+  if (!oldSession && MT.settings.get('link-color-variable') === 'None' && MT.countLinkOrigins(env.session.data.links) > 1) {
+    MT.settings.set('link-color-variable', 'origin');
+  }
   env.session.meta.loadTime = Date.now() - env.session.meta.startTime;
   MT.debug("Total load time:", env.session.meta.loadTime.toLocaleString(), "ms");
   if (oldSession) {

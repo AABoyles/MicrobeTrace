@@ -5,7 +5,7 @@ import { T, W, readOnly, legend, STYLE_KEYS } from './helpers.js';
 export default {
   name: 'get_style',
   title: 'Get style',
-  description: 'Summarizes the current styling in one call: node and link color variables and colors, sizes, shapes, labels, tooltips, borders, selected and background colors, which floating panels are shown, the palettes, and the node and link legends (compact). Requires loaded data.',
+  description: 'Summarizes the current styling in one call: node and link color variables and colors, sizes, shapes, labels, tooltips, selected and background colors, which floating panels are shown, the palettes, and the node and link legends (compact). Requires loaded data.',
   inputSchema: obj({ legends: bool('Include the color legends (default true)') }),
   annotations: readOnly,
   execute: async ({ legends = true }) => {

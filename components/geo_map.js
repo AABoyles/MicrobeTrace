@@ -839,6 +839,21 @@ export function mount(root, ctx) {
   // recoloring nodes, and the nodes' and links' settings, redraw only those over it (#508).
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
+  // A link's stroke: its color at the alpha it's drawn with. There are few colors and many links,
+  // so each stroke is parsed once.
+  const strokes = new Map();
+  function strokeOf(color, alpha) {
+    const key = color + '|' + alpha;
+    let stroke = strokes.get(key);
+    if (stroke === undefined) {
+      const parsed = d3.color(color);
+      if (parsed) parsed.opacity = alpha;
+      stroke = parsed ? parsed.toString() : color;
+      strokes.set(key, stroke);
+    }
+    return stroke;
+  }
+
   function render(c, w, h, screen = false) {
     const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, spots: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
@@ -889,6 +904,9 @@ export function mount(root, ctx) {
 
     if (settings.get('map-link-show')) {
       const colorVariable = settings.get('link-color-variable'), linkColor = settings.get('link-color');
+      // The links' transparency in Styling (link-opacity, shared with the network), times each
+      // value's alpha: as the network draws them (#546)
+      const linkOpacity = 1 - settings.get('link-opacity');
       const groups = new Map();
       // On the flat map, straight, the short way round: to the copy of the far end nearest the
       // near one
@@ -898,13 +916,15 @@ export function mount(root, ctx) {
         const from = locate(d.source), to = locate(d.target), s = from.place, t = to.place, a = from.p, b = to.p;
         if (frame.globe && (!a || !b)) return;
         const color = colorVariable === 'None' ? linkColor : ctx.temp.style.linkColorMap(MT.linkColorValue(d, colorVariable));
-        let group = groups.get(color);
-        if (!group) groups.set(color, group = []);
+        const alpha = colorVariable === 'None' ? 1 : ctx.temp.style.linkAlphaMap(MT.linkColorValue(d, colorVariable)) ?? 1;
+        const stroke = strokeOf(color, alpha * linkOpacity);
+        let group = groups.get(stroke);
+        if (!group) groups.set(stroke, group = []);
         // (On the globe, an arc through the middle of the great circle, or a straight line if
         // that's out of sight, as it can be for ends almost opposite each other)
         const points = frame.globe ? [a, screenAt(midway(s, t)) || [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]
           : flat ? [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]] : [a, b];
-        const link = { d, s, t, stroke: color, points };
+        const link = { d, s, t, stroke, points };
         group.push(link);
         frame.links.push(link);
       });
@@ -1247,7 +1267,7 @@ export function mount(root, ctx) {
     settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
     // (These change only the nodes and links, drawn over the geography)
-    settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km'], schedule),
+    settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km', 'link-opacity'], schedule),
     settings.subscribe('map-node-jitter-km', showJitter),
     events.on('node-visibility', replace),
     ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))

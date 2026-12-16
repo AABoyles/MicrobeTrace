@@ -96,6 +96,18 @@ test('transparency applies to nodes and links', async () => {
   await set('map-link-transparency', 0);
 });
 
+// The map's links take the transparency set in Styling (link-opacity, shared with the network), as
+// the network's do, on top of the map's own (#546)
+test('links take the transparency set in Styling, as the network does (#546)', async () => {
+  const alphas = () => page.evaluate(() => temp.geoMap.drawn.links.map(l => d3.color(l.stroke).opacity));
+  await set('link-color-variable', 'None');
+  await set('link-opacity', 0.25);
+  await expect.poll(async () => (await alphas()).every(a => Math.abs(a - 0.75) < 1e-6)).toBe(true);
+  expect((await alphas()).length).toBe(await placedLinks());
+  await set('link-opacity', 0);
+  await expect.poll(async () => (await alphas()).every(a => a === 1)).toBe(true);
+});
+
 test('jitter moves the nodes, and reroll moves them again', async () => {
   // The settings pane, as the test above leaves it open
   if (!await pane().isVisible()) await view().locator('.settings-toggle').click();

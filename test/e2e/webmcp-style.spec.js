@@ -140,7 +140,6 @@ test('node size, shape, labels, tooltips and colors are set', async () => {
   expect(await setting('node-label-variable')).toBe('group');
   await call('set_node_tooltip', { variables: ['_id', 'state'] });
   expect(await setting('node-tooltip-variable')).toEqual(['_id', 'state']);
-  await call('set_node_border', { color: '#112233', width: 1 });
   await call('set_selected_color', { color: '#00ff00' });
   const b = await call('set_background_color', { color: '#000000' });
   expect(b.contrast).toBe('#ffffff');

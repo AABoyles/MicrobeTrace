@@ -141,7 +141,10 @@ MT.defaultWidgets = {
   "generate-demographics": false,
   "generate-places": false,
   "generate-dates": false,
-  "link-color": "#a6cee3",
+  // A neutral gray, so links stand apart from the default blue nodes (#541): it is 3:1 or more
+  // against white (the bar for graphics) and about 6:1 against black (#543), where the old light
+  // blue was almost the node color's own lightness and hard to see on white
+  "link-color": "#8c8c8c",
   "link-color-table-name-sort": "ASC",
   "link-color-table-counts-sort": "DESC",
   "link-color-table-counts": true,
@@ -215,10 +218,8 @@ MT.defaultWidgets = {
   "network-friction": 0.4,
   "network-gravity": 0.05,
   "network-link-strength": 0.125,
-  "node-border-width": 2,
   "node-charge": 200,
   "node-color": "#1f77b4",
-  "node-color-border": "#000000",
   "node-color-table-name-sort": "ASC",
   "node-color-table-counts-sort": "DESC",
   "node-color-table-counts": true,
@@ -833,7 +834,8 @@ MT.reset = () => {
 // before that stored "#ffffff" as the default, and loads as that explicit white.
 MT.themeBackground = () => {
   try {
-    const value = getComputedStyle(document.documentElement).getPropertyValue('--bs-body-bg').trim();
+    // (Not --bs-body-bg: that is the dark gray of dialogs and menus in dark mode (#543))
+    const value = getComputedStyle(document.documentElement).getPropertyValue('--mt-drawing').trim();
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillStyle = value; // stays white if the value isn't a color

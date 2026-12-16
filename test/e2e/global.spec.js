@@ -44,6 +44,34 @@ async function colorByGroup() {
   await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
 }
 
+test('links start colored by origin only when they come from several files (#545)', async () => {
+  // The fixture's links come from two files, so they are colored by origin when the network opens
+  expect(await page.evaluate(() => MT.countLinkOrigins(session.data.links))).toBe(2);
+  // The network sets it when it opens, which can follow the load a moment later
+  await expect.poll(() => get('link-color-variable')).toBe('origin');
+});
+
+test('a link color of None stays None when the network is reopened (#545)', async () => {
+  // The links come from two files, so a fresh load colors them by origin; the user then chooses None
+  await set('link-color-variable', 'None');
+  await closeView(page, 'network');
+  await launchView(page, 'network');
+  // Opening the view is no longer a decision about the links' colors, so the choice holds
+  await expect.poll(() => page.evaluate(() => layout.contentItems.some(i => i.componentType === 'network'))).toBe(true);
+  expect(await get('link-color-variable')).toBe('None');
+  // The network is a single view, so opening it again shows the same one, which keeps the choice too
+  await page.evaluate(() => MT.launchView('network'));
+  expect(await get('link-color-variable')).toBe('None');
+});
+
+test('a saved session opens with the link color it was saved with (#545)', async () => {
+  await set('link-color-variable', 'None');
+  const saved = JSON.parse(await page.evaluate(() => MT.sessionJSON()));
+  await page.evaluate(s => MT.applySession(s), saved);
+  await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'network') && session.data.clusters.length > 0);
+  expect(await get('link-color-variable')).toBe('None');
+});
+
 test('the link threshold filters the links', async () => {
   await openSettings('Link Filtering');
   const threshold = dialog().locator('input[data-setting="link-threshold"]');
@@ -116,6 +144,19 @@ test('a session saved with the old Nearest Neighbor switch prunes by minimum spa
   expect(prune).toEqual(['mst', false]);
   await page.evaluate(() => MT.settings.set('link-prune', 'none'));
   await expect.poll(() => stat('numberOfVisibleLinks'), { timeout: 30000 }).toBe(299);
+});
+
+// Node borders were settings until #544 removed them; a session that still has them opens as before
+test('a session saved with the removed node border settings still opens and draws', async () => {
+  const before = await page.evaluate(() => session.data.nodes.length);
+  await page.evaluate(() => {
+    const style = JSON.parse(JSON.stringify(session.style));
+    style.widgets['node-color-border'] = '#ff0000';
+    style.widgets['node-border-width'] = 5;
+    MT.applyStyle(style);
+  });
+  expect(await page.evaluate(() => session.data.nodes.length)).toBe(before);
+  await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
 });
 
 test('coloring nodes by a variable lists its values in the node color table', async () => {
@@ -223,6 +264,23 @@ test('coloring links by origin lists the files', async () => {
   await expect(page.locator('#link-color-table .legend-swatch')).toHaveCount(2);
   await set('link-color-variable', 'None');
   await expect(page.locator('#link-color-table-wrapper')).toBeHidden();
+});
+
+test('the link transparency is set in Styling while the links are one color (#546)', async () => {
+  await openSettings('Styling');
+  await set('link-color-variable', 'None');
+  const row = dialog().locator('.link-opacity-value-row');
+  await expect(row).toBeVisible();
+  await row.locator('input[type=range]').evaluate(el => { el.value = '0.25'; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); });
+  expect(await get('link-opacity')).toBe(0.25);
+  await expect.poll(() => page.evaluate(() => temp.network.graph.config.linkOpacity)).toBe(0.75);
+  // Colored by a field, the row is hidden, as the single color picker is
+  await set('link-color-variable', 'origin');
+  await expect(row).toBeHidden();
+  await set('link-color-variable', 'None');
+  await expect(row).toBeVisible();
+  await set('link-opacity', 0);
+  await closeSettings();
 });
 
 test('the background color sets its contrasting color', async () => {

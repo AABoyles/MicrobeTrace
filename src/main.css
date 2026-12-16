@@ -16,15 +16,22 @@
   --mt-border-soft: #dee2e6;
   --mt-border-control: #80888f;
   --mt-rule: rgba(0, 0, 0, 0.1);
-  --mt-tab: #d3d8dc;
   --mt-tab-text: #343a40;
+  --mt-tab-inactive: #e9ecef;
+  --mt-panel-border: #cccccc; /* a panel's frame and its tabs, one line round both */
+  --mt-tab-inactive-hover: #dee2e6;
   --mt-track: #000000;
   --mt-track-inset: #dcdcdc;
   --mt-handle: #ffffff;
   --mt-ink: #000000;
+  /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
+  --mt-drawing: #ffffff;
 }
 [data-bs-theme="dark"] {
-  --mt-page: #1a1d20;
+  --mt-page: #000000; /* pure black, for OLED screens (#543) */
+  /* Bootstrap takes --bs-body-bg for modals, menus, popovers and toasts, which stay a dark gray
+     so they stand off the black page (#543); the drawing background reads --mt-drawing instead */
+  --mt-drawing: #000000;
   --mt-panel: #2b3035;
   --mt-surface: #212529;
   --mt-pane: #2b3035;
@@ -39,8 +46,10 @@
   --mt-border-soft: #495057;
   --mt-border-control: #7f878e;
   --mt-rule: rgba(255, 255, 255, 0.12);
-  --mt-tab: #343a40;
   --mt-tab-text: #adb5bd;
+  --mt-tab-inactive: #343a40;
+  --mt-panel-border: #495057;
+  --mt-tab-inactive-hover: #3d434a;
   --mt-track: #adb5bd;
   --mt-track-inset: #495057;
   --mt-handle: #dee2e6;
@@ -65,22 +74,14 @@ body {
   padding-top: var(--navbar-height, 38px);
   background-color: var(--mt-page);
   -webkit-touch-callout: none; /* iOS Safari */
-  -webkit-user-select: none; /* Safari */
-  -khtml-user-select: none; /* Konqueror HTML */
-  -moz-user-select: none; /* Firefox */
-  -ms-user-select: none; /* Internet Explorer/Edge */
-  user-select: none; /* Non-prefixed version, currently
-                                supported by Chrome and Opera */
+  -webkit-user-select: none; /* WebKit's name, kept for Safari */
+  user-select: none;
 }
 .selectable,
 [type="text"] {
   -webkit-touch-callout: auto; /* iOS Safari */
-  -webkit-user-select: auto; /* Safari */
-  -khtml-user-select: auto; /* Konqueror HTML */
-  -moz-user-select: auto; /* Firefox */
-  -ms-user-select: auto; /* Internet Explorer/Edge */
-  user-select: auto; /* Non-prefixed version, currently
-                                supported by Chrome and Opera */
+  -webkit-user-select: auto; /* WebKit's name, kept for Safari */
+  user-select: auto;
 }
 .navbar {
   padding: 0.25rem;
@@ -111,6 +112,24 @@ body {
 .search-option .whole-word {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* The form's controls are as tall as a menu (1.5rem), so opening it doesn't
+   make the menu bar taller and push the views down. Bootstrap's small controls
+   and close button are 2rem. */
+#search-form .form-control,
+#search-form .form-select,
+#search-form .btn {
+  height: 1.5rem;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+}
+#search-form .btn-close {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background-size: 0.75rem;
 }
 #search-form .search-option.active {
   background-color: var(--bs-primary-bg-subtle);
@@ -309,9 +328,6 @@ dialog.modal.show::backdrop {
   align-self: flex-start;
   width: 100%;
   height: calc(100% - var(--bottom-height, 0px));
-  -webkit-transition: all 0.5s ease;
-  -moz-transition: all 0.5s ease;
-  -o-transition: all 0.5s ease;
   transition: all 0.5s ease;
 }
 /* Links look like links (Bootstrap's); icon-only actions, like removing a
@@ -338,26 +354,21 @@ dialog.modal.show::backdrop {
   text-align: center;
   z-index: 1000000;
 }
-@media screen and (-ms-high-contrast: active),
-  screen and (-ms-high-contrast: none) {
-  #unsupported-browser {
-    display: block;
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: lightgray;
-    padding: 150px;
-    text-align: center;
-    z-index: 1000000;
-  }
-}
 .lm_header.lm_selectable {
   z-index: 1001 !important;
 }
 .lm_controls .lm_popout {
   display: none;
+}
+/* A panel's buttons (maximize, close) sit on the menu bar's color, the full height of the tab
+   strip and out to its edge, so they read as part of the bar above them */
+.lm_header .lm_controls {
+  top: 0;
+  right: 0;
+  height: 100%;
+  align-items: center;
+  padding: 0 3px;
+  background-color: var(--bs-tertiary-bg);
 }
 .view-controls button {
   border: 1px solid var(--mt-border);
@@ -393,21 +404,13 @@ input[type="color"].form-control {
   font-size: 0.8125rem;
   color: var(--mt-muted-strong);
 }
-/* Settings labels (the first of a row's two columns) get room enough not
-   to wrap, in panes and in dialogs; the settings dialog is a little wider to
-   make that room. Labels sit on their controls' text. */
-.left-pane .row > :is(.col-3, .col-4):first-child:not(:last-child),
-.modal-body .row > :is(.col-3, .col-4):first-child:not(:last-child) {
-  width: 40%;
-}
-.left-pane .row > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child,
-.modal-body .row > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child {
-  width: 60%;
-}
+/* Labels sit on their controls' text */
 .left-pane .form-group.row,
 #global-settings-modal .form-group.row {
   align-items: baseline;
 }
+/* The Settings dialog is a little wider than Bootstrap's default, so its four tabs
+   share one row (the last, AI Agents, would wrap onto a second line) */
 @media (min-width: 640px) {
   #global-settings-modal .modal-dialog {
     max-width: 600px;
@@ -416,12 +419,6 @@ input[type="color"].form-control {
 .nodeVariables,
 .linkVariables {
   width: 100%;
-}
-.export_button {
-  position: absolute;
-  top: 10px;
-  left: 62px;
-  border: 1px solid var(--mt-border);
 }
 /* The threshold's histogram fills its column, above the threshold's box */
 svg#link-threshold-sparkline {
@@ -478,6 +475,13 @@ svg#threshold-sweep-chart line.threshold-mark {
   position: sticky;
   top: 0;
   background: var(--bs-body-bg);
+}
+/* The sweep's rows, the share dialog's column list and the help's shortcuts are grids, so their
+   cells keep the cell borders that every table had until the cell rule was scoped to the tooltip */
+.threshold-sweep-table-wrap td,
+#share-fields td,
+.shortcuts-table td {
+  border: 1px solid var(--mt-border);
 }
 .threshold-sweep-table-wrap td,
 .threshold-sweep-table-wrap th:not(:first-child) {
@@ -539,7 +543,7 @@ body > .ts-dropdown {
   border-width: 2px;
   border-color: var(--mt-surface) var(--mt-surface) transparent var(--mt-surface);
 }
-.left-pane div.tab-content {
+.left-pane .tab-content {
   background: var(--mt-surface);
 }
 .ifOnline {
@@ -554,7 +558,6 @@ body > .ts-dropdown {
   padding: 0.25rem;
   opacity: 0;
   display: block;
-  max-width: 160px;
   max-width: 20%;
   max-height: 20%;
   overflow-wrap: break-word;
@@ -706,9 +709,6 @@ body > .ts-dropdown {
   white-space: nowrap;
 }
 .legend-table td {
-  /* (Not the borders that "#tooltip table, td" gives every cell) */
-  border: 0;
-  border-radius: 0;
   height: 1.75rem;
   padding: 0 0.625rem;
   vertical-align: middle;
@@ -838,7 +838,6 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   margin-bottom: 0.625rem;
 }
 .legend-shapes {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-bottom: 0;
 }
 .legend-palette button,
@@ -896,11 +895,12 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   background: none;
 }
 /* The network summary: one line along the bottom of the page, under every
-   view, rather than a box over the network (#529) */
+   view, rather than a box over the network (#529). It is the menu bar's color, so the views sit
+   between two bars of one color */
 .network-summary {
   padding: 0.125rem 0.75rem;
   color: var(--mt-text);
-  background: var(--mt-page);
+  background: var(--bs-tertiary-bg);
   border-top: 1px solid var(--mt-rule);
   white-space: nowrap;
   overflow: hidden;
@@ -929,19 +929,18 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
 .lm_goldenlayout {
   background: var(--mt-page) !important;
 }
+/* A view's frame is the drawing background, so the active panel tab joins it (#543). Its border
+   is the panel's, so a panel's tabs and its frame are outlined as one shape, and it is the size
+   container for the views' layouts (#489, see the rules at the end). */
 .lm_content {
-  background: var(--mt-surface);
+  container: view / inline-size;
+  background: var(--mt-view-bg, var(--mt-surface));
+  border-color: var(--mt-panel-border);
 }
+/* The tab strip is the menu bar's color, so the two read as one bar over the views */
+.lm_header,
 .lm_selected .lm_header {
-  background: var(--mt-page) !important;
-}
-/* Panel tabs, in text close to the menus' size */
-.lm_header .lm_tab {
-  font-family: inherit;
-  font-size: 13px;
-  height: 20px;
-  line-height: 20px;
-  padding-bottom: 3px;
+  background: var(--bs-tertiary-bg) !important;
 }
 .lm_header .lm_tab .lm_title {
   padding-top: 0;
@@ -949,14 +948,29 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
 .lm_header .lm_tab .lm_close_tab {
   top: 7px;
 }
-.lm_tab {
+/* Inactive tabs are a neutral gray in both themes. The active tab takes the drawing background
+   and its contrast color (--mt-view-bg and --mt-view-ink, set in src/index.js), so it joins the
+   view under it (#543). Golden Layout's own sheet gives .lm_header .lm_tab a grey, so this is as
+   specific as that */
+/* Panel tabs, in text close to the menus' size */
+.lm_header .lm_tab {
+  font-family: inherit;
+  font-size: 13px;
+  height: 20px;
+  line-height: 20px;
+  padding-bottom: 3px;
   color: var(--mt-tab-text) !important;
-  background-color: var(--mt-tab);
+  background-color: var(--mt-tab-inactive);
+  border-color: var(--mt-panel-border);
   border-top-left-radius: 0.25rem;
   border-top-right-radius: 0.25rem;
 }
-.lm_tab.lm_active {
-  background-color: var(--mt-surface);
+.lm_header .lm_tab:not(.lm_active):hover {
+  background-color: var(--mt-tab-inactive-hover);
+}
+.lm_header .lm_tab.lm_active {
+  color: var(--mt-view-ink, var(--mt-strong)) !important;
+  background-color: var(--mt-view-bg, var(--mt-page));
   box-shadow: none !important;
 }
 .tab-pane {
@@ -992,23 +1006,10 @@ button.navbar-toggler {
 label[for="OpenTab"] {
   cursor: pointer;
 }
-#filtering-epsilon-row {
-  display: none;
-}
 
 /* File Panel */
-#file-panel {
-  overflow-y: scroll;
-  height: calc(100% - 68px);
-  padding: 15px;
-  padding-top: 40px;
-  background-color: var(--mt-surface);
-}
 #file-table {
   height: calc(100% - 50px);
-}
-#warning-prompt {
-  text-align: center;
 }
 /* The empty Files view: where to drop files, or click to add them */
 .drop-zone {
@@ -1082,11 +1083,11 @@ label[for="OpenTab"] {
   margin: auto;
 }
 .icon-action.bi-x-circle:hover {
-  color: #dc3545;
+  color: var(--bs-danger);
 }
 /* Remove, where it's a row's destructive action */
 .icon-action.icon-remove {
-  color: #dc3545;
+  color: var(--bs-danger);
 }
 .icon-action.icon-remove:hover,
 .icon-action.icon-remove:focus-visible {
@@ -1202,9 +1203,6 @@ td {
     transform: translateX(-120px);
   }
 }
-#loadCancelButton {
-  display: none;
-}
 /* Sliders fill their column, as the menus and boxes beside them do */
 input[type="range"] {
   width: 100%;
@@ -1215,15 +1213,6 @@ button.btn.btn-light,
 .btn-group {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
-}
-#file-footer {
-  background: var(--mt-page);
-  border-top: 1px solid var(--mt-rule);
-  position: absolute;
-  left: 0px;
-  bottom: 0px;
-  right: 15px;
-  z-index: 1030;
 }
 #global-settings-modal {
   pointer-events: none;
@@ -1333,7 +1322,7 @@ button.btn.btn-light,
   margin: 0 0 0.25rem;
 }
 .nodes path {
-  cursor: -webkit-grab;
+  cursor: grab;
 }
 .nodes path.selected {
   stroke: #ff8300;
@@ -1381,26 +1370,6 @@ button.btn.btn-light,
 .view-computing-actions {
   display: flex;
   justify-content: flex-end;
-}
-#attributeModal .modal-body {
-  max-height: 600px;
-  padding: 0;
-}
-#attributeModal .table {
-  font-family: monospace;
-  margin: 0;
-}
-#node-label-row {
-  display: none;
-}
-#node-max-radius-row, #node-min-radius-row {
-  display: none;
-}
-#link-reciprocalthickness-row {
-  display: none;
-}
-#link-max-width-row, #link-min-width-row {
-  display: none;
 }
 
 /* Graph */
@@ -1549,20 +1518,6 @@ button.btn.btn-light,
   width: 100%;
 }
 
-#tree_tooltip {
-  color: #fff;
-  position: absolute;
-  padding: 20px;
-  max-width: 200px;
-
-  /* need i.e. rule */
-  background-color: rgba(0, 0, 0, 0.85);
-  -webkit-border-radius: 12px;
-  -moz-border-radius: 12px;
-  border-radius: 12px;
-  display: none;
-}
-
 .tidytree-link path {
   stroke: rgba(0, 0, 0, 0.6);
 }
@@ -1624,22 +1579,6 @@ button.btn.btn-light,
   white-space: nowrap;
 }
 
-/* Bubbles View */
-#bubble-view circle.selected {
-  stroke: #ff8300;
-  stroke-width: 4px;
-  /* stroke-dasharray: 6, 13;
-  animation-duration: 1s;
-  animation-name: ripple;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear; */
-}
-
-/* Auditor */
-#auditor-panel {
-  padding-top: 50px;
-}
-
 /* Aggregation */
 .aggregation-grid {
   width: calc(100% - 20px);
@@ -1658,26 +1597,6 @@ button.btn.btn-light,
 }
 .aggregation-tables {
   margin-bottom: 10px;
-}
-
-#help-panel {
-  height: 100%;
-  overflow-y: scroll;
-}
-
-#help-panel nav {
-  position: absolute;
-  width: 100%;
-  padding-right: 15px;
-}
-
-#help-panel .container {
-  padding-top: 48px;
-}
-
-#help-footer {
-  background-color: var(--mt-secondary);
-  text-align: center;
 }
 
 /* The map's shading legend, over the map at the bottom left */
@@ -1767,7 +1686,7 @@ button.btn.btn-light,
   border-radius: 0.25rem;
 }
 
-#tooltip table, td {
+#tooltip table, #tooltip td {
   border:1px solid var(--mt-border);
   border-radius:.25rem;
 }
@@ -1776,28 +1695,28 @@ button.btn.btn-light,
   position: relative;
 }
 .autocomplete-wrapper #search-results {
-    display: none;
-    position: absolute;
-    z-index: 1100;
-    top: 100%;
-    left: 0;
-    right: 0;
-    border: solid 1px var(--mt-border);
-    min-height: 50px;
-    max-height: 200px;
-    overflow: scroll;
-    list-style: none;
-    padding: 2px;
-    background: var(--mt-surface);
+  display: none;
+  position: absolute;
+  z-index: 1100;
+  top: 100%;
+  left: 0;
+  right: 0;
+  border: solid 1px var(--mt-border);
+  min-height: 50px;
+  max-height: 200px;
+  overflow: scroll;
+  list-style: none;
+  padding: 2px;
+  background: var(--mt-surface);
 }
 .autocomplete-wrapper #search-results li {
-      padding: 5px;
-      margin: 0;
-      font-size: 13px;
+  padding: 5px;
+  margin: 0;
+  font-size: 13px;
 }
 .autocomplete-wrapper #search-results li:hover {
-        background: var(--mt-hover);
-        cursor: pointer;
+  background: var(--mt-hover);
+  cursor: pointer;
 }
 .autocomplete-wrapper #search-results li.active {
   background: var(--mt-hover);
@@ -1828,13 +1747,6 @@ button.btn.btn-light,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* A row whose label is short gives its control more room */
-.left-pane .row.wide-control > :is(.col-3, .col-4):first-child:not(:last-child) {
-  width: 25%;
-}
-.left-pane .row.wide-control > :is(.col-3, .col-4):first-child + :is(.col-8, .col-9):last-child {
-  width: 75%;
 }
 .btn-group-toggle > .btn + .btn {
   border-left: 1px solid var(--mt-border-control);
@@ -1941,45 +1853,20 @@ button.btn.btn-light,
   --bs-btn-disabled-border-color: #495057;
 }
 [data-bs-theme="dark"] .lm_splitter {
-  background: #343a40;
+  background: var(--mt-secondary);
 }
 [data-bs-theme="dark"] .lm_splitter:hover,
 [data-bs-theme="dark"] .lm_splitter.lm_dragging {
   background: #6c757d;
-}
-[data-bs-theme="dark"] .lm_content {
-  border-color: #343a40;
-}
-[data-bs-theme="dark"] .lm_header .lm_tab {
-  border-color: #495057;
-}
-[data-bs-theme="dark"] .lm_tab:hover {
-  background: #3d434a;
-}
-[data-bs-theme="dark"] .lm_tab.lm_active {
-  color: #f8f9fa !important;
 }
 /* (Golden Layout's buttons are black images) */
 [data-bs-theme="dark"] .lm_header .lm_tab .lm_close_tab,
 [data-bs-theme="dark"] .lm_header .lm_controls > * {
   filter: invert(1);
 }
-[data-bs-theme="dark"] .alertify .ajs-dialog,
-[data-bs-theme="dark"] .alertify-notifier .ajs-message {
-  color: var(--bs-body-color);
-  background: var(--mt-panel);
-}
-[data-bs-theme="dark"] .alertify .ajs-header,
-[data-bs-theme="dark"] .alertify .ajs-footer {
-  color: var(--bs-body-color);
-  background: var(--mt-surface);
-  border-color: var(--mt-border);
-}
-[data-bs-theme="dark"] .lm_header .lm_tab {
-  background: var(--mt-tab);
-}
-[data-bs-theme="dark"] .lm_header .lm_tab.lm_active {
-  background: var(--mt-surface);
+/* The active tab's close button is drawn in its contrast color, so it is inverted only for white */
+.lm_header .lm_tab.lm_active .lm_close_tab {
+  filter: var(--mt-view-ink-filter, none);
 }
 [data-bs-theme="dark"] .ts-wrapper.multi .ts-control > div {
   color: var(--bs-body-color);
@@ -1997,9 +1884,19 @@ button.btn.btn-light,
 [data-bs-theme="dark"] .ts-dropdown {
   border-color: var(--mt-border);
 }
-[data-bs-theme="dark"] .tabulator .tabulator-tableholder .tabulator-table {
-  color: var(--bs-body-color);
-  background-color: var(--bs-body-bg);
+/* A table view draws on the drawing background, so its active tab joins it (#543). Tabulator's
+   dark theme paints its rows with --bs-body-bg, which is the dark gray now, so they follow too;
+   in light, the striped (even) rows keep their stripe */
+.tabulator {
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.tabulator .tabulator-tableholder .tabulator-table {
+  color: var(--mt-view-ink, var(--bs-body-color));
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.tabulator .tabulator-row:not(.tabulator-row-even),
+html[data-bs-theme="dark"] .tabulator .tabulator-row {
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
 }
 
 /* Toast notifications (replaces alertifyjs) */
@@ -2075,9 +1972,6 @@ button.btn.btn-light,
    split layout is far less than the window's. Containing only the inline size
    leaves the panel's height to Golden Layout, and fixed-position dialogs still
    use the window. A new view's controls go in here too (components/AGENTS.md). */
-.lm_content {
-  container: view / inline-size;
-}
 @container view (max-width: 40rem) {
   .left-pane {
     width: 100%;
@@ -2250,7 +2144,6 @@ a[data-mt-name].icon-action {
 .mt-overflow-visible { overflow: visible; }
 .mt-pad-15 { padding: 15px; }
 .mt-pad-right-21 { padding-right: 21px; }
-.mt-caption-top { caption-side: top; }
 .cluster-growth-root { display: flex; flex-direction: column; height: 100%; padding: 8px; }
 .cluster-growth-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .gantt-config-pane { max-height: 900px; overflow-y: auto; }

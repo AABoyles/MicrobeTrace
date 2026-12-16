@@ -155,3 +155,22 @@ test('a style file from when the map\'s jitter was in degrees gets about the sam
   assert.strictEqual(env.session.style.widgets['map-node-jitter'], undefined);
   assert.strictEqual(env.session.style.widgets['map-projection'], 'mercator');
 });
+
+// The default link color is a gray that stands apart from the default node color and reads on
+// both the light and the dark background (#541): at least 3:1 against white, the bar for graphics
+// (WCAG 1.4.11), and well clear of black
+test('the default link color is a gray that reads on light and dark backgrounds (#541)', () => {
+  const luminance = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  const link = defaults['link-color'];
+  assert.match(link, /^#[0-9a-f]{6}$/i);
+  assert.ok(ratio(link, '#ffffff') >= 3, `${link} against white is ${ratio(link, '#ffffff').toFixed(2)}:1`);
+  assert.ok(ratio(link, '#000000') >= 4.5, `${link} against black is ${ratio(link, '#000000').toFixed(2)}:1`);
+  // Gray, so its channels are equal, and not the node color's blue
+  assert.ok(new Set(link.slice(1).match(/../g)).size === 1, `${link} is not a neutral gray`);
+  assert.notStrictEqual(link.toLowerCase(), defaults['node-color'].toLowerCase());
+});

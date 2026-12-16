@@ -391,7 +391,7 @@ export function result(changes, warnings, extra) {
 }
 
 export const STYLE_KEYS = {
-  nodes: ['node-color-variable', 'node-color', 'node-color-border', 'node-border-width', 'node-radius-variable', 'node-radius', 'node-radius-min', 'node-radius-max',
+  nodes: ['node-color-variable', 'node-color', 'node-radius-variable', 'node-radius', 'node-radius-min', 'node-radius-max',
     'node-symbol-variable', 'node-symbol', 'node-label-variable', 'node-label-size', 'node-label-orientation', 'node-tooltip-variable', 'node-highlight',
     'node-color-table-show', 'node-color-table-counts', 'node-color-table-frequencies', 'node-color-table-name-sort', 'node-color-table-counts-sort',
     'node-symbol-table-show', 'node-symbol-table-counts', 'node-symbol-table-frequencies'],

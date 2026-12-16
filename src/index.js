@@ -158,18 +158,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const settings = MT.settings, events = MT.events;
   const get = key => settings.get(key);
 
-  // The page starts below the menu bar, however many rows it wraps onto
-  // (on the next frame, and only when it changes: moving the page from inside the
+  // The page starts below the menu bar, however many rows it wraps onto, and
+  // whatever changes its height (a menu, the search form, zoom, fonts). The
+  // border-box height is used, not offsetHeight, which rounds to whole pixels and
+  // would leave the views a fraction of a pixel under the bar. It is set on the
+  // next frame, and only when it changes: moving the page from inside the
   // observer resized the views' own observed elements as it ran, which WebKit
-  // reported as an uncaught "ResizeObserver loop" error, #431)
+  // reported as an uncaught "ResizeObserver loop" error (#431)
   const navbar = /** @type {HTMLElement} */ (document.querySelector("nav.navbar"));
   let navbarHeight = "";
-  new ResizeObserver(() => requestAnimationFrame(() => {
-    const height = navbar.offsetHeight + "px";
+  new ResizeObserver(entries => requestAnimationFrame(() => {
+    const height = entries[entries.length - 1].borderBoxSize[0].blockSize + "px";
     if (height === navbarHeight) return;
     navbarHeight = height;
     document.body.style.setProperty("--navbar-height", height);
-  })).observe(navbar);
+  })).observe(navbar, { box: "border-box" });
 
   // Dialogs can be dragged by their headers
   document.addEventListener("mousedown", ev => {
@@ -811,6 +814,8 @@ document.addEventListener("DOMContentLoaded", () => {
       rows(`.${kind}-color-table-row`, !none);
       rows(`.${kind}-color-value-row`, none);
     });
+    // Links' transparency is set here only when they are all one color (#546)
+    rows(".link-opacity-value-row", get("link-color-variable") === "None");
   };
   settings.subscribe(["link-prune", "node-color-variable", "link-color-variable"], showRows, { reload: true });
 
@@ -1319,6 +1324,19 @@ document.addEventListener("DOMContentLoaded", () => {
   new MutationObserver(() => {
     if (settings.raw("background-color") === "auto") settings.notify("background-color");
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+  // The active panel tab takes the drawing background and its text the contrast color, so it
+  // joins the view under it (#543). The CSS reads these properties; the close button's icon is
+  // black, so it is inverted only for a white (light) contrast color. This runs on a session
+  // load too (reload), and when "auto" changes with the theme.
+  const showViewColors = () => {
+    const style = document.documentElement.style;
+    const ink = settings.get("background-color-contrast");
+    style.setProperty("--mt-view-bg", settings.get("background-color"));
+    style.setProperty("--mt-view-ink", ink);
+    style.setProperty("--mt-view-ink-filter", ink === "#ffffff" ? "invert(1)" : "none");
+  };
+  settings.subscribe(["background-color", "background-color-contrast"], showViewColors, { reload: true });
+  showViewColors();
   setupBackgroundAndTheme();
 
   // The background's "Match the theme" box, and the interface theme (#427). The
