@@ -76,6 +76,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |
 | `ui.spec.js` | The license dialog, menus, the settings dialog, toggle buttons |
 | `trusted-types.spec.js` | Trusted Types (#486): the header and the meta tag require them; a string given as HTML, a script URL or a worker URL throws and is reported, and no other policy can be made; the `html` tag in `src/trusted.js` puts values in as text and refuses them in handlers, URLs and styles; a hostile file loads with its values shown as text and no violation |
+| `tabs.spec.js` | Tabs (#565): clicking a tab shows its pane, the tab events, arrow keys, Home and End moving the focus (skipping disabled tabs), and a second copy of a view switching its own tabs |
 | `global.spec.js` | The page around the views: filtering, the color tables and colors, statistics, search, reading dates, the global timeline, saving and reopening sessions, stashes, New Session |
 | `panels.spec.js` | The floating panels following the view in front without overlapping, the timeline bar below the views, settings panes closing, and dialog backdrops |
 | `controls.spec.js` | How controls and text look: links, the chosen option in toggle groups, primary and secondary buttons and their focus ring, color settings, the color tables' icons and sorting, panel tabs, labels not wrapping, and the statistics |
