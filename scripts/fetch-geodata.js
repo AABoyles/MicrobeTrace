@@ -1,3 +1,4 @@
+// @ts-check
 // Puts the map's detailed data (geodata/, #504) in place from this version's release archive, for
 // builds that don't make it themselves: the Docker image. The data is made in one place only, by
 // scripts/build-geodata.js in the release workflow (package.yml), which packs it into

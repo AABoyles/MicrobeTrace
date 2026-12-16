@@ -1,3 +1,4 @@
+// @ts-check
 // The Docker image takes the map's detailed data from the release archive (#504): only plain files
 // under the archive's geodata/ folder are written, by checked paths, however the archive is made.
 const test = require('node:test');
