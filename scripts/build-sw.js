@@ -13,6 +13,10 @@
 // cache name ends in a hash of every file the app loads, not just the shell, by path and
 // contents, so it changes exactly when something the worker serves changes, and a new worker
 // (and the "new version" prompt) follows. Run it after changing any of them.
+// The hash is of the bytes the browser is sent (#607). Here those are the files as they are
+// in the repository, which is what development serves. The published site is different: its
+// scripts are minified (build-site.js), so build-site.js renders its own sw.js with the
+// published bytes, and its name changes when a minifier does, not only when the source does.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -141,13 +145,17 @@ function shellList() {
   return [...shell].filter(file => fs.existsSync(path.join(root, file)) && !skip(file)).sort();
 }
 
+// The bytes of a file as the repository has them (what development serves)
+const sourceBytes = file => fs.readFileSync(path.join(root, file));
+
 // The name is a hash of every file the app can load, not just the shell's, so that a
-// changed view or lazy bundle (cached when first used) makes a new version too
-function cacheName(list) {
+// changed view or lazy bundle (cached when first used) makes a new version too. `read` gives
+// the bytes each file is served as: the published site passes its minified copies (#607).
+function cacheName(list, read = sourceBytes) {
   const hash = crypto.createHash("sha256");
   for (const file of list) {
     hash.update(file + "\0");
-    hash.update(fs.readFileSync(path.join(root, file)));
+    hash.update(read(file));
     hash.update("\0");
   }
   return "microbetrace-" + hash.digest("hex").slice(0, 12);
@@ -214,10 +222,10 @@ function bundleFiles() {
   return Object.values(readBundles()).flatMap(parts => Object.values(parts)).map(file => "dist/" + file).sort();
 }
 
-function generatedBlock() {
+function generatedBlock(read) {
   return [
     BEGIN,
-    "const CACHE = " + JSON.stringify(cacheName(appFiles())) + ";",
+    "const CACHE = " + JSON.stringify(cacheName(appFiles(), read)) + ";",
     "const PRECACHE = [",
     ...shellList().map(file => "  " + JSON.stringify(file) + ","),
     "];",
@@ -234,13 +242,14 @@ function generatedBlock() {
   ].join("\n");
 }
 
-function render(source) {
+// `read` is the bytes each file is served as (see cacheName); the default is the repository's files
+function render(source, read = sourceBytes) {
   const start = source.indexOf(BEGIN), end = source.indexOf(END);
   if (start < 0 || end < start) throw new Error("scripts/sw.template.js has no generated block");
-  return source.slice(0, start) + generatedBlock() + source.slice(end + END.length);
+  return source.slice(0, start) + generatedBlock(read) + source.slice(end + END.length);
 }
 
-module.exports = { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, swPath, templatePath, root, BEGIN, END };
+module.exports = { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, sourceBytes, swPath, templatePath, root, BEGIN, END };
 
 if (require.main === module) {
   const next = render(fs.readFileSync(templatePath, "utf8"));

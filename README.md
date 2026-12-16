@@ -64,7 +64,7 @@ npm run test:e2e                  # end-to-end tests in Chromium (E2E_PORT sets 
 The build scripts (see [scripts/README.md](scripts/README.md)):
 
 * `npm run bundle` builds `dist/`, `fonts/` and the generated files in `vendor/` from `node_modules`. None of them is committed; `npm start`, `npm test`, `npm run coverage` and the E2E web server run it when `dist/` is missing or its inputs have changed (the hash in `dist/versions.json`, not file times), and CI, the Docker build and the Pages deploy run it. Run it yourself after changing a dependency or `scripts/bundle.js`.
-* `npm run cache` writes `sw.js` (also not committed) from `scripts/sw.template.js`, filling in the precache list and cache name from the files that exist, so run it after `bundle`. Edit the template, not `sw.js`.
+* `npm run cache` writes `sw.js` (also not committed) from `scripts/sw.template.js`, filling in the precache list and cache name from the files that exist, so run it after `bundle`. Edit the template, not `sw.js`. The published site (`npm run site`) writes its own `sw.js` with the cache name of its minified files (#607).
 * `npm run site` copies exactly the files the app needs into `_site/`, with a `.br` and a `.gz` copy of each text file, which `server.js` sends to browsers that accept them (`SITE_DIR=_site npm start` serves it; the Docker image does).
 * `npm run build` runs `bundle`, `cache` and `site`. `npm run update` updates the dependencies and then runs `bundle` and `cache`.
 
