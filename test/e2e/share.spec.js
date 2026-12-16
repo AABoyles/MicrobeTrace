@@ -74,5 +74,11 @@ test('several files go in one .zip, with the key beside it', async () => {
   const names = downloads.map(d => d.suggestedFilename()).sort();
   expect(names[0]).toMatch(/-key\.csv$/);
   expect(names[1]).toMatch(/\.zip$/);
+  // The zip is made with the browser's own deflate (#564), and holds the session and the nodes
+  const zip = downloads.find(d => d.suggestedFilename().endsWith('.zip'));
+  const { readZip } = await import('../../src/zip.js');
+  const { entries } = await readZip(fs.readFileSync(await zip.path()));
+  expect(entries.map(e => e.name.replace(/^.*?(\.microbetrace|-nodes\.csv)$/, '$1')).sort()).toEqual(['-nodes.csv', '.microbetrace']);
+  expect(JSON.parse(await entries.find(e => e.name.endsWith('.microbetrace')).text()).data.nodes.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

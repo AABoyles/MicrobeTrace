@@ -52,8 +52,8 @@ test('an empty name gets a dated one, a typed extension is not doubled, and the 
   await expect(page.locator('body')).toContainText('Saved as myoddname.microbetrace.gz');
 });
 
-test('a compressed save is a gzip that opens directly, without loading JSZip, and is smaller (#483)', async () => {
-  const hadZip = await page.evaluate(() => typeof JSZip !== 'undefined');
+test('a compressed save is a gzip that opens directly, without loading SheetJS, and is smaller (#483)', async () => {
+  const hadSheets = await page.evaluate(() => typeof XLSX !== 'undefined');
   const d = await save('roundtrip', true);
   expect(d.suggestedFilename()).toBe('roundtrip.microbetrace.gz');
   const copy = path.join(os.tmpdir(), 'roundtrip-' + Date.now() + '.microbetrace.gz');
@@ -62,7 +62,7 @@ test('a compressed save is a gzip that opens directly, without loading JSZip, an
   expect([bytes[0], bytes[1]]).toEqual([0x1f, 0x8b]);
   const plain = await page.evaluate(async () => { MT.syncLayout(); return (await MT.sessionJSON()).length; });
   expect(bytes.length).toBeLessThan(plain);
-  expect(await page.evaluate(() => typeof JSZip !== 'undefined')).toBe(hadZip);
+  expect(await page.evaluate(() => typeof XLSX !== 'undefined')).toBe(hadSheets);
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }));
   await page.setInputFiles('#OpenTab', copy);
   await confirmReplace(page);
@@ -92,11 +92,9 @@ test('a gzip that inflates past the limit is refused with a plain message, quick
 
 test('a .zip saved by an earlier version still opens, and a .zip without a session says so', async () => {
   const session = await page.evaluate(async () => {
-    await MT.loadLibrary('xlsx');
+    const { makeZip } = await import('/src/zip.js');
     MT.syncLayout();
-    const zip = new JSZip();
-    zip.file('old.microbetrace', await MT.sessionJSON());
-    return Array.from(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+    return Array.from(new Uint8Array(await (await makeZip([['old.microbetrace', await MT.sessionJSON()]])).arrayBuffer()));
   });
   const d = path.join(os.tmpdir(), 'old-' + Date.now() + '.zip');
   fs.writeFileSync(d, Buffer.from(session));
@@ -107,9 +105,8 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
   await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', nodes, { timeout: 60000 });
 
   const bytes = await page.evaluate(async () => {
-    const zip = new JSZip();
-    zip.file('notes.txt', 'hello');
-    return Array.from(await zip.generateAsync({ type: 'uint8array' }));
+    const { makeZip } = await import('/src/zip.js');
+    return Array.from(new Uint8Array(await (await makeZip([['notes.txt', 'hello']])).arrayBuffer()));
   });
   const bad = path.join(os.tmpdir(), 'bad-' + Date.now() + '.zip');
   fs.writeFileSync(bad, Buffer.from(bytes));

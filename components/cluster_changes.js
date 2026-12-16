@@ -2,7 +2,7 @@
 // The Cluster Changes view (#454), loaded as an ES module by src/views.js. It
 // compares this session's clusters with an earlier run's: a session file or a
 // stash, read beside this session (src/cluster-compare.js), never into it.
-// Library globals (XLSX, JSZip) stay globals; MT and the session come from ctx.
+// Library globals (XLSX) stay globals; MT and the session come from ctx.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { db } from '../src/db.js';
@@ -92,14 +92,13 @@ export function mount(root, ctx) {
   async function readFile(file) {
     let json = null;
     if (/\.zip$/i.test(file.name)) {
-      await MT.loadLibrary('xlsx');
-      const zip = await new JSZip().loadAsync(file);
-      const entries = [];
-      zip.forEach((path, entry) => { if (!entry.dir && /\.(microbetrace|json)$/i.test(entry.name)) entries.push(entry); });
+      // Read with the browser's own deflate, without the spreadsheet bundle (#564)
+      const { readZip } = await import('../src/zip.js');
+      const entries = (await readZip(file)).entries.filter(entry => !entry.dir && /\.(microbetrace|json)$/i.test(entry.name));
       const problem = zipProblem(file.name, entries);
       if (problem) throw new Error(problem);
       if (!entries.length) throw new Error('it has no MicrobeTrace session in it.');
-      json = await entries[0].async('string');
+      json = await entries[0].text();
     } else {
       json = await file.text();
     }

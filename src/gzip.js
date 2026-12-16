@@ -19,12 +19,15 @@ const userError = message => Object.assign(new Error(message), { forUser: true }
 const megabytes = n => Math.round(n / (1024 * 1024)) + ' MB';
 
 /**
+ * Runs a source through a stream and joins what comes out, stopping past the limit. Also used
+ * for the entries of a zip (src/zip.js, #564), which says why it stopped in its own words.
  * @param {any} source what to run through the stream (text, bytes or a Blob)
  * @param {any} transform
  * @param {number} limit
+ * @param {(limit: number) => Error} [tooBig] the error to throw past the limit
  * @returns {Promise<Uint8Array>}
  */
-async function drain(source, transform, limit) {
+export async function drain(source, transform, limit, tooBig = limit => userError('it would be more than ' + megabytes(limit) + ' once unzipped, which is more than MicrobeTrace opens')) {
   const reader = new Blob([source]).stream().pipeThrough(transform).getReader();
   /** @type {Uint8Array[]} */
   const chunks = [];
@@ -35,7 +38,7 @@ async function drain(source, transform, limit) {
     total += value.byteLength;
     if (total > limit) {
       await reader.cancel().catch(() => {});
-      throw userError('it would be more than ' + megabytes(limit) + ' once unzipped, which is more than MicrobeTrace opens');
+      throw tooBig(limit);
     }
     chunks.push(value);
   }

@@ -116,7 +116,7 @@ test('a toast shows a file name with markup as text', async ({ browser }) => {
   page.on('request', request => { if (/\/x$/.test(request.url())) requests.push(request.url()); });
   await open(page);
   await page.setInputFiles('#OpenTab', { name: '<img src=x onerror=alert(1)>.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
-  const body = page.locator('.toast-body', { hasText: 'is not a readable .zip file' });
+  const body = page.locator('.toast-body', { hasText: 'could not be opened: it is not a zip file' });
   await expect(body).toBeVisible({ timeout: 30000 });
   expect(await body.textContent()).toContain('<img src=x onerror=alert(1)>.zip');
   expect(await body.locator('*').count()).toBe(0);

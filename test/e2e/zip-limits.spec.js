@@ -1,13 +1,11 @@
 // A zip that declares a huge unzipped size is refused with a plain message (#404)
 const { test, expect } = require('@playwright/test');
-const JSZip = require('jszip');
 const { open, watchErrors } = require('./helpers');
 
 // A real zip holding a session file, patched to claim it is 1 GB once unzipped
 async function bomb() {
-  const zip = new JSZip();
-  zip.file('big.microbetrace', '{}', { compression: 'STORE' });
-  const bytes = await zip.generateAsync({ type: 'uint8array' });
+  const { makeZip } = await import('../../src/zip.js');
+  const bytes = new Uint8Array(await (await makeZip([['big.microbetrace', '{}']])).arrayBuffer());
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i + 28 < bytes.length; i++) {
     if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 1024 * 1024 * 1024, true);

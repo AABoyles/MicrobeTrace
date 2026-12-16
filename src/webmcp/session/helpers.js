@@ -180,18 +180,22 @@ export async function sessionInGzip(bytes) {
 
 // The session JSON inside a zip, as {text, extension}
 export async function sessionInZip(bytes) {
-  let zip;
+  let entries;
   try {
-    await self.MT.loadLibrary('xlsx');
-    zip = await new self.JSZip().loadAsync(bytes);
+    const { readZip } = await import('../../zip.js');
+    entries = (await readZip(bytes)).entries.filter(entry => !entry.dir);
   } catch (error) {
     fail('Could not read that as a zip file: ' + error.message);
   }
-  const entries = [];
-  zip.forEach((path, entry) => { if (!entry.dir) entries.push(entry); });
   const found = entries.find(e => /\.(microbetrace|hivtrace)$/i.test(e.name));
   if (!found) fail('The zip has no .microbetrace or .hivtrace file (it has: ' + entries.map(e => e.name).join(', ') + '). Add data files to the Files view one at a time with add_file.');
-  return { text: await found.async('string'), extension: found.name.split('.').pop().toLowerCase() };
+  let text;
+  try {
+    text = await found.text();
+  } catch (error) {
+    fail('Could not read ' + found.name + ' in the zip: ' + error.message);
+  }
+  return { text, extension: found.name.split('.').pop().toLowerCase() };
 }
 
 export const STRATEGIES = {

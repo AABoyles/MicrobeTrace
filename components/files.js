@@ -197,8 +197,8 @@ export function mount(root, app) {
       }
       return;
     }
-    // The spreadsheet and zip reader is fetched the first time one is added (#324)
-    if (extension === 'zip' || extension === 'xlsx' || extension === 'xls') {
+    // The spreadsheet reader is fetched the first time one is added (#324)
+    if (extension === 'xlsx' || extension === 'xls') {
       try {
         await MT.loadLibrary('xlsx');
       } catch {
@@ -207,16 +207,25 @@ export function mount(root, app) {
       }
     }
     if (extension === 'zip') {
-      const zip = await new JSZip().loadAsync(rawfile);
-      const entries = [];
-      zip.forEach((relativePath, zipEntry) => { if (!zipEntry.dir) entries.push(zipEntry); });
+      // Zips are read with the browser's own deflate, not the spreadsheet bundle (#564)
+      const cannot = error => MT.toast.error('"' + rawfile.name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable zip file') + '.');
+      let entries;
+      try {
+        const { readZip } = await import('../src/zip.js');
+        entries = (await readZip(rawfile)).entries.filter(entry => !entry.dir);
+      } catch (error) {
+        console.warn(error);
+        cannot(error);
+        return;
+      }
       // Refuse a zip that would inflate to far too much, before reading any of it (#404)
       const tooBig = zipProblem(rawfile.name, entries);
       if (tooBig) { MT.toast.error(tooBig); return; }
       // Each entry is read on its own, not one after another
-      entries.forEach(async zipEntry => {
-        MT.processJSON(await zipEntry.async('string'), zipEntry.name.split('.').pop());
-      });
+      entries.forEach(entry => entry.text().then(text => MT.processJSON(text, entry.name.split('.').pop()), error => {
+        console.warn(error);
+        cannot(error);
+      }));
       return;
     }
     if (extension === 'microbetrace' || extension === 'hivtrace') {

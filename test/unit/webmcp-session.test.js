@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadApp } = require('../golden/harness.js');
-const JSZip = require('jszip');
+const { makeZip } = require('../../src/zip.js');
 const { db } = require('../../src/db.js');
 
 // d3 and the page's libraries are read as globals by the colour and table code
@@ -24,7 +24,6 @@ const { ctx, MT } = app;
 globalThis.self = ctx;
 ctx.MT = MT;
 ctx.d3 = d3;
-ctx.JSZip = JSZip;
 ctx.layout = { contentItems: [] };
 ctx.temp = MT.tempSkeleton();
 ctx.session = MT.sessionSkeleton();
@@ -364,16 +363,12 @@ test('add_file adds a session file by opening it, which replaces the data', with
 }));
 
 test('add_file unzips a zip holding a session, and says what a zip without one holds', withEnabled(async () => {
-  const zip = new JSZip();
-  zip.file('inside.microbetrace', sessionFile());
-  const bytes = await zip.generateAsync({ type: 'nodebuffer' });
+  const bytes = Buffer.from(await (await makeZip([['inside.microbetrace', sessionFile()]])).arrayBuffer());
   const r = ok(await call('add_file', { name: 'bundle.zip', contentsBase64: bytes.toString('base64') }));
   assert.strictEqual(r.opened, 'session');
   assert.strictEqual(r.nodes, 2);
 
-  const empty = new JSZip();
-  empty.file('notes.txt', 'hello');
-  const emptyBytes = await empty.generateAsync({ type: 'nodebuffer' });
+  const emptyBytes = Buffer.from(await (await makeZip([['notes.txt', 'hello']])).arrayBuffer());
   await fails('add_file', { name: 'bundle.zip', contentsBase64: emptyBytes.toString('base64') }, /The zip has no \.microbetrace or \.hivtrace file \(it has: notes\.txt\)/);
   await fails('add_file', { name: 'bundle.zip', contents: 'x' }, /A zip file must be given as contentsBase64/);
 }));
@@ -558,9 +553,7 @@ test('open_session handles HIV-TRACE output, and says what it cannot open', with
 }));
 
 test('open_session unzips a zip given as base64, needs bytes for a zip, and reports a load that fails', withEnabled(async () => {
-  const zip = new JSZip();
-  zip.file('saved.microbetrace', sessionFile([{ _id: 'z1', state: 'Florida' }]));
-  const bytes = await zip.generateAsync({ type: 'nodebuffer' });
+  const bytes = Buffer.from(await (await makeZip([['saved.microbetrace', sessionFile([{ _id: 'z1', state: 'Florida' }])]])).arrayBuffer());
   const r = ok(await call('open_session', { contentsBase64: bytes.toString('base64') }));
   assert.strictEqual(r.nodes, 1);
   await fails('open_session', { extension: 'zip', contents: 'x' }, /A zip must be given as contentsBase64/);

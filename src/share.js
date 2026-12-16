@@ -116,10 +116,9 @@ export function installShare(MT, { byId, on, modal, getSession }) {
       MT.saveAs(new Blob([content], { type: 'application/octet-stream' }), file);
       saved.push(file);
     } else if (files.length > 1) {
-      await MT.loadLibrary('xlsx');
-      const zip = new JSZip();
-      files.forEach(([file, content]) => zip.file(file, content));
-      MT.saveAs(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), clean + '.zip');
+      // Zipped with the browser's own deflate, without the spreadsheet bundle (#564)
+      const { makeZip } = await import('./zip.js');
+      MT.saveAs(await makeZip(files), clean + '.zip');
       saved.push(clean + '.zip');
     }
     const key = made.sharer.key();

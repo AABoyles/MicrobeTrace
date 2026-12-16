@@ -18,7 +18,7 @@ const appGlobals = {
 // Set by the vendor bundles (dist/, vendor/). `module` is the UMD guard in those same files.
 // MTWebMCP is the one src/ module that deliberately sets itself on `self` (#358).
 const libGlobals = {
-  Cosmos: "readonly", JSZip: "readonly", Papa: "readonly",
+  Cosmos: "readonly", Papa: "readonly",
   TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
   bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
   sortable: "readonly", tn93: "readonly", module: "readonly",

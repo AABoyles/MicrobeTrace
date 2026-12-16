@@ -1,9 +1,9 @@
 // @ts-check
 // Limits on what a .zip may inflate to (#404). A zip a few kilobytes long can declare, and
 // produce, gigabytes of text, so every entry's declared uncompressed size and their running total
-// are checked against a cap before any entry is read. JSZip itself fails an entry whose real
-// size differs from the declared one, so a zip that lies about its size is refused too, though
-// only after inflating; the declared size is what stops the honest bomb early.
+// are checked against a cap before any entry is read. src/zip.js stops an entry once it inflates
+// past its declared size, so a zip that lies about its size is refused too; the declared size is
+// what stops the honest bomb before anything is inflated.
 import * as intl from './format.js';
 
 export const MAX_ZIP_ENTRY_BYTES = 256 * 1024 * 1024;
@@ -12,9 +12,9 @@ export const MAX_ZIP_ENTRIES = 10000;
 
 const megabytes = n => Math.round(n / (1024 * 1024)) + ' MB';
 
-// The declared uncompressed size of a JSZip entry (it is not in JSZip's public API)
+// The declared uncompressed size of an entry from src/zip.js
 export function declaredSize(entry) {
-  const size = entry && entry._data && entry._data.uncompressedSize;
+  const size = entry && entry.size;
   return typeof size === 'number' && size >= 0 ? size : NaN;
 }
 

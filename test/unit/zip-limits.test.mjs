@@ -1,27 +1,23 @@
 // Unit tests for src/zip-limits.js (#404): a zip that declares a huge size is refused before
-// anything is inflated, using a real zip built here and JSZip's own entries.
+// anything is inflated, using a real zip made by src/zip.js and the entries it reads (#564).
 import test from 'node:test';
 import assert from 'node:assert';
-import { createRequire } from 'node:module';
 import { zipProblem, MAX_ZIP_ENTRY_BYTES } from '../../src/zip-limits.js';
-
-const JSZip = createRequire(import.meta.url)('jszip');
+import { makeZip, readZip } from '../../src/zip.js';
 
 // A zip with one stored entry, whose central directory and local header are then patched to
 // claim `declared` bytes
 async function zipDeclaring(declared) {
-  const zip = new JSZip();
-  zip.file('bomb.json', '{}', { compression: 'STORE' });
-  const bytes = await zip.generateAsync({ type: 'uint8array' });
+  const bytes = new Uint8Array(await (await makeZip([['bomb.json', '{}']])).arrayBuffer());
   const view = new DataView(bytes.buffer);
   for (let i = 0; i + 28 < bytes.length; i++) {
     // Central directory header (uncompressed size at +24) and local header (at +22)
     if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, declared, true);
     if (view.getUint32(i, true) === 0x04034b50) view.setUint32(i + 22, declared, true);
   }
-  return JSZip.loadAsync(bytes);
+  return readZip(bytes);
 }
-const entriesOf = zip => { const e = []; zip.forEach((p, entry) => { if (!entry.dir) e.push(entry); }); return e; };
+const entriesOf = zip => zip.entries.filter(entry => !entry.dir);
 
 test('a small zip passes', async () => {
   assert.strictEqual(zipProblem('a.zip', entriesOf(await zipDeclaring(2))), null);
@@ -31,6 +27,8 @@ test('a zip that declares a huge entry is refused with a plain message, without 
   const zip = await zipDeclaring(MAX_ZIP_ENTRY_BYTES + 1);
   const message = zipProblem('bomb.zip', entriesOf(zip));
   assert.match(message, /"bomb\.zip" was not opened: a file inside it would be 256 MB.* the limit is 256 MB/);
+  // Reading it anyway is refused too, before anything is inflated
+  await assert.rejects(entriesOf(zip)[0].text(), /too big to open/);
 });
 
 test('the running total is capped, as are the entry count and unknown sizes', async () => {
