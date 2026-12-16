@@ -9,14 +9,15 @@ const path = require("path");
 // server.js lists the app's files, which includes the built dist/ (#325): skip until npm run bundle
 const skip = fs.existsSync(path.join(__dirname, "../../dist/versions.json")) ? false : "dist/ is missing: run `npm run bundle`";
 const test = Object.assign((name, fn) => nodeTest(name, { skip }, fn), nodeTest);
-const app = skip ? () => {} : require("../../server.js");
+const { createHandler, httpsRedirectFor, trustFunction, parseTrustProxy } = require("../../server.js");
+const app = skip ? () => {} : createHandler({ log: () => {} });
 const server = http.createServer(app);
 let base;
 test.before(async () => {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   base = "http://127.0.0.1:" + server.address().port;
 });
-test.after(() => server.close());
+test.after(() => { server.close(); if (app.close) app.close(); });
 
 const get = (url, options) => fetch(base + url, { redirect: "manual", ...options });
 
@@ -99,36 +100,52 @@ test("does not redirect to HTTPS unless FORCE_HTTPS is set, and sends no X-XSS-P
   await response.arrayBuffer();
 });
 
-// A mock request/response pair for the redirect middleware (#400)
-function runRedirect(canonical, req) {
-  const mock = { redirected: null, passed: false };
-  const res = { redirect: (status, url) => { mock.redirected = [status, url]; } };
-  const full = { secure: false, hostname: "example.org", headers: { host: "example.org" }, originalUrl: "/a?b=1", ...req };
-  require("../../server.js").httpsRedirect(canonical)(full, res, () => { mock.passed = true; });
-  return mock;
+// A mock request for the redirect logic (#400)
+function runRedirect(canonical, req, trustProxy = 1) {
+  const { headers = { host: "example.org" }, remoteAddress = "10.0.0.5", encrypted = false, url = "/a?b=1" } = req;
+  const mock = { socket: { remoteAddress, encrypted }, headers, url };
+  return httpsRedirectFor(/** @type {any} */ (mock), { canonicalHost: canonical, trusted: trustFunction(trustProxy) });
 }
 
 test("HTTPS redirect: sends plain HTTP to https, passes secure requests and localhost (#400)", () => {
-  assert.deepStrictEqual(runRedirect("", {}).redirected, [301, "https://example.org/a?b=1"]);
-  assert.ok(runRedirect("", { secure: true }).passed);
-  for (const hostname of ["localhost", "127.0.0.1", "::1", "[::1]", "LOCALHOST"]) {
-    assert.ok(runRedirect("", { hostname, headers: { host: hostname + ":5000" } }).passed, hostname);
+  assert.deepStrictEqual(runRedirect("", {}), { location: "https://example.org/a?b=1" });
+  assert.strictEqual(runRedirect("", { encrypted: true }), null);
+  for (const host of ["localhost", "127.0.0.1", "[::1]", "LOCALHOST", "localhost:5000", "[::1]:5000"]) {
+    assert.strictEqual(runRedirect("", { headers: { host } }), null, host);
   }
   // A configured canonical host wins over a forged Host header
-  assert.deepStrictEqual(runRedirect("maps.example.org", { headers: { host: "evil.test" } }).redirected,
-    [301, "https://maps.example.org/a?b=1"]);
+  assert.deepStrictEqual(runRedirect("maps.example.org", { headers: { host: "evil.test" } }),
+    { location: "https://maps.example.org/a?b=1" });
 });
 
-test("HTTPS redirect: with trust proxy, X-Forwarded-Proto: https counts as secure and does not loop (#400)", async () => {
-  const express = require("express");
-  const { httpsRedirect, parseTrustProxy } = require("../../server.js");
-  const probe = express();
-  probe.set("trust proxy", parseTrustProxy("1"));
-  probe.use(httpsRedirect(""));
-  probe.use((_req, res) => res.send("ok"));
-  const local = http.createServer(probe);
+test("HTTPS redirect: a Host that is not a host is refused, not redirected to (#566)", () => {
+  for (const host of ["evil.test/path", "user@evil.test", "evil.test\\x", "a b", "evil.test:80:80", "[::1"]) {
+    assert.deepStrictEqual(runRedirect("", { headers: { host } }), { bad: true }, host);
+  }
+  assert.deepStrictEqual(runRedirect("", { headers: { host: "maps.example.org:8443" } }), { location: "https://maps.example.org:8443/a?b=1" });
+  assert.strictEqual(runRedirect("", { headers: {} }), null, "no Host at all");
+});
+
+test("HTTPS redirect: X-Forwarded-Proto counts only from a trusted peer, and only its first value (#400)", () => {
+  const forwarded = value => ({ headers: { host: "example.org", "x-forwarded-proto": value } });
+  assert.strictEqual(runRedirect("", forwarded("https")), null);
+  assert.strictEqual(runRedirect("", forwarded("https, http")), null);
+  assert.ok(runRedirect("", forwarded("http, https")), "the first value is the nearest proxy's");
+  assert.ok(runRedirect("", forwarded("HTTPS")), "the value is compared as it is");
+  assert.ok(runRedirect("", forwarded("https"), false), "not trusted: ignored");
+  assert.ok(runRedirect("", forwarded("https"), 0));
+  assert.ok(runRedirect("", forwarded("https"), "10.0.0.0/8") === null, "a peer in the subnet is trusted");
+  assert.ok(runRedirect("", forwarded("https"), "192.168.0.0/16"), "a peer outside it is not");
+  assert.strictEqual(runRedirect("", { ...forwarded("https"), remoteAddress: "::ffff:10.0.0.5" }, "10.0.0.0/8"), null, "an IPv4 peer shown as IPv6");
+  // X-Forwarded-Host names the host to test for localhost, from a trusted peer only
+  assert.strictEqual(runRedirect("", { headers: { host: "example.org", "x-forwarded-host": "localhost:3000" } }), null);
+  assert.ok(runRedirect("", { headers: { host: "example.org", "x-forwarded-host": "localhost:3000" } }, false));
+});
+
+test("HTTPS redirect: the server redirects with FORCE_HTTPS, and X-Forwarded-Proto: https does not loop (#400)", async () => {
+  const local = http.createServer(createHandler({ siteDir: null, forceHttps: true, trustProxy: parseTrustProxy("1"), log: () => {} }));
   await new Promise(resolve => local.listen(0, "127.0.0.1", resolve));
-  const url = "http://127.0.0.1:" + local.address().port + "/x";
+  const url = "http://127.0.0.1:" + local.address().port + "/x?y=1";
   // fetch won't set Host, so use http.get; 127.0.0.1 is exempt, so the Host is a made-up name
   const send = headers => new Promise((resolve, reject) => {
     http.get(url, { headers: { host: "example.org", ...headers } }, res => { res.resume(); resolve(res); }).on("error", reject);
@@ -136,22 +153,24 @@ test("HTTPS redirect: with trust proxy, X-Forwarded-Proto: https counts as secur
   try {
     const plain = await send({});
     assert.strictEqual(plain.statusCode, 301);
-    assert.strictEqual(plain.headers.location, "https://example.org/x");
-    assert.strictEqual((await send({ "x-forwarded-proto": "https" })).statusCode, 200);
+    assert.strictEqual(plain.headers.location, "https://example.org/x?y=1");
+    assert.strictEqual(plain.headers["cache-control"], "no-cache");
+    assert.ok(plain.headers["content-security-policy"], "the redirect carries the security headers too");
+    assert.strictEqual((await send({ "x-forwarded-proto": "https" })).statusCode, 404, "past the redirect, /x is not a file");
+    assert.strictEqual((await send({ host: "evil.test/x" })).statusCode, 400);
   } finally {
     local.close();
   }
 });
 
 test("parseTrustProxy reads counts, booleans and address lists (#400)", () => {
-  const { parseTrustProxy } = require("../../server.js");
   assert.strictEqual(parseTrustProxy("1"), 1);
   assert.strictEqual(parseTrustProxy("true"), true);
   assert.strictEqual(parseTrustProxy("off"), false);
   assert.strictEqual(parseTrustProxy("loopback"), "loopback");
 });
 
-test("an error that carries a status keeps it, with a fixed body (#442)", async () => {
+test("a Range that cannot be satisfied is a 416 with a fixed body (#442)", async () => {
   const response = await get("/package.json", { headers: { range: "bytes=99999999-" } });
   assert.strictEqual(response.status, 416);
   const body = await response.text();

@@ -11,11 +11,11 @@
 # Bundle dist/, vendor/ and fonts/ and the service worker (none of them are
 # committed, #325), then build the published site (exactly the files the app
 # needs, as on GitHub Pages). The bundles need the dev dependencies (esbuild and
-# the libraries), so the build stage installs everything once (#344) and prunes
-# the dev dependencies at the end, after the bundles and the site are built. The
-# cache mount keeps npm's download cache between builds without putting it in the
+# the libraries), so the build stage installs everything once (#344). The cache
+# mount keeps npm's download cache between builds without putting it in the
 # image. The build stage runs as root, so npm's cache is /root/.npm (npm config get
-# cache). The -dev image has npm; the runtime image does not need it.
+# cache). The -dev image has npm; the runtime image does not need it, nor any
+# node_modules: server.js uses only Node's own modules (#566).
 FROM dhi.io/node:26-alpine-dev@sha256:1246202f6b3c4825b480f8978be89789f554129e59f96a3197715923fb57b821 AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
@@ -24,7 +24,7 @@ COPY . .
 RUN npm run bundle && npm run cache
 # Optional: docker build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) shows the commit in About
 ARG GIT_COMMIT=
-RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site && npm prune --omit=dev
+RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site
 
 # Runtime: the non-dev image, which runs as the unprivileged user "node" (uid 1000)
 FROM dhi.io/node:26-alpine@sha256:abf64d4df2ba2551760b129fb9583594b5185dea5f0b3d032f4520c5d5438f4a
@@ -32,7 +32,6 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=5000 \
     SITE_DIR=_site
-COPY --from=build /build/node_modules ./node_modules
 COPY --from=build /build/package.json ./
 COPY --from=build /build/server.js ./
 COPY --from=build /build/_site ./_site
