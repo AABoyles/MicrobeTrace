@@ -1718,15 +1718,17 @@ button.btn.btn-light,
   width: calc(100% - 20px);
   margin: 50px 10px 10px 10px;
 }
-/* The aggregation's table is framed, the frame ending under the last row (or at the foot of the
-   view, where the table scrolls) rather than at the foot of the view (#553) */
-.aggregation-grid > .mt-table {
+/* The aggregation's table is framed, as are those of the Cluster Growth, Cluster Changes and
+   Conflicts views and Recall's list of stashes, which are alone in their views: the frame ends
+   under the last row (or at the foot of the view, where the table scrolls) rather than at the
+   foot of the view (#553) */
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
 }
 /* (The frame is the last row's rule, whether the last row is a total or not) */
-.aggregation-grid > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
-.aggregation-grid > .mt-table tfoot > tr:last-child > td {
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tfoot > tr:last-child > td {
   border-bottom: 0;
 }
 /* The totals, a step heavier than the counts they add up, as the row headings are */
@@ -1966,18 +1968,19 @@ button.btn.btn-light,
 .mt-table tfoot tr:first-child > td {
   border-top: 1px solid var(--mt-border);
 }
-/* The Table and Aggregation views' tables take the type of the color legends
-   (.legend-card, .legend-table): small values, smaller medium-weight headings in the muted color,
+/* Every table takes the type of the color legends (.legend-card, .legend-table), as the Table and
+   Aggregation views' do, and so do the Cluster Growth, Cluster Changes and Conflicts views' and
+   Recall's (#553): small values, smaller medium-weight headings in the muted color,
    and numbers in even-width figures so a column of them lines up */
-:is(.table-grid, .aggregation-grid) .mt-table {
+.mt-table {
   font-size: 0.8125rem;
 }
-:is(.table-grid, .aggregation-grid) .mt-table th {
+.mt-table th {
   font-size: 0.71875rem;
   font-weight: 500;
   color: var(--mt-muted);
 }
-:is(.table-grid, .aggregation-grid) .mt-table .mt-right {
+.mt-table .mt-right {
   font-variant-numeric: tabular-nums;
 }
 /* (The aggregation's row headings: the value's own weight, as a legend's values have, a step up

@@ -40,6 +40,18 @@ test('lists each cluster of two or more nodes, and says the flags are the userâ€
   await expect(view().getByRole('columnheader', { name: /Members in the last 36 months to / })).toBeVisible();
 });
 
+// Its table has the color legends' type, and a frame, as the Table and Aggregation views' do (#553)
+test('the table is set in the color legendsâ€™ type, in a frame', async () => {
+  // (Polled: a table may be drawn again as its view opens)
+  const table = view().locator('.cluster-growth-grid > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  expect(errors).toEqual([]);
+});
+
 test('reports the nodes without a date', async () => {
   const out = await expected();
   const summary = view().locator('.cluster-growth-summary');

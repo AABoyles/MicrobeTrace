@@ -76,6 +76,18 @@ test('a session file is compared at its own saved threshold, without replacing t
   expect(field.dropped).toBeTruthy();
 });
 
+test('the table is set in the color legends’ type, in a frame', async () => {
+  await ensureCompared();
+  // (Polled: a table may be drawn again as its view opens)
+  const table = view().locator('.cluster-changes-grid > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  expect(errors).toEqual([]);
+});
+
 test('at this session\'s threshold, the same clusters are unchanged', async () => {
   await ensureCompared();
   await view().locator('.cluster-changes-at input[value="current"]').check();

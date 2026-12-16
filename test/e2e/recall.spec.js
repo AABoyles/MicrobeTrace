@@ -75,6 +75,19 @@ test('the stashes are listed newest first, by name and when they were stashed', 
   expect(errors).toEqual([]);
 });
 
+test('the list is set in the color legends’ type, in a frame', async () => {
+  await stashThree();
+  await openRecall();
+  // (Polled: a table may be drawn again as its view opens)
+  const table = dialog().locator('#recall-stashes-available > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  expect(errors).toEqual([]);
+});
+
 test('a stash is chosen by clicking anywhere on its row', async () => {
   await stashThree();
   await openRecall();

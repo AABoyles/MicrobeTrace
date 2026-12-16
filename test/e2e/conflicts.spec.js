@@ -61,6 +61,20 @@ test('the view lists the fields files disagree on, and each file\'s values', asy
   expect(await view().locator('.conflicts-rule option').allTextContents()).toEqual(["The top file's (nodes-cases.csv)", "nodes-lab.csv's"]);
 });
 
+test('the table is set in the color legends’ type, in a frame', async () => {
+  await openConflicts();
+  // (Polled: a table may be drawn again as its view opens)
+  const table = view().locator('.conflicts-grid > .mt-table');
+  await expect(table.locator('tbody td').first()).toBeVisible();
+  await expect.poll(async () => table.evaluate(el => {
+    const cell = getComputedStyle(el.querySelector('tbody td')), head = getComputedStyle(el.querySelector('thead th'));
+    return [cell.fontSize, cell.fontWeight, head.fontSize, head.fontWeight, getComputedStyle(el).borderTopWidth];
+  })).toEqual(['13px', '400', '11.5px', '500', '1px']);
+  // (The picks are still buttons in the cells)
+  await expect(view().locator('.conflicts-grid button.conflict-value').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('clicking another file\'s value uses it for that node, and the views follow', async () => {
   await openConflicts();
   await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
