@@ -16,7 +16,8 @@ export function mount(root, ctx) {
   const lines = texts => texts.flatMap((text, i) => i ? [document.createElement('br'), text] : [text]);
   const details = item => lines(Object.keys(item).filter(k => !meta.includes(k)).map(k => MT.titleize(k) + ': ' + format(item[k])));
 
-  root.style.overflowY = 'scroll';
+  // (A scrollbar only when the lists are taller than the view)
+  root.style.overflowY = 'auto';
 
   // An item of a list: its name, its number and the details shown when it's
   // chosen. Choosing it again unchooses it; onChoose gets whether it's chosen.
