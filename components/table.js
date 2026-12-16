@@ -1,7 +1,7 @@
 // @ts-check
 // The table view, loaded as an ES module by src/views.js (#339). Library globals (XLSX) stay
 // globals; MT, the session and temp come from ctx.
-import { createTable } from '../src/table.js';
+import { createTable, textOn } from '../src/table.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -33,18 +33,11 @@ export function mount(root, ctx) {
     if (dataset === 'clusters') return variable === 'cluster' ? style.nodeColorMap(item.id) : null;
     return style.nodeColorMap(item[variable]);
   };
-  // Black or white text, whichever stands out more from the row's color (WCAG's contrast ratio,
-  // which always leaves one of them at 4.5:1 or more)
-  const textOn = color => {
-    const { r, g, b } = color.rgb();
-    const linear = c => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-    const lightness = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    return (lightness + 0.05) / 0.05 >= 1.05 / (lightness + 0.05) ? '#000000' : '#ffffff';
-  };
   const paint = (tr, item) => {
     const color = colorOf(item), parsed = color ? d3.color(color) : null;
     tr.style.backgroundColor = parsed ? parsed.formatHex() : '';
-    tr.style.color = parsed ? textOn(parsed) : '';
+    // (Black or white text, whichever stands out more)
+    tr.style.color = parsed ? textOn(parsed.rgb()) : '';
     // A selected row is outlined in the selected color (#553)
     tr.classList.toggle('mt-table-outlined', !!item.selected);
     if (item.selected) tr.style.setProperty('--mt-table-outline', settings.get('selected-color'));

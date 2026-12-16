@@ -307,3 +307,53 @@ test('a Total column and a Total row add the counts up', async () => {
   await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns).not.toContain('Total');
   expect(errors).toEqual([]);
 });
+
+// When one of the variables is the one nodes are colored by, its rows (or columns) take their
+// values' colors, as the legend shows them; the totals stay plain (#553)
+test('rows or columns of the color variable take its colors', async () => {
+  await page.evaluate(() => { if (!layout.contentItems.some(i => i.componentType === 'aggregation')) MT.launchView('aggregation'); });
+  await openPane();
+  await pane().getByLabel('Show').selectOption('count');
+  await fieldX().selectOption('state');
+  await fieldY().selectOption('group');
+  await pane().getByLabel('Total row').check();
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const before = await page.evaluate(() => MT.settings.get('node-color-variable'));
+  // The color a value gets, as a hex code
+  const colorOf = value => page.evaluate(value => {
+    const node = session.data.nodes.find(d => MT.valueLabel(d[value.field]) === value.label);
+    return d3.color(temp.style.nodeColorMap(node[value.field])).formatHex();
+  }, value);
+  // (A cell read just as the table draws again has no color: '' then, and the polls try again)
+  const hex = rgb => /\d/.test(rgb) ? '#' + rgb.match(/\d+/g).slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join('') : '';
+  const rows = view().locator('.mt-table tbody:not(.mt-table-pinned) tr');
+  const columnHeaders = view().locator('.mt-table thead tr:last-child th');
+
+  // Colored by group, the Y variable: each row in its group's color, with readable text
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'group'));
+  const g0 = rows.filter({ has: page.locator('td.aggregation-row', { hasText: /^g0$/ }) });
+  await expect.poll(async () => hex(await g0.evaluate(tr => getComputedStyle(tr).backgroundColor))).toBe(await colorOf({ field: 'group', label: 'g0' }));
+  await expect.poll(() => g0.evaluate(tr => getComputedStyle(tr).color)).toMatch(/^rgb\((0, 0, 0|255, 255, 255)\)$/);
+  await expect.poll(() => columnHeaders.first().evaluate(th => th.style.backgroundColor)).toBe('');
+  // The total row stays plain
+  expect(await view().locator('.mt-table tfoot tr').evaluate(tr => tr.style.backgroundColor)).toBe('');
+
+  // Colored by state, the X variable: each state's header and cells in its color
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
+  const firstState = (await table()).columns[0];
+  await expect.poll(async () => hex(await columnHeaders.first().evaluate(th => getComputedStyle(th).backgroundColor))).toBe(await colorOf({ field: 'state', label: firstState }));
+  const cell = rows.first().locator('td').nth(1);
+  await expect.poll(async () => hex(await cell.evaluate(td => getComputedStyle(td).backgroundColor))).toBe(await colorOf({ field: 'state', label: firstState }));
+  await expect.poll(() => rows.first().evaluate(tr => tr.style.backgroundColor)).toBe('');
+  expect(await view().locator('.mt-table tfoot td').nth(1).evaluate(td => td.style.backgroundColor)).toBe('');
+
+  // Colored by neither: plain
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'None'));
+  await expect.poll(() => columnHeaders.first().evaluate(th => th.style.backgroundColor)).toBe('');
+  await expect.poll(() => rows.first().evaluate(tr => tr.style.backgroundColor)).toBe('');
+
+  await page.evaluate(before => MT.settings.set('node-color-variable', before), before);
+  await openPane();
+  await pane().getByLabel('Total row').uncheck();
+  expect(errors).toEqual([]);
+});

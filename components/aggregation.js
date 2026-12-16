@@ -3,10 +3,10 @@
 // was the Crosstab, and took the place of the old Aggregation view, which counted by one. Loaded
 // as an ES module by src/views.js (#339). Library globals (XLSX) stay globals; MT and the session
 // come from ctx.
-import { createTable } from '../src/table.js';
+import { createTable, textOn } from '../src/table.js';
 
 export function mount(root, ctx) {
-  const { MT, events } = ctx;
+  const { MT, events, settings } = ctx;
 
   const $ = selector => root.querySelector(selector);
   const fieldX = $('.aggregation-x'), fieldY = $('.aggregation-y'), show = $('.aggregation-show');
@@ -23,8 +23,11 @@ export function mount(root, ctx) {
   // view is open (and followed by exports); the row headings stay first
   const arranged = new Map();
   let shownX = [];
+  // (Each row's color, as update() last worked them out)
+  let paintRows = _row => null;
   const table = createTable($('.aggregation-grid'), {
     fit: 'fill',
+    decorate: (tr, row) => paintWith(tr, paintRows(row)),
     maxHeight: '100%',
     placeholder: 'Choose an X or a Y variable to count by.',
     onColumnsMove: fields => {
@@ -35,6 +38,32 @@ export function mount(root, ctx) {
   });
 
   const items = () => MT['getVisible' + dataset[0].toUpperCase() + dataset.slice(1)]();
+
+  // The variable the other views color the dataset's items by (Color Nodes By, or Color Links
+  // By; clusters by their ID, when nodes are colored by cluster), if any. When it is one of the
+  // table's variables, its rows or columns take the colors of their values, with black or white
+  // text, whichever reads better (#553).
+  const colorVariable = () => {
+    const style = ctx.temp.style;
+    if (dataset === 'links') {
+      const v = settings.get('link-color-variable');
+      return v && v !== NONE && style.linkColorMap ? v : null;
+    }
+    const v = settings.get('node-color-variable');
+    if (!v || v === NONE || !style.nodeColorMap) return null;
+    return dataset === 'clusters' ? (v === 'cluster' ? 'id' : null) : v;
+  };
+  // The color of an item's value of the variable (an item stands for its value)
+  const colorOf = (item, variable) => {
+    const style = ctx.temp.style;
+    const color = dataset === 'links' ? style.linkColorMap(MT.linkColorValue(item, variable)) : style.nodeColorMap(item[variable]);
+    const parsed = color ? d3.color(color) : null;
+    return parsed ? { background: parsed.formatHex(), text: textOn(parsed.rgb()) } : null;
+  };
+  const paintWith = (element, colors) => {
+    element.style.backgroundColor = colors ? colors.background : '';
+    element.style.color = colors ? colors.text : '';
+  };
 
   // The menus offer None and the dataset's fields, starting on its first two categorical fields
   // (or, with one, counting by it down the rows). Without any, the table waits for a choice.
@@ -97,15 +126,29 @@ export function mount(root, ctx) {
     }
     shownX = byX ? xValues.map(value => ({ value, field: column.get(value) })) : [];
     const rowsByY = new Map();
+    // An item for each value, to color it by
+    const firstX = new Map(), rowItem = new WeakMap();
     visible.forEach(d => {
       const y = yOf(d);
       if (!rowsByY.has(y)) {
         const row = { col: byY ? MT.valueLabel(y) : 'All' };
         column.forEach(field => row[field] = 0);
         rowsByY.set(y, row);
+        rowItem.set(row, d);
       }
+      if (!firstX.has(xOf(d))) firstX.set(xOf(d), d);
       rowsByY.get(y)[column.get(xOf(d))]++;
     });
+    // Rows colored when the Y variable is the one items are colored by, or else columns when the
+    // X variable is; the totals stay plain
+    const colorBy = colorVariable();
+    const rowColor = new WeakMap();
+    if (byY && colorBy === yVar) rowsByY.forEach(row => rowColor.set(row, colorOf(rowItem.get(row), yVar)));
+    const columnColors = byX && colorBy === xVar && !(byY && colorBy === yVar);
+    const paintColumn = x => {
+      const colors = columnColors ? colorOf(firstX.get(x), xVar) : null;
+      return colors ? (cell, row) => { if (!row || rowItem.has(row)) paintWith(cell, colors); } : undefined;
+    };
     data = Array.from(rowsByY.keys()).sort(natural).map(y => rowsByY.get(y));
     const fields = xValues.map(x => column.get(x));
     const sum = list => list.reduce((a, b) => a + b, 0);
@@ -122,11 +165,12 @@ export function mount(root, ctx) {
     const exported = row => [row.col].concat(fields.map(f => cell(row[f])), totalColumn.checked ? [cell(row.total)] : []);
     rows = data.map(exported).concat(footer.map(exported));
     const format = n => String(cell(n));
+    paintRows = row => rowColor.get(row) || null;
     table.setFooter(footer);
     table.setColumns([
       { title: byY ? MT.titleize(yVar) : what, field: 'col', className: 'aggregation-row', movable: false },
       byX
-        ? { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format })) }
+        ? { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format, paint: paintColumn(x) })) }
         : { title: count, field: 'n', align: 'right', format, movable: false },
       ...(totalColumn.checked ? [{ title: 'Total', field: 'total', align: /** @type {'right'} */ ('right'), format, className: 'aggregation-total', movable: false }] : [])
     ], data);
@@ -169,7 +213,8 @@ export function mount(root, ctx) {
   });
 
   update();
-  const stop = ['link-visibility', 'node-visibility'].map(type => events.on(type, update));
+  // (The colors change with the variable items are colored by, and with the colors chosen)
+  const stop = ['link-visibility', 'node-visibility', 'node-color-change', 'link-color-change'].map(type => events.on(type, update));
   // Data written outside a load changes the counts, and a new field the variables on offer (#435).
   // Writes come in bunches, so redraw once.
   let dataTimer;

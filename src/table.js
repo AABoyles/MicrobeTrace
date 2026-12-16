@@ -34,6 +34,8 @@
  * @property {string} [className] Classes for its cells
  * @property {number} [width] A fixed width, in pixels
  * @property {(value: any, row: any) => string} [tooltip] A cell's tooltip
+ * @property {(cell: HTMLTableCellElement, row: any) => void} [paint] Styles each of the column's
+ *   cells as it is drawn, and its header (with row null): a column of a color, say
  * @property {boolean} [movable] false: the column stays where it is (in a table whose columns
  *   move). Groups themselves don't move; their columns move within them.
  */
@@ -70,6 +72,17 @@ const MIN_WIDTH = 40;
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const isEmpty = value => value == null || value === '' || (typeof value === 'number' && Number.isNaN(value));
+
+/**
+ * Black or white text, whichever stands out more from a background (by WCAG's contrast ratio,
+ * which always leaves one of them at 4.5:1 or more)
+ * @param {{ r: number, g: number, b: number }} color
+ */
+export function textOn({ r, g, b }) {
+  const linear = c => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lightness = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  return (lightness + 0.05) / 0.05 >= 1.05 / (lightness + 0.05) ? '#000000' : '#ffffff';
+}
 
 /** The default order: numbers as numbers, anything else as text in natural order. */
 export function compareValues(a, b) {
@@ -201,6 +214,7 @@ export function createTable(where, options = {}) {
     }
     if (resizable && column.width === undefined) th.append(resizer(column));
     if (movable && column.movable !== false) mover(th, column);
+    if (column.paint) column.paint(th, null);
     headerOf.set(column, th);
     return th;
   }
@@ -390,6 +404,7 @@ export function createTable(where, options = {}) {
         const tip = column.tooltip(value, row);
         if (tip) td.title = tip;
       }
+      if (column.paint) column.paint(td, row);
       return td;
     });
   }
