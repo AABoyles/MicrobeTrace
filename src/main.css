@@ -1675,9 +1675,14 @@ button.btn.btn-light,
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
 }
-/* (The frame is the last row's rule) */
-.aggregation-grid > .mt-table tbody:last-child > tr:last-child > td {
+/* (The frame is the last row's rule, whether the last row is a total or not) */
+.aggregation-grid > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
+.aggregation-grid > .mt-table tfoot > tr:last-child > td {
   border-bottom: 0;
+}
+/* The totals, a step heavier than the counts they add up, as the row headings are */
+.aggregation-grid .mt-table :is(td.aggregation-total, tfoot td) {
+  font-weight: 500;
 }
 
 #tooltip table, #tooltip td {
@@ -1901,6 +1906,16 @@ button.btn.btn-light,
 }
 .mt-table .mt-table-pinned tr:last-child > td {
   border-bottom-color: var(--mt-border);
+}
+/* Footer rows (a total) stay in sight at the bottom as the rest scroll, set off by a rule */
+.mt-table tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.mt-table tfoot tr:first-child > td {
+  border-top: 1px solid var(--mt-border);
 }
 /* The Table and Aggregation views' tables take the type of the color legends
    (.legend-card, .legend-table): small values, smaller medium-weight headings in the muted color,

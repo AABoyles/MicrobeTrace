@@ -27,8 +27,10 @@ const table = async () => {
 };
 // Opens the settings if they are closed, which is how the view starts. The tests after the first
 // need them and don't rely on an earlier test having opened them (#177).
+// (A pane sliding shut still counts as visible, so the gear's state says whether it is open)
 const openPane = async () => {
-  if (!(await pane().isVisible())) await view().locator('.settings-toggle').click();
+  const toggle = view().locator('.settings-toggle');
+  if (!(await toggle.evaluate(b => b.classList.contains('active')))) await toggle.click();
   await expect(pane()).toBeVisible();
 };
 // Each value of a field, as the aggregation labels it
@@ -250,5 +252,58 @@ test('a saved layout with the old Crosstab opens the Aggregation', async () => {
   await page.evaluate(() => MT.loadLayout({ type: 'stack', content: [{ type: 'crosstab' }] }));
   await expect.poll(() => page.evaluate(() => layout.contentItems.map(i => i.componentType))).toEqual(['aggregation']);
   await expect(view().locator('.mt-table tbody tr').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// Totals: a column adding up each row, and a row (staying last, whatever the sort) adding up
+// each column and the whole; both shown as the cells are, and exported
+test('a Total column and a Total row add the counts up', async () => {
+  await page.evaluate(() => { if (!layout.contentItems.some(i => i.componentType === 'aggregation')) MT.launchView('aggregation'); });
+  await expect(view().locator('.mt-table')).toBeVisible();
+  await openPane();
+  await pane().getByLabel('Show').selectOption('count');
+  await fieldX().selectOption('state');
+  await fieldY().selectOption('group');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const totalColumn = pane().getByLabel('Total column'), totalRow = pane().getByLabel('Total row');
+  await expect(totalColumn).not.toBeChecked();
+  await expect(totalRow).not.toBeChecked();
+  await expect(view().locator('.mt-table tfoot tr')).toHaveCount(0);
+
+  await totalColumn.check();
+  await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns.at(-1)).toBe('Total');
+  const t = await tableIn(view().locator('.mt-table'));
+  const states = t.fields.slice(1, -1);
+  for (const row of t.rows) expect(row.total).toBe(states.reduce((s, f) => s + row[f], 0));
+
+  await totalRow.check();
+  const foot = view().locator('.mt-table tfoot tr');
+  await expect(foot).toHaveCount(1);
+  const footCells = () => foot.locator('td').allTextContents();
+  await expect.poll(async () => (await footCells())[0]).toBe('Total');
+  const sums = states.map(f => String(t.rows.reduce((s, r) => s + r[f], 0)));
+  expect(await footCells()).toEqual(['Total', ...sums, '310']);
+  // Sorted by a column, the total stays last
+  await view().locator('.settings-toggle').click();
+  await view().locator('.mt-table thead tr:last-child th button').first().click();
+  await expect(view().locator('.mt-table table > :last-child > tr:last-child > td').first()).toHaveText('Total');
+  await openPane();
+  // As percentages, the whole is 100%
+  await pane().getByLabel('Show').selectOption('percent');
+  await expect.poll(async () => (await footCells()).at(-1)).toBe('100.0%');
+  await pane().getByLabel('Show').selectOption('count');
+  // The export has both
+  const modal = await openExport(page, view(), 'Export aggregation data');
+  await modal.getByPlaceholder('Filename').fill('aggregation-totals');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const lines = require('fs').readFileSync(await download.path(), 'utf8').trim().split(/\r?\n/);
+  expect(lines[0].split(',').at(-1)).toBe('Total');
+  expect(lines.at(-1)).toBe(['Total', ...sums, '310'].join(','));
+
+  await openPane();
+  await totalColumn.uncheck();
+  await totalRow.uncheck();
+  await expect(foot).toHaveCount(0);
+  await expect.poll(async () => (await tableIn(view().locator('.mt-table'))).columns).not.toContain('Total');
   expect(errors).toEqual([]);
 });

@@ -10,6 +10,9 @@ export function mount(root, ctx) {
 
   const $ = selector => root.querySelector(selector);
   const fieldX = $('.aggregation-x'), fieldY = $('.aggregation-y'), show = $('.aggregation-show');
+  // A Total column adds up each row, and a Total row each column (and the whole), when checked
+  const totalColumn = /** @type {HTMLInputElement} */ ($('.aggregation-total-column'));
+  const totalRow = /** @type {HTMLInputElement} */ ($('.aggregation-total-row'));
   // data: a row per Y value; headers and rows: the same for export
   let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
   // Either variable can be None: with one of them, the table counts the items by its values
@@ -67,11 +70,13 @@ export function mount(root, ctx) {
   // naming the X variable, counting the visible items. The columns are v0, v1… (a value, with a
   // dot say, may not be a usable field). Without an X variable there is one column, the count
   // (sorted by, largest first, to start with); without a Y variable, one row, of all the items.
+  // A Total column (field total) and a Total row (the table's footer) add them up when asked.
   function update() {
     const xVar = fieldX.value, yVar = fieldY.value;
     const byX = xVar !== NONE, byY = yVar !== NONE;
     if (!chosen || (!byX && !byY)) {
       data = headers = rows = shownX = [];
+      table.setFooter([]);
       table.setColumns([], []);
       return;
     }
@@ -102,15 +107,28 @@ export function mount(root, ctx) {
       rowsByY.get(y)[column.get(xOf(d))]++;
     });
     data = Array.from(rowsByY.keys()).sort(natural).map(y => rowsByY.get(y));
-    headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count]);
-    // (Exported as shown)
-    rows = data.map(row => [row.col].concat(xValues.map(x => cell(row[column.get(x)]))));
+    const fields = xValues.map(x => column.get(x));
+    const sum = list => list.reduce((a, b) => a + b, 0);
+    if (totalColumn.checked) data.forEach(row => { row.total = sum(fields.map(f => row[f])); });
+    // (Not one of the rows, so it stays last whatever they're sorted by)
+    const footer = [];
+    if (totalRow.checked) {
+      const totals = { col: 'Total', total: total };
+      fields.forEach(f => { totals[f] = sum(data.map(row => row[f])); });
+      footer.push(totals);
+    }
+    headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count], totalColumn.checked ? ['Total'] : []);
+    // (Exported as shown, totals and all)
+    const exported = row => [row.col].concat(fields.map(f => cell(row[f])), totalColumn.checked ? [cell(row.total)] : []);
+    rows = data.map(exported).concat(footer.map(exported));
     const format = n => String(cell(n));
+    table.setFooter(footer);
     table.setColumns([
       { title: byY ? MT.titleize(yVar) : what, field: 'col', className: 'aggregation-row', movable: false },
       byX
         ? { title: MT.titleize(xVar), columns: xValues.map(x => ({ title: MT.valueLabel(x), field: column.get(x), align: 'right', format })) }
-        : { title: count, field: 'n', align: 'right', format, movable: false }
+        : { title: count, field: 'n', align: 'right', format, movable: false },
+      ...(totalColumn.checked ? [{ title: 'Total', field: 'total', align: /** @type {'right'} */ ('right'), format, className: 'aggregation-total', movable: false }] : [])
     ], data);
     if (!byX && !table.sorted) table.sort('n', 'desc');
   }
@@ -121,7 +139,7 @@ export function mount(root, ctx) {
     showFields();
     update();
   }));
-  show.addEventListener('change', update);
+  [show, totalColumn, totalRow].forEach(control => control.addEventListener('change', update));
   [fieldX, fieldY].forEach(select => select.addEventListener('change', () => {
     chosen = true;
     update();

@@ -14,6 +14,7 @@
 //     quickly as a hundred (#417);
 //   - rows a view pins (the selected nodes, say) are kept at the top, and stay in sight as
 //     the rest scroll when there are only a few;
+//   - footer rows (a total, say) come after the rest, unsorted, and stay in sight at the bottom;
 //   - rows a view can click are a grid, reached with Tab and moved through with the arrow
 //     keys: Space clicks a row, Enter opens it (as a double click does).
 //
@@ -48,6 +49,7 @@
  * @property {string | Node} [placeholder] Shown when there are no rows
  * @property {{ field: string, dir: 'asc' | 'desc' }} [sort] The sort to start with
  * @property {(row: any) => boolean} [pinned] Rows kept at the top
+ * @property {any[]} [footer] Rows after the rest, whatever the sort (a total row, say)
  * @property {(row: any) => boolean} [isSelected] Rows marked as selected
  * @property {(tr: HTMLTableRowElement, row: any) => void} [decorate] Styles a row as it is drawn
  * @property {(event: Event, row: any) => void} [onRowClick]
@@ -111,8 +113,9 @@ export function createTable(where, options = {}) {
   if (interactive) table.setAttribute('role', 'grid');
   if (options.label) table.setAttribute('aria-label', options.label);
   const colgroup = make('colgroup'), head = make('thead');
-  const pinnedBody = make('tbody', 'mt-table-pinned'), body = make('tbody');
-  table.append(colgroup, head, pinnedBody, body);
+  const pinnedBody = make('tbody', 'mt-table-pinned'), body = make('tbody'), foot = make('tfoot');
+  table.append(colgroup, head, pinnedBody, body, foot);
+  let footer = options.footer || [];
   const placeholder = make('p', 'mt-table-placeholder');
   placeholder.hidden = true;
   if (options.placeholder != null) placeholder.append(options.placeholder);
@@ -368,7 +371,14 @@ export function createTable(where, options = {}) {
     if (index % 2) tr.classList.add('mt-odd');
     if (virtual()) tr.setAttribute('aria-rowindex', String(headRows + index + 1));
     if (interactive) tr.tabIndex = row === focused ? 0 : -1;
-    leaves.forEach(column => {
+    tr.append(...cells(row));
+    restyle(tr);
+    return tr;
+  }
+
+  // A row's cells, a column each
+  function cells(row) {
+    return leaves.map(column => {
       const td = make('td');
       if (column.field !== undefined) td.dataset.field = column.field;
       if (column.align === 'right') td.classList.add('mt-right');
@@ -380,10 +390,18 @@ export function createTable(where, options = {}) {
         const tip = column.tooltip(value, row);
         if (tip) td.title = tip;
       }
-      tr.append(td);
+      return td;
     });
-    restyle(tr);
-    return tr;
+  }
+
+  // The footer's rows, drawn whole
+  function drawFoot() {
+    foot.replaceChildren(...footer.map((row, i) => {
+      const tr = make('tr');
+      if (virtual()) tr.setAttribute('aria-rowindex', String(headRows + data.length + i + 1));
+      tr.append(...cells(row));
+      return tr;
+    }));
   }
 
   // A row's selection and the view's styling of it, which change as rows are chosen
@@ -462,9 +480,10 @@ export function createTable(where, options = {}) {
   }
 
   function draw() {
-    if (virtual()) table.setAttribute('aria-rowcount', String(headRows + data.length));
+    if (virtual()) table.setAttribute('aria-rowcount', String(headRows + data.length + footer.length));
     else table.removeAttribute('aria-rowcount');
     placeholder.hidden = data.length > 0;
+    drawFoot();
     drawPins();
     drawBody(true);
   }
@@ -604,6 +623,14 @@ export function createTable(where, options = {}) {
       dragged.clear();
       drawHead();
       rebuild();
+    },
+    /** The footer's rows, shown after the rest whatever the sort @param {any[]} rows */
+    setFooter(rows) {
+      footer = rows || [];
+      drawFoot();
+      // (Measured again: a total may be wider than the cells above it)
+      natural = null;
+      applyWidths();
     },
     /** @param {any[]} next */
     setRows(next) {
