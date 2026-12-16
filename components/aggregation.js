@@ -4,6 +4,7 @@
 // as an ES module by src/views.js (#339). Library globals (XLSX) stay globals; MT and the session
 // come from ctx.
 import { createTable, textOn } from '../src/table.js';
+import { tally, rowTotal, footerRow, cellText } from '../src/tally.js';
 
 export function mount(root, ctx) {
   const { MT, events, settings } = ctx;
@@ -82,18 +83,11 @@ export function mount(root, ctx) {
     [fieldX.value, fieldY.value] = !x ? [NONE, NONE] : y ? [x, y] : [NONE, x];
   }
 
-  // Values in natural order (2 before 10), missing ones last
-  const missing = v => MT.valueLabel(v) === '(Empty)';
-  const natural = (a, b) => (Number(missing(a)) - Number(missing(b))) || a.localeCompare(b, undefined, { numeric: true });
-
   // A cell as the Show menu asks: its count, its share of everything counted (to one decimal),
   // or both, as "12 (3.4%)" or "3.4% (12)". The cells hold the counts, so they sort by count
   // whichever is shown.
   let total = 0;
-  const cell = n => {
-    const percent = (total ? n / total * 100 : 0).toFixed(1) + '%';
-    return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : show.value === 'percent-count' ? `${percent} (${n})` : n;
-  };
+  const cell = n => cellText(n, total, show.value);
 
   // One row per value of the row variable (Y), headed by its name, and one column per value of the
   // column variable (X), under a heading naming it, counting the visible items. The columns are v0, v1… (a value, with a
@@ -116,56 +110,25 @@ export function mount(root, ctx) {
       return;
     }
     const visible = items();
-    total = visible.length;
     const what = MT.titleize(dataset), count = 'Number of ' + what;
-    const xOf = d => byX ? String(d[xVar]) : '';
-    const yOf = d => byY ? String(d[yVar]) : '';
-    const sorted = byX ? Array.from(new Set(visible.map(xOf))).sort(natural) : [''];
-    // Each value's column is named for its place in natural order (v0, v1…), so it keeps its name,
-    // and its sort, wherever it's dragged
-    const column = new Map(sorted.map((x, i) => [x, byX ? 'v' + i : 'n']));
-    let xValues = sorted;
-    // (As the user arranged them, with any value new since at the end)
-    if (byX && arranged.has(xVar)) {
-      const before = arranged.get(xVar).filter(x => column.has(x));
-      xValues = before.concat(sorted.filter(x => !before.includes(x)));
-    }
-    shownX = byX ? xValues.map(value => ({ value, field: column.get(value) })) : [];
-    const rowsByY = new Map();
-    // An item for each value, to color it by
-    const firstX = new Map(), rowItem = new WeakMap();
-    visible.forEach(d => {
-      const y = yOf(d);
-      if (!rowsByY.has(y)) {
-        const row = { col: byY ? MT.valueLabel(y) : 'All' };
-        column.forEach(field => row[field] = 0);
-        rowsByY.set(y, row);
-        rowItem.set(row, d);
-      }
-      if (!firstX.has(xOf(d))) firstX.set(xOf(d), d);
-      rowsByY.get(y)[column.get(xOf(d))]++;
-    });
+    const counted = tally(visible, xVar, yVar, MT.valueLabel, arranged.get(xVar));
+    const { xValues, fields, column, rowItem, firstX } = counted;
+    total = counted.total;
+    shownX = byX ? xValues.map(value => ({ value, field: /** @type {string} */ (column.get(value)) })) : [];
     // Rows colored when the Y variable is the one items are colored by, or else columns when the
     // X variable is; the totals stay plain
     const colorBy = colorVariable();
     const rowColor = new WeakMap();
-    if (byY && colorBy === yVar) rowsByY.forEach(row => rowColor.set(row, colorOf(rowItem.get(row), yVar)));
+    if (byY && colorBy === yVar) counted.rows.forEach(row => rowColor.set(row, colorOf(rowItem.get(row), yVar)));
     const columnColors = byX && colorBy === xVar && !(byY && colorBy === yVar);
     const paintColumn = x => {
       const colors = columnColors ? colorOf(firstX.get(x), xVar) : null;
       return colors ? (cell, row) => { if (!row || rowItem.has(row)) paintWith(cell, colors); } : undefined;
     };
-    data = Array.from(rowsByY.keys()).sort(natural).map(y => rowsByY.get(y));
-    const fields = xValues.map(x => column.get(x));
-    const sum = list => list.reduce((a, b) => a + b, 0);
-    if (withTotalColumn) data.forEach(row => { row.total = sum(fields.map(f => row[f])); });
+    data = counted.rows;
+    if (withTotalColumn) data.forEach(row => { row.total = rowTotal(row, fields); });
     // (Not one of the rows, so it stays last whatever they're sorted by)
-    const footer = [];
-    if (withTotalRow) {
-      const totals = { col: 'Total', total: total };
-      fields.forEach(f => { totals[f] = sum(data.map(row => row[f])); });
-      footer.push(totals);
-    }
+    const footer = withTotalRow ? [footerRow(data, fields, total)] : [];
     headers = [byY ? MT.titleize(yVar) : what].concat(byX ? xValues.map(MT.valueLabel) : [count], withTotalColumn ? ['Total'] : []);
     // (Exported as shown, totals and all)
     const exported = row => [row.col].concat(fields.map(f => cell(row[f])), withTotalColumn ? [cell(row.total)] : []);
