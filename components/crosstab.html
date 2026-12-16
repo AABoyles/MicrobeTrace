@@ -48,6 +48,17 @@
           <select id="crosstab-field-y" class="form-select form-select-sm crosstab-y"></select>
         </div>
       </div>
+      <div class="form-group row" title="What should each cell show?">
+        <div class="col-3"><label for="crosstab-show">Show</label></div>
+        <div class="col-9">
+          <select id="crosstab-show" class="form-select form-select-sm crosstab-show" aria-describedby="crosstab-show-help">
+            <option value="count" selected>Count</option>
+            <option value="percent">Percentage</option>
+            <option value="both">Count (percentage)</option>
+          </select>
+          <div id="crosstab-show-help" class="form-text small">Percentages are of everything counted in the table.</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>

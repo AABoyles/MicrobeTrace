@@ -112,3 +112,38 @@ test('the frame ends under the last row', async () => {
   expect(frame.gap).toBeLessThan(3);
   expect(frame.below).toBeGreaterThan(20);
 });
+
+// The Show menu: each cell as its count, its share of everything counted, or both
+test('cells show the count, the percentage or both', async () => {
+  await openPane();
+  await fieldX().selectOption('group');
+  await fieldY().selectOption('state');
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const show = pane().getByLabel('Show');
+  await expect(show).toHaveValue('count');
+  const cells = () => view().locator('.mt-table tbody td.mt-right').allTextContents();
+  const counts = await cells();
+  expect(counts.every(text => /^\d+$/.test(text))).toBe(true);
+  const percent = n => (n / 310 * 100).toFixed(1) + '%';
+
+  await show.selectOption('percent');
+  await expect.poll(cells).toEqual(counts.map(n => percent(+n)));
+  const sum = (await cells()).reduce((s, text) => s + parseFloat(text), 0);
+  expect(Math.abs(sum - 100)).toBeLessThan(1);
+
+  await show.selectOption('both');
+  await expect.poll(cells).toEqual(counts.map(n => `${n} (${percent(+n)})`));
+  // Sorting still goes by the count
+  expect((await table()).total).toBe(310);
+
+  // The export holds the cells as shown
+  const modal = await openExport(page, view(), 'Export crosstab data');
+  await modal.getByPlaceholder('Filename').fill('crosstab-both');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const csv = require('fs').readFileSync(await download.path(), 'utf8');
+  expect(csv).toContain(`${counts[0]} (${percent(+counts[0])})`);
+
+  await show.selectOption('count');
+  await expect.poll(cells).toEqual(counts);
+  expect(errors).toEqual([]);
+});

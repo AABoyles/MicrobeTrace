@@ -6,7 +6,7 @@ export function mount(root, ctx) {
   const { MT, events } = ctx;
 
   const $ = selector => root.querySelector(selector);
-  const fieldX = $('.crosstab-x'), fieldY = $('.crosstab-y');
+  const fieldX = $('.crosstab-x'), fieldY = $('.crosstab-y'), show = $('.crosstab-show');
   // data: a row per Y value; headers and rows: the same for export
   let dataset = 'nodes', data = [], headers = [], rows = [], chosen = false;
 
@@ -29,6 +29,15 @@ export function mount(root, ctx) {
   const missing = v => MT.valueLabel(v) === '(Empty)';
   const natural = (a, b) => (Number(missing(a)) - Number(missing(b))) || a.localeCompare(b, undefined, { numeric: true });
 
+  // A cell as the Show menu asks: its count, its share of everything counted (to one decimal,
+  // as the aggregation shows shares), or both, as "12 (3.4%)". The cells hold the counts, so
+  // they sort by count whichever is shown.
+  let total = 0;
+  const cell = n => {
+    const percent = (total ? n / total * 100 : 0).toFixed(1) + '%';
+    return show.value === 'percent' ? percent : show.value === 'both' ? `${n} (${percent})` : n;
+  };
+
   // One row per Y value, headed by the Y variable, and one column per X value,
   // under a heading naming the X variable, counting the visible items. The
   // columns are v0, v1… (a value, with a dot say, may not be a usable field).
@@ -40,6 +49,7 @@ export function mount(root, ctx) {
     }
     const xVar = fieldX.value, yVar = fieldY.value;
     const visible = items();
+    total = visible.length;
     const xValues = Array.from(new Set(visible.map(d => String(d[xVar])))).sort(natural);
     const column = new Map(xValues.map((x, i) => [x, 'v' + i]));
     const byY = new Map();
@@ -54,10 +64,11 @@ export function mount(root, ctx) {
     });
     data = Array.from(byY.keys()).sort(natural).map(y => byY.get(y));
     headers = [MT.titleize(yVar)].concat(xValues.map(MT.valueLabel));
-    rows = data.map(row => [row.col].concat(xValues.map((x, i) => row['v' + i])));
+    // (Exported as shown)
+    rows = data.map(row => [row.col].concat(xValues.map((x, i) => cell(row['v' + i]))));
     table.setColumns([
       { title: MT.titleize(yVar), field: 'col', className: 'fw-bold' },
-      { title: MT.titleize(xVar), columns: xValues.map((x, i) => ({ title: MT.valueLabel(x), field: 'v' + i, align: 'right' })) }
+      { title: MT.titleize(xVar), columns: xValues.map((x, i) => ({ title: MT.valueLabel(x), field: 'v' + i, align: 'right', format: n => String(cell(n)) })) }
     ], data);
   }
 
@@ -67,6 +78,7 @@ export function mount(root, ctx) {
     showFields();
     update();
   }));
+  show.addEventListener('change', update);
   [fieldX, fieldY].forEach(select => select.addEventListener('change', () => {
     chosen = true;
     update();
