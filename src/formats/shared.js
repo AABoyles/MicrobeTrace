@@ -3,6 +3,8 @@
 // session, `temp`, `MT` or the page: a format is a function of its contents.
 // Papa and XLSX are the bundles' globals, looked up when called so that Node
 // tests can set them first.
+import { zipEntries } from '../zip.js';
+import { zipProblem } from '../zip-limits.js';
 
 // An ID as the app keeps it: text, without the spaces around it. This is also
 // MT.cleanID (src/common.js), which every loaded ID goes through, so that one ID
@@ -78,7 +80,33 @@ export function tableSample(text) {
   return { delimiter, rows, usable: rows.length >= 2 && rows[0].length >= 2 };
 }
 
-const readBook = workbook => workbook instanceof ArrayBuffer || ArrayBuffer.isView(workbook) ? XLSX.read(workbook, { type: 'array' }) : workbook;
+// A workbook (.xlsx) is a zip, and SheetJS inflates all of it, so a small workbook that
+// declares a huge unzipped size could freeze the page (#596). Its central directory is read
+// first, and the same declared-size and total limits as a .zip's apply (#404). Returns the
+// reason it is refused, or null. Bytes that are not a zip (an old .xls, say) are left to SheetJS.
+// `name` is the file's name, for the message.
+export function workbookProblem(contents, name = 'the workbook') {
+  const bytes = contents instanceof ArrayBuffer ? new Uint8Array(contents) : ArrayBuffer.isView(contents) ? new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength) : null;
+  if (!bytes || bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return null;
+  let entries;
+  try {
+    entries = zipEntries(bytes).entries.filter(entry => !entry.dir);
+  } catch (error) {
+    // A workbook whose zip cannot be read cannot have its sizes checked, so it is refused too
+    return '"' + name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable workbook') + '.';
+  }
+  return zipProblem(name, entries);
+}
+
+// SheetJS's read of a workbook's bytes, after workbookProblem has allowed them. Throws an
+// error marked forUser when the workbook is refused.
+export function readWorkbook(contents, name = 'the workbook') {
+  const problem = workbookProblem(contents, name);
+  if (problem) throw Object.assign(new Error(problem), { forUser: true });
+  return XLSX.read(contents, { type: 'array' });
+}
+
+const readBook = workbook => workbook instanceof ArrayBuffer || ArrayBuffer.isView(workbook) ? readWorkbook(workbook) : workbook;
 
 // A workbook's sheets as the Files view offers them (#307): `usable` are the names of the
 // sheets that hold something and are not hidden, in the workbook's order; `hidden` and `empty`
@@ -110,7 +138,7 @@ export function pickSheet(workbook, name) {
 // A sheet of a spreadsheet (an ArrayBuffer), as the objects of its rows: the one named, or the
 // first with something in it (see pickSheet)
 export function sheetRows(contents, name) {
-  const workbook = XLSX.read(contents, { type: 'array' });
+  const workbook = readWorkbook(contents);
   const sheet = pickSheet(workbook, name);
   return sheet ? XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' }) : [];
 }
@@ -119,7 +147,7 @@ export function sheetRows(contents, name) {
 // read a CSV file. Throws when the workbook has no sheets. Dates are formatted only
 // when asked, as a matrix's are.
 export function sheetText(contents, { dates = false, sheet: name = undefined } = {}) {
-  const workbook = XLSX.read(contents, { type: 'array' });
+  const workbook = readWorkbook(contents);
   const sheet = pickSheet(workbook, name);
   if (!sheet) throw new Error('the workbook has no sheets');
   return XLSX.utils.sheet_to_csv(sheet, dates ? { rawNumbers: true, dateNF: 'yyyy-mm-dd' } : { rawNumbers: true });
