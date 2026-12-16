@@ -942,6 +942,13 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   background: var(--mt-view-bg, var(--mt-surface));
   border-color: var(--mt-panel-border);
 }
+/* The bars between views side by side, or one above another, are the menu bar's and the network
+   summary's color too, so each view stands apart, framed by them (Golden Layout's theme leaves
+   them almost transparent, showing the page). Dragging one, or pointing at it, still shows it. */
+.lm_splitter {
+  background: var(--bs-tertiary-bg);
+  opacity: 1;
+}
 /* The tab strip is the menu bar's color, so the two read as one bar over the views */
 .lm_header,
 .lm_selected .lm_header {
@@ -1872,9 +1879,6 @@ button.btn.btn-light,
   --bs-btn-disabled-color: #adb5bd;
   --bs-btn-disabled-bg: #2b3035;
   --bs-btn-disabled-border-color: #495057;
-}
-[data-bs-theme="dark"] .lm_splitter {
-  background: var(--mt-secondary);
 }
 [data-bs-theme="dark"] .lm_splitter:hover,
 [data-bs-theme="dark"] .lm_splitter.lm_dragging {
