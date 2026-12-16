@@ -1677,11 +1677,21 @@ button.btn.btn-light,
 
 /* Crosstab */
 .crosstab-grid {
-  height: calc(100% - 50px) !important;
+  height: calc(100% - 60px) !important;
   width: calc(100% - 20px);
-  margin: 50px 10px 0 10px;
+  margin: 50px 10px 10px 10px;
+}
+/* The crosstab's and the aggregation's tables are framed, the frame ending under the last row
+   (or at the foot of the view, where the table scrolls) rather than at the foot of the view
+   (#553) */
+.crosstab-grid > .mt-table,
+.aggregation-tables > .mt-table {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
+}
+/* (The frame is the last row's rule) */
+:is(.crosstab-grid, .aggregation-tables) > .mt-table tbody:last-child > tr:last-child > td {
+  border-bottom: 0;
 }
 
 #tooltip table, #tooltip td {

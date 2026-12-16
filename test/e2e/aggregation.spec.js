@@ -92,3 +92,31 @@ for (const [filetype, filename] of [['csv.zip', 'aggregation-test.zip'], ['xlsx'
     expect(errors).toEqual([]);
   });
 }
+
+// Each table is framed, as the crosstab is, the frame ending under its last row (#553)
+test('each table is framed, the frame ending under its last row', async () => {
+  // (Two tables, whichever variables they count)
+  await ensurePane();
+  if (await selectors().count() < 2) await pane().locator('button', { hasText: 'Add Variable' }).click();
+  await expect.poll(async () => (await tables()).length).toBeGreaterThanOrEqual(2);
+  const frames = await view().locator('.aggregation-tables > .mt-table').evaluateAll(els => els.map(el => ({
+    border: getComputedStyle(el).borderBottomWidth,
+    gap: el.getBoundingClientRect().bottom - el.querySelector('table').getBoundingClientRect().bottom
+  })));
+  for (const frame of frames) {
+    expect(frame.border).toBe('1px');
+    expect(frame.gap).toBeLessThan(3);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the view has a scrollbar only when its tables are taller than it', async () => {
+  await expect(view()).toHaveCSS('overflow-y', 'auto');
+  // One small table fits, so there's nothing to scroll
+  await ensurePane();
+  await selectors().first().selectOption('node group');
+  while (await selectors().count() > 1) await pane().locator('li .aggregation-remove').last().click();
+  await expect.poll(async () => (await tables()).length).toBe(1);
+  await expect.poll(() => view().evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  expect(errors).toEqual([]);
+});

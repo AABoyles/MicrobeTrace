@@ -98,3 +98,17 @@ test('clusters can be counted', async () => {
   await pane().locator('label', { hasText: 'Nodes' }).click();
   await expect.poll(async () => (await table()).total).toBe(310);
 });
+
+// The frame around the table ends under its last row, not at the foot of the view, unless the
+// table scrolls (#553)
+test('the frame ends under the last row', async () => {
+  await expect.poll(async () => (await table()).total).toBe(310);
+  const frame = await view().locator('.crosstab-grid > .mt-table').evaluate(el => {
+    const box = el.getBoundingClientRect(), table = el.querySelector('table').getBoundingClientRect();
+    return { border: getComputedStyle(el).borderBottomWidth, gap: box.bottom - table.bottom, scrolls: el.scrollHeight > el.clientHeight, below: el.closest('.lm_content').getBoundingClientRect().bottom - box.bottom };
+  });
+  expect(frame.border).toBe('1px');
+  expect(frame.scrolls).toBe(false);
+  expect(frame.gap).toBeLessThan(3);
+  expect(frame.below).toBeGreaterThan(20);
+});

@@ -100,7 +100,8 @@ export function mount(root, ctx) {
     json: name => MT.exportBlob(JSON.stringify(data), 'application/json', name + '.json')
   });
 
-  root.style.overflowY = 'scroll';
+  // The tables scroll down the view when they're taller than it, with no scrollbar when they aren't
+  root.style.overflowY = 'auto';
 
   addVariable('node cluster');
   update();
