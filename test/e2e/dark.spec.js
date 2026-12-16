@@ -187,25 +187,29 @@ test('Match the theme is on in a fresh load, and in the demo', async ({ browser 
   await demo.close();
 });
 
-// Dark mode is pure black, for OLED screens (#543): the page and the drawing background
-test('in dark, the page and the default drawing background are pure black', async () => {
+// Dark mode draws on pure black, for OLED screens (#543); the page behind and between the views
+// is the menu bar's dark gray, so nothing past them breaks from the bars around them
+test('in dark, the default drawing background is pure black, on a page the menu bar\'s color', async () => {
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   expect(await page.evaluate(() => MT.themeBackground())).toBe('#000000');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_goldenlayout')).backgroundColor)).toBe('rgb(0, 0, 0)');
+  const navbar = await page.evaluate(() => getComputedStyle(document.querySelector('.navbar')).backgroundColor);
+  expect(navbar).toBe('rgb(43, 48, 53)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(navbar);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_goldenlayout')).backgroundColor)).toBe(navbar);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_content')).backgroundColor)).toBe('rgb(0, 0, 0)');
   // The views draw on this color too, since their background is automatic (the default)
   expect(await page.evaluate(() => MT.settings.get('background-color'))).toBe('#000000');
 });
 
-// Dialogs and menus are a dark gray, so they stand off the black page (#543). Bootstrap
-// paints them with --bs-body-bg, which must not be the page's black
-test('in dark, an open dialog is dark gray while the page is black', async () => {
+// Dialogs and menus are a dark gray, so they stand off the black views (#543). Bootstrap
+// paints them with --bs-body-bg, which must not be the views' black
+test('in dark, an open dialog is dark gray while the views are black', async () => {
   await page.click('#SettingsTab');
   await waitForModal(page, '#global-settings-modal');
   const modal = page.locator('#global-settings-modal');
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).not.toBe('rgb(0, 0, 0)');
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).toBe('rgb(33, 37, 41)');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lm_content')).backgroundColor)).toBe('rgb(0, 0, 0)');
   await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
 });
