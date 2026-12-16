@@ -102,7 +102,7 @@ function extractGeodata(gzipped, dir) {
 // its map data must be in the image, and only a warning when lenient, the development default,
 // which writes the placeholder. A digest that doesn't match is always an error. fetchImpl and warn
 // are fetch and console.warn unless a test gives others.
-async function fetchGeodata({ repo, tag, version, dir, strict, fetchImpl = fetch, warn = console.warn }) {
+async function fetchGeodata({ repo, tag, version, dir, strict, token, fetchImpl = fetch, warn = console.warn }) {
   const asset = "microbetrace-" + version + ".tar.gz";
   const skip = reason => {
     if (strict) throw new Error("fetch-geodata: " + reason + ". A strict build (GEODATA=release) needs this release's map data, so it fails rather than leave the map without counties, ZIP codes and districts (#608).");
@@ -113,8 +113,12 @@ async function fetchGeodata({ repo, tag, version, dir, strict, fetchImpl = fetch
   if (!repo) return skip("no GitHub repository in package.json");
   let release;
   try {
-    const response = await fetchImpl(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`,
-      { headers: { "User-Agent": USER_AGENT, Accept: "application/vnd.github+json" } });
+    // A token, when the build has one, lifts the API's limit of 60 calls an hour per address, which
+    // shared CI runners can use up; a strict build would then fail for no fault of the release (#608).
+    /** @type {Record<string, string>} */
+    const headers = { "User-Agent": USER_AGENT, Accept: "application/vnd.github+json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await fetchImpl(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, { headers });
     if (response.status === 404) {
       // No release for this version: unreleased code, so the placeholder in every build
       warn(`fetch-geodata: there is no release ${tag}, so the map will use its base layer only.`);
@@ -160,6 +164,7 @@ async function main() {
     version: pkg.version,
     dir: path.join(root, "geodata"),
     strict: argv.includes("--strict"),
+    token: process.env.GITHUB_TOKEN || process.env.GH_TOKEN,
   });
   if (result) console.log(`fetch-geodata: ${result.files} files from microbetrace-${pkg.version}.tar.gz (${options.tag || "v" + pkg.version})`);
 }

@@ -171,3 +171,22 @@ test('a strict build with no GitHub repository fails, and a lenient one keeps th
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a token, when given, goes only to the API call, never to the download', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'geodata-fetch-'));
+  const seen = [];
+  const inner = fakeFetch({ api: releaseWith([goodAsset]), download });
+  try {
+    for (const token of ['secret-token', undefined]) {
+      await fetchGeodata({
+        repo: REPO, tag: 'v1.0.0', version: '1.0.0', dir, strict: true, token, warn() {},
+        fetchImpl: async (url, init) => { seen.push({ url, auth: init?.headers?.Authorization }); return inner(url); },
+      });
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.deepStrictEqual(seen.map(s => [s.url === API, s.auth]), [
+    [true, 'Bearer secret-token'], [false, undefined], [true, undefined], [false, undefined],
+  ]);
+});

@@ -28,9 +28,14 @@ RUN npm run bundle && npm run cache
 # from this version's release archive, checked against GitHub's SHA-256 digest. With no release for
 # this version (unreleased code, as in CI), the map uses its base layer. Where the release exists,
 # --strict makes any failure to fetch or verify it fail the build (#608): the image would otherwise
-# ship without counties, ZIP codes and districts. --build-arg GEODATA=none skips it.
+# ship without counties, ZIP codes and districts. --build-arg GEODATA=none skips it. An optional
+# build secret, --secret id=github_token,env=GH_TOKEN, lets the GitHub API call past the limit shared
+# CI runners can reach; it is read in this step only and not kept in the image.
 ARG GEODATA=release
-RUN if [ "$GEODATA" = "release" ]; then node scripts/fetch-geodata.js --strict; fi
+RUN --mount=type=secret,id=github_token,required=false \
+  if [ "$GEODATA" = "release" ]; then \
+    GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null)" node scripts/fetch-geodata.js --strict; \
+  fi
 # Optional: docker build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) shows the commit in About
 ARG GIT_COMMIT=
 RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site
