@@ -69,7 +69,7 @@ const versionedPackages = [
   'd3', 'd3-array', 'd3-axis', 'd3-color', 'd3-drag', 'd3-force', 'd3-format', 'd3-geo', 'd3-interpolate',
   'd3-polygon', 'd3-quadtree', 'd3-scale', 'd3-scale-chromatic', 'd3-selection', 'd3-shape', 'd3-time',
   'd3-time-format', 'd3-timer', 'd3-transition', 'd3-zoom',
-  'd3-sankey', 'd3-symbol-extra', 'golden-layout', 'html5sortable', 'jszip',
+  'd3-sankey', 'd3-symbol-extra', 'golden-layout', 'html5sortable',
   'papaparse', 'patristic', 'tidytree', 'tom-select', '@e965/xlsx'
 ];
 

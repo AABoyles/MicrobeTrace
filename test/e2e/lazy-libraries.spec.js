@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const XLSX = require('@e965/xlsx');
-const { watchErrors, open, loadNetwork, launchView } = require('./helpers');
+const { watchErrors, open, loadNetwork, launchView, confirmReplace } = require('./helpers');
 
 const root = path.join(__dirname, '..', '..');
 const bundles = page => {
@@ -32,7 +32,7 @@ test('a fresh page loads only the primary bundle, within a byte budget', async (
   console.log('Startup JS and CSS bytes:', total);
   // About 1.6 MB today (it was 4.9 MB before the libraries were split out)
   expect(total).toBeLessThan(2.2 * 1024 * 1024);
-  for (const global of ['XLSX', 'JSZip', 'd3Sankey', 'd3Geo', 'd3Force', 'L', 'TidyTree', 'alignmentViewer']) {
+  for (const global of ['XLSX', 'd3Sankey', 'd3Geo', 'd3Force', 'L', 'TidyTree', 'alignmentViewer']) {
     expect(await page.evaluate(name => typeof self[name], global), global).toBe('undefined');
   }
   expect(errors).toEqual([]);
@@ -68,6 +68,22 @@ test('adding an Excel file fetches the spreadsheet bundle', async ({ page }) => 
   await page.setInputFiles('#data-files', [{ name: 'links.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })) }]);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
   expect(requested.filter(name => name === 'xlsx')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+// A zip is read with the browser's own deflate (#564): opening one no longer fetches SheetJS
+test('opening a zipped session fetches no spreadsheet bundle', async ({ page }) => {
+  const errors = watchErrors(page);
+  const requested = bundles(page);
+  await open(page);
+  const { makeZip } = await import('../../src/zip.js');
+  const session = fs.readFileSync(path.join(root, 'demo', 'Demo_outbreak_session.microbetrace'), 'utf8');
+  const zip = Buffer.from(await (await makeZip([['demo.microbetrace', session]])).arrayBuffer());
+  await page.setInputFiles('#OpenTab', { name: 'demo.zip', mimeType: 'application/zip', buffer: zip });
+  await confirmReplace(page).catch(() => {});
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  expect(requested).not.toContain('xlsx');
+  expect(await page.evaluate(() => typeof XLSX)).toBe('undefined');
   expect(errors).toEqual([]);
 });
 

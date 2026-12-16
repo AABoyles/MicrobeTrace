@@ -532,19 +532,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
       if (extension === "zip") {
-        MT.loadLibrary("xlsx").then(() => new JSZip().loadAsync(file)).then(zip => {
-          const entries = [];
-          zip.forEach((relativePath, zipEntry) => {
-            if (!zipEntry.dir && /\.(microbetrace|hivtrace|json)$/i.test(zipEntry.name)) entries.push(zipEntry);
-          });
+        // Read with the browser's own deflate, without the spreadsheet bundle (#564)
+        const cannot = error => {
+          console.warn(error);
+          MT.toast.error('"' + file.name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable zip file') + '.');
+        };
+        import("./zip.js").then(({ readZip }) => readZip(file)).then(({ entries: all }) => {
+          const entries = all.filter(entry => !entry.dir && /\.(microbetrace|hivtrace|json)$/i.test(entry.name));
           const tooBig = zipProblem(file.name, entries);
           if (tooBig) return MT.toast.error(tooBig);
           if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
-          entries.forEach(zipEntry => zipEntry.async("string").then(c => MT.processJSON(c, zipEntry.name.split(".").pop().toLowerCase())));
-        }, error => {
-          console.error(error);
-          MT.toast.error('"' + file.name + '" is not a readable .zip file.');
-        });
+          entries.forEach(entry => entry.text().then(text => MT.processJSON(text, entry.name.split(".").pop().toLowerCase()), cannot));
+        }, cannot);
       } else {
         file.text().then(text => opened(text, extension));
       }
