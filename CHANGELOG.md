@@ -2,7 +2,7 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
-## Unreleased
+## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)
 - The Privacy section of the README says what is kept where, and what Delete everything clears: stashed sequences and every pairwise distance are kept in the origin-private file system, and the theme choice in localStorage; a unit test keeps that list in step with the code (Fixes #595)
