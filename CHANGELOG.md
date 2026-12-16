@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The Docker image fails to build when the release for its version exists but its detailed map data (counties, ZIP codes, districts) can't be fetched and checked, instead of shipping without it; an unreleased version still builds with the base map (Fixes #608)
 - The Sankey Diagram's variables, the Files view's files and the legends' rows are dragged into another order by the app's own code, and Alt+Up and Alt+Down on anything focused in one moves it a place, announced to screen readers; the html5sortable library, mouse-only and in every page load, is gone (Fixes #562)
 - Also Compute (in Files) and the network's tooltip variables are lists of checkboxes, like the Table view's columns, with Find when the list is long, instead of searchable menus; the tooltip's limit of three disables the other boxes, with a hover text that says why, and the settings are unchanged; Tom Select leaves the page's scripts and styles (Fixes #563)
 - Tabs switch with the app's own small script in place of Bootstrap's, and follow the keyboard pattern for tabs: Tab key lands on the selected tab, and the arrow keys, Home and End move along the row and show the tab they land on, skipping disabled and hidden ones (Refs #565)

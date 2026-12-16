@@ -108,8 +108,15 @@ _A directory for build scripts_
   Puts `geodata/` in place from this version's release archive (`microbetrace-<version>.tar.gz`)
   instead of building it, so the data is made in one place only (the release workflow). The Docker
   image runs it. It checks the archive against the SHA-256 digest GitHub records for the asset and
-  writes only plain files under the archive's `geodata/`. With no release for the version, no digest
-  or no network, it leaves the placeholder manifest and the map uses its base layer.
+  writes only plain files under the archive's `geodata/`. With no release for the version (unreleased
+  code, as in CI), it leaves the placeholder manifest and the map uses its base layer. Where the release
+  exists, `--strict` (the Docker image's `GEODATA=release`, #608) makes any failure to fetch or verify
+  it an error: no digest, no archive, GitHub or the network unreachable, or a bad manifest. Without
+  `--strict` (a development build) those are warnings, and the placeholder is left. A digest that
+  doesn't match is always an error. The build-arg `GEODATA=none` skips the fetch, so a Docker build
+  with no network or a release that is still being packaged needs it. Once `package.yml` has
+  published a release, its archive is attached a few minutes later, so a Docker build started in
+  between fails under `--strict` until the archive is there; run it again.
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
   states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,
