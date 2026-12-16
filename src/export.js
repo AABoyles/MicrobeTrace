@@ -15,6 +15,7 @@
 // stays small.
 
 import { scriptURL } from './trusted.js';
+import { setCollapse } from './collapse.js';
 
 // A file name as typed, made safe to save: characters no file system takes
 // are dropped, and an extension that will be added anyway (or one of
@@ -130,7 +131,7 @@ MT.svgExport = (root, getSVG, settings, formats = {}, done) => {
   field('export-filetype').addEventListener('change', e => {
     const image = ['png', 'jpeg', 'webp'].includes(e.target.value);
     advancedButton.hidden = !image;
-    if (!image) bootstrap.Collapse.getOrCreateInstance(advanced, { toggle: false }).hide();
+    if (!image) setCollapse(advanced, false);
   });
   const showDimensions = () => {
     const scale = parseFloat(field('export-scale').value);

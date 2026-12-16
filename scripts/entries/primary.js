@@ -1,7 +1,7 @@
 // The libraries the page needs before anything is drawn (#342). bundle.js builds
 // this into dist/bundle.primary.js, and each import below is assigned to the global
 // the app's modules read. Nothing here is a module for the app: src/ and
-// components/ still read `d3`, `bootstrap` and the rest as globals.
+// components/ still read `d3` and the rest as globals.
 //
 // The other libraries are lazy bundles (xlsx, sankey, tree, alignment, geo, force): MT.loadLibrary fetches each when a feature first needs it (#324).
 //
@@ -36,13 +36,10 @@ import { quadtree } from 'd3-quadtree';
 import * as symbolExtra from 'd3-symbol-extra';
 import * as schemes from 'd3-scale-chromatic';
 import * as goldenLayout from 'golden-layout/dist/esm/index.js';
-// Only the parts of Bootstrap the page still uses: collapsing sections, toasts and
-// dismissable alerts. Each wires its data-bs-* attributes when imported. Dialogs and menus
-// are the browser's own <dialog> and popover (src/dialogs.js, #490), so neither Bootstrap's
-// Modal and Dropdown nor Popper, which placed the menus, ship any more.
-import Collapse from 'bootstrap/js/src/collapse.js';
-import Toast from 'bootstrap/js/src/toast.js';
-import Alert from 'bootstrap/js/src/alert.js';
+// No Bootstrap JavaScript ships (#565): dialogs and menus are the browser's own <dialog>
+// and popover (src/dialogs.js, #490), and tabs, collapsing sections, toasts and dismissable
+// alerts are the app's own (src/tabs.js, src/collapse.js, src/toast.js). Bootstrap's CSS
+// stays: the interface is built on it.
 import Papa from 'papaparse';
 
 // d3 is one mutable object, not the module namespace, because the extra symbol shapes
@@ -58,5 +55,4 @@ globalThis.d3 = Object.assign({
   ...schemes
 }, symbolExtra);
 globalThis.goldenLayout = goldenLayout;
-globalThis.bootstrap = { Collapse, Toast, Alert };
 globalThis.Papa = Papa;

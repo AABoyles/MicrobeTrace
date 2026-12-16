@@ -43,7 +43,7 @@ time a feature needs it. `xlsx` holds SheetJS, `sankey` d3-sankey,
 
 | Library | Version | Licence | Upstream | Where it appears |
 |---|---|---|---|---|
-| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.js` (its tab, collapse, toast and alert scripts), `bundle.primary.<hash>.css` |
+| Bootstrap | 5.3.9 | MIT | https://github.com/twbs/bootstrap | `bundle.primary.<hash>.css` (its CSS only; none of its scripts ship, #565) |
 | Bootstrap Icons (CSS) | 1.13.2 | MIT | https://github.com/twbs/icons | `bundle.primary.<hash>.css` (its CSS, with font paths rewritten to `../fonts/`) |
 | golden-layout | 2.6.0 | MIT | https://github.com/golden-layout/golden-layout | `bundle.primary.<hash>.js`, `bundle.primary.<hash>.css` (base and light theme CSS) |
 | PapaParse | 5.7.1 | MIT | https://github.com/mholt/PapaParse | `bundle.primary.<hash>.js`, `vendor/papaparse.mjs` |

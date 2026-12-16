@@ -20,7 +20,7 @@ const appGlobals = {
 const libGlobals = {
   Cosmos: "readonly", Papa: "readonly",
   TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
-  bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
+  d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
   tn93: "readonly", module: "readonly",
   MTWebMCP: "readonly",
 };

@@ -18,6 +18,7 @@ import { html } from './trusted.js';
 import { sortable } from './sortable.js';
 import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
 import { showTab } from './tabs.js';
+import { toastLifecycle } from './toast.js';
 
 export function installUI(MT, env) {
 // A value as text in markup. The app builds no HTML from strings any more: markup is made with
@@ -583,8 +584,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
   // from a string (#398, #495). options.action names the button a toast with a callback shows (default
   // "Open"). A toast with a callback is an offer the user may want to take
   // after reading, so it stays until dismissed (WCAG 2.2.1); other toasts
-  // time out, but not while the pointer or focus is in them (Bootstrap holds
-  // the timer then).
+  // time out, but not while the pointer or focus is in them (src/toast.js, #565).
   function show(message, type, duration, callback, options) {
     init();
     if (!duration && duration !== 0) duration = 5000;
@@ -603,9 +603,9 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     var el = document.createElement('div');
     el.id = id;
     el.className = 'toast toast-custom ' + bgClass;
-    el.setAttribute('role', 'alert');
+    // (A problem interrupts a screen reader; the rest wait their turn)
+    el.setAttribute('role', type === 'danger' || type === 'warning' ? 'alert' : 'status');
     el.setAttribute('aria-atomic', 'true');
-    el.setAttribute('data-bs-delay', duration);
     // Built from elements rather than markup, so that no string becomes HTML (#486)
     const make = (tag, className) => {
       const node = document.createElement(tag);
@@ -614,39 +614,44 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     };
     const inner = el.appendChild(make('div', 'toast-inner'));
     const body = inner.appendChild(make('div', 'toast-body'));
-    body.setAttribute('data-bs-dismiss', 'toast');
     const actions = inner.appendChild(make('div', 'toast-actions'));
     if (callback) {
       const action = actions.appendChild(make('button', 'btn btn-sm ' + (light ? 'btn-light' : 'btn-dark') + ' toast-action'));
       action.type = 'button';
-      action.setAttribute('data-bs-dismiss', 'toast');
     }
     const close = actions.appendChild(make('button', 'btn-close' + (light ? ' btn-close-white' : '') + ' toast-close'));
     close.type = 'button';
-    close.setAttribute('data-bs-dismiss', 'toast');
     close.setAttribute('aria-label', 'Dismiss notification');
     if (message instanceof Node) body.appendChild(message);
     else body.textContent = message;
     if (callback) el.querySelector('.toast-action').textContent = (options && options.action) || 'Open';
     container.appendChild(el);
 
-    var bsToast = new bootstrap.Toast(el, { autohide: duration > 0 });
     var callbackFired = false, clicked = false;
-    // The message and the action button dismiss the toast, and the callback
-    // is told whether that is why it closed, as alertify's was; the close
-    // button is a dismissal that isn't an answer
-    el.addEventListener('click', function (e) { clicked = !/** @type {Element} */ (e.target).closest('.toast-close'); });
-    el.addEventListener('hidden.bs.toast', function () {
+    var lifecycle = toastLifecycle(el, duration, function () {
+      el.remove();
       if (callback && !callbackFired) {
         callbackFired = true;
         var shouldClose = callback(clicked);
         if (shouldClose === false) {
-          bsToast.show(); // re-show if callback returned false (alertify compat)
+          // (A callback that returns false keeps the notice, as alertify's did)
+          callbackFired = false;
+          container.appendChild(el);
+          lifecycle.show();
         }
       }
     });
+    // The message and the action button dismiss the toast, and the callback
+    // is told whether that is why it closed, as alertify's was; the close
+    // button is a dismissal that isn't an answer
+    el.addEventListener('click', function (e) {
+      var origin = /** @type {Element} */ (e.target);
+      if (!origin.closest('.toast-body, .toast-action, .toast-close')) return;
+      clicked = !origin.closest('.toast-close');
+      lifecycle.hide();
+    });
 
-    bsToast.show();
+    lifecycle.show();
   }
 
   // Simple alertify-compatible API: success, error, warning

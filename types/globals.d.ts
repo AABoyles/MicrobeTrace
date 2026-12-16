@@ -8,7 +8,6 @@ declare var d3: any;
 
 // More libraries from the bundles, loaded on first use through MT.loadLibrary or set by the
 // vendor scripts (#433).
-declare var bootstrap: any;
 declare var JSZip: any;
 declare var Tabulator: any;
 declare var TidyTree: any;

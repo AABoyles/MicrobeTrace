@@ -25,6 +25,7 @@ import { emptyFilters } from './node-filters.js';
 import { html, scriptURL } from './trusted.js';
 import { dialog as dialogOf, installDialogs } from './dialogs.js';
 import { installTabs } from './tabs.js';
+import { installCollapse } from './collapse.js';
 import { installHelix } from './dna.js';
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -38,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // The dialogs and menus (on the browser's <dialog> and popover, #490)
   installDialogs(document);
   installTabs(document);
+  installCollapse(document);
   const modal = (id, options) => dialogOf(byId(id), options);
   // The loading dialog's base pairs, which turn with the helix (#514)
   installHelix(byId("loading-information-modal"));

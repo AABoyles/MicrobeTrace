@@ -44,7 +44,8 @@ function rows() {
 
 test("every version in THIRD_PARTY_NOTICES.md is the one package-lock.json installs", () => {
   const all = rows();
-  assert.ok(all.length > 75, "found only " + all.length + " rows with a version");
+  // (A floor that catches a parse that finds nothing; it fell as #562-#565 removed libraries)
+  assert.ok(all.length > 60, "found only " + all.length + " rows with a version");
   for (const { name, version, row } of all) {
     assert.ok(name, "no package for the row: " + row);
     const entry = lock["node_modules/" + name];
