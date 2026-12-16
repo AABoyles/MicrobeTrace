@@ -446,7 +446,7 @@ MT.sessionJSON = async (target = env.session) => {
 };
 
 MT.tempSkeleton = () => ({
-  componentCache: {},
+  componentCache: new Map(),
   mapData: {},
   messageTimeout: null,
   style: {

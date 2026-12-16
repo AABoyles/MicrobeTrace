@@ -13,7 +13,7 @@ const files = [
   'fastaIDInjection.fasta', 'fastaSequenceInjection.fasta',
   'linksFieldnameInjection.csv', 'linksValueInjection.csv',
   'nodesFieldnameInjection.csv', 'nodesPaletteInjection.csv', 'nodesValueInjection.csv',
-  'sessionInjection.microbetrace', 'hivtraceInjection.json', 'graphmlInjection.graphml', 'profileInjection.tsv'
+  'sessionInjection.microbetrace', 'sessionViewInjection.microbetrace', 'hivtraceInjection.json', 'graphmlInjection.graphml', 'profileInjection.tsv'
 ];
 // Refused before anything is read, so nothing loads from them: tested on their own below (#596)
 const refused = ['bombWorkbook.xlsx'];
@@ -162,5 +162,51 @@ test('the date-column warning shows a field name with markup as text', async ({ 
   expect(await body.locator('strong').allTextContents()).toEqual([field]);
   expect(await body.locator(':not(strong, br)').count()).toBe(0);
   expect(requests).toEqual([]);
+  await page.close();
+});
+
+// A session whose layout names panes that aren't views (a path to a module, a property
+// name, markup) opens the views it does name, and warns about each pane it drops. None of
+// those names is fetched or imported, so no view for them is cached (#597)
+test('a session pane that is not a view is dropped with a warning, and the rest open', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const warnings = [];
+  page.on('console', message => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await open(page);
+  await page.setInputFiles('#data-files', security('sessionViewInjection.microbetrace'));
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('#loading-information-modal.show') && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
+  expect(await page.evaluate(() => layout.contentItems.map(item => item.componentType).sort())).toEqual(['network', 'table']);
+  for (const name of ['../src/settings', '../components/files', 'constructor', '__proto__', 'toString']) {
+    expect(warnings.some(text => text.includes('Dropped the pane ' + JSON.stringify(name)))).toBe(true);
+  }
+  expect(await page.evaluate(() => ['../src/settings', '../components/files', 'constructor', '__proto__', 'toString'].filter(name => temp.componentCache.has(name) || Object.hasOwn(MT.views, name)))).toEqual([]);
+  expect(await page.evaluate(() => document.querySelectorAll('img[src="x"]').length)).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+// Opening a view by a name that isn't one (the default view a session sets, say) fetches
+// and imports nothing, and warns (#597)
+test('opening a name that is not a view fetches nothing', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const warnings = [], requests = [];
+  page.on('console', message => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await open(page);
+  const viewsOpen = () => page.evaluate(() => layout.contentItems.map(item => item.componentType).sort());
+  const before = await viewsOpen();
+  page.on('request', request => { if (/\/components\/|\/src\/settings\.js/.test(request.url())) requests.push(request.url()); });
+  await page.evaluate(() => {
+    for (const name of ['../src/settings', 'constructor', '__proto__']) MT.launchView(name);
+  });
+  await page.waitForTimeout(500);
+  expect(requests).toEqual([]);
+  expect(await viewsOpen()).toEqual(before);
+  for (const name of ['../src/settings', 'constructor', '__proto__']) {
+    expect(warnings.some(text => text.includes('Not a view: ' + JSON.stringify(name)))).toBe(true);
+  }
+  expect(errors).toEqual([]);
   await page.close();
 });

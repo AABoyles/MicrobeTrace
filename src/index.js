@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
   watchViewMenu(all(".viewbutton"), {
     menu: document.querySelector(".view-menu")?.previousElementSibling ?? null,
     registered: viewsRegistered,
-    loaded: view => !!temp.componentCache[view]
+    loaded: view => temp.componentCache.has(view)
   });
 
   MT.resetSession();
