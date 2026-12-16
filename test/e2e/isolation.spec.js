@@ -87,8 +87,11 @@ async function alleleDistancesOf(page) {
   await page.setInputFiles('#data-files', profileTable);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
   await expect.poll(() => page.evaluate(() => MT.settings.get('default-distance-metric'))).toBe('alleles');
-  // (A threshold the profiles' distances fall under, so there are links and clusters to wait for)
-  await page.evaluate(() => MT.settings.set('link-threshold', 3));
+  // (A threshold some of the profiles' distances fall under, so there are links and clusters to
+  // wait for: 1 makes about 3,200 links. At 3 it made about 37,000, which the network drew in
+  // software on CI's two cores while the next page opened, and that page drew nothing at all. The
+  // distances compared don't depend on it.)
+  await page.evaluate(() => MT.settings.set('link-threshold', 1));
   await page.click('#launch');
   await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 80000 });
   return page.evaluate(() => {
