@@ -12,7 +12,7 @@ import { transition } from './view-transition.js';
 import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
-import { watchOffline, watchViewMenu } from './offline.js';
+import { watchOffline, watchViewMenu, markUnavailable } from './offline.js';
 import { debounce } from './debounce.js';
 import { zipProblem } from './zip-limits.js';
 import { gzip } from './gzip.js';
@@ -610,11 +610,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   all(".viewbutton").forEach(button => button.addEventListener("click", e => {
     e.preventDefault();
-    // Offline, a view that isn't saved can't open (#532): its button says so instead
+    // Offline, a view that isn't saved can't open (#532), nor the Conflicts view with nothing to
+    // show: its button says why instead
     if (button.getAttribute("aria-disabled") === "true") return;
     // Another of a view that's open already, if it can be open more than once (#365)
     MT.launchView(button.dataset.href, undefined, { another: true });
   }));
+
+  // The Conflicts view lists where files disagree about a node: when no two do (one file, or
+  // none, or files that agree), its button is unavailable, and says so. Checked again as the data
+  // changes, once for a bunch of writes.
+  const conflictsButton = /** @type {HTMLElement | null} */ (document.querySelector('.viewbutton[data-href="conflicts"]'));
+  let conflictsTimer;
+  const markConflicts = () => {
+    if (!conflictsButton) return;
+    if (MT.nodeConflicts().size) delete conflictsButton.dataset.unavailable;
+    else conflictsButton.dataset.unavailable = "No disagreements about any nodes exist in the data.";
+    markUnavailable(conflictsButton);
+  };
+  events.on("session-data-change", () => {
+    clearTimeout(conflictsTimer);
+    conflictsTimer = setTimeout(markConflicts, 0);
+  });
+  markConflicts();
 
   // Filtering ----------------------------------------------------------------
 

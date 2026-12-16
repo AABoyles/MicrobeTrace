@@ -135,6 +135,17 @@ test('a saved session keeps the choices', async () => {
   expect(errors).toEqual([]);
 });
 
+// The View menu's Conflicts button: available when files disagree about a node, and otherwise
+// marked unavailable, saying why, and opening nothing
+const NONE = 'No disagreements about any nodes exist in the data.';
+const conflictsButton = p => p.locator('.viewbutton[data-href="conflicts"]');
+
+test('the Conflicts button is available while files disagree', async () => {
+  await expect.poll(() => page.evaluate(() => MT.nodeConflicts().size)).toBeGreaterThan(0);
+  await expect(conflictsButton(page)).not.toHaveAttribute('aria-disabled');
+  await expect(conflictsButton(page)).not.toHaveAttribute('title');
+});
+
 test('without disagreements, or sources, the view says so', async () => {
   await page.evaluate(() => {
     const old = JSON.parse(JSON.stringify(session));
@@ -146,4 +157,40 @@ test('without disagreements, or sources, the view says so', async () => {
   await expect(view().locator('.view-message')).toContainText("isn't known");
   await expect(view().locator('.conflicts-view')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('with files that agree, or none, the Conflicts button is unavailable and says so', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  const button = conflictsButton(fresh);
+  // No data
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).toHaveAttribute('title', NONE);
+  await expect(button).toHaveClass(/\bunavailable\b/);
+  // Two files that agree about every node they share
+  const agree = csv('nodes-agree.csv', ['id', 'state'], ids(50).map(id => [id, 'Texas']));
+  for (const [i, file] of [links, cases, agree].entries()) {
+    await fresh.setInputFiles('#data-files', [file]);
+    await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(i + 1);
+  }
+  await fresh.click('#launch');
+  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await expect.poll(() => fresh.evaluate(() => session.data.sources.list.length)).toBeGreaterThan(1);
+  await expect(button).toHaveAttribute('title', NONE);
+  // Clicked, it opens nothing
+  await fresh.locator('.view-menu').evaluate(menu => menu.previousElementSibling.click());
+  // (Playwright won't click a button marked disabled, so the click is sent)
+  await button.dispatchEvent('click');
+  expect(await fresh.evaluate(() => layout.contentItems.some(i => i.componentType === 'conflicts'))).toBe(false);
+  // A node they come to disagree about makes it available
+  await fresh.evaluate(() => {
+    const s = session.data.sources.list.find(source => source.name === 'nodes-agree.csv');
+    s.columns.get('state')[s.rowOf.get('S0')] = 'Ohio';
+    MT.events.emit('session-data-change', ['nodes']);
+  });
+  await expect(button).not.toHaveAttribute('aria-disabled');
+  await expect(button).not.toHaveAttribute('title');
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
 });

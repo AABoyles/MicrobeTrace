@@ -1005,7 +1005,9 @@ button.navbar-toggler {
 }
 /* A view that can't open offline (#532): dimmed like a disabled item, but it keeps its hover text,
    which says why (Bootstrap's .disabled would turn off the pointer, and the hover text with it) */
-.dropdown-item.unavailable-offline {
+/* (So is a view with nothing to show, such as Conflicts when no files disagree, saying why) */
+.dropdown-item.unavailable-offline,
+.dropdown-item.unavailable {
   color: var(--bs-dropdown-link-disabled-color);
   background-color: transparent;
   cursor: not-allowed;
