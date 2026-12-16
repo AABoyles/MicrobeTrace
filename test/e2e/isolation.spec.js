@@ -9,7 +9,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open } = require('./helpers');
+const { watchErrors, open, waitForModal } = require('./helpers');
 
 // 600 sequences, 179,700 pairs: enough for two distance workers (one per 100,000 pairs)
 const N = 600;
@@ -111,6 +111,16 @@ async function distances(page) {
   });
 }
 
+// The isolated page has given its distances: it leaves its network (still laying out on software
+// WebGL) before the second page opens. The browser's GPU process is shared, and on a two-core
+// runner the first page's drawing starved the second of frames: it drew none, so its license
+// dialog's Accept button was never "stable" to click. The app asks before a page with data is
+// left (beforeunload), and that question is answered yes, or the navigation is cancelled.
+async function leave(page) {
+  page.once('dialog', dialog => dialog.accept());
+  await page.goto('about:blank');
+}
+
 // Opens the page from the proxy (with no isolation headers) and dismisses the license agreement
 async function openProxied(page) {
   await page.goto(proxyBase + '/index.html');
@@ -118,6 +128,8 @@ async function openProxied(page) {
   const accept = page.locator('#acceptAgreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
+    // (Once it has faded in, as open() in helpers.js waits)
+    await waitForModal(page, 'dialog#licenseAgreement');
     await accept.click();
     await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
   }
@@ -138,10 +150,7 @@ test('under server.js the page is isolated, and shared sequences give the distan
   await page.waitForTimeout(1000);
   expect(errors).toEqual([]);
 
-  // The isolated page has given its distances: it leaves its network (still laying out on software
-  // WebGL) before the second page opens, which otherwise starved that page's animation frames on a
-  // two-core runner, so its license dialog's Accept button was never "stable" to click
-  await page.goto('about:blank');
+  await leave(page);
 
   // A page with no isolation copies the sequences, and computes the same distances
   const context = await browser.newContext();
@@ -165,10 +174,7 @@ test('an isolated page shares the allele profiles, and the links equal a page th
   expect(shared.labels).toHaveLength(PROFILES);
   expect(errors).toEqual([]);
 
-  // The isolated page has given its distances: it leaves its network (still laying out on software
-  // WebGL) before the second page opens, which otherwise starved that page's animation frames on a
-  // two-core runner, so its license dialog's Accept button was never "stable" to click
-  await page.goto('about:blank');
+  await leave(page);
   const context = await browser.newContext();
   const plain = await context.newPage();
   await openProxied(plain);
