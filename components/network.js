@@ -879,7 +879,7 @@ function showSymbolTable(view) {
     body.append(row);
   });
   app.MT.legendHead(view.symbolWrapper, title, values.length);
-  app.MT.sortable(body, { items: 'tr' });
+  app.MT.sortableLegend(body);
   view.symbolWrapper.hidden = !view.get('node-symbol-table-show');
   redrawNodes(view);
 }
@@ -1139,7 +1139,7 @@ function showPolygonTable(view) {
   });
   remap();
   app.MT.legendHead(view.polygonWrapper, polygonTableTitle(view), values.length);
-  app.MT.sortable(body, { items: 'tr' });
+  app.MT.sortableLegend(body);
   view.polygonWrapper.hidden = !view.get('polygon-color-table-show');
   drawOverlays(view);
 }

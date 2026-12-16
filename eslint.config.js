@@ -21,7 +21,7 @@ const libGlobals = {
   Cosmos: "readonly", Papa: "readonly",
   TomSelect: "readonly", TidyTree: "readonly", XLSX: "readonly", alignmentViewer: "readonly",
   bootstrap: "readonly", d3: "readonly", d3Sankey: "readonly", goldenLayout: "readonly", patristic: "readonly",
-  sortable: "readonly", tn93: "readonly", module: "readonly",
+  tn93: "readonly", module: "readonly",
   MTWebMCP: "readonly",
 };
 

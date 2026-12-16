@@ -92,7 +92,6 @@
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "golden-layout": "^2.6.0",
-    "html5sortable": "^0.14.0",
     "papaparse": "^5.7.0",
     "patristic": "^0.7.1",
     "postcss": "^8.5.29",

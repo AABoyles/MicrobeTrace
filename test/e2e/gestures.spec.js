@@ -155,6 +155,63 @@ test('files move up and down with buttons and Alt+Arrow', async ({ browser }) =>
   await p.close();
 });
 
+// A file's grip, dragged, moves it among the others (#562)
+test('files move when their grips are dragged', async ({ browser }) => {
+  const p = await browser.newPage();
+  const { open, fixtures } = require('./helpers');
+  await open(p);
+  await p.setInputFiles('#data-files', fixtures);
+  const rows = p.locator('#file-table .file-table-row');
+  await expect(rows).toHaveCount(3);
+  const names = () => p.evaluate(() => session.files.map(f => f.name));
+  const start = await names();
+  const grip = await rows.nth(0).locator('.file-grip').boundingBox(), last = await rows.nth(2).boundingBox();
+  await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(grip.x + grip.width / 2, last.y + last.height - 2, { steps: 10 });
+  await p.mouse.up();
+  await expect.poll(names).toEqual([start[1], start[2], start[0]]);
+  await expect(rows.nth(2).locator('.file-title')).toHaveText(start[0]);
+  await expect(rows.nth(2).locator('.file-move-down')).toBeDisabled();
+  await expect(p.locator('.file-order-live')).toContainText('moved to position 3 of 3');
+  // Escape, mid-drag, puts it back
+  const again = await rows.nth(2).locator('.file-grip').boundingBox(), first = await rows.nth(0).boundingBox();
+  await p.mouse.move(again.x + again.width / 2, again.y + again.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(again.x + again.width / 2, first.y + 2, { steps: 10 });
+  await expect(rows.nth(0).locator('.file-title')).toHaveText(start[0]);
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  await expect(rows.nth(2).locator('.file-title')).toHaveText(start[0]);
+  expect(await names()).toEqual([start[1], start[2], start[0]]);
+  await p.close();
+});
+
+// A legend's rows move with Alt+Up and Alt+Down on their values, and by dragging (#562)
+test('legend rows move with Alt+Arrow and by dragging', async () => {
+  const before = await page.evaluate(() => MT.settings.get('node-color-variable'));
+  await page.evaluate(() => { MT.settings.set('node-color-table-show', true); MT.settings.set('node-color-variable', 'cluster'); });
+  const values = () => page.locator('#node-color-table td[data-value]').evaluateAll(tds => tds.map(td => td.dataset.value));
+  await expect.poll(async () => (await values()).length).toBeGreaterThan(2);
+  const start = await values();
+  const cell = page.locator(`#node-color-table td[data-value="${start[0]}"]`);
+  await cell.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(values).toEqual([start[1], start[0], ...start.slice(2)]);
+  await expect(cell).toBeFocused();
+  await expect(page.locator('#mt-status')).toHaveText(new RegExp(' moved to position 2 of ' + start.length + '\\.$'));
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(values).toEqual(start);
+  // Dragged by its value, below the next row
+  const box = await cell.boundingBox(), next = await page.locator('#node-color-table tbody tr').nth(1).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, next.y + next.height - 1, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(values).toEqual([start[1], start[0], ...start.slice(2)]);
+  await page.evaluate(variable => MT.settings.set('node-color-variable', variable), before);
+});
+
 test('the tips are in the Help (from the Help menu) and the network settings', async () => {
   await page.locator('.nav-link.dropdown-toggle', { hasText: 'Help' }).click();
   await page.locator('#ShortcutsTab').click();
@@ -162,6 +219,7 @@ test('the tips are in the Help (from the Help menu) and the network settings', a
   await expect(page.locator('#help-shortcuts-table')).toBeInViewport();
   await expect(page.locator('#help-shortcuts-table')).toContainText('Ctrl + drag');
   await expect(page.locator('#help-shortcuts-table')).toContainText('Double-click a value');
+  await expect(page.locator('#help-shortcuts-table')).toContainText('Alt+Up and Alt+Down on a variable');
   await page.locator('#help-modal [data-bs-dismiss="modal"]').first().click();
   expect(await page.locator('.network-gesture-hint').count()).toBeGreaterThan(0);
 });

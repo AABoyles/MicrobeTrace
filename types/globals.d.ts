@@ -15,7 +15,6 @@ declare var TomSelect: any;
 declare var TidyTree: any;
 declare var Cosmos: any;
 declare var d3Sankey: any;
-declare var sortable: any;
 declare var goldenLayout: any;
 declare var alignmentViewer: any;
 

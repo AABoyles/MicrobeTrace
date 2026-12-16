@@ -15,6 +15,7 @@
 // stays small.
 
 import { html } from './trusted.js';
+import { sortable } from './sortable.js';
 import { dialog, showDialog, hideDialog, keepOnTop, openMenu } from './dialogs.js';
 
 export function installUI(MT, env) {
@@ -490,27 +491,15 @@ MT.nameRow = (row, value) => {
   if (shape) shape.setAttribute('aria-label', value + ' shape');
 };
 
-// html5sortable, without the roles it gives the list and its items: it marks
-// them as a listbox's options, which they aren't (a table's rows, a list of
-// menus), and hides from assistive technology the controls inside them.
-MT.sortable = (element, options) => {
-  // A table's placeholder row, which html5sortable would write as markup
-  // (Trusted Types, #486)
-  if (options && typeof options === 'object' && !options.placeholder && /^(TABLE|TBODY)$/.test(element.tagName)) {
-    const row = document.createElement('tr'), cell = row.appendChild(document.createElement('td'));
-    cell.colSpan = 100;
-    options = { ...options, placeholder: row };
-  }
-  const result = sortable(element, options);
-  if (options !== 'destroy') {
-    element.removeAttribute('aria-dropeffect');
-    element.querySelectorAll('[role="option"][aria-grabbed]').forEach(item => {
-      item.removeAttribute('role');
-      item.removeAttribute('aria-grabbed');
-    });
-  }
-  return result;
-};
+// Items that can be dragged, or moved with Alt+Up and Alt+Down, into another order
+// (src/sortable.js, #562), announced in the page's live region unless the caller says where.
+// Returns { move(item, by), destroy() }.
+MT.sortable = (element, options) => sortable(element, { announce: MT.announce, ...options });
+
+// A legend's rows, which can be put in any order, named for their values
+MT.sortableLegend = body => MT.sortable(body, {
+  label: row => (row.querySelector('td[data-value]') || row).textContent.trim()
+});
 
 // Shows the shared tooltip at a mouse event, or hides it (content == null).
 // The content is text, an array of lines of text, or a Node the caller built:

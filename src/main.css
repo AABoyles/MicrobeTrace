@@ -2054,6 +2054,21 @@ button.btn.btn-light,
 .mt-table th.mt-table-drop-after {
   box-shadow: inset -3px 0 0 var(--bs-primary);
 }
+/* A list item or table row being dragged to a new place (src/sortable.js, #562): it moves among
+   the others as it goes, outlined in the primary color, and nothing is selected on the way */
+.mt-sorting {
+  user-select: none;
+  cursor: grabbing;
+}
+.mt-sort-dragging {
+  outline: 2px dashed var(--bs-primary);
+  outline-offset: -2px;
+  opacity: 0.7;
+}
+.file-grip,
+.sankey-items .bi-grip-vertical {
+  touch-action: none;
+}
 /* Every other row striped, and the row under the pointer marked, over any color a view gives it;
    a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both
    are inset shadows on the cells, which paint over the row's background. */

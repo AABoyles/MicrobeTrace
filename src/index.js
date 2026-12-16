@@ -1255,7 +1255,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     MT.legendHead(wrapper, colorTableTitle(kind, variable), values.length);
 
-    MT.sortable(body, { items: "tr" });
+    MT.sortableLegend(body);
     wrapper.style.display = get(widget("show")) ? "" : "none";
     events.emit(kind + "-color-change");
   }

@@ -85,6 +85,36 @@ test('variables can be added and removed', async () => {
   await expect.poll(async () => (await plot()).variables).toEqual(['Group', 'State']);
 });
 
+// Dragged by the pointer, or moved with Alt+Up and Alt+Down on its menu, a variable takes
+// another place, and the diagram follows (#562)
+test('variables move by dragging and by Alt+Up and Alt+Down', async () => {
+  await ensurePane();
+  await selectors().nth(0).selectOption('cluster');
+  await selectors().nth(1).selectOption('group');
+  await expect.poll(async () => (await plot()).variables).toEqual(['Cluster', 'Group']);
+  // (Once the pane has slid in)
+  const grips = pane().locator('li.sankey-items .bi-grip-vertical');
+  await expect(grips.nth(0)).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => { const a = await grips.nth(0).boundingBox(); await page.waitForTimeout(50); return a.x === (await grips.nth(0).boundingBox()).x; }).toBe(true);
+  const from = await grips.nth(0).boundingBox(), to = await pane().locator('li.sankey-items').nth(1).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, to.y + to.height - 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await plot()).variables).toEqual(['Group', 'Cluster']);
+  await expect(selectors().nth(0)).toHaveValue('group');
+  // The keys move the variable whose menu has the focus, which keeps it
+  await selectors().nth(1).focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(async () => (await plot()).variables).toEqual(['Cluster', 'Group']);
+  await expect(selectors().nth(0)).toBeFocused();
+  await expect(selectors().nth(0)).toHaveValue('cluster');
+  await expect(page.locator('#mt-status')).toHaveText('cluster moved to position 1 of 2.');
+  // (No further than the top)
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(selectors().nth(0)).toHaveValue('cluster');
+});
+
 test('one variable is drawn, with nothing flowing from it', async () => {
   await ensurePane();
   // Start from two variables, Group and State, as the test above leaves them

@@ -18,7 +18,7 @@ const DISPLAY = {
   "Bootstrap Icons": "bootstrap-icons", "Bootstrap": "bootstrap",
   "golden-layout": "golden-layout", "tom-select": "tom-select", "PapaParse": "papaparse",
   "SheetJS": "@e965/xlsx", "D3": "d3", "d3-symbol-extra": "d3-symbol-extra",
-  "d3-sankey": "d3-sankey", "TidyTree": "tidytree", "html5sortable": "html5sortable",
+  "d3-sankey": "d3-sankey", "TidyTree": "tidytree",
   "alignment-viewer": "alignment-viewer", "bioseq": "bioseq", "Patristic": "patristic",
   "bx-distance-models": "bx-distance-models", "@cosmos.gl/graph": "@cosmos.gl/graph"
 };

@@ -32,7 +32,6 @@ export function mount(root, ctx) {
       <span class="bi bi-grip-vertical" title="Drag to reorder"></span>`);
     fill(item.querySelector('select'), valid(value));
     list.appendChild(item);
-    MT.sortable(list, 'reload');
   }
 
   function showFields() {
@@ -132,8 +131,8 @@ export function mount(root, ctx) {
     e.target.closest('li').remove();
     draw();
   });
-  MT.sortable(list, { forcePlaceholderSize: true });
-  list.addEventListener('sortupdate', draw);
+  // Dragged, or Alt+Up and Alt+Down on a variable's menu, a variable moves among the others
+  const sorter = MT.sortable(list, { onMove: draw, label: item => item.querySelector('select').value });
 
   // Older sessions store the dataset as something other than a boolean
   settings.set('sankey-showNodes', !!settings.get('sankey-showNodes'));
@@ -157,7 +156,7 @@ export function mount(root, ctx) {
     resize: draw,
     destroy() {
       stop.forEach(fn => fn());
-      MT.sortable(list, 'destroy');
+      sorter.destroy();
     }
   };
 }

@@ -46,7 +46,6 @@ import Toast from 'bootstrap/js/src/toast.js';
 import Alert from 'bootstrap/js/src/alert.js';
 import TomSelect from 'tom-select';
 import Papa from 'papaparse';
-import sortable from 'html5sortable/dist/html5sortable.es.js';
 
 // d3 is one mutable object, not the module namespace, because the extra symbol shapes
 // the network offers for nodes go on it, and views read d3.* as one global.
@@ -64,4 +63,3 @@ globalThis.goldenLayout = goldenLayout;
 globalThis.bootstrap = { Tab, Collapse, Toast, Alert };
 globalThis.TomSelect = TomSelect;
 globalThis.Papa = Papa;
-globalThis.sortable = sortable;

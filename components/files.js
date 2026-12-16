@@ -59,15 +59,28 @@ export function mount(root, app) {
   const rowOf = new WeakMap(); // a file's row, and the columns it has
   const headersOf = new WeakMap();
   const showOrderHint = () => { $('.file-order-hint').hidden = $$('.file-table-row').length < 2; };
-  MT.sortable(table, { items: '.file-table-row', handle: '.file-grip', forcePlaceholderSize: true });
   const saveOrder = () => {
     const order = $$('.file-table-row').map(row => fileOf.get(row));
     app.session.files.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   };
-  table.addEventListener('sortupdate', saveOrder);
-  // Moving a file up or down without dragging (#185): each row's buttons, or
-  // Alt+Up and Alt+Down on the row. The first can't go up and the last can't
-  // go down.
+  // Moving a file up or down (#185, #562): its grip dragged, its row's buttons,
+  // or Alt+Up and Alt+Down on the row. The first can't go up and the last
+  // can't go down: a move button that can't go further hands the focus to the
+  // other.
+  const sorter = MT.sortable(table, {
+    items: '.file-table-row',
+    handle: '.file-grip',
+    onMove: row => {
+      const focused = document.activeElement;
+      saveOrder();
+      refreshMoves();
+      if (focused instanceof HTMLButtonElement && focused.disabled && row.contains(focused)) {
+        row.querySelector(focused.classList.contains('file-move-up') ? '.file-move-down' : '.file-move-up').focus();
+      }
+    },
+    label: row => row.querySelector('.file-title').textContent,
+    announce: message => { $('.file-order-live').textContent = message; }
+  });
   function refreshMoves() {
     const rows = $$('.file-table-row');
     rows.forEach((row, i) => {
@@ -75,33 +88,13 @@ export function mount(root, app) {
       row.querySelector('.file-move-down').disabled = i === rows.length - 1;
     });
   }
-  const moveRow = (row, by) => {
-    const rows = $$('.file-table-row'), i = rows.indexOf(row), j = i + by;
-    if (j < 0 || j >= rows.length) return false;
-    if (by < 0) rows[j].before(row); else rows[j].after(row);
-    saveOrder();
-    refreshMoves();
-    $('.file-order-live').textContent = `${row.querySelector('.file-title').textContent} moved to position ${j + 1} of ${rows.length}.`;
-    return true;
-  };
   const rowWatcher = new MutationObserver(refreshMoves);
   rowWatcher.observe(table, { childList: true });
   table.addEventListener('click', e => {
     const button = e.target.closest('.file-move-up, .file-move-down');
     if (!button) return;
     const by = button.classList.contains('file-move-up') ? -1 : 1, row = button.closest('.file-table-row');
-    moveRow(row, by);
-    // A button that can't go further hands the focus to the other
-    (button.disabled ? row.querySelector(by < 0 ? '.file-move-down' : '.file-move-up') : button).focus();
-  });
-  table.addEventListener('keydown', e => {
-    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-    const row = e.target.closest('.file-table-row');
-    if (!row) return;
-    e.preventDefault();
-    moveRow(row, e.key === 'ArrowUp' ? -1 : 1);
-    // (A button that can't go further hands the focus to the other)
-    (e.target.disabled ? row.querySelector(e.target.classList.contains('file-move-up') ? '.file-move-down' : '.file-move-up') : e.target).focus();
+    sorter.move(row, by);
   });
 
   const ready = () => {
@@ -695,7 +688,6 @@ export function mount(root, app) {
     problems.set(row, () => fileProblem(file, headers, kindOf(), selects[0].value, selects[1].value));
     if (replacing && replacing.isConnected) replacing.replaceWith(row); else table.append(row);
     fileOf.set(row, file);
-    MT.sortable(table, 'reload');
     showOrderHint();
     matchHeaders(file, selects, headers, kind);
     refit(false);
@@ -1774,7 +1766,7 @@ export function mount(root, app) {
   // Closing the view lets go of its observer (#418). The "still working" note
   // belongs to a load, which ends before Files closes; one left set would
   // otherwise pop up after the view is gone.
-  stop.push(() => MT.sortable(table, 'destroy'), () => alsoMenu.destroy(), () => rowWatcher.disconnect(),
+  stop.push(() => sorter.destroy(), () => alsoMenu.destroy(), () => rowWatcher.disconnect(),
     () => clearTimeout(app.temp.messageTimeout));
 
   // A programmatic way to do what the view does, for scripts and agents (see
@@ -1867,7 +1859,6 @@ export function mount(root, app) {
       const listed = names.map(named).filter(Boolean);
       const order = listed.concat(app.session.files.filter(f => !listed.includes(f)));
       order.forEach(f => { const row = rowOf.get(f); if (row) table.append(row); });
-      MT.sortable(table, 'reload');
       app.session.files.sort((a, b) => order.indexOf(a) - order.indexOf(b));
       return app.session.files.map(describe);
     },

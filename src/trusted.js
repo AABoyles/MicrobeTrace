@@ -46,7 +46,7 @@ const trustHTML = text => policy ? policy.createHTML(text) : text;
 //     but that option.
 // Anything else is refused, and the browser throws rather than parse it. The
 // libraries' other markup is avoided by giving them elements instead: Tom
-// Select's renders and html5sortable's table placeholder (src/ui.js) (#486).
+// Select's renders (#486).
 // The app's tables (src/table.js) build their own elements.
 const LIBRARY_MARKUP = new Set(['<div>', '<div role="listbox" tabindex="-1">', '<input type="text" autocomplete="off" size="1" />']);
 const TOM_SELECT_OPTION = /^<option value="[^"<>]*">[^<>]*<\/option>$/;

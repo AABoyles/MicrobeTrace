@@ -53,7 +53,6 @@ time a feature needs it. `xlsx` holds SheetJS, `sankey` d3-sankey,
 | d3-symbol-extra | 0.1.0 | BSD-3-Clause | https://github.com/YellowTugboat/d3-symbol-extra | `bundle.primary.<hash>.js` |
 | d3-sankey | 0.12.3 | BSD-3-Clause | https://github.com/d3/d3-sankey | `bundle.sankey.<hash>.js`. Embeds the `d3-*` modules below. |
 | TidyTree | 0.8.1 | Apache-2.0 | https://github.com/cdcgov/TidyTree | `bundle.tree.<hash>.js`, built from its TypeScript source (`tidytree/src/main.ts`). Embeds its own Patristic (below). |
-| html5sortable | 0.14.0 | MIT | https://github.com/lukasoppermann/html5sortable | `bundle.primary.<hash>.js` |
 | alignment-viewer | 0.5.0 | Apache-2.0 | https://github.com/CDCgov/AlignmentViewer | `bundle.alignment.<hash>.js` |
 
 ### `vendor/` (JavaScript and WebAssembly)
