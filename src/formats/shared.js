@@ -3,7 +3,7 @@
 // session, `temp`, `MT` or the page: a format is a function of its contents.
 // Papa and XLSX are the bundles' globals, looked up when called so that Node
 // tests can set them first.
-import { zipEntries } from '../zip.js';
+import { zipDirectory } from '../zip-directory.js';
 import { zipProblem } from '../zip-limits.js';
 
 // An ID as the app keeps it: text, without the spaces around it. This is also
@@ -90,7 +90,7 @@ export function workbookProblem(contents, name = 'the workbook') {
   if (!bytes || bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return null;
   let entries;
   try {
-    entries = zipEntries(bytes).entries.filter(entry => !entry.dir);
+    entries = zipDirectory(bytes).filter(entry => !entry.dir);
   } catch (error) {
     // A workbook whose zip cannot be read cannot have its sizes checked, so it is refused too
     return '"' + name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable workbook') + '.';
