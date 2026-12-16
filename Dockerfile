@@ -1,6 +1,8 @@
-# syntax=docker/dockerfile:1
 # MicrobeTrace server image (#198). The base images are pinned by digest (#406);
-# Dependabot's docker ecosystem proposes newer ones.
+# Dependabot's docker ecosystem proposes newer ones. No `# syntax=` line: the
+# Dockerfile frontend built into BuildKit has everything this file uses (cache
+# mounts included), and fetching docker/dockerfile from Docker Hub was the build's
+# one pull from there, which failed CI with Docker Hub's sign-in errors.
 #
 #   docker build -t microbetrace .
 #   docker run -p 5000:5000 microbetrace
