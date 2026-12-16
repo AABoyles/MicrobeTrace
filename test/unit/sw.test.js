@@ -10,6 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("node:vm");
 const { shellList, backgroundList, viewFiles, viewNames, NOT_BACKGROUND, MAP_BOUNDARIES, appFiles, pageFiles, importsOf, cacheName, bundleFiles, render, templatePath, swPath, root, BEGIN, END } = require("../../scripts/build-sw.js");
+const { minifyFile, MINIFIED } = require("../../scripts/build-site.js");
 const { HASHED, readBundles } = require("../../scripts/bundle-names.js");
 
 const template = fs.readFileSync(templatePath, "utf8");
@@ -316,3 +317,19 @@ test("the worker knows each view's files, and all of them are saved in the backg
   assert.ok(!views.table.includes("dist/" + bundles.xlsx.js));
   assert.match(template, /data\.type === "VIEWS_SAVED"/);
 });
+
+// The cache name is a hash of the bytes the browser is sent, so a change in what the published
+// site serves (here, a minifier's output) is a new version even when the source is the same (#607).
+test("a changed minified file changes the cache name, and the same bytes give the same name (#607)", () => {
+  const list = ["src/index.js", "src/mt.js", "components/files.js"].filter(file => MINIFIED.test(file));
+  const source = file => fs.readFileSync(path.join(root, file));
+  const minified = file => Buffer.from(minifyFile(fs.readFileSync(path.join(root, file), "utf8"), file));
+  const published = cacheName(list, minified);
+  assert.notStrictEqual(published, cacheName(list), "the published bytes are minified, so their name differs from the source's");
+  assert.strictEqual(cacheName(list, minified), published, "the name is not repeatable");
+  assert.strictEqual(cacheName(list, source), cacheName(list));
+  // Another minifier's output for one file: the same source, different served bytes
+  const upgraded = file => file === "src/mt.js" ? Buffer.concat([minified(file), Buffer.from("\n")]) : minified(file);
+  assert.notStrictEqual(cacheName(list, upgraded), published, "a changed minified file kept the cache name");
+});
+
