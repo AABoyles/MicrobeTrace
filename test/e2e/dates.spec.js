@@ -217,15 +217,16 @@ test('bases have four distinct colors, with a key', async () => {
 test('an alignment the browser failed to draw is drawn again (#510)', async () => {
   await opened('sequences');
   const longest = await page.evaluate(() => Math.max(...session.data.nodes.map(d => (d.seq || '').length)));
-  // The first draw of the bitmap onto the new canvas does nothing, as it can under load
+  // The first paint of the worker's pixels onto the new canvas does nothing, as it can under load
   await page.evaluate(() => {
-    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    const paint = CanvasRenderingContext2D.prototype.putImageData;
     let skipped = false;
-    CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) {
-      if (!skipped && image instanceof ImageBitmap) { skipped = true; return; }
-      return draw.call(this, image, ...rest);
+    CanvasRenderingContext2D.prototype.putImageData = function (...args) {
+      // (the alignment's canvas is painted before it joins the page; the heatmap's is in it)
+      if (!skipped && !this.canvas.isConnected) { skipped = true; return; }
+      return paint.apply(this, args);
     };
-    window.__restoreDraw = () => { CanvasRenderingContext2D.prototype.drawImage = draw; };
+    window.__restoreDraw = () => { CanvasRenderingContext2D.prototype.putImageData = paint; };
   });
   await set('sequences-cell-width', 4);
   await expect.poll(() => alignment().evaluate(c => c.width), { timeout: REDRAW }).toBe(4 * longest);
