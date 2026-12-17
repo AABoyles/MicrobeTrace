@@ -18,6 +18,7 @@
 /** @template {string} S @typedef {import('../workers/messages.js').WorkerReply<S>} Reply */
 import { MTDates } from './dates.js';
 import * as intl from './format.js';
+import { plural } from './format.js';
 import { decodeFiles } from './file-bytes.js';
 import { sourceFor } from './file-source.js';
 import { MTGraph } from './graph.js';
@@ -450,7 +451,6 @@ MT.fitToReference = (nodes, referenceLength, minPadding = 0, originals = []) => 
 // Plain-text warnings for what MT.fitToReference reports, or for sequences
 // of differing lengths when nothing aligned them (unaligned: array of lengths)
 MT.lengthWarnings = (fit, unaligned) => {
-  const plural = (n, w) => `${intl.count(n)} ${w}${n === 1 ? '' : 's'}`;
   const warnings = [];
   if (fit) {
     if (fit.truncated) warnings.push(`${plural(fit.truncated, 'sequence')} extended past the end of the reference and had the excess cut off before distances were computed.`);
