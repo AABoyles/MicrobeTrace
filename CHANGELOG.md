@@ -10,6 +10,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Loaded rows and exported cells are guarded further: SVG animation attributes can't take a value, a `__proto__` key in a loaded row is left out and no longer changes a node's prototype, a formula after leading spaces is escaped in exports, and an AI agent's change to the excluded sequences asks the user first (Fixes #599)
 - Share Without Identifiers leaves out the reference sequence and the timeline's position, keeps only the shape of the layout, and names a source by its place rather than its file, so no original ID is left in the shared file (Fixes #598)
 - The Map view with no places to draw is blank under its note instead of over a live world map; the Conflicts menu item says why it is unavailable in the menu as well as its hover text; a file that isn't text no longer shows its first line as a column name; and the Settings button's label ends in an ellipsis, as the items that open dialogs do (Fixes #605)
+- The Graph view's histogram ticks are 12 px, as the other views' labels are, and its legend sits above the plot in a narrow view instead of covering it (Fixes #604)
 
 ## 0.10.0 (2026-12-16)
 
