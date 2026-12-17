@@ -67,7 +67,7 @@ export function mount(root, ctx) {
     const method = settings.get('heatmap-order'), n = rowLabels.length;
     if (method === 'cluster') return clusterOrder(dm, n, ctx.session.data.nodes.map(d => d.cluster));
     if (method === 'tree') {
-      if (!ctx.temp.tree) await MT.computeTree({ scope });
+      if (!ctx.temp.tree) await MT.computeTree({ scope, holder: root });
       return ctx.temp.tree ? treeOrder(ctx.temp.tree, rowLabels) : null;
     }
     if (method === 'similarity') {
@@ -97,7 +97,8 @@ export function mount(root, ctx) {
     const rowLabels = MT.getDMLabels();
     const field = variable();
     computing.run(async (scope, onProgress) => {
-      const dm = await MT.getDM(MAX_NODES, { scope, onProgress, metric: field });
+      // (The view holds the matrix until it closes, #619)
+      const dm = await MT.getDM(MAX_NODES, { scope, onProgress, metric: field, holder: root });
       return { dm, order: await orderOf(dm, rowLabels, scope) };
     }, ({ dm: raw, order }) => {
       let dm = raw;
@@ -332,6 +333,8 @@ export function mount(root, ctx) {
       stop.forEach(fn => fn());
       computing.destroy();
       MT.tooltip(null);
+      // The matrix goes with the last view that holds it (#619)
+      MT.releaseDM(root);
     }
   };
 }
