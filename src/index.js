@@ -18,6 +18,8 @@ import { zipProblem } from './zip-limits.js';
 import { isGzipFile, readGzipSession } from './session-file.js';
 import { installShare } from './share.js';
 import { installSearch } from './search.js';
+import { installStatistics } from './statistics.js';
+import { installColorTables } from './color-table.js';
 import { installSessionSave } from './session-save.js';
 import { canPickSave, canPickOpen, pickOpenFile, rememberFile, fileOf } from './file-access.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
@@ -903,362 +905,11 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   new ResizeObserver(() => requestAnimationFrame(fitBottom)).observe(pageBottom);
 
-  // The summary is one line along the bottom of the page, under every view
-  // (#529). It shows (when it's set to) once there's a network, and the View
-  // menu turns it on and off.
-  const statistics = byId("network-statistics");
-  const summaryToggle = byId("network-summary-toggle");
-  MT.showStatistics = () => {
-    const on = !!get("network-statistics-show");
-    summaryToggle.setAttribute("aria-pressed", String(on));
-    statistics.hidden = !(on && session.data.nodes.length > 0);
-    fitBottom();
-    if (!statistics.hidden) MT.updateStatistics();
-  };
-  settings.subscribe("network-statistics-show", MT.showStatistics, { reload: true });
-  summaryToggle.addEventListener("click", () => settings.set("network-statistics-show", !get("network-statistics-show")));
-
-  // Which figures it shows, chosen in its menu. A group with none shown goes,
-  // with the dot before it; and the last figure shown can't be turned off, as
-  // hiding the summary is the menu's first item.
-  const summaryMenu = byId("network-statistics-context");
-  const statItems = () => /** @type {HTMLElement[]} */ (Array.from(summaryMenu.querySelectorAll("[data-stat]")));
-  const shownStats = () => {
-    const chosen = get("network-statistics-items");
-    return Array.isArray(chosen) ? chosen : MT.defaultWidgets["network-statistics-items"];
-  };
-  const showStatItems = () => {
-    const shown = shownStats();
-    statistics.querySelectorAll(".stat").forEach(stat => {
-      /** @type {HTMLElement} */ (stat).hidden = !shown.includes(/** @type {HTMLElement} */ (stat).dataset.stat);
-    });
-    let firstGroup = true;
-    statistics.querySelectorAll(".stat-group").forEach(group => {
-      const stats = /** @type {HTMLElement[]} */ (Array.from(group.querySelectorAll(".stat:not([hidden])")));
-      /** @type {HTMLElement} */ (group).hidden = !stats.length;
-      // (No comma before a group's first figure, and no dot before the first group)
-      stats.forEach((stat, i) => { /** @type {HTMLElement} */ (stat.querySelector(".stat-sep")).hidden = i === 0; });
-      /** @type {HTMLElement} */ (group.querySelector(".group-sep")).hidden = firstGroup || !stats.length;
-      if (stats.length) firstGroup = false;
-    });
-    const last = statItems().filter(item => shown.includes(item.dataset.stat || "")).length === 1;
-    statItems().forEach(item => {
-      const on = shown.includes(item.dataset.stat || "");
-      item.setAttribute("aria-checked", String(on));
-      item.toggleAttribute("disabled", on && last);
-    });
-  };
-  settings.subscribe("network-statistics-items", showStatItems, { reload: true });
-  showStatItems();
-  // What it says, as text: the figures shown, with their commas and dots (for
-  // the network's image export)
-  MT.networkSummaryText = () => Array.from(statistics.querySelectorAll(".stat-group:not([hidden])"), group =>
-    Array.from(group.querySelectorAll(".stat:not([hidden])"), stat => Array.from(stat.childNodes)
-      .filter(part => !(part instanceof HTMLElement && part.classList.contains("stat-sep")))
-      .map(part => part.textContent).join("").replace(/\s+/g, " ").trim()).join(", ")
-  ).join(" \u00b7 ");
-
-  // Its menu: right-click it, or press the menu key or Shift+F10 on it. The menu
-  // takes the focus, the arrows move between its items, and Escape closes it and
-  // gives the focus back. A figure's item turns it on or off and leaves the menu
-  // open, to choose several.
-  const menuItems = () => /** @type {HTMLElement[]} */ (Array.from(summaryMenu.querySelectorAll(".dropdown-item:not(:disabled)")));
-  const closeSummaryMenu = (refocus = false) => {
-    if (summaryMenu.style.display !== "block") return;
-    summaryMenu.style.display = "none";
-    if (refocus && !statistics.hidden) statistics.focus();
-  };
-  const openSummaryMenu = (x, y, focus) => {
-    Object.assign(summaryMenu.style, { display: "block", position: "fixed", left: "0px", top: "0px", zIndex: "1060" });
-    // At the point, or above it where it wouldn't fit below (the summary is at the
-    // bottom of the page), and inside the window
-    const box = summaryMenu.getBoundingClientRect();
-    summaryMenu.style.left = Math.max(0, Math.min(x, innerWidth - box.width)) + "px";
-    summaryMenu.style.top = Math.max(0, y + box.height > innerHeight ? y - box.height : y) + "px";
-    if (focus) menuItems()[0]?.focus();
-  };
-  statistics.addEventListener("contextmenu", e => {
-    e.preventDefault();
-    openSummaryMenu(e.clientX, e.clientY, false);
-  });
-  statistics.addEventListener("keydown", e => {
-    if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
-    e.preventDefault();
-    const box = statistics.getBoundingClientRect();
-    openSummaryMenu(box.left, box.top, true);
-  });
-  // (Taken in the capture phase, before the keys of the page's menus and views)
-  window.addEventListener("keydown", e => {
-    if (!summaryMenu.contains(/** @type {Node} */ (e.target))) return;
-    const list = menuItems(), at = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
-    if (["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(e.key)) e.stopPropagation();
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
-    } else if (e.key === "Escape" || e.key === "Tab") {
-      if (e.key === "Escape") e.preventDefault();
-      closeSummaryMenu(true);
-    }
-  }, true);
-  document.addEventListener("click", e => { if (!summaryMenu.contains(/** @type {Node} */ (e.target))) closeSummaryMenu(); });
-  summaryMenu.addEventListener("click", e => {
-    const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(".dropdown-item"));
-    if (!item || item.matches(":disabled")) return;
-    if (item.dataset.action === "hide") {
-      closeSummaryMenu();
-      settings.set("network-statistics-show", false);
-      return;
-    }
-    const stat = item.dataset.stat;
-    if (!stat) return;
-    const shown = shownStats();
-    // (Kept in the order the summary shows them)
-    const next = statItems().map(i => i.dataset.stat || "").filter(s => s === stat ? !shown.includes(s) : shown.includes(s));
-    settings.set("network-statistics-items", next);
-  });
-  // Selection changes are announced (with the search's count, when a search made
-  // them, so one message says both)
-  let searchNote = "", announcedSelection = 0;
-  events.on("node-selected", () => {
-    const selected = session.data.nodes.filter(d => d.selected).length;
-    byId("numberOfSelectedNodes").textContent = intl.count(selected);
-    const parts = [searchNote];
-    if (selected !== announcedSelection || searchNote) {
-      parts.push(selected ? `${intl.count(selected)} node${selected === 1 ? "" : "s"} selected` : "No nodes selected");
-    }
-    announcedSelection = selected;
-    searchNote = "";
-    const message = parts.filter(Boolean).join(". ");
-    if (message) MT.announce(message);
-  });
-
-  // An SVG copy of a table, for exports, where the table sits over origin (the
-  // element the SVG is a picture of). Cell values are written as text, never as
-  // markup (they can come from loaded files); a value {swatch: color} makes a
-  // color swatch, its color set through the style API, which ignores anything
-  // that isn't a valid color.
-  MT.tabulate = (data, columns, wrapper, container, origin) => {
-    const box = wrapper.getBoundingClientRect(), at = origin.getBoundingClientRect();
-    let foreignObj = d3.select(container).append("svg:foreignObject")
-      .attr("x", box.left - at.left)
-      .attr("y", box.top - at.top)
-      .attr("width", box.width)
-      .attr("height", box.height);
-    let body = foreignObj
-      .append("xhtml:body")
-      .append("table")
-      .style('position', 'absolute')
-      .style('top', '0')
-      .style('width', '100%')
-      .style('height', '100%')
-      .attr('cellpadding', '1px')
-      .attr("class", "table-bordered");
-    let thead = body.append("thead"),
-        tbody = body.append("tbody");
-    thead.append("tr")
-      .selectAll("th")
-      .data(columns)
-      .enter()
-      .append("th")
-      .text(column => column);
-    tbody.selectAll("tr")
-      .data(data)
-      .enter()
-      .append("tr")
-      .selectAll("td")
-      .data(row => columns.map(column => ({ column: column, value: row[column.split(" ")[0]] })))
-      .enter()
-      .append("td")
-      .each(function(d) {
-        const cell = d3.select(this);
-        if (d.value !== null && typeof d.value === "object" && "swatch" in d.value) {
-          cell.append("div")
-            .style("margin-left", "5px")
-            .style("width", "40px")
-            .style("height", "12px")
-            .style("background", String(d.value.swatch));
-        } else if (d.value !== undefined && d.value !== null) {
-          cell.text(String(d.value));
-        }
-      });
-    return foreignObj;
-  };
-
-  // The color tables ----------------------------------------------------------
-
-  // The color table's heading row: the swatches' column, then Value and Count, which sort
-  // it, and Frequency. The table's title is in its header (MT.floatingTable), where it can
-  // be renamed and is kept for the variable (#295).
-  function colorTableHeader(kind, header, counts, frequencies) {
-    const widget = name => kind + "-color-table-" + name;
-    // (Sorted by name and then by count, the count decides the order, so only its arrow shows)
-    const bycount = counts && !!get(widget("counts-sort"));
-    // The column it's sorted by flips; the other sorts ascending
-    const sortBy = (key, other) => () => {
-      const sorted = (key === "counts") === bycount;
-      settings.set(widget(other + "-sort"), "");
-      settings.set(widget(key + "-sort"), sorted && get(widget(key + "-sort")) === "ASC" ? "DESC" : "ASC");
-      showColorTable(kind);
-    };
-    header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th>`);
-    header.append(MT.sortHeader("Value", bycount ? "" : get(widget("name-sort")), sortBy("name", "counts")));
-    if (counts) header.append(MT.sortHeader("Count", get(widget("counts-sort")), sortBy("counts", "name")));
-    if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
-  }
-
-  // The table's title: the variable's name, or the one it was renamed to (#295)
-  function colorTableTitle(kind, variable) {
-    const overwrite = session.style.overwrite || {};
-    return overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : (kind === "node" ? "Node " : "Link ") + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-  }
-
-  // A value's new color, kept in the session's table for the variable (or the
-  // timeline's copy of it, while the timeline is on)
-  function setValueColor(kind, variable, value, color) {
-    // The maps and their saved values: nodeColorMap, nodeColorsTable and so on
-    const colorMap = kind + "ColorMap", savedColors = kind + "ColorsTable", savedKeys = kind + "ColorsTableKeys";
-    // During the timeline the colors are kept separately (as linkColorsKeys, for links)
-    const timelineColors = kind + "Color", timelineKeys = kind === "node" ? "nodeColorKeys" : "linkColorsKeys";
-    const key = session.style[savedKeys][variable].findIndex(k => k === value);
-    session.style[savedColors][variable].splice(key, 1, color);
-    if (get("node-timeline-variable") === "None") {
-      temp.style[colorMap] = MT.colorScale(session.style[savedColors][variable], session.style[savedKeys][variable]);
-    } else {
-      const timelineKey = temp.style[timelineKeys].findIndex(k => k === value);
-      temp.style[timelineColors].splice(timelineKey, 1, color);
-      temp.style[colorMap] = MT.colorScale(temp.style[timelineColors], temp.style[timelineKeys]);
-    }
-    events.emit(kind + "-color-change");
-  }
-
-  // A value's new transparency. The alphas are kept in the order the color map gives the
-  // values (order), which is not the table's sorted order, so the value's place is found in order (#623)
-  function setValueAlpha(kind, order, value, alpha) {
-    session.style[kind + "Alphas"].splice(order.indexOf(value), 1, alpha);
-    temp.style[kind + "AlphaMap"] = MT.colorScale(session.style[kind + "Alphas"], order);
-    events.emit(kind + "-color-change");
-  }
-
-  // The color table's row for the ith of values: its swatch (which sets its color and
-  // transparency), name, count and frequency; the name can be changed too
-  function colorTableRow(kind, variable, order, value, { names, aggregates, total, counts, frequencies }) {
-    const row = document.createElement("tr");
-    const mark = row.appendChild(document.createElement("td"));
-    mark.className = "legend-mark";
-    mark.append(MT.legendSwatch({
-      value: names[value] || MT.valueLabel(value),
-      color: () => temp.style[kind + "ColorMap"](value),
-      alpha: () => temp.style[kind + "AlphaMap"](value),
-      palette: () => session.style[kind + "Colors"] || MT.COLOR_BLIND_SAFE,
-      onColor: color => setValueColor(kind, variable, value, color),
-      onAlpha: alpha => setValueAlpha(kind, order, value, alpha)
-    }));
-    row.append(html`<td data-value="${value}">${names[value] || MT.valueLabel(value)}</td>`);
-    if (counts) row.append(html`<td class="legend-number">${aggregates[value]}</td>`);
-    if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[value] / total))}</td>`);
-    MT.nameRow(row, names[value] || MT.valueLabel(value));
-    // Double-click a value (or press F2 or Enter on it) to rename it
-    const name = /** @type {HTMLElement} */ (row.querySelector("td[data-value]"));
-    MT.renamable(name);
-    name.addEventListener("focusout", () => {
-      name.contentEditable = "false";
-      names[value] = name.textContent;
-      MT.nameRow(row, name.textContent);
-    });
-    return row;
-  }
-
-  // A table of the colors of each value of the node (or link) color variable,
-  // in which each color, transparency and name can be changed
-  function showColorTable(kind) {
-    const variable = get(kind + "-color-variable");
-    const table = byId(kind + "-color-table"), wrapper = byId(kind + "-color-table-wrapper");
-    const widget = name => kind + "-color-table-" + name;
-    if (variable === "None") {
-      table.replaceChildren();
-      wrapper.style.display = "none";
-      events.emit(kind + "-color-change");
-      return;
-    }
-    const counts = get(widget("counts")), frequencies = get(widget("frequencies"));
-    table.replaceChildren(html`<thead><tr></tr></thead><tbody></tbody>`);
-    colorTableHeader(kind, table.querySelector("tr"), counts, frequencies);
-
-    const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
-    const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
-    const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
-    // The colors and transparencies are kept in the order the map gives (order); the table lists them sorted (#623)
-    const order = Object.keys(aggregates);
-    const values = MT.sortColorValues(order.slice(), aggregates, get(widget("name-sort")), get(widget("counts-sort")));
-    const body = table.querySelector("tbody");
-    values.forEach(value => {
-      body.append(colorTableRow(kind, variable, order, value, { names, aggregates, total, counts, frequencies }));
-    });
-    MT.legendHead(wrapper, colorTableTitle(kind, variable), values.length);
-
-    MT.sortableLegend(body);
-    wrapper.style.display = get(widget("show")) ? "" : "none";
-    events.emit(kind + "-color-change");
-  }
-
-  MT.showColorTable = showColorTable;
-
-  ["node", "link"].forEach(kind => {
-    const wrapper = byId(kind + "-color-table-wrapper");
-    const toggle = key => () => {
-      settings.set(key, !get(key));
-      showColorTable(kind);
-    };
-    MT.floatingTable(wrapper, byId(kind + "-color-table-context"), {
-      label: kind === "node" ? "Node color legend" : "Link color legend",
-      onHide: () => settings.set(kind + "-color-table-show", false),
-      onCounts: toggle(kind + "-color-table-counts"),
-      onFrequencies: toggle(kind + "-color-table-frequencies"),
-      checked: action => !!get(kind + "-color-table-" + action),
-      onSelect: kind === "node" ? selectNodesOfRow : undefined,
-      //#295
-      onTitle: title => {
-        session.style.overwrite[kind + "ColorHeaderVariable"] = get(kind + "-color-variable");
-        session.style.overwrite[kind + "ColorHeaderTitle"] = title;
-      }
-    });
-    settings.subscribe(kind + "-color-variable", () => showColorTable(kind));
-    const showWrapper = () => {
-      wrapper.style.display = get(kind + "-color-table-show") && get(kind + "-color-variable") !== "None" ? "" : "none";
-    };
-    settings.subscribe(kind + "-color-table-show", showWrapper, { reload: true });
-    // And at startup: until then a table with no color variable showed as an empty sliver with
-    // just its options button, and an export copied it (#387)
-    showWrapper();
-  });
-
-  // Selects the visible nodes whose color value is a row's value, in place of
-  // the selection (#295): the menu's Select These Nodes, for keyboard users too.
-  // The selection's announcement comes from node-selected, as for any change.
-  function selectNodesOfRow(cell) {
-    if (!cell) return MT.announce("Choose a value in the table first.");
-    const variable = get("node-color-variable"), value = cell.dataset.value;
-    session.data.nodes.forEach(d => { d.selected = !!d.visible && String(d[variable]) === value; });
-    events.emit("node-selected");
-  }
-
-  // A categorical node color with more values than a few is hard to tell apart
-  // by color alone, so once per variable (#294) the page suggests showing it as
-  // shapes too, in a toast the user can take or leave. Only when the variable is
-  // chosen, not when a session that already has it is opened.
-  const shapeSuggested = new Set();
-  settings.subscribe("node-color-variable", variable => {
-    if (variable === "None" || shapeSuggested.has(variable) || get("node-symbol-variable") !== "None") return;
-    const values = new Set(session.data.nodes.filter(d => d.visible).map(d => String(d[variable]))).size;
-    // (Up to six values, or seven with (Empty), are still told apart by color)
-    if (values <= 6) return;
-    shapeSuggested.add(variable);
-    // (A toast is text, so the name needs no escaping, #398)
-    const name = MT.titleize(variable);
-    MT.toast.info(`${intl.count(values)} values of ${name} are hard to tell apart by color alone. Show ${name} as shapes too?`,
-      taken => { if (taken && get("node-color-variable") === variable) settings.set("node-symbol-variable", variable); },
-      { action: "Show as shapes" });
-  });
+  // The summary line along the bottom, its menu, the selection announcement and MT.tabulate
+  // are in src/statistics.js; the color tables in src/color-table.js (#614). The announcement
+  // says what a search found too, so the search is given the way to tell it.
+  const { note: noteSearch } = installStatistics(MT, self, { fitBottom });
+  installColorTables(MT, self);
 
   // The colors ----------------------------------------------------------------
 
@@ -1342,8 +993,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Search: the box, its suggestions and MT.search, in src/search.js (#614). It tells the
-  // selection announcement how many suggestions it found, so one message says both.
-  installSearch(MT, self, { note: text => { searchNote = text; } });
+  // selection announcement (src/statistics.js) how many suggestions it found, so one message says both.
+  installSearch(MT, self, { note: noteSearch });
 
   // Keyboard shortcuts: Ctrl+F to search, Ctrl+S to save (⌘ on a Mac). The
   // menus show them in their .shortcut spans.
@@ -1403,11 +1054,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The color tables follow what's visible
   events.on("node-visibility", () => {
-    if (get("node-color-variable") !== "None") showColorTable("node");
+    if (get("node-color-variable") !== "None") MT.showColorTable("node");
   });
   events.on("link-visibility", () => {
-    if (get("link-color-variable") !== "None") showColorTable("link");
-    if (["cluster", "degree"].includes(get("node-color-variable"))) showColorTable("node");
+    if (get("link-color-variable") !== "None") MT.showColorTable("link");
+    if (["cluster", "degree"].includes(get("node-color-variable"))) MT.showColorTable("node");
   });
 
   // The analysis log (#453): changes to the settings that decide the network, and sequences
