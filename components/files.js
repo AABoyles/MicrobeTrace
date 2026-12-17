@@ -13,15 +13,15 @@ import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
 import { thresholdCut, withinCut } from '../src/threshold.js';
 import { MTAlignerScoring } from '../src/aligner.js';
-import { formatByName as formatDescriptor, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
+import { formatByName as formatDescriptor, detectFormat, guessByName, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, loadModule, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { ID_NAMES as PROFILE_ID_NAMES } from '../src/formats/profile-file.js';
+import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from '../src/files/file-row.js';
 // The format modules' shapes differ (some load a reader, some convert to text), so a format is
 // treated as dynamic here (#433).
 /** @param {string} name @returns {any} */
@@ -329,57 +329,9 @@ export function mount(root, app) {
     }
   }
 
-  const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick'], ['profile', 'Allele Profile']];
   let rowCount = 0, sheetCount = 0, treeCount = 0;
   const treesFor = new WeakMap();
 
-  // A file row's markup, with the kind buttons in the radio group named group.
-  // Nothing loaded goes in it: the file's name is set as text afterwards.
-  function fileRowMarkup(kind, group) {
-    // A composite format (one file, several kinds of data) has its own button, shown on the
-    // rows of its files (see src/formats/index.js)
-    const format = formatByName(kind);
-    let rowKinds = isComposite(kind) ? kinds.concat([[kind, format.button || format.label]]) : kinds;
-    // A Newick file may be a GrapeTree MSTree, which its contents cannot tell (#312)
-    if (kind === 'newick') rowKinds = kinds.concat([['mstree', formatByName('mstree').button]]);
-    const markup = html`
-      <div class="row w-100">
-        <div class="file-name col">
-          <span class="bi bi-grip-vertical file-grip" title="Drag to reorder"></span>
-          <button type="button" class="btn btn-light btn-sm file-move-up" title="Move this file up" aria-label="Move this file up"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>
-          <button type="button" class="btn btn-light btn-sm file-move-down" title="Move this file down" aria-label="Move this file down"><span class="bi bi-arrow-down" aria-hidden="true"></span></button>
-          <span class="file-title p-1"></span>
-          <div class="btn-group btn-group-toggle btn-group-sm">
-            ${rowKinds.map(([value, label]) => html`<label class="btn btn-light">
-              <input type="radio" name="${group}" value="${value}" autocomplete="off">${label}
-            </label>`)}
-          </div>
-          <a href="#" class="icon-action bi bi-download p-1 ms-2" title="Resave this file" aria-label="Resave this file"></a>
-          <a href="#" class="icon-action icon-remove bi bi-x-circle p-1" title="Remove this file" aria-label="Remove this file"></a>
-        </div>
-      </div>
-      <p class="file-detected small text-body-secondary mb-0 mt-1" hidden></p>
-      <p class="file-problem small text-danger mb-0 mt-1" hidden></p>
-      <div class="row w-100">
-        ${[1, 2, 3].map(() => html`<div class="col-4 file-field">
-          <label></label>
-          <select class="form-select form-select-sm"></select>
-        </div>`)}
-      </div>
-      <div class="file-sheet mt-1" hidden></div>
-      <p class="file-sheet-note small text-body-secondary mb-0 mt-1" hidden></p>
-      <div class="file-tree mt-1" hidden></div>
-      <details class="file-preview mt-1">
-        <summary class="small">Preview the first rows</summary>
-        <div class="file-preview-body overflow-auto" tabindex="0" role="region"></div>
-      </details>`;
-    /** @type {NodeListOf<HTMLInputElement>} */ (markup.querySelectorAll('input[type="radio"]')).forEach(input => { input.checked = input.value === kind; });
-    return markup;
-  }
-
-  // A workbook's sheets on its row (#307): a menu of those that are shown and hold something,
-  // when there are two or more, and a note naming the sheet read and the sheets skipped.
-  // Choosing another sheet reads the file again from that sheet, as though it had just been
   // added: its kind, columns and preview are the new sheet's.
   function showSheets(row, file, sheets) {
     if (!sheets) return;
@@ -517,64 +469,6 @@ export function mount(root, app) {
     box.hidden = false;
   }
 
-  // The file's first rows, shown when its preview is opened (#292), so that the kind, the
-  // delimiter and the columns can be checked before Launch. A table is shown as a table (the
-  // first row as its header), anything else as its first lines; cells are text, never markup.
-  function fillPreview(row, file, kind, headers) {
-    const body = row.querySelector('.file-preview-body');
-    body.replaceChildren();
-    body.setAttribute('aria-label', 'The first rows of ' + (file.rawName ?? file.name));
-    let shown;
-    try {
-      const sheet = isSheet(file.extension);
-      if (sheet && !isBytes(file.contents)) shown = { rows: [] };
-      else {
-        const table = sheet || (!['fasta', 'newick'].includes(kind) && !isComposite(kind) && headers.length > 0);
-        shown = previewRows(headOf(file), { delimiter: file.delimiter, table, sheet: file.sheet });
-      }
-    } catch (error) {
-      console.error(error);
-      shown = { rows: [] };
-    }
-    if (shown.lines) {
-      const pre = document.createElement('pre');
-      pre.className = 'small mb-1';
-      pre.textContent = shown.lines.join('\n');
-      body.append(pre);
-    } else if (shown.rows.length) {
-      const preview = document.createElement('table');
-      preview.className = 'table table-sm table-bordered small mb-1';
-      const width = Math.max(...shown.rows.map(r => r.length));
-      shown.rows.forEach((cells, i) => {
-        const tr = preview.insertRow();
-        for (let c = 0; c < width; c++) {
-          // (A blank heading, such as a matrix's corner, is a plain cell: a header names something)
-          const header = i === 0 && String(cells[c] ?? '').trim() !== '';
-          const cell = document.createElement(header ? 'th' : 'td');
-          if (header) cell.scope = 'col';
-          cell.textContent = cells[c] ?? '';
-          tr.append(cell);
-        }
-      });
-      body.append(preview);
-    }
-    if (!body.childNodes.length) {
-      const empty = document.createElement('p');
-      empty.className = 'small text-body-secondary mb-1';
-      empty.textContent = 'Nothing to preview.';
-      body.append(empty);
-    }
-  }
-
-  // Says how the kind was chosen, so it can be checked (and changed with the buttons)
-  function showDetected(row, file, kind, detected) {
-    if (!detected) return;
-    const note = row.querySelector('.file-detected');
-    const d = delimiterNames[file.delimiter];
-    note.textContent = detected + (d && d !== 'comma' && !['fasta', 'mega', 'newick'].includes(kind) ? ` (${d}-separated)` : '') + '. Change it with the buttons if that is wrong.';
-    note.hidden = false;
-  }
-
   // The row's Remove and Resave buttons
   function bindFileActions(row, file) {
     row.querySelector('a[title="Remove this file"]').addEventListener('click', e => {
@@ -591,56 +485,6 @@ export function mount(root, app) {
       const source = sourceFor(file);
       MT.saveAs(source instanceof Blob ? source : new Blob([file.contents], { type: file.type || 'text' }), file.name);
     });
-  }
-
-  // Chooses the fields named for what they hold, or the next column, in the
-  // file's selects for a file of the given type. The last name of a list that the file has
-  // wins. A node table MicrobeTrace exported names its IDs _id, after its index column (#180)
-  function matchHeaders(file, selects, headers, type) {
-    if (file.field1) {
-      //#291 restore to previous variable selection if available
-      selects.forEach((s, i) => { s.value = file['field' + (i + 1)]; });
-      return;
-    }
-    const names = [
-      type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['_id', 'ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
-      type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
-      ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
-    ];
-    names.forEach((list, i) => {
-      selects[i].value = 'None';
-      list.forEach(title => { if (headers.includes(title)) selects[i].value = title; });
-      // A node's sequence and a link's distance stay None when no field is named for them
-      if (selects[i].value === 'None' && !(i === 1 && type === 'node') && !(i === 2 && type === 'link') && headers[i] !== undefined) {
-        selects[i].value = headers[i];
-      }
-    });
-  }
-
-  // What keeps a file from being read as type, with first and second as its
-  // first two fields, if anything
-  function fileProblem(file, headers, type, first, second) {
-    if (/\.xlsx?$/i.test(file.name) && !isBytes(file.contents)) {
-      return 'This spreadsheet’s contents weren’t saved with the session. Remove it and add the file again.';
-    }
-    // (Of the start of a large file: 4 MB of spaces is not looked past (#482))
-    const unreadable = textProblem(headOf(file)); // (#430)
-    if (unreadable) return unreadable;
-    if (type === 'link') {
-      if (headers.length === 1) return 'This file has one column; a link list needs at least two.';
-      if (headers.length < 2) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a link list.`;
-      if (first === 'None' || second === 'None') return 'Choose the Source and Target columns.';
-      if (first === second) return 'Source and Target need to be different columns.';
-    }
-    if (type === 'node') {
-      if (!headers.length) return `No columns were found in this file (read as ${delimiterNames[file.delimiter] || 'comma'}-separated), so it can’t be read as a node list.`;
-      if (first === 'None') return 'Choose the ID column.';
-    }
-    if (type === 'profile') {
-      if (headers.length < 2) return `An allele profile table needs an ID column and a column for each locus; ${headers.length ? 'this file has one column' : 'no columns were found in this file'} (read as ${delimiterNames[file.delimiter] || 'comma'}-separated).`;
-      if (first === 'None') return 'Choose the ID column.';
-    }
-    return '';
   }
 
   function addRow(file, kind, headers, detected, { replacing = null, sheets = null, trees = null } = {}) {
@@ -686,7 +530,7 @@ export function mount(root, app) {
         !app.session.files.some(f => f.format === 'profile')) settings.set('default-distance-metric', MT.defaultWidgets['default-distance-metric']);
       if (rematch && (type === 'node' || type === 'link' || type === 'profile')) {
         delete file.field1;
-        matchHeaders(file, selects, headers, type);
+        matchHeaders(MT, file, selects, headers, type);
       }
       update();
     }
@@ -696,7 +540,7 @@ export function mount(root, app) {
     if (replacing && replacing.isConnected) replacing.replaceWith(row); else table.append(row);
     fileOf.set(row, file);
     showOrderHint();
-    matchHeaders(file, selects, headers, kind);
+    matchHeaders(MT, file, selects, headers, kind);
     refit(false);
     checkLaunch();
     row.querySelectorAll(`input[name="${group}"]`).forEach(input => input.addEventListener('change', () => {
