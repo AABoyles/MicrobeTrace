@@ -14,7 +14,8 @@ import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewi
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from './geo_map/labels.js';
-import { ramp, showLegend, paintLegend } from './geo_map/legend.js';
+import { ramp, showLegend } from './geo_map/legend.js';
+import { makeGeoJSON, image } from './geo_map/export.js';
 import { distance, inBounds, regionTip } from './geo_map/pointing.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
@@ -1013,36 +1014,10 @@ export function mount(root, ctx) {
 
   // Exporting ------------------------------------------------------------------
 
-  function makeGeoJSON() {
-    const nodes = MT.getVisibleNodes(true).filter(d => positions.has(d._id));
-    const links = MT.getVisibleLinks(true).filter(d => positions.has(d.source) && positions.has(d.target));
-    return {
-      type: 'FeatureCollection',
-      features: nodes.map(d => ({ type: 'Feature', geometry: { type: 'Point', coordinates: lonLat(d._id) }, properties: d }))
-        .concat(links.map(d => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [lonLat(d.source), lonLat(d.target)] }, properties: d })))
-        .concat(regions ? regions.list.map(({ feature, count }) => ({ ...feature, properties: { ...feature.properties, nodes: count } })) : [])
-    };
-  }
-  // An image of the map at the view's size, on the view's background
-  function image(type, filename) {
-    const copy = document.createElement('canvas');
-    copy.width = width;
-    copy.height = height;
-    const c = copy.getContext('2d');
-    c.fillStyle = getComputedStyle(canvas).backgroundColor;
-    c.fillRect(0, 0, width, height);
-    const page = document.createElement('canvas');
-    page.width = width;
-    page.height = height;
-    render(page.getContext('2d'), width, height);
-    c.drawImage(page, 0, 0);
-    paintLegend(c, height, regions, settings);
-    copy.toBlob(blob => MT.saveImage(blob, filename + '.' + type), 'image/' + type);
-  }
   MT.paneToggle($('.settings-toggle'), pane);
   MT.tableExport(root, {
-    ...Object.fromEntries(['png', 'jpeg', 'webp'].map(type => [type, filename => image(type, filename)])),
-    geojson: filename => MT.exportBlob(JSON.stringify(makeGeoJSON()), 'application/json', filename + '.geojson')
+    ...Object.fromEntries(['png', 'jpeg', 'webp'].map(type => [type, filename => image(MT, type, filename, { canvas, width, height, render, regions, settings })])),
+    geojson: filename => MT.exportBlob(JSON.stringify(makeGeoJSON(MT, positions, lonLat, regions)), 'application/json', filename + '.geojson')
   });
 
   // Settings and events --------------------------------------------------------
