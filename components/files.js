@@ -109,6 +109,16 @@ export function mount(root, app) {
   // Launch waits until every file can be read as what it's marked: each row
   // that can't says why
   const problems = new WeakMap();
+  // What looks wrong in the files, said before Launch but never in its way (#582, #624). Its
+  // module (and the readers it uses) loads after the view, so the app shell doesn't carry it.
+  let launchable = false, closed = false;
+  /** @type {any} */
+  let dataCheck = null;
+  const dataCheckReady = import('./files/data-check.js').then(({ createDataCheck }) => {
+    if (closed) return;
+    dataCheck = createDataCheck({ app, MT, settings, section: $('.data-check') });
+    dataCheck.schedule(launchable);
+  });
   function checkLaunch() {
     const rows = $$('.file-table-row');
     let blocked = !rows.length;
@@ -122,6 +132,8 @@ export function mount(root, app) {
     launchButton.disabled = blocked;
     launchButton.title = !rows.length ? 'Add a network file (a link list, matrix, FASTA or Newick tree) to launch'
       : blocked ? 'Fix the files marked above to launch' : 'Launch MicrobeTrace Classic with these files';
+    launchable = !blocked;
+    if (dataCheck) dataCheck.schedule(launchable);
   }
 
   // Adding files ---------------------------------------------------------------
@@ -843,7 +855,7 @@ export function mount(root, app) {
   // belongs to a load, which ends before Files closes; one left set would
   // otherwise pop up after the view is gone.
   stop.push(() => sorter.destroy(), () => rowWatcher.disconnect(),
-    () => clearTimeout(app.temp.messageTimeout));
+    () => clearTimeout(app.temp.messageTimeout), () => { closed = true; if (dataCheck) dataCheck.destroy(); });
 
   // A programmatic way to do what the view does, for scripts and agents (see
   // src/webmcp/session/). It goes with the view.
@@ -965,6 +977,12 @@ export function mount(root, app) {
     // The audit's findings for [{id, seq}], given {empty, gaps, RNA, 'amino-acids', CIGAR, malformed} (each on unless false)
     auditSequences: (data, checks) => auditSequences(data, name => checks[name] !== false),
     readFastas,
+    // What the data check found (#582, #624), checking the files now: [{ key, text, count, examples, all }]
+    async dataCheck() {
+      await dataCheckReady;
+      await dataCheck.check();
+      return dataCheck.findings();
+    },
     // The alignment scores {match, mismatch, gapOpen, gapExtend, band}, after setting any given (band null: no band)
     aligner(values) {
       Object.keys(alignerInputs).forEach(k => { if (values && values[k] !== undefined) $(alignerInputs[k]).value = values[k]; });

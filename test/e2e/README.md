@@ -87,6 +87,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, no original ID anywhere in the shared file and the reference sequence and timeline left out (#598), a .zip for several files |
 | `empty-views.spec.js` | Every view opened on an empty session (no data loaded) logs no page error, console error or warning, and no failed request (#606) |
+| `data-check.spec.js` | The Files view's data check before Launch (#582, #624): IDs only in the links and nodes with no link with their files and full list, unreadable, ambiguous and future dates, repeated and near-identical IDs, number columns with outliers, odd sequences, loaded values shown as text, and Launch never blocked |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |

@@ -1101,6 +1101,30 @@ label[for="OpenTab"] {
 .file-table-row .btn:not(.active) {
   background-color: var(--mt-surface);
 }
+/* The Files view's data check (#582, #624): each finding opens to its full list */
+.data-check {
+  margin-bottom: 1rem;
+}
+.data-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.data-check-item {
+  border: 1px solid var(--mt-rule);
+  border-left: 4px solid var(--bs-warning);
+  border-radius: 0.25rem;
+  background: var(--mt-panel);
+  padding: 6px 10px;
+  margin: 6px 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.data-check-all {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 6px 0;
+}
 .filename {
   white-space: nowrap;
   overflow: hidden;
