@@ -2,7 +2,7 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
-## Unreleased
+## 0.10.2 (2026-12-17)
 
 - The distance matrix behind the Heatmap and the Phylogenetic Tree is let go when the last of those views closes, or the data is replaced, rather than kept for the session: about 70 MB less memory after closing the tree on 3,000 sequences (Fixes #619)
 - The Heatmap draws its cells straight onto a canvas, not as a PNG encoded on every repaint, so a repaint at 3,000 nodes takes about 33 ms, not 350 ms; its SVG and PNG exports are unchanged (Fixes #620)
