@@ -1,5 +1,5 @@
 // @ts-check
-// The Files view's alignment preview (#614), moved out of components/files.js unchanged: the
+// The Files view's alignment preview (#614), moved out of components/files.js: the
 // FASTA sequences the files hold and how they look aligned, drawn into the preview box. The view
 // passes in its ctx (whose session is read when used), MT, the settings, the box, and the two
 // reads of the sequence controls (the reference's source and the aligner's scores).
@@ -52,10 +52,15 @@ export function createPreview({ app, MT, settings, preview, referenceSource, ali
     return previewConsensus.reference;
   }
 
-  async function updatePreview(data) {
+  // Each draw has a number, and only the latest one writes to the box: aligning takes a while, and
+  // a slower draw for settings since changed must not replace the newer one (#550)
+  let drawing = 0;
+  async function updatePreview(data, draw) {
+    const current = () => draw === drawing;
     preview.replaceChildren(html`<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>`);
     if (get('align-sw')) {
       const reference = await previewReference(data);
+      if (!current()) return;
       if (!reference) {
         preview.textContent = referenceSource() === 'file' ? 'Load a reference from a FASTA file to preview the alignment.' : 'No reference could be made from these sequences.';
         return;
@@ -65,14 +70,29 @@ export function createPreview({ app, MT, settings, preview, referenceSource, ali
         reference,
         ...alignerScoring()
       });
+      if (!current()) return;
     }
     await MT.loadLibrary('alignment');
     // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
     const canvas = await alignmentViewer(data, { worker: false });
-    preview.replaceChildren(canvas);
+    if (current()) preview.replaceChildren(canvas);
   }
 
-  const showPreview = () => readFastas().then(updatePreview).catch(previewFailed);
+  const showPreview = () => {
+    const draw = ++drawing;
+    return readFastas().then(data => updatePreview(data, draw)).catch(error => { if (draw === drawing) previewFailed(error); });
+  };
 
-  return { readFastas, showPreview };
+  // A change to how the sequences are aligned draws the preview again while the dialog is open.
+  // Before, turning alignment on emptied the box and nothing drew it until it was clicked, so the
+  // preview looked broken (#550). With the dialog closed it is only emptied: opening it draws it.
+  const refreshPreview = () => {
+    const dialog = /** @type {HTMLDialogElement | null} */ (preview.closest('dialog'));
+    if (dialog && dialog.open) return showPreview();
+    drawing++;
+    preview.replaceChildren();
+    return Promise.resolve();
+  };
+
+  return { readFastas, showPreview, refreshPreview };
 }
