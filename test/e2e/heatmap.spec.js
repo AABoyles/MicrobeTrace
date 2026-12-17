@@ -32,19 +32,17 @@ const setHigh = color => pane().locator('input[data-setting="heatmap-color-high"
 }, color);
 const labels = () => page.evaluate(() => session.data.nodes.map(d => String(d._id)));
 
-// The matrix is worked out in a worker, so the picture can come after the view opens (a slow
-// machine shows it): read the plot once it has its picture, not at a fixed moment, or the
-// reads find nothing to read.
+// The matrix is worked out in a worker, so the cells can come after the view opens (a slow
+// machine shows them): read the plot once it has them, not at a fixed moment, or the reads
+// find nothing to read. The cells are a canvas (#620), read from its pixels and its transform.
 const plot = async () => {
   await view().locator('.heatmap-svg .cells').waitFor();
-  return view().locator('.heatmap-svg').evaluate(async el => {
-    const image = el.querySelector('.cells'), img = new Image();
-    img.src = image.getAttribute('href');
-    await img.decode();
-    const m = image.transform.baseVal.consolidate().matrix;
+  return view().locator('.heatmap-svg').evaluate(el => {
+    const canvas = el.querySelector('.cells canvas');
+    const m = new DOMMatrix(getComputedStyle(canvas).transform);
     const rect = el.querySelectorAll('.color-scale rect');
     return {
-      size: [img.naturalWidth, img.naturalHeight],
+      size: [canvas.width, canvas.height],
       // Turned from its first row at the bottom, and first column at the left
       inverted: [m.a < 0, m.d > 0],
       colors: [rect[0], rect[255]].map(r => d3.color(r.getAttribute('fill')).formatHex()),
@@ -55,13 +53,8 @@ const plot = async () => {
   });
 };
 // The color of a cell, in the picture
-const cell = async (row, column) => view().locator('.heatmap-svg .cells').evaluate(async (image, [row, column]) => {
-  const img = new Image();
-  img.src = image.getAttribute('href');
-  await img.decode();
-  const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d');
-  c.drawImage(img, 0, 0);
-  const [r, g, b, a] = c.getImageData(column, row, 1, 1).data;
+const cell = async (row, column) => view().locator('.heatmap-svg .cells canvas').evaluate((canvas, [row, column]) => {
+  const [r, g, b, a] = canvas.getContext('2d').getImageData(column, row, 1, 1).data;
   return a ? d3.rgb(r, g, b).formatHex() : null;
 }, [row, column]);
 
@@ -192,6 +185,23 @@ for (const filetype of ['png', 'csv']) {
     expect(errors).toEqual([]);
   });
 }
+
+// The cells are a canvas on screen (#620), which an SVG file can't hold: the SVG export writes
+// them as a picture, and the view keeps its own cells afterwards
+test('the SVG export holds the cells as a picture, and the view keeps its own', async () => {
+  const modal = await openExport(page, view(), 'Export Heatmap');
+  await modal.getByPlaceholder('Filename').fill('heatmap-svg-test');
+  await modal.locator('select[name="export-filetype"]').selectOption('svg');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  expect(download.suggestedFilename()).toBe('heatmap-svg-test.svg');
+  const text = fs.readFileSync(await download.path(), 'utf8');
+  expect(text).toMatch(/<image[^>]* href="data:image\/png;base64,/);
+  expect(text).not.toContain('<canvas');
+  await expect(modal).toBeHidden();
+  await expect(view().locator('.heatmap-svg .cells canvas')).toBeVisible();
+  await expect(view().locator('.heatmap-svg .export-cells')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
 
 // A PHYLIP export read back by the PHYLIP reader gives the CSV export's distances (#313)
 test('exports PHYLIP, square and lower, with the same distances as the CSV', async () => {

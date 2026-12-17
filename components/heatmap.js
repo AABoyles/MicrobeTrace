@@ -27,13 +27,16 @@ export function mount(root, ctx) {
   note.hidden = true;
   plot.append(note);
 
-  // The distance matrix and its labels as last drawn, for export; the least and
-  // greatest distances in it; and its picture
-  let labels = [], matrix = new Float64Array(0), extent = [0, 1], missing = false, picture = '';
+  // The distance matrix and its labels as last drawn, for export; and the least and
+  // greatest distances in it
+  let labels = [], matrix = new Float64Array(0), extent = [0, 1], missing = false;
   // The link field the matrix shows (#376)
   let shown = '';
   // Where its cells are in the view
   let area = null;
+  // The cells are drawn on this canvas, which place() puts in the view's SVG. A canvas takes
+  // its pixels as they are; a PNG of them, as before, was encoded on every repaint (#620).
+  const cellCanvas = document.createElement('canvas');
   // The matrix is computed in a worker, shown in the view as it is (#293)
   const computing = MT.viewComputing(root, 'the distance matrix');
 
@@ -132,12 +135,12 @@ export function mount(root, ctx) {
     return d3.range(256).map(i => (d3.color(scale(i)) || d3.color(MISSING)).rgb());
   }
 
-  // Makes the matrix's picture, from its first row down, with its missing cells clear
+  // Draws the matrix on the canvas, from its first row down, with its missing cells clear
   function paint() {
-    const n = labels.length, canvas = document.createElement('canvas');
+    const n = labels.length;
     if (!n) return;
-    canvas.width = canvas.height = n;
-    const context = canvas.getContext('2d'), image = context.createImageData(n, n), pixels = new Uint32Array(image.data.buffer);
+    cellCanvas.width = cellCanvas.height = n;
+    const context = cellCanvas.getContext('2d'), image = context.createImageData(n, n), pixels = new Uint32Array(image.data.buffer);
     // (The bytes of a pixel are red, green, blue and alpha in order, on every
     // machine browsers run on)
     const colors = Uint32Array.from(palette(), c => (255 << 24 | Math.round(c.b) << 16 | Math.round(c.g) << 8 | Math.round(c.r)) >>> 0);
@@ -147,10 +150,9 @@ export function mount(root, ctx) {
       if (v === v) pixels[i] = colors[v >= high && per ? 255 : v <= low ? 0 : Math.round((v - low) * per)];
     }
     context.putImageData(image, 0, 0);
-    picture = canvas.toDataURL();
   }
 
-  // Draws the axes and the color scale for the view's size, around the picture
+  // Draws the axes and the color scale for the view's size, around the cells
   function place() {
     const n = labels.length;
     if (!hasSize() || !n) return;
@@ -171,13 +173,19 @@ export function mount(root, ctx) {
     plot.style.background = settings.get('background-color');
 
     svg.append('rect').attr('x', left).attr('y', top).attr('width', area.width).attr('height', area.height).attr('fill', MISSING);
-    // The first row is at the bottom, unless inverted
-    svg.append('image').attr('class', 'cells').attr('width', 1).attr('height', 1).attr('preserveAspectRatio', 'none')
-      .attr('transform', `translate(${left + (area.invertX ? area.width : 0)},${top + (area.invertY ? 0 : area.height)}) ` +
-        `scale(${area.width * (area.invertX ? -1 : 1)},${area.height * (area.invertY ? 1 : -1)})`)
+    // The cells: the canvas in a foreignObject, so the SVG keeps its `cells` element. Pointer
+    // events pass through to the SVG, which answers for the whole plot.
+    const cells = svg.append('foreignObject').attr('class', 'cells').attr('x', left).attr('y', top)
+      .attr('width', area.width).attr('height', area.height).attr('pointer-events', 'none');
+    cells.node().append(cellCanvas);
+    // The canvas is drawn from its first row down, and the first row is at the bottom, unless
+    // inverted: so the flips are CSS transforms about the middle of the canvas
+    Object.assign(cellCanvas.style, {
+      display: 'block', width: '100%', height: '100%', pointerEvents: 'none',
+      transform: `scale(${area.invertX ? -1 : 1}, ${area.invertY ? 1 : -1})`,
       // Cells larger than a pixel keep their edges
-      .style('image-rendering', Math.min(area.width, area.height) >= n ? 'pixelated' : null)
-      .attr('href', picture);
+      imageRendering: Math.min(area.width, area.height) >= n ? 'pixelated' : ''
+    });
 
     if (showLabels) {
       const axis = (scale, side, length) => {
@@ -209,6 +217,29 @@ export function mount(root, ctx) {
     }
   }
 
+  // SVG can't hold a canvas, so while an SVG export is written the cells' foreignObject is
+  // swapped for a picture of them. The picture is encoded then, and not on every repaint (#620).
+  let swapped = null;
+  const exportSVG = () => {
+    const holder = svg.select('.cells');
+    if (!holder.empty() && area) {
+      const { left, top, width, height, invertX, invertY } = area;
+      const image = svg.append('image').attr('class', 'export-cells').attr('width', 1).attr('height', 1).attr('preserveAspectRatio', 'none')
+        .attr('transform', `translate(${left + (invertX ? width : 0)},${top + (invertY ? 0 : height)}) ` +
+          `scale(${width * (invertX ? -1 : 1)},${height * (invertY ? 1 : -1)})`)
+        .style('image-rendering', Math.min(width, height) >= labels.length ? 'pixelated' : null)
+        .attr('href', cellCanvas.toDataURL('image/png'));
+      swapped = { holder: holder.node(), image: image.node() };
+      swapped.holder.replaceWith(swapped.image);
+    }
+    return svg.node();
+  };
+  const exportDone = () => {
+    if (!swapped) return;
+    swapped.image.replaceWith(swapped.holder);
+    swapped = null;
+  };
+
   svg.on('pointermove', event => {
     const n = labels.length;
     if (!n || !area) return;
@@ -221,7 +252,7 @@ export function mount(root, ctx) {
   }).on('pointerleave', () => MT.tooltip(null));
 
   // A new size needs no new matrix
-  const resize = () => picture && labels.length ? place() : draw();
+  const resize = () => labels.length ? place() : draw();
 
   const table = () => {
     const n = labels.length;
@@ -242,7 +273,7 @@ export function mount(root, ctx) {
     return true;
   };
 
-  MT.svgExport(root, () => svg.node(), settings, {
+  MT.svgExport(root, exportSVG, settings, {
     // The distances as the view has them, for the nodes shown, under the distance metric the
     // Files settings name. Names that had to change, and distances written as nan or inf, are said.
     // (The writers load when an export runs, not with the view (Refs #421))
@@ -279,7 +310,7 @@ export function mount(root, ctx) {
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(table()), 'Distances');
       XLSX.writeFile(workbook, filename + '.xlsx');
     }
-  });
+  }, exportDone);
 
   fillVariables();
   const stop = [
