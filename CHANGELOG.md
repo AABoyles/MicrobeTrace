@@ -11,6 +11,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Share Without Identifiers leaves out the reference sequence and the timeline's position, keeps only the shape of the layout, and names a source by its place rather than its file, so no original ID is left in the shared file (Fixes #598)
 - The Map view with no places to draw is blank under its note instead of over a live world map; the Conflicts menu item says why it is unavailable in the menu as well as its hover text; a file that isn't text no longer shows its first line as a column name; and the Settings button's label ends in an ellipsis, as the items that open dialogs do (Fixes #605)
 - The Graph view's histogram ticks are 12 px, as the other views' labels are, and its legend sits above the plot in a narrow view instead of covering it (Fixes #604)
+- The injection tests cover the other file formats (GEXF, GML, Newick, Nexus, VCF, MEGA, GenBank, Auspice, Microreact, workbooks and a session in a zip), the add_file tool and the SVG and CSV exports, with hostile IDs, names, values and formulas (Refs #600)
 
 ## 0.10.0 (2026-12-16)
 

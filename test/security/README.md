@@ -42,6 +42,15 @@ MicrobeTrace's loaders.
 (a path to a module, `constructor`, `__proto__`, markup). Each is dropped with a warning and
 none is fetched or imported (#597).
 
+The format files (#600) hold the same kind of payload as the rest, in every place a format
+carries IDs, names and values: GEXF, GML, Newick, Nexus, VCF, MEGA, GenBank, Auspice JSON,
+Microreact, an .xlsx workbook (its header and cells) and a .zip holding a session. Each has markup
+(`<img src=x onerror=...>`), a formula (`=HYPERLINK(...)`), `__proto__` and a long value. Where a
+format's syntax needs it, the payload is quoted or escaped. `injection.spec.js` loads each one,
+opens the views, and checks the same things as for the others; it also checks the NETWORK view saved
+as SVG (its labels are the hostile IDs) and the node table saved as CSV loads back with the same IDs.
+`sessionInZipInjection.zip` holds `sessionInjection.microbetrace`.
+
 `bombWorkbook.xlsx` is a small real workbook whose parts all declare 1 GB unzipped
 (#596). It is refused before it is read, so it is not an injection file: the spec
 checks the refusal (a toast, a file row not added, no script, no request) instead.
