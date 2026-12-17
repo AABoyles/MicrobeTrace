@@ -25,6 +25,8 @@ import { thresholdCut, withinCut } from './threshold.js';
 
 const IMPLICIT = 2 ** 31;
 const NN = 1, DIRECTED = 2, UNMEASURED = 4;
+// An edge ID no link has (a link that is skipped in a batch, #618)
+const NONE = 0xffffffff;
 // Fields that describe a link's place in the store rather than its data.
 const RESERVED = new Set(['source', 'target', 'origin', 'index', 'visible', 'cluster', 'nn', 'directed', 'unmeasured']);
 
@@ -33,6 +35,17 @@ const grow = (array, size) => {
   const out = new array.constructor(Math.max(size, array.length * 2, 16));
   out.set(array);
   return out;
+};
+
+// The index of value in a sorted array that holds it (#618)
+const indexOfSorted = (sorted, value) => {
+  let lo = 0, hi = sorted.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 };
 
 // Position of pair (i, j), i < j, in the condensed upper triangle of n rows.
@@ -190,20 +203,8 @@ export class MTGraph {
       const k = this.densePair(s, t);
       e = this.pushEdge(s, t);
       this.pairs.set(key, e);
-      if (k >= 0) {
-        // This pair already had computed distances: it becomes explicit.
-        const d = this.dense;
-        d.shadow[k >> 3] |= 1 << (k & 7);
-        d.shadowCount++;
-        d.tris.forEach((tri, field) => this.setValue(e, field, tri[k]));
-        this.combo[e] = d.combo;
-        if (this.implicitFlags.has(k)) {
-          this.flags[e] = this.implicitFlags.get(k);
-          this.implicitFlags.delete(k);
-        }
-      } else {
-        isNew = 1;
-      }
+      if (k >= 0) this.shadowDense(e, k);
+      else isNew = 1;
     }
     this.src[e] = s;
     this.tgt[e] = t;
@@ -217,6 +218,128 @@ export class MTGraph {
       if (!RESERVED.has(field)) this.setValue(e, field, link[field]);
     }
     return isNew;
+  }
+
+  // A pair that already had computed distances (pair k of the triangle) becomes the explicit edge
+  // e: the distances are copied onto it, and the implicit edge is skipped from then on.
+  shadowDense(e, k) {
+    const d = this.dense;
+    d.shadow[k >> 3] |= 1 << (k & 7);
+    d.shadowCount++;
+    d.tris.forEach((tri, field) => this.setValue(e, field, tri[k]));
+    this.combo[e] = d.combo;
+    if (this.implicitFlags.has(k)) {
+      this.flags[e] = this.implicitFlags.get(k);
+      this.implicitFlags.delete(k);
+    }
+  }
+
+  // Adds one metric's distances for many links at once (#618), as the sparse distance workers
+  // return them: source[l] and target[l] are indexes into ids (the node IDs), distance[l] is the
+  // link's value in field, and origin is the origin they share. The result is what addLink gives
+  // for each link in order: a link over a pair that already has one (from another metric, say)
+  // sets its field and combines its origins, a new pair is a new link, and a pair given twice is
+  // one link. Nodes are made in the order the links first name them, as addLink makes them. What
+  // differs is the cost: the index is built once (no Map of pairs is kept, so no per-link Map
+  // entry) and the version is bumped once. Distances may be any numeric typed array: the sparse
+  // links keep the workers' doubles, as addLink always stored them. Returns how many links are new.
+  /**
+   * @param {string[]} ids
+   * @param {ArrayLike<number>} source
+   * @param {ArrayLike<number>} target
+   * @param {string} field
+   * @param {ArrayLike<number>} distance
+   * @param {string | string[]} origin
+   * @returns {number}
+   */
+  addLinkBatch(ids, source, target, field, distance, origin) {
+    const count = source.length;
+    if (target.length !== count || distance.length !== count) throw new Error('Batch arrays differ in length');
+    if (count === 0) return 0;
+    this.version++;
+    // Nodes, in the order the links first name them
+    const row = new Int32Array(ids.length).fill(-1);
+    for (let l = 0; l < count; l++) {
+      const a = source[l], b = target[l];
+      if (!(a < ids.length && b < ids.length)) throw new Error('Batch link names a node that is not in ids');
+      if (row[a] < 0) row[a] = this.node(ids[a]);
+      if (row[b] < 0) row[b] = this.node(ids[b]);
+    }
+    // Links over pairs with an explicit edge take that edge; the others are new pairs. The lookup
+    // is the compact index, built here if the graph has links (#618).
+    if (this.m > 0) this.freeze();
+    const edge = new Uint32Array(count).fill(NONE);
+    const fresh = new Uint32Array(count), freshKey = new Float64Array(count);
+    let nFresh = 0;
+    for (let l = 0; l < count; l++) {
+      const s = row[source[l]], t = row[target[l]];
+      if (s === t) continue;
+      const e = this.m > 0 ? this.explicitEdge(s, t) : -1;
+      if (e >= 0) {
+        edge[l] = e;
+      } else {
+        fresh[nFresh] = l;
+        freshKey[nFresh++] = MTGraph.pairKey(s, t);
+      }
+    }
+    // The distinct new pairs, sorted, so that a pair given twice in the batch is one edge
+    const sorted = Float64Array.from(freshKey.subarray(0, nFresh)).sort();
+    const unique = sorted.filter((v, x) => x === 0 || v !== sorted[x - 1]);
+    // Edges are made in link order, as addLink makes them. A pair with computed distances is
+    // shadowed, as addLink does it.
+    const assigned = new Int32Array(unique.length).fill(-1);
+    let pushed = 0, promoted = 0;
+    for (let x = 0; x < nFresh; x++) {
+      const l = fresh[x];
+      const r = indexOfSorted(unique, freshKey[x]);
+      if (assigned[r] < 0) {
+        const s = row[source[l]], t = row[target[l]];
+        const k = this.densePair(s, t);
+        const e = this.pushEdge(s, t);
+        assigned[r] = e;
+        pushed++;
+        if (k >= 0) {
+          this.shadowDense(e, k);
+          promoted++;
+        }
+      }
+      edge[l] = assigned[r];
+    }
+    // The field: each linked edge takes its link's value (the last one, for a repeated pair)
+    const col = this.column(field);
+    if (col.numeric) {
+      if (col.data.length < this.src.length) {
+        const data = new Float64Array(this.src.length).fill(NaN);
+        data.set(col.data);
+        col.data = data;
+      }
+      for (let l = 0; l < count; l++) if (edge[l] !== NONE) col.data[edge[l]] = distance[l];
+    } else {
+      for (let l = 0; l < count; l++) if (edge[l] !== NONE) this.setValue(edge[l], field, distance[l]);
+    }
+    // Origins are combined as mergeOrigins does, and the endpoints are set as addLink sets them
+    // (the last link over a pair gives the edge its direction); each distinct origin list is merged once
+    const originList = typeof origin === 'string' ? [origin] : (origin || []);
+    const merged = new Map();
+    for (let l = 0; l < count; l++) {
+      const e = edge[l];
+      if (e === NONE) continue;
+      this.src[e] = row[source[l]];
+      this.tgt[e] = row[target[l]];
+      const before = this.combo[e];
+      let after = merged.get(before);
+      if (after === undefined) {
+        after = this.mergeOrigins(before, originList);
+        merged.set(before, after);
+      }
+      this.combo[e] = after;
+    }
+    // The index covers the new edges too: built once, at the end
+    if (pushed > 0) {
+      this.csr = null;
+      this.freeze();
+    }
+    return pushed - promoted;
   }
 
   pushEdge(s, t) {
@@ -241,21 +364,24 @@ export class MTGraph {
       offsets[this.tgt[e] + 1]++;
     }
     for (let i = 0; i < n; i++) offsets[i + 1] += offsets[i];
-    const fill = offsets.slice(0, n);
-    const nbr = new Uint32Array(2 * m), eid = new Uint32Array(2 * m);
+    // Two counting-sort passes, O(links) rather than a sort of each row (#618): the half-edges
+    // are first grouped by neighbor (bucket x holds the half-edges that reach x, in link order);
+    // then, reading the buckets in neighbor order, each row is filled with its neighbors in
+    // ascending order, for binary search. Bucket x has the same span as row x (both are its degree).
+    const fromRow = new Uint32Array(2 * m), fromEdge = new Uint32Array(2 * m);
+    const place = offsets.slice(0, n);
     for (let e = 0; e < m; e++) {
       const s = this.src[e], t = this.tgt[e];
-      nbr[fill[s]] = t; eid[fill[s]++] = e;
-      nbr[fill[t]] = s; eid[fill[t]++] = e;
+      fromRow[place[t]] = s; fromEdge[place[t]++] = e;
+      fromRow[place[s]] = t; fromEdge[place[s]++] = e;
     }
-    // Sort each row by neighbor, for binary search
-    for (let i = 0; i < n; i++) {
-      const a = offsets[i], b = offsets[i + 1];
-      if (b - a < 2) continue;
-      const order = Array.from({ length: b - a }, (_, x) => a + x).sort((x, y) => nbr[x] - nbr[y]);
-      const nn = order.map(x => nbr[x]), ee = order.map(x => eid[x]);
-      nbr.set(nn, a);
-      eid.set(ee, a);
+    const nbr = new Uint32Array(2 * m), eid = new Uint32Array(2 * m);
+    const fill = offsets.slice(0, n);
+    for (let x = 0; x < n; x++) {
+      for (let i = offsets[x]; i < offsets[x + 1]; i++) {
+        const row = fromRow[i];
+        nbr[fill[row]] = x; eid[fill[row]++] = fromEdge[i];
+      }
     }
     this.csr = { offsets, nbr, eid };
     this.pairs = null;
