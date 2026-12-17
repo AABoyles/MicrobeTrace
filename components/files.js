@@ -21,6 +21,7 @@ import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
+import { createLoadLog } from './files/load-log.js';
 import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from './files/file-row.js';
 // The format modules' shapes differ (some load a reader, some convert to text), so a format is
 // treated as dynamic here (#433).
@@ -799,26 +800,8 @@ export function mount(root, app) {
 
   // Launching -----------------------------------------------------------------
 
-  // The name as the user gave it: files from sessions saved before rawName existed only have the escaped name
-  const shownName = file => file.rawName ?? file.name;
-
-  // Log lines are plain text (file names included), so they are never parsed as HTML
-  function message(msg) {
-    app.session.messages.push(msg);
-    // A line that starts a step (not a detail of one) is the dialog's progress text
-    if (!msg.startsWith(' - ')) MT.progress(msg.replace(/\.+$/, ''));
-    const information = document.getElementById('loading-information');
-    information.replaceChildren();
-    app.session.messages.forEach((text, i) => {
-      if (i) information.appendChild(document.createElement('br'));
-      information.appendChild(document.createTextNode(text));
-    });
-  }
-
-  // Sequence length problems go in the log and in a warning
-  function reportLengths(warnings) {
-    warnings.forEach(w => { message(' - Warning: ' + w); MT.toast.warning(w, 20); });
-  }
+  const log = createLoadLog(app, MT, checkLaunch);
+  const { shownName, message, reportLengths, loadFailed, reportDistances, fail } = log;
 
   // The loading dialog, opened before the load starts so that the progress has
   // somewhere to show. Resolves when it is shown, rejects if it is not within
@@ -852,27 +835,6 @@ export function mount(root, app) {
     launch();
   });
 
-  // What the load is doing, for the message when it fails (#222)
-  let step = 'reading the files';
-
-  // Whatever goes wrong in the load stops it with a message: the dialog is
-  // closed and the user told what failed, not left to close it by hand.
-  // (fail, below, is for one file; this is for anything else, such as a
-  // worker that throws.)
-  const loadFailed = error => {
-    MT.progressDone();
-    if (error && error.cancelled) return; // the user cancelled; the cancel said so
-    const reason = (error && error.message) || error;
-    console.error(error);
-    const text = `The load failed while ${step}: ${'' + reason}.`;
-    message(text);
-    MT.toast.error(text, 20);
-    clearTimeout(app.temp.messageTimeout);
-    MT.hideModal('loading-information-modal');
-    checkLaunch();
-    MT.events.emit('session-load-failed', text);
-  };
-
   // Whatever the load throws ends in loadFailed (a file that cannot be read has already said so, in fail)
   async function launch() {
     try {
@@ -902,37 +864,6 @@ export function mount(root, app) {
   // the sequences. Each kind of file has its own parser below. A parser returns
   // true when it is done and false when it has failed, having said so (in fail),
   // which stops the load without an error.
-
-  // Says (in the log and a warning) how many links a file gave without a usable distance (#220)
-  function reportDistances(file, noColumn, missing, bad, example) {
-    const name = shownName(file);
-    if (noColumn) {
-      const text = `${name}: no distance column was chosen, so its ${intl.count(noColumn)} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
-      message(' - ' + text);
-      // A note beside the link threshold keeps this, which a toast did not (#426)
-      MT.settings.set('unmeasured-note-dismissed', false);
-    }
-    const parts = [];
-    if (missing) parts.push(`${intl.count(missing)} link${missing === 1 ? ' has' : 's have'} an empty distance`);
-    if (bad) parts.push(`${intl.count(bad)} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
-    if (!parts.length) return;
-    message(` - ${name}: ${parts.join('; ')}. Such links are kept without a distance and are not shown by the link threshold.`);
-    MT.toast.warning(`${name}: ${parts.join('; ')}. Such links are not shown by the link threshold; fix the values and load the file again.`);
-  }
-
-  // A file that cannot be read stops the load, with the reason (the dialog is not left up)
-  function fail(file, kind, error) {
-    if (error && error.cancelled) return; // the user cancelled; the cancel said so
-    const reason = (error && error.message) || error;
-    console.error(error);
-    const text = `Could not read ${shownName(file)} as ${kind}: ${'' + reason}.`;
-    message(text);
-    MT.toast.error(text);
-    clearTimeout(app.temp.messageTimeout);
-    MT.progressDone();
-    MT.hideModal('loading-information-modal');
-    checkLaunch();
-  }
 
   // Files are read in the order their kinds need (LOAD_ORDER in src/formats/index.js: newick,
   // matrix, link, node, fasta, then MEGA files), but where they disagree about a node, the
@@ -1097,7 +1028,7 @@ export function mount(root, app) {
       });
     });
     message('Comparing Allele Profiles...');
-    step = 'comparing the allele profiles';
+    log.step = 'comparing the allele profiles';
     const { encodeProfiles } = await loadModule(import('../src/alleles.js'));
     const profile = encodeProfiles(rows, loci.length);
     const ids = rows.map(r => r.id);
@@ -1303,7 +1234,7 @@ export function mount(root, app) {
   }
 
   async function load() {
-    step = 'reading the files';
+    log.step = 'reading the files';
     MT.progress('Reading the files');
     app.temp.messageTimeout = setTimeout(() => {
       MT.toast.info('Still working. Large sets of sequences can take several minutes to align and compare. Cancel in the loading dialog stops the work and keeps your files listed.', 15);
@@ -1366,7 +1297,7 @@ export function mount(root, app) {
     const source = referenceSource();
     if (source === 'consensus') {
       message('Building a consensus reference from the sequences...');
-      step = 'building the consensus reference';
+      log.step = 'building the consensus reference';
       MT.progress('Building a consensus reference');
       MT.session.setReference(await MT.consensusReference(subset, alignerScoring()));
     } else if (source === 'first') {
@@ -1410,14 +1341,14 @@ export function mount(root, app) {
     for (const d of nodes) if (!d.seq) d.seq = gapString;
     if (align){
       message('Aligning Sequences...');
-      step = 'aligning the sequences';
+      log.step = 'aligning the sequences';
       const fit = await MT.alignSequences(subset, app.session.data.reference, alignerScoring());
       reportLengths(MT.lengthWarnings(fit));
     } else {
       reportLengths(MT.lengthWarnings(null, subset.map(d => d.seq.length)));
     }
     // Nodes without a sequence hold only gaps; they are left out of the consensus
-    step = 'computing the consensus sequence';
+    log.step = 'computing the consensus sequence';
     MT.progress('Computing the consensus sequence');
     MT.session.setConsensus(await MT.computeConsensus(subset));
     await MT.computeConsensusDistances();
@@ -1432,7 +1363,7 @@ export function mount(root, app) {
       MT.toast.warning(text, 15);
     }
     message('Computing Links based on Genomic Proximity...');
-    step = 'computing the links';
+    log.step = 'computing the links';
     MT.progress('Computing distances');
     const k = await MT.computeLinks(subset);
     // Every pair has a distance; the network shows those within the threshold
@@ -1445,7 +1376,7 @@ export function mount(root, app) {
     // (After the sequences', so that profiles of other nodes are kept as links beside them)
     await computeProfiles(ctx);
     await checkLinkCount();
-    step = 'drawing the network';
+    log.step = 'drawing the network';
     MT.progress('Drawing the network');
     return MT.runHamsters();
   }
