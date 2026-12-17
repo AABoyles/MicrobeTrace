@@ -1,4 +1,4 @@
-// Unit tests for MT.tabulate in src/index.js (#205): cells are text, and
+// Unit tests for MT.tabulate in src/statistics.js (#205): cells are text, and
 // swatches are styled through the style API, never parsed as markup.
 // Run with: npm test
 const test = require('node:test');
@@ -6,9 +6,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '../../src/index.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../../src/statistics.js'), 'utf8');
 const start = src.indexOf('MT.tabulate = ');
-const end = src.indexOf('// The color tables');
+const end = src.indexOf('return { note');
 assert.ok(start > 0 && end > start);
 const code = src.slice(start, end);
 
