@@ -16,21 +16,18 @@ import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from './geo_map/labels.js';
 import { ramp, showLegend } from './geo_map/legend.js';
 import { makeGeoJSON, image } from './geo_map/export.js';
+import { paletteNow, onThemeChange } from './geo_map/palette.js';
 import { distance, inBounds, regionTip } from './geo_map/pointing.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
 
-// Space, behind the globe: black in the light and the dark theme alike (#507)
-const SPACE = '#000000';
 // A projection's change takes this long to show, in milliseconds (#506)
 const TRANSITION = 750;
-const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc1';
 // A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
-const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', URBAN = '#e6dccd';
 const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show', 'map-urban-show', 'map-airports-show', 'map-ports-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
@@ -51,6 +48,10 @@ export function mount(root, ctx) {
   const marks = /** @type {HTMLCanvasElement} */ ($('.map-marks'));
   const marksContext = /** @type {CanvasRenderingContext2D} */ (marks.getContext('2d'));
   let width = 0, height = 0, destroyed = false;
+  // The colors of the theme the page shows (#558): land, sea, lines, names. Space behind the
+  // globe is black in either (#507). Read afresh each frame, so a frame drawn after the theme
+  // changes (onThemeChange, below, asks for one) is in the new colors.
+  let palette = paletteNow();
 
   const field = kind => {
     const value = settings.get('map-field-' + kind);
@@ -417,22 +418,22 @@ export function mount(root, ctx) {
   // projection changes.
   /** @type {any[]} */
   const layers = [
-    { id: 'land', data: () => !fine('land') && maps.countries, fill: () => LAND },
-    { id: 'land tiles', data: () => tiles('land'), fill: () => LAND },
+    { id: 'land', data: () => !fine('land') && maps.countries, fill: () => palette.land },
+    { id: 'land tiles', data: () => tiles('land'), fill: () => palette.land },
     // Built-up areas (#526) on the land, under the lakes and every line
-    { id: 'urban', data: () => tiles('urban'), fill: () => URBAN },
-    { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
+    { id: 'urban', data: () => tiles('urban'), fill: () => palette.urban },
+    { id: 'lakes', data: () => tiles('lakes'), fill: () => palette.ocean },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
       each: () => { const color = ramp(settings); return i => regionColor(color, regions.list[i].value); } },
-    { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => OUTLINE, width: 0.5, flag: 'states' },
-    { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
-    { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
-    { id: 'border tiles', data: () => fineCoasts() && maps.countries && tiles('borders'), stroke: () => BORDER, width: 0.8 },
-    { id: 'admin1', data: () => fineStates() && tiles('admin1'), stroke: () => OUTLINE, width: 0.5, flag: 'provinces' },
-    { id: 'rivers', data: () => tiles('rivers'), stroke: () => RIVER, widthOf: f => [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8 },
-    { id: 'railways', data: () => tiles('railways'), stroke: () => RAIL, width: 0.7 },
-    { id: 'roads', data: () => tiles('roads'), stroke: () => ROAD, widthOf: f => f.properties.rank === 1 ? 1.2 : 0.7 },
-    { id: 'graticule', data: () => settings.get('map-graticule-show') && graticule, stroke: () => 'rgba(60, 70, 80, 0.35)', width: 0.5, flag: 'graticule' }
+    { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => palette.outline, width: 0.5, flag: 'states' },
+    { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => palette.border, width: 0.8, flag: 'borders' },
+    { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => palette.border, width: 0.8, flag: 'borders' },
+    { id: 'border tiles', data: () => fineCoasts() && maps.countries && tiles('borders'), stroke: () => palette.border, width: 0.8 },
+    { id: 'admin1', data: () => fineStates() && tiles('admin1'), stroke: () => palette.outline, width: 0.5, flag: 'provinces' },
+    { id: 'rivers', data: () => tiles('rivers'), stroke: () => palette.river, widthOf: f => [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8 },
+    { id: 'railways', data: () => tiles('railways'), stroke: () => palette.rail, width: 0.7 },
+    { id: 'roads', data: () => tiles('roads'), stroke: () => palette.road, widthOf: f => f.properties.rank === 1 ? 1.2 : 0.7 },
+    { id: 'graticule', data: () => settings.get('map-graticule-show') && graticule, stroke: () => palette.graticule, width: 0.5, flag: 'graticule' }
     // (and the user's GeoJSON files, added below)
   ];
   // Each GeoJSON object's MapLayer. Each open copy of the view keeps its own, since their
@@ -478,7 +479,7 @@ export function mount(root, ctx) {
     Object.entries(detail).forEach(([name, d]) => frame.detail[name] = { level: d.level, tiles: d.tiles.length, complete: d.complete });
     // The sea, and the land on it. The globe stands off the page on its shadow;
     // a flat map is sea to its edges.
-    c.fillStyle = OCEAN;
+    c.fillStyle = palette.ocean;
     if (blend) drawBlendedSea(c, w, h);
     else if (frame.globe) drawSphere(c, w, h, screen);
     else c.fillRect(0, 0, w, h);
@@ -548,9 +549,9 @@ export function mount(root, ctx) {
     const cities = cityPoints(tiles('cities'), at, w, h);
     const spots = SPOTS.map(spec => ({ spec, points: cityPoints(tiles(spec.layer), at, w, h) }));
     const taken = [...cities, ...spots.flatMap(s => s.points)].map(({ p }) => [p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]);
-    if (named) frame.labels = drawLabels(c, at, w, h, taken, maps.labels, projection.scale(), settings);
-    frame.named = drawCities(c, cities, w, h, named, taken);
-    frame.spots = drawSpots(c, spots, named, taken);
+    if (named) frame.labels = drawLabels(c, at, w, h, taken, maps.labels, projection.scale(), settings, palette);
+    frame.named = drawCities(c, cities, w, h, named, taken, palette);
+    frame.spots = drawSpots(c, spots, named, taken, palette);
 
     // The globe's light: brighter toward the top left, darker at the rim. Its gradient takes
     // 5 ms to fill, so while the globe moves it's a picture, kept until the globe's size or
@@ -561,9 +562,9 @@ export function mount(root, ctx) {
         target.beginPath();
         d3.geoPath(projection, target)(sphere);
         const light = target.createRadialGradient(cx - radius / 3, cy - radius / 3, 0, cx, cy, radius * 1.25);
-        light.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+        light.addColorStop(0, palette.light[0]);
         light.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-        light.addColorStop(1, 'rgba(0, 0, 0, 0.3)');
+        light.addColorStop(1, palette.light[1]);
         target.fillStyle = light;
         target.fill();
       };
@@ -576,14 +577,14 @@ export function mount(root, ctx) {
   // comes), and the sphere's outline, as the blend draws it, holds the sea (#506)
   function drawBlendedSea(c, w, h) {
     const space = blend.from.globe ? 1 - blend.e : blend.to.globe ? blend.e : 0;
-    c.fillStyle = OCEAN;
+    c.fillStyle = palette.ocean;
     c.fillRect(0, 0, w, h);
     if (!space) return;
     c.globalAlpha = space;
-    c.fillStyle = SPACE;
+    c.fillStyle = palette.space;
     c.fillRect(0, 0, w, h);
     c.globalAlpha = 1;
-    c.fillStyle = OCEAN;
+    c.fillStyle = palette.ocean;
     c.beginPath();
     d3.geoPath(blend.projection, c)(sphere);
     c.fill();
@@ -601,9 +602,9 @@ export function mount(root, ctx) {
       target.save();
       // Space, with the globe in it under a faint glow of atmosphere (a shadow would not
       // show on black) (#507)
-      target.fillStyle = SPACE;
+      target.fillStyle = palette.space;
       target.fillRect(0, 0, w, h);
-      target.fillStyle = OCEAN;
+      target.fillStyle = palette.ocean;
       target.shadowColor = 'rgba(120, 170, 255, 0.45)';
       target.shadowBlur = Math.min(40, radius / 8);
       target.beginPath();
@@ -618,7 +619,7 @@ export function mount(root, ctx) {
   // the screen's canvas, painted again when the globe's size or place changes
   const pictures = {};
   function picture(name, c, w, h, paint) {
-    const key = [canvas.width, canvas.height, w, h, projection.scale(), projection.translate()].join(' ');
+    const key = [palette.name, canvas.width, canvas.height, w, h, projection.scale(), projection.translate()].join(' ');
     let kept = pictures[name];
     if (!kept || kept.key !== key) {
       const copy = kept ? kept.canvas : document.createElement('canvas');
@@ -681,11 +682,12 @@ export function mount(root, ctx) {
   }
 
   function render(c, w, h, screen = false) {
-    const frame = { nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, spots: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
+    palette = paletteNow();
+    const frame = { theme: palette.name,  nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, spots: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
     const view = layerView();
     frame.lod = view.level;
     c.clearRect(0, 0, w, h);
-    const key = screen && !moving() && [geographyVersion, projectionVersion, canvas.width, canvas.height, w, h, projection.scale(), projection.translate(),
+    const key = screen && !moving() && [palette.name, geographyVersion, projectionVersion, canvas.width, canvas.height, w, h, projection.scale(), projection.translate(),
       projection.rotate ? projection.rotate() : 0, transform.k, transform.x, transform.y, view.level].join(' ');
     if (key && geographyCache && geographyCache.key === key) {
       blit(c, geographyCache.canvas);
@@ -756,14 +758,14 @@ export function mount(root, ctx) {
       });
       c.globalAlpha = frame.linkAlpha = 1 - settings.get('map-link-transparency');
       if (frame.globe) {
-        // Each an arc over the surface, under a dark casing, so light colors stand out from
-        // the sea. One path for the casing and one for each color, unlike the flat map's
+        // Each an arc over the surface, under a casing that contrasts with the sea (dark on the
+        // light theme's, light on the dark theme's, #558), so links of any color stand out. One path for the casing and one for each color, unlike the flat map's
         // straight links (#528): a CPU strokes a curve at a time far slower than many at once.
         // (The curve is d3.curveNatural's, drawn without d3.line, #533.)
         c.beginPath();
         frame.links.forEach(({ points: [a, m, b] }) => naturalCurve(c, a, m, b));
         c.lineWidth = 3.5;
-        c.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        c.strokeStyle = palette.casing;
         c.stroke();
         c.lineWidth = 2;
         groups.forEach((links, color) => {
@@ -1047,6 +1049,8 @@ export function mount(root, ctx) {
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km', 'link-opacity'], schedule),
     settings.subscribe('map-node-jitter-km', showJitter),
     events.on('node-visibility-change', replace),
+    // The map takes the theme's colors as it changes (#558)
+    onThemeChange(invalidate),
     ...['node-selection-change', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility-change'].map(type => events.on(type, schedule))
   ];
   loadMaps();

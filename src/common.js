@@ -134,6 +134,9 @@ MT.defaultWidgets = {
   "table-dataset": "nodes", // or "links" or "clusters"
   "table-columns": {},
   "table-order": {},
+  // The Gantt view's key of its dates' colors (#555), and whether it counts the nodes of each
+  "gantt-key-show": true,
+  "gantt-key-counts": true,
   "graph-type": "histogram", // or "bar", "line", "scatter" or "rose"
   "graph-data": "links", // or "nodes" or "clusters"
   "graph-x": null, // chosen from the data

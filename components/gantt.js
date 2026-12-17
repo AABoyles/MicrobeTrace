@@ -1,6 +1,7 @@
 // @ts-check
 // The gantt view, loaded as an ES module by src/views.js (#339). Library globals (d3)
 // stay globals; MT, the session and temp come from ctx.
+import { MTBind } from '../src/binder.js';
 import { MTDates } from '../src/dates.js';
 import { html } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
@@ -39,7 +40,7 @@ export function mount(root, ctx) {
   const minRow = 18;
 
   // The dates drawn: each a start field, an end field (or None), a color and
-  // a transparency
+  // a transparency, and the name the key gives it, if it was renamed there (#555)
   const dates = () => settings.get('gantt-dates') || [];
   const setDates = value => settings.set('gantt-dates', value);
   const update = (i, change) => setDates(dates().map((d, j) => j === i ? { ...d, ...change } : d));
@@ -68,6 +69,7 @@ export function mount(root, ctx) {
 
   function draw() {
     const all = bars();
+    showKey(all);
     // Without dates, a note saying what to choose instead of an empty chart
     $('.view-message').hidden = all.length > 0;
     svg.style('display', all.length ? null : 'none');
@@ -86,6 +88,10 @@ export function mount(root, ctx) {
     const height = Math.max(visibleHeight, rows.length * minRow);
     svg.attr('height', height + margin.top + margin.bottom);
     // (Measured once the height says whether there's a scrollbar)
+    // (Clear of the key at the right, as the network fits clear of its tables, while that leaves
+    // the chart most of the view; in a narrow view the key sits over the chart instead)
+    const room = MT.dockRoom(root);
+    margin.right = 20 + (room && room < scroller.clientWidth / 3 ? room : 0);
     const width = scroller.clientWidth - margin.left - margin.right - 5;
     if (width <= 0) return;
     svg.attr('width', width + margin.left + margin.right);
@@ -143,6 +149,96 @@ export function mount(root, ctx) {
     setBackground();
   }
 
+  // The key (#555): a card in the view's panel dock, in the style of the node color table, with
+  // a row for each date drawn: its swatch, which opens the color popover to change its color and
+  // transparency there and then, its name (the fields it runs between, or what it was renamed
+  // to) and how many nodes it draws. The colors are the dates' own, not the node colors, which is
+  // why the view needs a key of its own.
+  const keyWrapper = $('.gantt-key-wrapper'), keyTable = $('.gantt-key');
+  const keyName = date => date.label || (date.end && date.end !== 'None' && date.end !== date.start
+    ? MT.titleize(date.start) + ' to ' + MT.titleize(date.end) : MT.titleize(date.start));
+  const shownDates = () => dates().map((date, i) => ({ date, i })).filter(({ date }) => date.start && date.start !== 'None');
+  // What the rows show but their colors: while only colors change (from the key's popover, or
+  // the pane), the rows stay and their swatches are repainted, so the popover keeps its opener
+  let keyShape = '';
+  /** @type {Array<() => void>} */
+  let repaints = [];
+  function showKey(all) {
+    const shown = shownDates(), counts = settings.get('gantt-key-counts');
+    keyWrapper.hidden = !settings.get('gantt-key-show') || !shown.length;
+    // The nodes each date draws
+    const drawn = d3.rollup(all, bs => new Set(bs.map(b => b.row)).size, b => b.date);
+    const shape = JSON.stringify([counts, shown.map(({ date, i }) => [i, keyName(date), drawn.get(i) || 0])]);
+    if (shape === keyShape) return repaints.forEach(fn => fn());
+    keyShape = shape;
+    keyTable.replaceChildren(html`<thead><tr><th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th><th scope="col">Date</th></tr></thead><tbody></tbody>`);
+    if (counts) keyTable.querySelector('tr').append(html`<th scope="col" class="legend-number">Nodes</th>`);
+    const body = keyTable.querySelector('tbody');
+    repaints = shown.map(({ date, i }) => {
+      const row = document.createElement('tr');
+      const mark = row.appendChild(document.createElement('td'));
+      mark.className = 'legend-mark';
+      const swatch = MT.legendSwatch({
+        value: keyName(date),
+        color: () => (dates()[i] || date).color,
+        alpha: () => 1 - (dates()[i] || date).transparency,
+        palette: () => MT.extendPalette(MT.COLOR_BLIND_SAFE, Math.max(8, dates().length)),
+        onColor: color => update(i, { color }),
+        onAlpha: alpha => update(i, { transparency: 1 - alpha })
+      });
+      mark.append(swatch);
+      row.append(html`<td data-value="${i}">${keyName(date)}</td>`);
+      if (counts) row.append(html`<td class="legend-number">${drawn.get(i) || 0}</td>`);
+      MT.nameRow(row, keyName(date));
+      // Double-click a date's name (or press F2 or Enter on it) to rename it, here and in an export
+      const name = /** @type {HTMLElement} */ (row.querySelector('td[data-value]'));
+      MT.renamable(name);
+      name.addEventListener('focusout', () => {
+        name.contentEditable = 'false';
+        const label = (name.textContent || '').trim();
+        const current = dates()[i];
+        if (!current) return;
+        // (Emptied, it goes back to the fields' names)
+        const next = label && label !== keyName({ ...current, label: '' }) ? label : '';
+        if (next !== (current.label || '')) update(i, { label: next });
+        else name.textContent = keyName(current);
+      });
+      body.append(row);
+      return () => {
+        const d = dates()[i];
+        if (!d) return;
+        swatch.style.backgroundColor = d.color;
+        swatch.style.opacity = String(1 - d.transparency);
+      };
+    });
+    MT.legendHead(keyWrapper, 'Gantt Key', shown.length);
+    keyWrapper.querySelector('.legend-count').textContent = shown.length === 1 ? '1 date' : shown.length + ' dates';
+  }
+  MT.floatingTable(keyWrapper, $('.gantt-key-menu'), {
+    label: 'Gantt key',
+    onHide: () => settings.set('gantt-key-show', false),
+    onCounts: () => settings.set('gantt-key-counts', !settings.get('gantt-key-counts')),
+    checked: action => action === 'counts' && !!settings.get('gantt-key-counts')
+  });
+  MT.panelDock(root).append(keyWrapper);
+
+  // The key in an exported image or SVG: a row of swatches and names across the top, in the
+  // room over the chart, so a picture says what its colors mean too. Removed once it's copied.
+  function exportKey() {
+    if (!settings.get('gantt-key-show')) return () => {};
+    const key = svg.append('g').attr('class', 'gantt-key-export').attr('font-size', 12)
+      .attr('fill', settings.get('background-color-contrast'));
+    let x = margin.left;
+    shownDates().forEach(({ date }) => {
+      const item = key.append('g').attr('transform', `translate(${x},8)`);
+      item.append('rect').attr('width', 12).attr('height', 12).attr('rx', 2)
+        .attr('fill', date.color).attr('fill-opacity', 1 - date.transparency);
+      const text = item.append('text').attr('x', 16).attr('y', 10).text(keyName(date));
+      x += 16 + Math.ceil(/** @type {SVGTextElement} */ (text.node()).getComputedTextLength()) + 16;
+    });
+    return () => key.remove();
+  }
+
   // The settings for each date
   function showDates() {
     list.replaceChildren();
@@ -176,8 +272,9 @@ export function mount(root, ctx) {
       field('end').value = date.end;
       field('color').value = date.color;
       field('transparency').value = date.transparency;
-      field('start').addEventListener('change', e => update(i, { start: /** @type {HTMLInputElement} */ (e.target).value }));
-      field('end').addEventListener('change', e => update(i, { end: /** @type {HTMLInputElement} */ (e.target).value }));
+      // (A new field drops the name the key gave the old one)
+      field('start').addEventListener('change', e => update(i, { start: /** @type {HTMLInputElement} */ (e.target).value, label: '' }));
+      field('end').addEventListener('change', e => update(i, { end: /** @type {HTMLInputElement} */ (e.target).value, label: '' }));
       field('color').addEventListener('input', e => update(i, { color: /** @type {HTMLInputElement} */ (e.target).value }));
       field('transparency').addEventListener('input', e => update(i, { transparency: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) }));
       row.querySelector('a').addEventListener('click', e => {
@@ -218,12 +315,25 @@ export function mount(root, ctx) {
   // bottom once the copy is made)
   MT.svgExport(root, () => {
     placeAxis(true);
-    setTimeout(() => placeAxis());
+    const removeKey = exportKey();
+    setTimeout(() => { placeAxis(); removeKey(); });
     return svg.node();
   }, settings);
 
+  // The pane's colors and transparencies follow changes made in the key
+  const showPaneColors = () => list.querySelectorAll('.gantt-date').forEach((row, i) => {
+    const date = dates()[i];
+    if (!date) return;
+    const color = /** @type {HTMLInputElement} */ (row.querySelector('[name="color"]'));
+    const transparency = /** @type {HTMLInputElement} */ (row.querySelector('[name="transparency"]'));
+    if (color.value !== date.color) color.value = date.color;
+    if (parseFloat(transparency.value) !== date.transparency) transparency.value = String(date.transparency);
+  });
   const stop = [
-    settings.subscribe('gantt-dates', draw),
+    MTBind(pane, settings),
+    settings.subscribe('gantt-dates', () => { showPaneColors(); draw(); }),
+    settings.subscribe(['gantt-key-show', 'gantt-key-counts'], () => showKey(bars())),
+    MT.onDockChange(root, draw),
     events.on('background-color-change', setBackground),
     ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, draw))
   ];

@@ -1468,6 +1468,11 @@ button.btn.btn-light,
   cursor: grab;
   touch-action: none;
 }
+/* In the dark theme the map is drawn dark (#558, components/geo_map/palette.js), and so is what
+   shows under it before it draws, and under an exported image */
+[data-bs-theme="dark"] .map-canvas {
+  background: #1b2026;
+}
 .map-canvas:active {
   cursor: grabbing;
 }
@@ -1576,6 +1581,13 @@ button.btn.btn-light,
 .gantt {
   height: 100%;
   overflow-y: auto;
+}
+/* The key's word on bars and dots (#555), under its table in the legends' muted type */
+.gantt-key-note {
+  margin: 0;
+  padding: 0.375rem 0.625rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--mt-muted);
 }
 
 /* Waterfall View */
@@ -1718,12 +1730,28 @@ button.btn.btn-light,
   align-items: center;
   gap: 0.5rem;
 }
-/* Its close button, dark on the note's light background in either theme */
+/* Its close button, dark on the note's light background (light on the dark theme's, below) */
 .map-unplaced-close {
   flex: none;
   width: 0.5em;
   height: 0.5em;
   filter: none;
+}
+
+/* The notes over the map are dark on the dark theme's map (#558), as the exported legend is,
+   in the theme's own text color; the note's close button turns light to match */
+[data-bs-theme="dark"] .map-legend,
+[data-bs-theme="dark"] .map-unplaced,
+[data-bs-theme="dark"] .map-detail-note {
+  color: #dee2e6;
+  background: rgba(33, 37, 41, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+[data-bs-theme="dark"] .map-legend .legend-note {
+  color: #adb5bd;
+}
+[data-bs-theme="dark"] .map-unplaced-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
 }
 
 /* The map's word that its detailed data isn't installed (#504), at the bottom right */

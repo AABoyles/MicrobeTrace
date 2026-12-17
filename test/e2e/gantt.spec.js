@@ -1,5 +1,5 @@
 // The Gantt view: adding, changing and removing dates, their colors, redraws,
-// restoring and export.
+// restoring and export, and its key (#555).
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
 
@@ -23,6 +23,8 @@ test.beforeEach(async () => {
   await closeView(page, 'gantt');
   await page.evaluate(() => {
     MT.settings.set('gantt-dates', undefined);
+    MT.settings.set('gantt-key-show', true);
+    MT.settings.set('gantt-key-counts', true);
     session.data.nodes.forEach(d => { d.visible = true; });
   });
   await launchView(page, 'gantt');
@@ -114,6 +116,87 @@ test('exports a PNG', async () => {
   await modal.getByPlaceholder('Filename').fill('gantt-test');
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
   expect(download.suggestedFilename()).toBe('gantt-test.png');
+});
+
+// The key (#555)
+const key = () => view().locator('.gantt-key-wrapper');
+const keyRows = () => key().locator('tbody tr');
+
+test('the key names each date, its colour and how many nodes it draws, and follows the settings', async () => {
+  await expect(key()).toBeVisible();
+  await expect(key().locator('.legend-title')).toHaveText('Gantt Key');
+  await expect(keyRows()).toHaveCount(1);
+  await expect(keyRows().first().locator('td[data-value]')).toHaveText('Date');
+  await expect(keyRows().first().locator('.legend-number')).toHaveText(String(await visibleDated()));
+  await expect(keyRows().first().locator('.legend-swatch')).toHaveCSS('background-color', 'rgb(0, 114, 178)');
+  await expect(keyRows().first().locator('.legend-swatch')).toHaveAttribute('aria-label', 'Date color');
+  // It explains the bars and the dots
+  await expect(key()).toContainText('a dot is a single day');
+  // A second date gets a row; a range is named by both its fields
+  await openPane();
+  await pane().locator('button', { hasText: 'Add Date' }).click();
+  await rows().last().locator('select[name="start"]').selectOption('date');
+  await rows().last().locator('select[name="end"]').selectOption('date');
+  await expect(keyRows()).toHaveCount(2);
+  const fields = await page.evaluate(() => session.data.nodeFields.filter(f => !f.startsWith('_') && f !== 'date'));
+  await rows().last().locator('select[name="end"]').selectOption(fields[0]);
+  await expect(keyRows().last().locator('td[data-value]')).toHaveText(new RegExp('^Date to '));
+  // The bars are drawn clear of the key
+  const keyBox = await key().boundingBox();
+  const right = await bars().evaluateAll(els => Math.max(...els.map(el => el.getBoundingClientRect().right)));
+  expect(right).toBeLessThanOrEqual(keyBox.x + 1);
+});
+
+test('the key changes a date\'s colour and transparency without the settings, and the pane follows', async () => {
+  await expect(pane()).toBeHidden();
+  await keyRows().first().locator('.legend-swatch').click();
+  const popover = page.locator('.legend-popover');
+  await expect(popover).toBeVisible();
+  await popover.locator('button[data-color="#e69f00"]').click();
+  await expect(bars().first()).toHaveAttribute('fill', '#e69f00');
+  await popover.locator('input[type=range]').evaluate(el => { el.value = '0.5'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await expect.poll(() => bars().first().getAttribute('fill-opacity')).toBe('0.5');
+  await page.keyboard.press('Escape');
+  await expect(keyRows().first().locator('.legend-swatch')).toHaveCSS('background-color', 'rgb(230, 159, 0)');
+  await openPane();
+  await expect(rows().first().locator('input[type=color]')).toHaveValue('#e69f00');
+  await expect(rows().first().locator('input[type=range]')).toHaveValue('0.5');
+});
+
+test('a date renamed in the key keeps its name, and the key can be hidden and shown again', async () => {
+  const name = keyRows().first().locator('td[data-value]');
+  await name.dblclick();
+  await page.keyboard.type('Onset');
+  await page.keyboard.press('Tab');
+  await expect(name).toHaveText('Onset');
+  expect(await page.evaluate(() => MT.settings.get('gantt-dates')[0].label)).toBe('Onset');
+  // Counts can be turned off from its menu
+  await key().locator('.floater-menu-button').click();
+  await key().locator('[data-action="counts"]').click();
+  await expect(keyRows().first().locator('.legend-number')).toHaveCount(0);
+  await page.evaluate(() => MT.settings.set('gantt-key-counts', true));
+  // Hidden from its menu, it comes back from the settings pane
+  await key().locator('.floater-menu-button').click();
+  await key().locator('[data-action="hide"]').click();
+  await expect(key()).toBeHidden();
+  await openPane();
+  const show = pane().getByLabel('Show the key');
+  await expect(show).not.toBeChecked();
+  await show.check();
+  await expect(key()).toBeVisible();
+  await expect(keyRows().first().locator('td[data-value]')).toHaveText('Onset');
+});
+
+test('an exported SVG carries the key', async () => {
+  const modal = await openExport(page, view(), 'Export Gantt');
+  await modal.getByPlaceholder('Filename').fill('gantt-key');
+  await modal.locator('select').selectOption('svg');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const text = require('fs').readFileSync(await download.path(), 'utf8');
+  expect(text).toContain('gantt-key-export');
+  expect(text).toMatch(/>Date<\/text>/);
+  // And it's gone from the view once copied
+  await expect(view().locator('svg .gantt-key-export')).toHaveCount(0);
 });
 
 test('removing a date removes its bars', async () => {

@@ -22,8 +22,29 @@
       <div class="form-group row">
         <div class="col"><button type="button" class="btn btn-light w-100 add-date">Add Date</button></div>
       </div>
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input" id="gantt-key-show" data-setting="gantt-key-show">
+        <label class="form-check-label" for="gantt-key-show">Show the key</label>
+      </div>
     </div>
   </div>
+</div>
+
+<!-- The key of the dates' colors (#555), in the view's panel dock as the color tables are -->
+<div class="floater gantt-key-wrapper" hidden>
+  <div class="legend-body">
+    <table class="gantt-key legend-table"></table>
+    <p class="gantt-key-note">A bar runs from a node's start date to its end; a dot is a single day.</p>
+  </div>
+</div>
+
+<div class="dropdown-menu floater-menu gantt-key-menu">
+  <button type="button" class="dropdown-item" data-action="counts"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Show Counts</button>
+  <div class="dropdown-divider"></div>
+  <button type="button" class="dropdown-item" data-action="rename">Rename a Date</button>
+  <button type="button" class="dropdown-item" data-action="reset">Reset Position</button>
+  <div class="dropdown-divider"></div>
+  <button type="button" class="dropdown-item" data-action="hide">Hide</button>
 </div>
 
 <dialog id="gantt-export-modal" class="modal fade" aria-labelledby="gantt-export-modal-title">
