@@ -206,7 +206,8 @@ MT.exportBlob = (text, type, filename) => MT.saveAs(new Blob([text], { type: typ
 // says otherwise. Rows that are arrays, or {fields, data}, pass through.
 MT.toCSV = (rows, opts = {}) => {
   /** @type {any} */
-  const config = { escapeFormulae: /^[=+\-@\t\r]/, ...opts };
+  // (Leading white space is skipped too: a spreadsheet can evaluate " =cmd" as a formula, #599)
+  const config = { escapeFormulae: /^(?:\s*[=+\-@]|[\t\r])/, ...opts };
   if (Array.isArray(rows) && !config.columns && rows.some(r => r && typeof r === 'object' && !Array.isArray(r))) {
     const seen = new Set();
     rows.forEach(r => { if (r && typeof r === 'object') Object.keys(r).forEach(k => seen.add(k)); });

@@ -33,11 +33,11 @@ export function typeCell(text) {
 }
 
 // A cell MicrobeTrace's own CSV exports escaped (MT.toCSV, #230): a ' put before a leading =, +,
-// -, @, tab or carriage return, so that a spreadsheet doesn't run it as a formula. Read back it
+// -, @, tab or carriage return (after any white space, #599), so that a spreadsheet doesn't run it as a formula. Read back it
 // is the value it was, so a gapped sequence (-----ACGT) or a code such as -01 that went out in a
 // table comes back the same (#180). A cell that really started with ' before one of those loses
 // it, which is the price of the round trip.
-const ESCAPED = /^'[=+\-@\t\r]/;
+const ESCAPED = /^'(?:\s*[=+\-@]|[\t\r])/;
 export const unescapeCell = text => typeof text === 'string' && ESCAPED.test(text) ? text.slice(1) : text;
 
 // Types a row's cells in place, except those of the columns in `keep` (the ID

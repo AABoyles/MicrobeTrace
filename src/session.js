@@ -18,6 +18,21 @@
 // loading itself ends with 'session-loaded'.
 import { cleanID } from './formats/shared.js';
 
+// Keys a loaded row must never give a node or link. Object.assign (and a plain
+// assignment) to "__proto__" sets the prototype of the object instead of a property, so
+// a row parsed from JSON with such a key would change the node's prototype (#599). The
+// other two are not dangerous in themselves, but they are not field names this app uses.
+const UNSAFE_FIELDS = new Set(['__proto__', 'constructor', 'prototype']);
+
+// The record itself when it has no such key (the usual case, so nothing is copied),
+// otherwise a copy of it without them. The caller's object is not changed.
+function withoutUnsafeFields(record) {
+  if (!Object.keys(record).some(key => UNSAFE_FIELDS.has(key))) return record;
+  const copy = {};
+  for (const key of Object.keys(record)) if (!UNSAFE_FIELDS.has(key)) copy[key] = record[key];
+  return copy;
+}
+
 export function makeSession(MT, root) {
   const data = () => root.session.data;
   const changed = (...what) => { if (MT.events) MT.events.emit('session-data-change', what); };
@@ -59,6 +74,7 @@ export function makeSession(MT, root) {
   // a source (a saved session, an import), its values replace any already set.
   // Silent, for loops: see addNodes.
   S.addNode = (newNode, check, source) => {
+    newNode = withoutUnsafeFields(newNode);
     if ('id' in newNode && !('_id' in newNode)) newNode._id = newNode.id;
     newNode._id = cleanID(newNode._id);
     const d = data();
@@ -100,6 +116,7 @@ export function makeSession(MT, root) {
   // Adds a link, or merges it into the link between the same two nodes (its
   // fields win, origins are combined). Returns 1 if the link is new. Silent, as addNode is.
   S.addLink = newLink => {
+    newLink = withoutUnsafeFields(newLink);
     newLink.source = cleanID(newLink.source);
     newLink.target = cleanID(newLink.target);
     return data().graph.addLink(newLink);

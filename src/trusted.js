@@ -66,8 +66,11 @@ export function scriptURL(url) {
   return policy ? policy.createScriptURL(url) : url;
 }
 
-// The attributes a value may never be put into: they run code or load a URL
-const UNSAFE_ATTRIBUTE = /^(?:on|href$|src$|srcdoc$|action$|formaction$|xlink:href$|style$)/i;
+// The attributes a value may never be put into: they run code or load a URL. The SVG
+// animation attributes are among them: a <set> or <animate> names the attribute it changes
+// (attributeName) and the value it gives (to, from, values, by), so either could make an
+// href a javascript: URL (#599).
+const UNSAFE_ATTRIBUTE = /^(?:on|href$|src$|srcdoc$|action$|formaction$|xlink:href$|style$|attributename$|to$|from$|values$|by$)/i;
 const MARKER = 'mt-slot-';
 const SLOT = new RegExp(MARKER + '(\\d+)-', 'g');
 

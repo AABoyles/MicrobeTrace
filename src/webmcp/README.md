@@ -101,6 +101,7 @@ write outside the page (downloads, browser storage), or do something unspecified
 | `save_session` | with `download: true` |
 | `get_analysis_report` | with `download: true` |
 | `export_view` | when downloading (the default) |
+| `exclude_sequences` | when the list changes (any mode but `list`) |
 
 Reading tools do **not** ask, including the bulk ones (`get_session_json`, `save_session` without
 `download`, `get_sequences`, `query_nodes`, `get_distance_matrix`, `get_tree`, `export_view` with
@@ -302,7 +303,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `get_autostash` | Yes | Says whether autostash is on. When on, the session is stashed each minute after it loads. |
 | `set_autostash` | No | Turns autostash on or off. |
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |
-| `exclude_sequences` | No (consequential) | Manages the node IDs left out when files are launched (add, remove or set). |
+| `exclude_sequences` | No (consequential) | Manages the node IDs left out when files are launched (add, remove, set or clear; list only reads). Changing the list asks the user first. |
 
 ### Querying data (`src/webmcp/query/`, 24 tools)
 
