@@ -82,7 +82,7 @@ export function mount(root, ctx) {
       if (response.image) {
         c.width = response.image.width;
         c.height = response.image.height;
-        const context = c.getContext('2d');
+        const context = c.getContext('2d', { willReadFrequently: true }); // read back below (#606)
         // Under memory pressure the browser can drop the draw and leave the canvas
         // transparent, with no error (#510). The worker's image is opaque, so a
         // transparent corner means the draw was lost: draw again, and fail, so the

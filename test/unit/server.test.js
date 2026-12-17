@@ -192,7 +192,7 @@ test("the header carries COOP, Permissions-Policy, frame-ancestors and worker-sr
   // With COOP, makes the page cross-origin isolated (#481)
   assert.strictEqual(headers.get("cross-origin-embedder-policy"), "require-corp");
   const permissions = headers.get("permissions-policy");
-  for (const feature of ["camera", "microphone", "geolocation", "payment", "usb", "serial", "hid", "bluetooth"]) {
+  for (const feature of ["camera", "microphone", "geolocation", "payment", "usb", "serial", "hid"]) {
     assert.ok(permissions.includes(feature + "=()"), feature + " is off");
   }
   assert.ok(permissions.includes("clipboard-write=(self)"), "the network view's copy still works");

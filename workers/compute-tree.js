@@ -16,6 +16,9 @@ import { debugTime, serve } from './serve.js';
 // and it says so, as { error }.
 export function buildTree(flat, labels) {
  const n = labels.length;
+ // patristic throws on zero taxa, so say so here instead, as a view with no nodes can ask
+ // for a tree (#606)
+ if (n === 0) return { error: 'There are no sequences, so there is no tree to build.' };
  let infinite = 0, missing = 0, largest = -Infinity, example = null;
  for (let i = 1; i < n; i++) {
   for (let j = 0; j < i; j++) {
