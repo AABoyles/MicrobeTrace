@@ -13,6 +13,17 @@
 const INTERACTIVE = 'input, select, textarea, [contenteditable="true"], [contenteditable=""]';
 
 /**
+ * Where a dragged item goes (#616, moved out of the pointer handler so it can be tested): the
+ * index, among the other items, of the first whose middle is below the pointer, or -1 when the
+ * pointer is past them all (the item goes last)
+ * @param {{ top: number, height: number }[]} rects The other items' boxes, in order
+ * @param {number} y The pointer's vertical position
+ */
+export function dropIndex(rects, y) {
+  return rects.findIndex(r => y < r.top + r.height / 2);
+}
+
+/**
  * @typedef {object} SortableOptions
  * @property {string} [items] the items' selector, matched among the container's children (all of them, if left out)
  * @property {string} [handle] a selector for the part of an item that drags it (the whole item, if left out)
@@ -100,7 +111,8 @@ export function sortable(container, options = {}) {
       e.preventDefault();
       // The place: before the first other item whose middle is below the pointer
       const others = itemsOf().filter(el => el !== item);
-      const before = others.find(el => { const r = el.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      const at = dropIndex(others.map(el => el.getBoundingClientRect()), e.clientY);
+      const before = at < 0 ? undefined : others[at];
       if (before) { if (item.nextElementSibling !== before) before.before(item); }
       else if (others.length) { const last = others[others.length - 1]; if (last.nextElementSibling !== item) last.after(item); }
     };
