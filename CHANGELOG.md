@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- The alignment preview in Sequence Settings draws again when alignment is turned on, or the reference or the scores change; before, turning on Smith-Waterman emptied the preview and it stayed empty until the empty box was clicked (Fixes #550)
 - Loading thousands of sequences no longer crashes the tab: deciding whether to color links by file made an object for every pair of sequences, 50 million at 10,000 sequences; it now reads the files from the network's own lists (Fixes #642)
 - Breaking for scripts that listen on `MT.events`: four events are renamed to say they announce a change, `node-selected` is now `node-selection-change` (it also fires when the selection is cleared), `node-visibility` is now `node-visibility-change`, `link-visibility` is now `link-visibility-change` and `cluster-visibility` is now `cluster-visibility-change`; the old names throw "Unknown MicrobeTrace event" (Fixes #639)
 - Breaking for scripts that write the session through `MT`: the shortcuts `MT.addNode`, `MT.addLink`, `MT.addNodeField`, `MT.preferSource`, `MT.pickSource` and `MT.resetSession` are gone; call `MT.session.addNode`, `addLink`, `addNodeField`, `preferSource`, `pickSource` and `reset`, which they forwarded to (Refs #615)
