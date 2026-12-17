@@ -110,15 +110,18 @@ export function mount(root, app) {
   // that can't says why
   const problems = new WeakMap();
   // What looks wrong in the files, said before Launch but never in its way (#582, #624). Its
-  // module (and the readers it uses) loads after the view, so the app shell doesn't carry it.
+  // module (and the readers it uses) loads once there are files to check, so neither the app
+  // shell nor a first visit with no files fetches it.
   let launchable = false, closed = false;
   /** @type {any} */
   let dataCheck = null;
-  const dataCheckReady = import('./files/data-check.js').then(({ createDataCheck }) => {
+  /** @type {Promise<void> | null} */
+  let dataCheckReady = null;
+  const loadDataCheck = () => dataCheckReady || (dataCheckReady = import('./files/data-check.js').then(({ createDataCheck }) => {
     if (closed) return;
     dataCheck = createDataCheck({ app, MT, settings, section: $('.data-check') });
     dataCheck.schedule(launchable);
-  });
+  }));
   function checkLaunch() {
     const rows = $$('.file-table-row');
     let blocked = !rows.length;
@@ -134,6 +137,7 @@ export function mount(root, app) {
       : blocked ? 'Fix the files marked above to launch' : 'Launch MicrobeTrace Classic with these files';
     launchable = !blocked;
     if (dataCheck) dataCheck.schedule(launchable);
+    else if (launchable) loadDataCheck();
   }
 
   // Adding files ---------------------------------------------------------------
@@ -980,8 +984,8 @@ export function mount(root, app) {
     readFastas,
     // What the data check found (#582, #624), checking the files now: [{ key, text, count, examples, all }]
     async dataCheck() {
-      await dataCheckReady;
-      await dataCheck.check();
+      await loadDataCheck();
+      await dataCheck.check(true);
       return dataCheck.findings();
     },
     // The alignment scores {match, mismatch, gapOpen, gapExtend, band}, after setting any given (band null: no band)

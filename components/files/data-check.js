@@ -16,8 +16,10 @@ import { plural } from '../../src/format.js';
 const formatByName = name => formatDescriptor(name);
 
 // Files up to this much text in all are checked as soon as they are listed; more waits for the
-// Check button, since reading them stops the page for a moment
-const AUTO_CHARS = 4 * 1024 * 1024;
+// Check button, since reading them stops the page for a moment. The check reads about 30 MB a
+// second on a laptop and a third of that on a CI runner: Generate's 2.5 MB node list of 50,000
+// rows held the page for 80 ms here and over 300 ms on CI, so 1 MB keeps it near 30 ms (#653)
+const AUTO_CHARS = 1024 * 1024;
 // The full list shows this many lines; the copy has them all
 const LIST_MOST = 1000;
 // Changes come in bursts (a kind, then its columns), so the check waits for them to settle
@@ -63,6 +65,7 @@ export function createDataCheck({ app, MT, settings, section }) {
   const status = /** @type {HTMLElement} */ (section.querySelector('.data-check-status'));
   const list = /** @type {HTMLElement} */ (section.querySelector('.data-check-list'));
   const button = /** @type {HTMLButtonElement} */ (section.querySelector('.data-check-run'));
+  const placesButton = /** @type {HTMLButtonElement} */ (section.querySelector('.data-check-places'));
   let timer = 0, run = 0;
   /** @type {import('../../src/data-check.js').Finding[]} */
   let shown = [];
@@ -115,20 +118,26 @@ export function createDataCheck({ app, MT, settings, section }) {
 
   // The places the map can't place, found as the map finds them: in the map's chosen columns,
   // or else the ones that look like places (MT.detectLocationFields)
-  async function placeFindings(files) {
+  function placeFields(files) {
     const nodes = files.flatMap(f => f.nodes && f.fields ? f.nodes : []);
     const fieldNames = Array.from(new Set(files.flatMap(f => f.fields || [])));
-    if (!nodes.length || !fieldNames.length) return [];
+    if (!nodes.length || !fieldNames.length) return null;
     const kinds = [...MT.locationKinds, 'lat', 'lon'];
     const chosen = Object.fromEntries(kinds.map(kind => [kind, settings.get('map-field-' + kind)]).filter(([, v]) => v && v !== 'None'));
     const fields = Object.keys(chosen).length ? chosen : MT.detectLocationFields(fieldNames, nodes);
-    if (!Object.keys(fields).length) return [];
+    return Object.keys(fields).length ? { nodes, fields } : null;
+  }
+  async function placeFindings({ nodes, fields }) {
     const finders = await MT.placeFinders(kind => fields[kind] || null, nodes);
     return checkPlaces(nodes, fields, finders);
   }
+  // Placing needs the map's library and its place data, which a page that hasn't opened the map
+  // has not fetched: rather than fetch them for every file listed, the places wait for a click
+  const mapLoaded = () => typeof (/** @type {any} */ (globalThis)).d3Geo !== 'undefined';
 
-  async function check() {
+  async function check(withPlaces = mapLoaded()) {
     const mine = ++run;
+    placesButton.hidden = true;
     let files, findings;
     try {
       files = app.session.files.map(readForCheck);
@@ -138,9 +147,12 @@ export function createDataCheck({ app, MT, settings, section }) {
       return show([], 'The files could not be checked; they can still be launched.');
     }
     show(findings);
+    const places = placeFields(files);
+    if (!places) return;
+    if (!withPlaces) { placesButton.hidden = false; return; }
     try {
-      const places = await placeFindings(files);
-      if (mine === run && places.length) show(findings.concat(places));
+      const found = await placeFindings(places);
+      if (mine === run && found.length) show(findings.concat(found));
     } catch (error) {
       console.warn(error); // (No map data offline: the places are not checked)
     }
@@ -154,6 +166,7 @@ export function createDataCheck({ app, MT, settings, section }) {
     if (!launchable) { section.hidden = true; return; }
     const large = app.session.files.reduce((n, file) => n + sizeOf(file), 0) > AUTO_CHARS;
     button.hidden = !large;
+    placesButton.hidden = true;
     if (large) {
       list.replaceChildren();
       status.textContent = 'These files are large, so they are checked only when you ask.';
@@ -164,6 +177,7 @@ export function createDataCheck({ app, MT, settings, section }) {
   }
 
   button.addEventListener('click', () => { button.hidden = true; status.textContent = 'Checking the files...'; setTimeout(check); });
+  placesButton.addEventListener('click', () => { placesButton.hidden = true; status.textContent = 'Checking the places...'; setTimeout(() => check(true)); });
 
   return {
     schedule,

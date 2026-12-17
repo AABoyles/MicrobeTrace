@@ -899,7 +899,9 @@ test('the dark theme draws the map, the globe, its notes and its image export da
   expect(lum(legend[0])).toBeGreaterThan(180);
   expect(lum(legend[1])).toBeLessThan(60);
 
-  // An image export is dark too, as the map shows
+  // An image export is dark too, as the map shows (unshaded again: see above)
+  await set('map-shade', 'none');
+  await frames(page, 2);
   const modal = await openExport(page, view(), 'Export Map');
   await modal.getByPlaceholder('Filename').fill('map-dark');
   await modal.locator('select').selectOption('png');
@@ -916,7 +918,6 @@ test('the dark theme draws the map, the globe, its notes and its image export da
   expect(exported).toBeLessThan(90);
 
   // The globe takes the dark sea and land too, on black space (#507)
-  await set('map-shade', 'none');
   await set('map-projection', 'globe');
   await expect.poll(async () => (await frame()).globe).toBe(true);
   await frames(page, 2);

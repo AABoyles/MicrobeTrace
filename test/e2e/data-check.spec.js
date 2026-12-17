@@ -88,6 +88,11 @@ test('place values the map cannot place are found as the map finds places', asyn
     csv('nodes.csv', 'id,country\nA,France\nB,Atlantis\nC,Atlantis\nD,Kenya\n'),
     csv('links.csv', 'source,target,distance\nA,B,0.1\nC,D,0.1\n')
   ]);
+  // The places wait for a click, so listing files doesn't fetch the map's library and data
+  const check = page.locator('.data-check-places');
+  await expect(check).toBeVisible();
+  expect(await page.evaluate(() => typeof self.d3Geo)).toBe('undefined');
+  await check.click();
   const places = items().filter({ hasText: 'the map can\'t place' });
   await expect(places).toContainText('2 nodes have a "country" the map can\'t place (1 different value): for example "Atlantis"');
 });
