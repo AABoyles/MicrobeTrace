@@ -24,13 +24,14 @@ export function showLegend(legend, regions, settings) {
   note.textContent = regions.note;
   note.hidden = !regions.note;
 }
-// The legend, as drawn into an exported image, at the bottom left
-export function paintLegend(c, h, regions, settings) {
+// The legend, as drawn into an exported image, at the bottom left, in the card and ink of the
+// theme's palette (#558), as the page shows it
+export function paintLegend(c, h, regions, settings, palette) {
   if (!regions) return;
   const color = ramp(settings), x = 10, w = 200, top = h - 64;
-  c.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  c.fillStyle = palette.panel.fill;
   c.fillRect(x, top, w + 16, 56);
-  c.fillStyle = '#212529';
+  c.fillStyle = palette.panel.ink;
   c.font = 'bold 13px sans-serif';
   c.textAlign = 'left';
   c.fillText(regions.title, x + 8, top + 17);
@@ -38,7 +39,7 @@ export function paintLegend(c, h, regions, settings) {
   [0, 0.5, 1].forEach(t => gradient.addColorStop(t, d3.rgb(color(t)).formatHex()));
   c.fillStyle = gradient;
   c.fillRect(x + 8, top + 24, w, 12);
-  c.fillStyle = '#212529';
+  c.fillStyle = palette.panel.ink;
   c.font = '12px sans-serif';
   c.fillText(shown(regions, regions.min), x + 8, top + 50);
   c.textAlign = 'right';

@@ -83,19 +83,21 @@ export function mount(root, ctx) {
     }, { name: 'The alignment', scope, onProgress }).then(response => {
       const c = document.createElement('canvas');
       if (response.image) {
-        c.width = response.image.width;
-        c.height = response.image.height;
+        const { width, height, pixels } = response.image;
+        c.width = width;
+        c.height = height;
         const context = c.getContext('2d', { willReadFrequently: true }); // read back below (#606)
-        // Under memory pressure the browser can drop the draw and leave the canvas
-        // transparent, with no error (#510). The worker's image is opaque, so a
-        // transparent corner means the draw was lost: draw again, and fail, so the
-        // view offers Retry, rather than show an empty alignment.
+        // The worker sends pixels, painted with putImageData, a copy in memory: a
+        // drawn ImageBitmap went through the GPU's path, which WebKit without a GPU
+        // often dropped (#518). Under memory pressure the browser can still leave
+        // the canvas transparent, with no error (#510). The worker's image is
+        // opaque, so a transparent corner means the paint was lost: paint again,
+        // and fail, so the view offers Retry, rather than show an empty alignment.
+        const image = new ImageData(new Uint8ClampedArray(pixels), width, height);
         const drawn = () => context.getImageData(0, 0, 1, 1).data[3] > 0;
         let tries = 0;
-        do context.drawImage(response.image, 0, 0); while (!drawn() && ++tries < 3);
-        const ok = drawn();
-        response.image.close();
-        if (!ok) throw new Error('the browser could not draw it');
+        do context.putImageData(image, 0, 0); while (!drawn() && ++tries < 3);
+        if (!drawn()) throw new Error('the browser could not draw it');
       }
       return c;
     }), c => {

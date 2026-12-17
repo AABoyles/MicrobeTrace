@@ -1,8 +1,8 @@
 // @ts-check
 // The network view's overlays: the gridlines and polygons under the nodes, and the node and link
-// labels and the keyboard's focus ring over them, on two 2D canvases. Split out of
+// labels, the search halo and the keyboard's focus ring over them, on two 2D canvases. Split out of
 // components/network.js (#614). The view imports this; this never imports the view, so what it
-// needs of the view comes in as `ops`: its `app` (ctx: temp), zoomScale and ringed.
+// needs of the view comes in as `ops`: its `app` (ctx: temp), zoomScale, ringed and halo.
 
 const isNumber = a => typeof a === 'number';
 
@@ -169,6 +169,29 @@ function paintFocusRing(view, over, k, tracked) {
   view.drawn.focus = 1;
 }
 
+// The search's node (#575): a two-tone ring, black or white next to the node whichever stands out
+// against its fill, and the other against the background, pulsing out unless reduced motion is
+// preferred (see network/search-halo.js)
+function paintHalo(view, over, k, tracked, halo) {
+  const p = spacePosition(view, halo.index, tracked);
+  if (!isNumber(p[0]) || !isNumber(p[1])) return;
+  const [x, y] = view.graph.spaceToScreenPosition(p);
+  const r = Math.max(6, view.diameters[halo.index] * k / 2) + 6 + 8 * halo.pulse;
+  const [inner, outer] = halo.colors;
+  over.save();
+  over.globalAlpha = 1 - 0.4 * halo.pulse;
+  over.beginPath();
+  over.arc(x, y, r, 0, 2 * Math.PI);
+  over.lineWidth = 8;
+  over.strokeStyle = outer;
+  over.stroke();
+  over.lineWidth = 4;
+  over.strokeStyle = inner;
+  over.stroke();
+  over.restore();
+  view.drawn.halo = 1;
+}
+
 // Draws what goes under the nodes (gridlines, polygons) and over them
 // (labels, the focus ring) on their two canvases
 function paintOverlays(view, ops) {
@@ -176,10 +199,12 @@ function paintOverlays(view, ops) {
   const w = view.container.clientWidth, h = view.container.clientHeight, k = ops.zoomScale(view);
   const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
   const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
+  view.drawn.labels = view.drawn.polygons = view.drawn.focus = view.drawn.halo = 0;
   if (view.get('network-gridlines-show')) paintGridlines(under, w, h);
   if (view.get('polygons-show')) paintPolygons(view, under, k, tracked, ops);
   paintNodeLabels(view, over, w, h, ops);
   paintLinkLabels(view, over, k);
+  const halo = ops.halo && ops.halo(view);
+  if (halo) paintHalo(view, over, k, tracked, halo);
   if (ops.ringed(view)) paintFocusRing(view, over, k, tracked);
 }
