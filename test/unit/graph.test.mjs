@@ -326,3 +326,107 @@ test('a distance that rounds to the threshold in Float32 is visible in dense and
   assert.strictEqual(dense.computeVisible('distance', threshold, false, () => true).length, 1, 'dense');
   assert.strictEqual(sparse.computeVisible('distance', threshold, false, () => true).length, 1, 'sparse');
 });
+
+// #618: the batch setter gives what addLink gives for each link in order, and the index it builds
+// is the one addLink's lookups read. The batch is compared with addLink on the same graphs.
+const snapshot = g => {
+  const edges = [];
+  g.forEachEdge(e => { edges.push(g.link(e)); });
+  for (const link of edges) {
+    if (link.index < IMPLICIT) assert.ok(g.explicitEdge(g.node(link.source), g.node(link.target)) === link.index);
+  }
+  return { nodes: g.ids.slice(), edges, count: g.edgeCount };
+};
+
+// The reference: addLink for each link, as the sparse path did before (source and target as given)
+const viaAddLink = (g, ids, source, target, field, distance, origin) => {
+  let added = 0;
+  for (let l = 0; l < source.length; l++) {
+    added += g.addLink({ source: ids[source[l]], target: ids[target[l]], [field]: distance[l], origin: [origin] });
+  }
+  return added;
+};
+
+test('a batch of distances gives what addLink gives for each link, in order (#618)', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  // Links: an existing pair (b-a), two new pairs, a pair given twice (d-c, then c-d), a self
+  // pair (c-c), a new pair from a node named late (e-c), and an existing pair reversed (a-e)
+  const source = Uint32Array.from([1, 2, 3, 2, 4, 0]);
+  const target = Uint32Array.from([0, 3, 2, 2, 2, 4]);
+  const distance = Float64Array.from([0.1, 0.2, 0.5, 0.3, 0.4, 0.6]);
+  const start = () => {
+    const g = new MTGraph();
+    g.addLink({ source: 'e', target: 'a', snps: 3, origin: ['file.csv'] });
+    g.addLink({ source: 'b', target: 'a', snps: 1, origin: ['file.csv'] });
+    return g;
+  };
+  const ref = start();
+  const added = viaAddLink(ref, ids, source, target, 'tn93', distance, 'batch.csv');
+  const g = start();
+  const before = g.version;
+  const batched = g.addLinkBatch(ids, source, target, 'tn93', distance, 'batch.csv');
+  assert.strictEqual(batched, added);
+  assert.strictEqual(batched, 2);
+  assert.deepStrictEqual(snapshot(g), snapshot(ref));
+  // The version changes once for the batch
+  assert.strictEqual(g.version, before + 1);
+  // The duplicate pair is one link with the later distance, and both origins
+  const dup = snapshot(g).edges.find(l => l.source === 'd' && l.target === 'c');
+  assert.strictEqual(dup.tn93, 0.5);
+  assert.deepStrictEqual(dup.origin, ['batch.csv']);
+});
+
+test('a batch into an empty graph makes nodes in the order the links name them (#618)', () => {
+  const ids = ['z', 'y', 'x'];
+  const source = Uint32Array.from([2, 0]), target = Uint32Array.from([1, 2]);
+  const distance = Float64Array.from([0.25, 0.75]);
+  const ref = new MTGraph();
+  viaAddLink(ref, ids, source, target, 'tn93', distance, 'a.fasta');
+  const g = new MTGraph();
+  assert.strictEqual(g.addLinkBatch(ids, source, target, 'tn93', distance, 'a.fasta'), 2);
+  assert.deepStrictEqual(g.ids, ['x', 'y', 'z']);
+  assert.deepStrictEqual(snapshot(g), snapshot(ref));
+});
+
+test('a batch over pairs with computed distances makes them explicit, as addLink does (#618)', () => {
+  const ids = ['a', 'b', 'c'];
+  const build = () => {
+    const g = new MTGraph();
+    g.setDistances(ids, new Float32Array([0.1, 0.2, 0.3]), 'snps', 'Genetic Distance');
+    return g;
+  };
+  const source = Uint32Array.from([0, 2]), target = Uint32Array.from([1, 0]);
+  const distance = Float64Array.from([0.5, 0.6]);
+  const ref = build();
+  viaAddLink(ref, ids, source, target, 'tn93', distance, 'links.csv');
+  const g = build();
+  g.addLinkBatch(ids, source, target, 'tn93', distance, 'links.csv');
+  assert.deepStrictEqual(snapshot(g), snapshot(ref));
+  // Both pairs are explicit now, so the computed edges no longer count separately
+  assert.strictEqual(g.edgeCount, 3);
+});
+
+test('a batch into a field holding other values than numbers keeps them as addLink does (#618)', () => {
+  const ids = ['a', 'b', 'c'];
+  const start = () => {
+    const g = new MTGraph();
+    g.addLink({ source: 'a', target: 'c', tn93: 'far', origin: ['x'] });
+    return g;
+  };
+  const source = Uint32Array.from([0, 1]), target = Uint32Array.from([1, 2]);
+  const distance = Float64Array.from([0.1, 0.2]);
+  const ref = start();
+  viaAddLink(ref, ids, source, target, 'tn93', distance, 'y');
+  const g = start();
+  assert.strictEqual(g.addLinkBatch(ids, source, target, 'tn93', distance, 'y'), 2);
+  assert.deepStrictEqual(snapshot(g), snapshot(ref));
+});
+
+test('an empty batch changes nothing, and mismatched arrays are refused (#618)', () => {
+  const g = new MTGraph();
+  g.addLink({ source: 'a', target: 'b', tn93: 0.1, origin: ['x'] });
+  const version = g.version;
+  assert.strictEqual(g.addLinkBatch(['a', 'b'], new Uint32Array(0), new Uint32Array(0), 'tn93', new Float64Array(0), 'x'), 0);
+  assert.strictEqual(g.version, version);
+  assert.throws(() => g.addLinkBatch(['a', 'b'], new Uint32Array([0]), new Uint32Array([1, 0]), 'tn93', new Float64Array([0.1]), 'x'));
+});

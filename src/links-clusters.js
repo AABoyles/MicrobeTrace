@@ -343,6 +343,20 @@ const keepStored = async (found, what) => {
   });
 };
 
+// The sparse links of metric i from every worker's part, joined into one set of arrays, so the
+// graph takes them in one batch and builds its index once (#618). The parts are in row order, and
+// each array keeps its type (Uint32Array rows, Float64Array distances from compute-links.js).
+const joinSparse = (parts, i) => {
+  const join = key => {
+    const arrays = parts.map(({ results }) => results[i][key]);
+    const out = new arrays[0].constructor(arrays.reduce((n, a) => n + a.length, 0));
+    let at = 0;
+    arrays.forEach(a => { out.set(a, at); at += a.length; });
+    return out;
+  };
+  return { source: join('source'), target: join('target'), distance: join('distance') };
+};
+
 MT.computeLinks = async subset => {
   const widgets = env.session.style.widgets;
   const metrics = MT.computedMetrics(widgets), metric = metrics[0];
@@ -409,22 +423,15 @@ MT.computeLinks = async subset => {
   let start = Date.now();
   const g = env.session.data.graph;
   const before = g.edgeCount;
+  const ids = order.map(d => d._id);
   metrics.forEach((m, i) => {
     const field = m;
     MT.session.addLinkField(field);
     if (sparse) {
-      parts.forEach(({ results }) => {
-        const { source, target, distance } = results[i];
-        const k = distance.length;
-        for (let l = 0; l < k; l++) {
-          g.addLink({
-            source: order[target[l]]._id,
-            target: order[source[l]]._id,
-            [field]: distance[l],
-            origin: ['Genetic Distance']
-          });
-        }
-      });
+      // One batch per metric (#618). The workers' rows are swapped here, as they always were:
+      // the source of a link is the row the worker calls its target.
+      const { source, target, distance } = joinSparse(parts, i);
+      g.addLinkBatch(ids, target, source, field, distance, 'Genetic Distance');
     } else {
       // The parts are consecutive runs of the upper triangle, in order.
       const tri = new Float32Array(pairs);
@@ -492,12 +499,9 @@ MT.computePairwise = async ({ ids, metrics, worker, message = /** @type {any} */
   metrics.forEach((field, i) => {
     MT.session.addLinkField(field);
     if (sparse) {
-      parts.forEach(({ results }) => {
-        const { source, target, distance } = results[i];
-        for (let l = 0; l < distance.length; l++) {
-          g.addLink({ source: ids[source[l]], target: ids[target[l]], [field]: distance[l], origin: [origin] });
-        }
-      });
+      // One batch per metric (#618)
+      const joined = joinSparse(parts, i);
+      g.addLinkBatch(ids, joined.source, joined.target, field, joined.distance, origin);
     } else {
       const tri = new Float32Array(pairs);
       let offset = 0;
