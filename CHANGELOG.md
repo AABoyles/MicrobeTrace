@@ -5,6 +5,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ## Unreleased
 
 - The Sequences view draws A, C, G and T in Okabe-Ito colours that stay apart under red-green and blue-yellow colour blindness, where the old green and red pair did not (Fixes #602)
+- The server answers 405 with `Allow: GET, HEAD` for other methods, HSTS no longer asks for `preload`, and the service worker's cache writes no longer fail unhandled when storage is full (Fixes #609)
 
 ## 0.10.0 (2026-12-16)
 

@@ -249,7 +249,16 @@ test("conditional requests: If-None-Match and If-Modified-Since give a 304 with 
   assert.strictEqual((await request("/src/small.js", { headers: { "if-unmodified-since": "Thu, 01 Jan 1970 00:00:00 GMT" } })).status, 412);
 });
 
-test("HEAD answers with the headers of a GET and no body; other methods are a 404 (#566)", async () => {
+test("TRUST_PROXY defaults to one proxy, the setting FORCE_HTTPS behind a proxy needs (#400, #609)", () => {
+  assert.strictEqual(optionsFromEnv({ FORCE_HTTPS: "1" }).trustProxy, 1);
+  assert.strictEqual(optionsFromEnv({ FORCE_HTTPS: "1", TRUST_PROXY: "false" }).trustProxy, false);
+});
+
+test("HSTS does not ask for preload: that is a commitment made by submitting the domain (#609)", () => {
+  assert.strictEqual(securityHeaders["Strict-Transport-Security"], "max-age=31536000; includeSubDomains");
+});
+
+test("HEAD answers with the headers of a GET and no body; other methods are a 405 that names GET and HEAD (#566, #609)", async () => {
   for (const url of ["/", "/src/app.js", "/health", "/nope", "/vendor/engine.wasm"]) {
     const get = await request(url);
     const head = await request(url, { method: "HEAD" });
@@ -262,7 +271,8 @@ test("HEAD answers with the headers of a GET and no body; other methods are a 40
   for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
     for (const url of ["/", "/src/app.js", "/health", "/nope"]) {
       const res = await request(url, { method });
-      assert.strictEqual(res.status, 404, method + " " + url);
+      assert.strictEqual(res.status, 405, method + " " + url);
+      assert.strictEqual(res.headers.allow, "GET, HEAD", method + " " + url);
       assert.strictEqual(res.headers["x-content-type-options"], "nosniff");
     }
   }
@@ -391,7 +401,7 @@ test("/health says only that it is ok, with or without a slash or query, for GET
     assert.strictEqual(res.headers["content-type"], "application/json; charset=utf-8");
     assert.strictEqual(res.headers["cache-control"], "no-cache");
   }
-  assert.strictEqual((await request("/health", { method: "POST" })).status, 404);
+  assert.strictEqual((await request("/health", { method: "POST" })).status, 405);
   assert.strictEqual((await request("/health/x")).status, 404);
 });
 

@@ -38,7 +38,8 @@ docker build -t microbetrace . && docker run -p 5000:5000 microbetrace
 * Files in `dist/` have the content hash in their names, so they can be cached for good; `index.html` and `sw.js` should be revalidated (`Cache-Control: no-cache`).
 
 The server serves only the files the app needs (the same list the GitHub Pages
-deploy publishes, `scripts/build-site.js`); anything else is a 404. `/health`
+deploy publishes, `scripts/build-site.js`); anything else is a 404. A method other
+than GET or HEAD is a 405 with `Allow: GET, HEAD`. `/health`
 answers `{"status":"ok"}`. By default it speaks plain HTTP. Behind a proxy or
 load balancer that terminates TLS and sets `X-Forwarded-Proto`, set
 `FORCE_HTTPS=1` to redirect HTTP requests to HTTPS (localhost is exempt).
@@ -48,6 +49,15 @@ work too), and
 `CANONICAL_HOST=maps.example.org` is the host the redirect goes to (otherwise the
 request's `Host`). `SITE_DIR=_site` serves a
 directory built by `npm run site` instead (the Docker image does this).
+
+`FORCE_HTTPS=1` with `TRUST_PROXY` unset assumes one proxy in front. That default
+is what lets a proxied request stop redirecting (#400), but on a host that clients reach
+directly a client can send `X-Forwarded-Proto: https` and skip the redirect (the content is
+plain HTTP either way). Set `TRUST_PROXY=false` when nothing is in front of the server, but
+then the redirect goes to an HTTPS address nothing serves, so `FORCE_HTTPS` needs TLS terminated
+in front of the server. The
+`Strict-Transport-Security` header is `max-age=31536000; includeSubDomains` (no `preload`):
+add `preload` only once the domain is submitted to the browser preload list.
 
 ## Development
 

@@ -219,6 +219,28 @@ test("the worker adds the headers to the page and to workers' scripts, not to wh
   assert.doesNotMatch(template, /cache\.put\([^)]*withAddedHeaders/);
 });
 
+// The worker stores what it fetches on use, and a full cache (a quota error, once the map's geodata
+// fills the origin's storage) must not reject the fetch (#609). Its helper is run here on its own.
+test("the worker's cache writes on use are best effort: a quota error does not reject the fetch (#609)", async () => {
+  const start = template.indexOf("const keep = ");
+  const end = template.indexOf("\n", start) + 1;
+  assert.ok(start > 0, "the template defines keep before the fetch handler");
+  const context = vm.createContext({ Response, Headers, Set, Object, Promise, DOMException });
+  vm.runInContext(template.slice(start, end) + "\nthis.keep = keep;", context);
+  const full = { put: async () => { throw new DOMException("the quota has been exceeded", "QuotaExceededError"); } };
+  // The put's failure is caught: the promise resolves, so nothing is left unhandled
+  await context.keep(full, "https://example.org/geodata/x.json", new Response("x"));
+  const stored = [];
+  await context.keep({ put: async (url, response) => { stored.push([url, await response.text()]); } }, "https://example.org/a.js", new Response("y"));
+  assert.deepStrictEqual(stored, [["https://example.org/a.js", "y"]]);
+  // The fetch handler stores only through keep; a bare put is left only where a failure must fail the step
+  const fetchStart = template.indexOf('sw.addEventListener("fetch"');
+  const fetchEnd = template.indexOf("\n});", fetchStart);
+  assert.ok(fetchStart > 0 && fetchEnd > fetchStart);
+  assert.doesNotMatch(template.slice(fetchStart, fetchEnd), /cache\.put\(/);
+  assert.match(template, /keep\(cache, r\.url, response\)/);
+});
+
 // The map's detailed tiles (#504) are kept on use and carried into a new version, since their
 // folder names their build; the manifest that names the folder is asked of the network first.
 test("the worker carries the map's tiles across updates, and fetches their manifest first (#504)", () => {
