@@ -11,7 +11,8 @@ import * as newick from '../../src/formats/newick.js';
 import * as matrix from '../../src/formats/matrix.js';
 import { textProblem } from '../../src/formats/shared.js';
 import { detectFormat } from '../../src/formats/index.js';
-import { cleanID, claimId } from '../../src/formats/shared.js';
+import { cleanID, claimId, NODE_OWN, LINK_OWN, renamedNote } from '../../src/formats/shared.js';
+import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 globalThis.Papa = require('papaparse');
@@ -165,13 +166,71 @@ test('a node list counts repeated and blank IDs, and a blank row adds no fields'
   assert.deepStrictEqual(late.fields, ['a', 'b']);
 });
 
-test('a node list column named _id, origin or seq cannot overwrite the node', () => {
+test('a node list column named _id, origin or seq cannot overwrite the node, and is kept renamed (#581)', () => {
   const text = 'name,_id,origin,seq,group\na,evil,elsewhere,TTTT,x\n';
   const none = nodes.parse(text, { field1: 'name', field2: 'None', origin });
-  assert.deepStrictEqual(none.nodes, [{ _id: 'a', seq: '', origin, group: 'x' }]);
-  assert.deepStrictEqual(none.fields, ['group']);
+  assert.deepStrictEqual(none.nodes, [{ _id: 'a', seq: '', origin, group: 'x', '_id (file)': 'evil', 'origin (file)': 'elsewhere', 'seq (file)': 'TTTT' }]);
+  assert.deepStrictEqual(none.fields, ['_id (file)', 'origin (file)', 'seq (file)', 'group']);
+  assert.deepStrictEqual(none.renamed, [['_id', '_id (file)'], ['origin', 'origin (file)'], ['seq', 'seq (file)']]);
   const other = nodes.parse('name,dna,seq\na,ACGT,TTTT\n', { field1: 'name', field2: 'dna', origin });
-  assert.deepStrictEqual(other.nodes, [{ _id: 'a', seq: 'ACGT', origin }]);
+  assert.deepStrictEqual(other.nodes, [{ _id: 'a', seq: 'ACGT', origin, 'seq (file)': 'TTTT' }]);
+  // The chosen ID and sequence columns are what they name, whatever they are called
+  const own = nodes.parse('_id,seq,group\na,ACGT,x\n', { field1: '_id', field2: 'seq', origin });
+  assert.deepStrictEqual(own.nodes, [{ _id: 'a', seq: 'ACGT', origin, group: 'x' }]);
+  assert.deepStrictEqual(own.renamed, []);
+});
+
+test('a node list keeps every column named like a node\'s own field, renamed (#581)', () => {
+  const text = fs.readFileSync(new URL('../e2e/fixtures/own-names-nodes.csv', import.meta.url), 'utf8');
+  const r = nodes.parse(text, { field1: 'id', field2: 'None', origin });
+  const own = ['_id', 'index', 'selected', 'cluster', 'visible', 'degree', 'origin', 'seq', '_seq', '_seqInt'];
+  assert.deepStrictEqual(r.renamed, own.map(f => [f, f + ' (file)']));
+  assert.deepStrictEqual(r.fields, [...own.map(f => f + ' (file)'), 'State']);
+  const first = r.nodes[0];
+  // The node's own fields are the app's, untouched by the file
+  assert.deepStrictEqual([first._id, first.seq, first.origin], ['N1', '', origin]);
+  for (const f of ['index', 'selected', 'cluster', 'visible', 'degree', '_seq', '_seqInt']) assert.ok(!(f in first), f);
+  // and the file's values are all there
+  assert.deepStrictEqual(r.nodes.map(n => n['cluster (file)']), ['ClusterAlpha', 'ClusterAlpha', 'ClusterBeta', 'ClusterBeta']);
+  assert.deepStrictEqual(r.nodes.map(n => n['selected (file)']), ['no', 'no', 'no', 'no']);
+  assert.deepStrictEqual([first['_id (file)'], first['degree (file)'], first['seq (file)'], first['_seqInt (file)'], first.State], ['x1', 'high', 'ACGT', 1, 'Georgia']);
+  // A renamed column that the file has already is not overwritten either
+  const twice = nodes.parse('id,cluster,cluster (file)\na,1,2\n', { field1: 'id', field2: 'None', origin });
+  assert.deepStrictEqual(twice.nodes[0], { _id: 'a', seq: '', origin, 'cluster (file 2)': 1, 'cluster (file)': 2 });
+  assert.match(renamedNote(r.renamed), /^10 columns were renamed, because MicrobeTrace uses their names for its own fields: _id is now _id \(file\), index is now index \(file\)/);
+  assert.strictEqual(renamedNote([]), '');
+});
+
+test('a link list keeps every column named like a link\'s own field, renamed (#581)', () => {
+  const text = fs.readFileSync(new URL('../e2e/fixtures/own-names-links.csv', import.meta.url), 'utf8');
+  const r = links.parse(text, { field1: 'from', field2: 'to', field3: 'distance', metric: 'tn93', origin });
+  const own = ['source', 'target', 'index', 'visible', 'cluster', 'origin', 'nn', 'unmeasured', 'tn93'];
+  assert.deepStrictEqual(r.renamed, own.map(f => [f, f + ' (file)']));
+  assert.deepStrictEqual(r.fields, ['from', 'to', 'distance', ...own.map(f => f + ' (file)')]);
+  const [link] = r.links;
+  assert.deepStrictEqual([link.source, link.target, link.tn93, link.visible, link.origin], ['N1', 'N2', 0.01, true, origin]);
+  for (const f of ['index', 'cluster', 'nn', 'unmeasured']) assert.ok(!(f in link), f);
+  assert.deepStrictEqual([link['source (file)'], link['target (file)'], link['visible (file)'], link['cluster (file)'], link['tn93 (file)']], ['lab A', 'lab B', 'no', 'C1', 0.5]);
+  assert.deepStrictEqual(r.nodes.map(n => n._id), ['N1', 'N2', 'N3', 'N4']);
+  // The source, target and metric's own columns are what they name; a directed column is the links' direction
+  const plain = links.parse('source,target,tn93,directed\na,b,0.1,true\n', { field1: 'source', field2: 'target', field3: 'tn93', metric: 'tn93', origin });
+  assert.deepStrictEqual(plain.renamed, []);
+  assert.deepStrictEqual([plain.links[0].tn93, plain.links[0].directed], [0.1, true]);
+  // With no distance column, a column named like the metric is no longer dropped
+  const none = links.parse('s,t,tn93\na,b,0.1\n', { field1: 's', field2: 't', field3: 'None', metric: 'tn93', origin });
+  assert.deepStrictEqual([none.links[0].tn93, none.links[0]['tn93 (file)']], [undefined, 0.1]);
+});
+
+test('the node and link skeletons\' fields are all kept from loaded columns, but a link\'s direction (#581)', () => {
+  const nodeFields = ['index', '_id', 'selected', 'cluster', 'visible', 'degree', 'origin'];
+  const linkFields = ['index', 'source', 'target', 'visible', 'cluster', 'origin', 'nn', 'directed'];
+  const common = fs.readFileSync(new URL('../../src/common.js', import.meta.url), 'utf8');
+  // (The skeleton is read from the source, which needs a page to run)
+  const listed = name => JSON.parse('[' + new RegExp(name + ': \\[([^\\]]*)\\]').exec(common)[1] + ']');
+  assert.deepStrictEqual(listed('nodeFields'), nodeFields);
+  assert.deepStrictEqual(listed('linkFields'), linkFields);
+  nodeFields.forEach(f => assert.ok(NODE_OWN.has(f), f));
+  linkFields.filter(f => f !== 'directed').forEach(f => assert.ok(LINK_OWN.has(f), f));
 });
 
 test('a node list reads its delimiter, and a file cut off mid-row', () => {

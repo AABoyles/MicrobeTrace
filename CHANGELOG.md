@@ -4,6 +4,8 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- A node or link list column named like one of MicrobeTrace's own fields (`cluster`, `selected`, `visible`, `degree`, `index`, `origin`, `_id`, `seq`, `_seq`, ...; for links also `source` and `target` when they are not the chosen columns, and the distance metric's name) is kept as `cluster (file)` and so on, and the loading log and a toast say so. Before, its values were overwritten or dropped, and a `selected` column of "no" selected every node (Fixes #581)
+- A node table with both an `_id` and an `id` column, such as the Table's export of a GML network, loads with `_id` as the IDs, so a GML network's nodes keep their names after an export and reload (Fixes #634)
 - Loading thousands of sequences no longer crashes the tab: deciding whether to color links by file made an object for every pair of sequences, 50 million at 10,000 sequences; it now reads the files from the network's own lists (Fixes #642)
 - Breaking for scripts that listen on `MT.events`: four events are renamed to say they announce a change, `node-selected` is now `node-selection-change` (it also fires when the selection is cleared), `node-visibility` is now `node-visibility-change`, `link-visibility` is now `link-visibility-change` and `cluster-visibility` is now `cluster-visibility-change`; the old names throw "Unknown MicrobeTrace event" (Fixes #639)
 - Breaking for scripts that write the session through `MT`: the shortcuts `MT.addNode`, `MT.addLink`, `MT.addNodeField`, `MT.preferSource`, `MT.pickSource` and `MT.resetSession` are gone; call `MT.session.addNode`, `addLink`, `addNodeField`, `preferSource`, `pickSource` and `reset`, which they forwarded to (Refs #615)

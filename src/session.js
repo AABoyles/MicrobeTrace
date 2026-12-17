@@ -226,11 +226,14 @@ export function makeSession(MT, root) {
     // and sessions from before #462 kept the aligned sequence as _seq beside the loaded one,
     // while the distances were computed from the loaded one. The aligned one is the sequence
     // now, as a fresh load makes it.
+    // A file's own column of either name is a node field, listed in nodeFields, and stays: a load
+    // now renames such a column (#581), but a session saved before that may hold one.
+    const loaded = new Set(Array.isArray(saved.nodeFields) ? saved.nodeFields : []);
     let realigned = 0;
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      delete node._seqInt;
-      if (typeof node._seq === 'string') {
+      if (!loaded.has('_seqInt')) delete node._seqInt;
+      if (typeof node._seq === 'string' && !loaded.has('_seq')) {
         if (node._seq && node._seq !== node.seq) {
           node.seq = node._seq;
           realigned++;
