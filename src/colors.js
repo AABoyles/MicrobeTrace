@@ -14,11 +14,15 @@
 // stays small.
 
 
+import { sortColorValues } from './color-order.js';
+
 // A color (or transparency) for each value, as the color tables list them.
 // Their values are text ("0", "null"), so a value is looked up as text too:
 // a d3 scale would give 0 or null a new color of its own, unlike its row's.
 
 export function installColors(MT, env) {
+  // The one order every color table uses (#623), for the table and for the colors it gives
+  MT.sortColorValues = sortColorValues;
 MT.colorScale = (range, domain) => {
   const scale = d3.scaleOrdinal(range).domain(domain);
   const lookup = value => scale(String(value));
@@ -329,18 +333,12 @@ MT.createPolygonColorMap = () => {
   let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
-  // Names can be numbers written as text; the sorts below treat them as numbers (#433)
+  // Names can be numbers written as text; sortColorValues treats them as numbers (#433)
   /** @type {any[]} */
   let values = Object.keys(aggregates);
 
-  if (MT.settings.get("polygon-color-table-counts-sort") === "ASC")
-    values.sort(function(a, b) { return aggregates[a] - aggregates[b] });
-  else if (MT.settings.get("polygon-color-table-counts-sort") === "DESC")
-    values.sort(function(a, b) { return aggregates[b] - aggregates[a] });
-  if (MT.settings.get("polygon-color-table-name-sort") === "ASC")
-    values.sort(function(a, b) { return a - b });
-  else if (MT.settings.get("polygon-color-table-name-sort") === "DESC")
-    values.sort(function(a, b) { return b - a });
+  // The same order as the polygon table lists them in (#623): the colors go by it
+  MT.sortColorValues(values, aggregates, MT.settings.get("polygon-color-table-name-sort"), MT.settings.get("polygon-color-table-counts-sort"));
 
   if (values.length > env.session.style.polygonColors.length) {
     let colors = [];

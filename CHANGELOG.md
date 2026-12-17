@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- Color tables sort their values one way everywhere (by name, then by count, the count deciding as the headings show): the polygon table now lists its groups by count by default, as the node and link tables do; a transparency set from a sorted table now goes to the value its row shows; and a distance within a threshold is judged in Float32 in every storage mode, so a link that rounds to the threshold shows in both (Fixes #623)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)

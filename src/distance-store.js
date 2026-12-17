@@ -52,6 +52,7 @@
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 import { db } from './db.js';
 import { shareSequences, shareProfile } from './shared-sequences.js';
+import { thresholdCut } from './threshold.js';
 
 export const SUBDIRECTORY = 'distances';
 // The most the cache keeps on disk, in all. 20,000 sequences make 200 million pairs, 800 MB a
@@ -184,11 +185,11 @@ export function parseManifest(text, metric, n) {
  * @param {{ source: number[], target: number[], distance: number[] }} out
  */
 export function scanChunk(values, cursor, n, low, high, out) {
-  const lo = Math.fround(low);
+  const lo = Math.fround(low), hi = thresholdCut(high); // the stored values are Float32, as withinCut judges them (#623)
   let { i, j } = cursor;
   for (let k = 0; k < values.length; k++) {
     const v = values[k];
-    if (v >= lo && v <= high) {
+    if (v >= lo && v <= hi) {
       out.source.push(i);
       out.target.push(j);
       out.distance.push(v);
@@ -214,7 +215,8 @@ export function scanChunk(values, cursor, n, low, high, out) {
 export function scanCounts(values, cursor, n, low, high, out) {
   const { infinity } = ENCODINGS.u16;
   const lo = Math.min(Math.max(Math.ceil(Math.fround(low)), 0), infinity);
-  const hi = high === Infinity ? infinity : Math.min(Math.floor(high), infinity - 1);
+  const cut = thresholdCut(high); // as withinCut judges the threshold (#623)
+  const hi = cut === Infinity ? infinity : Math.min(Math.floor(cut), infinity - 1);
   let { i, j } = cursor;
   for (let k = 0; k < values.length; k++) {
     const v = values[k];

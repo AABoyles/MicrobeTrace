@@ -10,6 +10,7 @@ import * as intl from '../src/format.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
+import { thresholdCut, withinCut } from '../src/threshold.js';
 import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName as formatDescriptor, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
@@ -1256,7 +1257,7 @@ export function mount(root, app) {
     const k = await MT.computeProfileLinks(ids, profile);
     const metric = MT.metricsFrom('profiles')[0], threshold = parseFloat(get('link-threshold'));
     let within = 0;
-    if (metric === get('link-sort-variable')) app.session.data.graph.forEachValue(metric, v => { if (v <= threshold) within++; });
+    if (metric === get('link-sort-variable')) app.session.data.graph.forEachValue(metric, v => { if (withinCut(v, thresholdCut(threshold))) within++; });
     message(` - Compared ${intl.count(rows.length)} allele profiles over ${intl.count(loci.length)} loci: ${intl.count(k)} distances` +
       (metric === get('link-sort-variable') ? `; ${intl.count(within)} links are within the link threshold (${threshold}).` : '.'));
   }
@@ -1591,7 +1592,7 @@ export function mount(root, app) {
     // Every pair has a distance; the network shows those within the threshold
     const threshold = parseFloat(get('link-threshold'));
     let within = 0;
-    app.session.data.graph.forEachValue(get('default-distance-metric'), v => { if (v <= threshold) within++; });
+    app.session.data.graph.forEachValue(get('default-distance-metric'), v => { if (withinCut(v, thresholdCut(threshold))) within++; });
     message(` - Computed ${intl.count(k)} distances between sequences; ${intl.count(within)} links are within the link threshold (${threshold}).`);
     const also = MT.computedMetrics().slice(1);
     if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
@@ -1619,20 +1620,18 @@ export function mount(root, app) {
     const shown = g.computeVisible(field, threshold, false, () => true).length;
     if (shown <= limit) return;
     // The distances within the threshold, sorted, to suggest a threshold and to
-    // count the links at another. Dense storage holds Float32 distances and
-    // compares them with the threshold rounded to Float32, so these do too.
-    const rounding = g.denseValues(field) ? Math.fround : x => x;
-    const t = rounding(threshold);
+    // count the links at another, judged as the network judges them (#623)
+    const t = thresholdCut(threshold);
     let values = new Float64Array(shown), k = 0;
     g.forEachValue(field, v => {
       if (typeof v !== 'number') v = parseFloat(v); // XLSX link files give strings
-      if (v <= t && k < values.length) values[k++] = v;
+      if (withinCut(v, t) && k < values.length) values[k++] = Math.fround(v);
     });
     values = values.subarray(0, k).sort();
     // Links from files with no distance column show at any threshold
     const always = shown - k;
     const suggested = suggestThreshold(values, limit, always);
-    const linksAt = x => always + countAtMost(values, rounding(x));
+    const linksAt = x => always + countAtMost(values, thresholdCut(x));
     message(` - ${intl.count(shown)} links are within the link threshold, more than the ${intl.count(limit)} that draw quickly.`);
 
     /** @returns {any} */

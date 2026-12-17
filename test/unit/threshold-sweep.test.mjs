@@ -9,6 +9,7 @@ import assert from 'node:assert';
 import { MTGraph } from '../../src/graph.js';
 import { sweep, thresholdList, handle } from '../../workers/threshold-sweep.js';
 import { sweepInput, sweepRows, defaultRange } from '../../src/threshold-sweep.js';
+import { thresholdCut, withinCut } from '../../src/threshold.js';
 
 function rng(seed) {
   return () => {
@@ -73,14 +74,14 @@ function networkCounts(g, nodeIds, t, nnOnly) {
 
 // The same, counted with no graph method: every edge tested, components by search
 function bruteCounts(g, nodeIds, t, nnOnly) {
-  const tri = g.denseValues('tn93');
-  const cut = tri ? Math.fround(t) : t;
+  // Every storage mode judges a distance in Float32 (src/threshold.js, #623)
+  const cut = thresholdCut(t);
   const adjacent = new Map();
   let links = 0;
   g.forEachEdge((e, s, d) => {
     if (nnOnly && !(g.getFlags(e) & MTGraph.NN)) return;
     const v = g.getValue(e, 'tn93');
-    const within = v == null ? !!(g.getFlags(e) & MTGraph.UNMEASURED) : v <= cut;
+    const within = v == null ? !!(g.getFlags(e) & MTGraph.UNMEASURED) : withinCut(v, cut);
     if (!within) return;
     links++;
     [[s, d], [d, s]].forEach(([a, b]) => {

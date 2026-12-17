@@ -311,3 +311,18 @@ test('a link\'s origin can be the store\'s own list, or a copy', () => {
   assert.notStrictEqual(g.link(0).origin, g.origins(0));
   assert.strictEqual(g.link(0).origin.length, 2);
 });
+
+// #623: a double just above the threshold that rounds to the threshold's Float32 is within it in
+// both storage modes (the dense values are Float32, the sparse ones doubles)
+test('a distance that rounds to the threshold in Float32 is visible in dense and sparse storage (#623)', () => {
+  const threshold = 0.015, d = threshold + 1e-12;
+  assert.ok(d > threshold && Math.fround(d) === Math.fround(threshold));
+  const dense = new MTGraph();
+  dense.setDistances(['a', 'b', 'c'], new Float32Array([d, d + 1, d + 1]), 'distance', 'Genetic Distance');
+  dense.freeze();
+  const sparse = new MTGraph();
+  sparse.addLink({ source: 'a', target: 'b', distance: d, origin: ['Genetic Distance'] });
+  sparse.freeze();
+  assert.strictEqual(dense.computeVisible('distance', threshold, false, () => true).length, 1, 'dense');
+  assert.strictEqual(sparse.computeVisible('distance', threshold, false, () => true).length, 1, 'sparse');
+});
