@@ -22,9 +22,6 @@
   --mt-tab-inactive: #e9ecef;
   --mt-panel-border: #cccccc; /* a panel's frame and its tabs, one line round both */
   --mt-tab-inactive-hover: #dee2e6;
-  --mt-track: #000000;
-  --mt-track-inset: #dcdcdc;
-  --mt-handle: #ffffff;
   --mt-ink: #000000;
   /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
   --mt-drawing: #ffffff;
@@ -52,9 +49,6 @@
   --mt-tab-inactive: #343a40;
   --mt-panel-border: #495057;
   --mt-tab-inactive-hover: #3d434a;
-  --mt-track: #adb5bd;
-  --mt-track-inset: #495057;
-  --mt-handle: #dee2e6;
   --mt-ink: #ced4da;
 }
 
@@ -1328,31 +1322,49 @@ button.btn.btn-light,
 #global-timeline .label {
   font-weight: 600;
 }
+/* The slider looks like the app's other range inputs (Bootstrap's form-range): a gray track,
+   filled up to the handle and with a round handle in the theme's primary color (#551). The
+   handle is the slider for the keyboard, and shows the focus ring when it has focus (#651). */
 .track,
 .track-inset,
+.track-fill,
 .track-overlay {
   stroke-linecap: round;
 }
 .track {
-  stroke: var(--mt-track);
-  stroke-opacity: 0.3;
+  stroke: var(--mt-border-control);
   stroke-width: 10px;
 }
 .track-inset {
-  stroke: var(--mt-track-inset);
+  stroke: var(--bs-secondary-bg);
   stroke-width: 8px;
+}
+.track-fill {
+  stroke: var(--bs-primary);
+  stroke-width: 8px;
+  pointer-events: none;
 }
 .track-overlay {
   pointer-events: stroke;
   stroke-width: 50px;
   stroke: transparent;
-  cursor: crosshair;
+  cursor: pointer;
 }
+/* A ring of the page's color sets the handle off the filled track; drawn under the fill
+   (paint-order), so a wider stroke grows it outward */
 .handle {
-  fill: var(--mt-handle);
-  stroke: var(--mt-track);
-  stroke-opacity: 0.5;
-  stroke-width: 1.25px;
+  fill: var(--bs-primary);
+  stroke: var(--mt-page);
+  stroke-width: 4px;
+  paint-order: stroke;
+  transition: stroke 0.15s ease-in-out, stroke-width 0.15s ease-in-out;
+}
+.handle:focus {
+  outline: none;
+}
+.handle:focus-visible {
+  stroke: rgba(var(--bs-primary-rgb), 0.5);
+  stroke-width: 12px;
 }
 
 /* 2D NETWORK */
