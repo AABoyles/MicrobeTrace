@@ -5,6 +5,7 @@
 // Library globals (XLSX) stay globals; MT and the session come from ctx.
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
+import { plural } from '../src/format.js';
 import { db } from '../src/db.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { html } from '../src/trusted.js';
@@ -19,7 +20,6 @@ const stashOf = key => {
   return parts && { key, time: +parts[1], name: parts[2] || 'Untitled' };
 };
 const when = time => intl.dateTime(time);
-const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;

@@ -3,6 +3,7 @@
 // globals; MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { paintBackground } from '../src/view-background.js';
 
 // d3-force is a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['force'];
@@ -252,8 +253,7 @@ export function mount(root, ctx) {
   }
 
   function setBackground() {
-    svg.style('background-color', settings.get('background-color'));
-    svg.style('fill', settings.get('background-color-contrast'));
+    paintBackground(svg.node(), settings.get('background-color'), { textProperty: 'fill', textColor: settings.get('background-color-contrast') });
   }
 
   MT.paneToggle($('.settings-toggle'), pane, false, { beside: svg.node(), resize });

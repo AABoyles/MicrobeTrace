@@ -7,6 +7,7 @@ import * as intl from '../src/format.js';
 import { html } from '../src/trusted.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
 import { BASE_COLORS } from '../src/bases.js';
+import { paintBackground } from '../src/view-background.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -118,7 +119,7 @@ export function mount(root, ctx) {
   panel.addEventListener('mouseup', () => { panel.style.cursor = 'grab'; });
 
   const setBackground = () => {
-    panel.style.background = settings.get('background-color');
+    paintBackground(panel, settings.get('background-color'), { property: 'background' });
     // (The ids are drawn on the background)
     if (canvas) draw();
   };

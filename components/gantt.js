@@ -3,6 +3,7 @@
 // stay globals; MT, the session and temp come from ctx.
 import { MTDates } from '../src/dates.js';
 import { html } from '../src/trusted.js';
+import { paintBackground } from '../src/view-background.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'gantt-';
@@ -196,7 +197,7 @@ export function mount(root, ctx) {
   });
 
   function setBackground() {
-    $('.gantt').style.background = settings.get('background-color');
+    paintBackground($('.gantt'), settings.get('background-color'), { property: 'background' });
     const contrast = settings.get('background-color-contrast');
     xAxis.style('color', contrast);
     axisBackground.attr('fill', settings.get('background-color'));

@@ -7,6 +7,7 @@
 
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
+import { plural } from '../src/format.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
@@ -1506,7 +1507,6 @@ export function mount(root, app) {
   // Merged, dropped and overwritten rows are said, not silent (#219)
   function reportMerges({ report, taken, linked }) {
     const unmatched = taken.size ? Array.from(linked).filter(id => !taken.has(id)).length : 0;
-    const plural = (n, one, many) => intl.count(n) + ' ' + (n === 1 ? one : many);
     const notes = [];
     if (report.duplicates) notes.push(`${plural(report.duplicates, 'repeated ID was', 'repeated IDs were')} merged into the node with the same ID (the first row's values are kept, and later rows fill in its blanks)`);
     if (report.blanks) notes.push(`${plural(report.blanks, 'row with a blank ID was', 'rows with a blank ID were')} skipped`);
