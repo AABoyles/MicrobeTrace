@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The Heatmap draws its cells straight onto a canvas, not as a PNG encoded on every repaint, so a repaint at 3,000 nodes takes about 33 ms, not 350 ms; its SVG and PNG exports are unchanged (Fixes #620)
+
 ## 0.10.1 (2026-12-16)
 
 - The Sequences view draws A, C, G and T in Okabe-Ito colours that stay apart under red-green and blue-yellow colour blindness, where the old green and red pair did not (Fixes #602)
