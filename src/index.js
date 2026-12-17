@@ -12,9 +12,8 @@ import { MTBind } from './binder.js';
 import { deleteOwnedStorage } from './owned-storage.js';
 import { onControllerChange } from './update-reload.js';
 import { watchOffline, watchViewMenu, markUnavailable } from './offline.js';
-import { zipProblem } from './zip-limits.js';
-import { isGzipFile, readGzipSession } from './session-file.js';
 import { installShare } from './share.js';
+import { installOpenSession } from './open-session.js';
 import { installStashDialogs } from './stash-dialogs.js';
 import { installLinkFiltering } from './link-filtering.js';
 import { installThresholdHistogram } from './threshold-histogram.js';
@@ -22,7 +21,7 @@ import { installSearch } from './search.js';
 import { installStatistics } from './statistics.js';
 import { installColorTables } from './color-table.js';
 import { installSessionSave } from './session-save.js';
-import { canPickSave, canPickOpen, pickOpenFile, rememberFile, fileOf } from './file-access.js';
+import { canPickSave, fileOf } from './file-access.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { scriptURL } from './trusted.js';
@@ -242,89 +241,14 @@ document.addEventListener("DOMContentLoaded", () => {
     MT.saveSession({ format: byId("save-file-format").value, compress, pick: true }).then(file => { if (file) MT.toast.success("Saved as " + file); }, error => saveFailed(error, compress));
   });
 
-  // File > Open: a button (it can take focus) that opens the browser's file picker, which
-  // gives the file to save to again (#493), or else the file input's
-  on("OpenButton", "click", () => {
-    if (!canPickOpen(self)) return byId("OpenTab").click();
-    pickOpenFile().then(picked => { if (picked) openSessionFile(picked.file, picked.handle); }, error => {
-      console.error(error);
-      MT.toast.error("The file couldn't be opened: " + (error && error.message ? error.message : error));
-    });
-  });
   // The skip link moves focus to the main region (a bare #main-panel link
   // would also change the address, which a "#demo" start reads)
   on("skip-link", "click", e => {
     e.preventDefault();
     byId("main-panel").focus();
   });
-  on("OpenTab", "change", e => {
-    const [file] = e.target.files;
-    // (So choosing the same file again, after cancelling, is a change)
-    e.target.value = "";
-    if (file) openSessionFile(file);
-  });
-
-  // Opens a session file (from File > Open, or the desktop), replacing the current session
-  // once the user agrees. `handle`, when the browser gave one, is remembered as the file
-  // File > Save writes to, if it held a MicrobeTrace session that opened (#493).
-  function openSessionFile(file, handle = null) {
-    const extension = file.name.split(".").pop().toLowerCase();
-    // The opened session is a new session object; the file is remembered for it
-    const opened = (text, inner) => {
-      const before = self.session;
-      MT.processJSON(text, inner);
-      if (handle && inner === "microbetrace" && self.session !== before) rememberFile(self.session, handle);
-    };
-    MT.confirmReplace(async () => {
-      // A gzip (File > Save's compressed file) is told by its first bytes, not its name (#483)
-      if (await isGzipFile(file).catch(() => false)) {
-        return readGzipSession(file).then(({ text, extension: inner }) => opened(text, inner), error => {
-          // (A refusal with a reason, not a fault: it is told to the user and warned about)
-          console.warn(error);
-          MT.toast.error(error.message);
-        });
-      }
-      if (extension === "zip") {
-        // Read with the browser's own deflate, without the spreadsheet bundle (#564)
-        const cannot = error => {
-          console.warn(error);
-          MT.toast.error('"' + file.name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable zip file') + '.');
-        };
-        import("./zip.js").then(({ readZip }) => readZip(file)).then(({ entries: all }) => {
-          const entries = all.filter(entry => !entry.dir && /\.(microbetrace|hivtrace|json)$/i.test(entry.name));
-          const tooBig = zipProblem(file.name, entries);
-          if (tooBig) return MT.toast.error(tooBig);
-          if (!entries.length) return MT.toast.error('"' + file.name + '" has no MicrobeTrace session in it. Open a .zip made by File > Save, or open the .microbetrace file itself.');
-          entries.forEach(entry => entry.text().then(text => MT.processJSON(text, entry.name.split(".").pop().toLowerCase()), cannot));
-        }, cannot);
-      } else {
-        file.text().then(text => opened(text, extension));
-      }
-    });
-  }
-
-  // Files opened from the desktop with the installed app (manifest.json's file_handlers, #493):
-  // a session opens as File > Open opens it (and is saved back to its file), and data files
-  // are added to the Files view, as if dropped there.
-  if ("launchQueue" in self && /** @type {any} */ (self).launchQueue && typeof /** @type {any} */ (self).launchQueue.setConsumer === "function") {
-    /** @type {any} */ (self).launchQueue.setConsumer(async params => {
-      const handles = Array.from(params && params.files || []).filter(h => h && h.kind === "file");
-      if (!handles.length) return;
-      try {
-        const files = await Promise.all(handles.map(h => h.getFile()));
-        const isSession = f => /\.(microbetrace|hivtrace|zip)$|\.(microbetrace|hivtrace)\.gz$/i.test(f.name);
-        if (files.length === 1 && isSession(files[0])) return openSessionFile(files[0], handles[0]);
-        MT.launchView("files");
-        // (The Files view sets MT.filesView once it has opened)
-        for (let i = 0; i < 100 && !MT.filesView; i++) await new Promise(resolve => setTimeout(resolve, 100));
-        if (!MT.filesView) throw new Error("the Files view did not open");
-        MT.filesView.addFiles(files);
-      } catch (error) {
-        console.error(error);
-        MT.toast.error("The files couldn't be opened: " + (error && error.message ? error.message : error));
-      }
-    });
-  }
+  // Opening session files, from File > Open or from the desktop: src/open-session.js (#614)
+  installOpenSession(MT, self);
 
   on("AddDataTab", "click", e => {
     e.preventDefault();
