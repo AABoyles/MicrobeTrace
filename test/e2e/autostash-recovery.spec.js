@@ -86,6 +86,7 @@ test('an unchanged session is not written again (#254)', async ({ page }) => {
   await page.evaluate(() => { MT.events.emit('stop-force-simulation'); MT.syncLayout = () => {}; });
   expect(await page.evaluate(() => typeof temp.autostash.interval)).not.toBe('undefined');
   // (The views finish opening, and the Files view closes, just after launch)
+  // (Each read compares the session a second apart, with nothing changing in between: a fixed wait is the point)
   await expect.poll(() => page.evaluate(async () => {
     const before = JSON.stringify(session);
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -111,6 +112,7 @@ test('reopening a session drops any saved encoded sequences (#224)', async ({ pa
     const saved = JSON.parse(JSON.stringify(session));
     saved.data.nodes.forEach(d => { d._seqInt = { 0: 1, 1: 2 }; });
     MT.applySession(saved);
+    // Checks that nothing re-adds the stripped keys over a fixed time (the point)
     await new Promise(r => setTimeout(r, 500));
     return session.data.nodes.filter(d => '_seqInt' in d).length + ':' + JSON.stringify(session).includes('_seqInt');
   });

@@ -6,6 +6,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
+const { untilStill } = require('./helpers');
 
 let page, errors;
 const requests = [];
@@ -201,7 +202,7 @@ test('names the countries and seas zoomed out, and the states zoomed in, as the 
     const width = await page.evaluate(w => 360 * w / (2 * Math.PI * temp.geoMap.projection.scale()), (await canvas().boundingBox()).width);
     if (width >= 360) break;
     await view().locator('.zoom-out-button').click();
-    await page.waitForTimeout(300);
+    await untilStill(page, () => page.evaluate(() => temp.geoMap.projection.scale()));
   }
   await expect.poll(has('countries', 'Brazil')).toBe(true);
   await expect.poll(has('seas', 'Pacific Ocean')).toBe(true);
@@ -218,7 +219,7 @@ test('names the countries and seas zoomed out, and the states zoomed in, as the 
     const [x, y] = await page.evaluate(p => temp.geoMap.projection(p), [-97, 38]);
     await page.mouse.move(box.x + x, box.y + y);
     await page.mouse.wheel(0, -300);
-    await page.waitForTimeout(40);
+    await frames(page, 2);
   }
   await expect.poll(has('provinces', 'Kansas')).toBe(true);
   expect((await labels()).countries).not.toContain('Brazil');
@@ -269,12 +270,12 @@ test('the flat map loops past 180 degrees, and zooms out no further than one wor
   // (Each click's 250 ms zoom ends before the next, which would interrupt it)
   for (let i = 0; i < 6; i++) {
     await view().locator('button[title="Zoom Out"]').click();
-    await page.waitForTimeout(300);
+    await untilStill(page, () => page.evaluate(() => temp.geoMap.projection.scale()));
   }
   await expect.poll(world).toBeCloseTo(box.width, 0);
   const least = await k();
   await view().locator('button[title="Zoom Out"]').click();
-  await page.waitForTimeout(400);
+  await untilStill(page, () => page.evaluate(() => temp.geoMap.projection.scale()));
   expect(await k()).toBeCloseTo(least, 6);
   await once();
   // Dragged a world's width, a half at a time, the map has gone round once: everything is back
@@ -831,6 +832,8 @@ test('switching again mid-animation, and closing the view mid-animation, cause n
   await frames(page, 3);
   await closeView(page, 'geo_map');
   expect(await page.evaluate(() => temp.geoMap)).toBeUndefined();
+  // Errors from a closed map's pending loads would come after the close, so
+  // this checks that nothing is reported in a fixed time (not a condition)
   await page.waitForTimeout(900);
   expect(errors.slice(before)).toEqual([]);
   await launchView(page, 'geo_map');

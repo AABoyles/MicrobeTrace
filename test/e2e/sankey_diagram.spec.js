@@ -1,6 +1,7 @@
 // The Sankey diagram view: its variables, datasets, redraws and export.
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { untilStill } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -95,7 +96,7 @@ test('variables move by dragging and by Alt+Up and Alt+Down', async () => {
   // (Once the pane has slid in)
   const grips = pane().locator('li.sankey-items .bi-grip-vertical');
   await expect(grips.nth(0)).toBeInViewport({ ratio: 1 });
-  await expect.poll(async () => { const a = await grips.nth(0).boundingBox(); await page.waitForTimeout(50); return a.x === (await grips.nth(0).boundingBox()).x; }).toBe(true);
+  await untilStill(page, async () => (await grips.nth(0).boundingBox()).x);
   const from = await grips.nth(0).boundingBox(), to = await pane().locator('li.sankey-items').nth(1).boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();

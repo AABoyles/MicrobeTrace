@@ -3,6 +3,7 @@
 // the page responsive (#473).
 const { test, expect } = require('@playwright/test');
 const { watchErrors, open } = require('./helpers');
+const { frames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -28,7 +29,7 @@ test('50,000 sequences generate without blocking the page (#473)', async () => {
   await expect(page.locator('.generate-sequences')).toHaveText('Sequences');
   await expect(page.locator('.generate-sequences')).toBeEnabled();
   // Let any task still running finish and be reported
-  await page.waitForTimeout(300);
+  await frames(page, 2);
   const { longTasks, buttonTexts, file } = await page.evaluate(() => ({
     longTasks: self.longTasks,
     buttonTexts: self.buttonTexts,

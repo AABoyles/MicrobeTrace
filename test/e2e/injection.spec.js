@@ -209,6 +209,8 @@ test('opening a name that is not a view fetches nothing', async ({ browser }) =>
   await page.evaluate(() => {
     for (const name of ['../src/settings', 'constructor', '__proto__']) MT.launchView(name);
   });
+  // Nothing should be fetched, so this checks that no request comes in a fixed
+  // time: a view's module would be requested within it (a fixed wait is the point)
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
   expect(await viewsOpen()).toEqual(before);

@@ -246,6 +246,7 @@ test('the helix turns: its base pairs stay in place, their ends move, and their 
   await show();
   await expect(loading).toBeVisible();
   const still = await pairs();
+  // Checks that the bars do NOT move over a fixed time, so the wait is the point
   await fresh.waitForTimeout(300);
   expect((await pairs()).map(p => p.top)).toEqual(still.map(p => p.top));
   await hide();

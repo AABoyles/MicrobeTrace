@@ -140,7 +140,8 @@ async function theme(page, scheme) {
   await page.emulateMedia({ colorScheme: scheme });
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
   // (Some colors ease in when the theme changes)
-  await page.evaluate(() => new Promise(r => setTimeout(r, 400)));
+  // (Animations include the CSS transitions the colors ease through)
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
 }
 // Shows a dialog, scans it, and closes it
 async function scanDialog(page, selector, found, label) {
@@ -233,7 +234,8 @@ for (const scheme of themes) {
     const toggler = page.locator('.navbar-toggler');
     await toggler.click();
     await expect(page.locator('#navbar-menus')).toBeVisible();
-    await page.evaluate(() => new Promise(r => setTimeout(r, 500)));
+    // (The menus' slide-down transitions have ended)
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
     const found = (await axe(page)).map(v => `menus › ${v}`);
     await page.locator('#navbar-menus .nav-link.dropdown-toggle', { hasText: 'File' }).click();
     await expect(page.locator('#NewTab')).toBeVisible();
