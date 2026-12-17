@@ -6,8 +6,7 @@
 const { test, expect } = require('@playwright/test');
 const T = require('../../scripts/geodata-transforms.js');
 const scheme = require('../../src/geodata.js');
-const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
-const { untilStill } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, frames, untilStill } = require('./helpers');
 
 const VERSION = 'ne-fixture-1';
 // An island in the open Atlantic, from 45 to 35 W and 25 to 35 N, its coast, a river across it,

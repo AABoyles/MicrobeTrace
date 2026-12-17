@@ -4,8 +4,7 @@
 // closed with its settings pane open was also kept by the pane's resize
 // observer and by Escape's list of open panes.
 const { test, expect } = require('@playwright/test');
-const { loadNetwork, launchView, closeView, viewsReady, frames, watchErrors } = require('./helpers');
-const { untilStill } = require('./helpers');
+const { loadNetwork, launchView, closeView, viewsReady, frames, watchErrors, untilStill } = require('./helpers');
 
 // The heap after garbage collection (several passes: one can leave what the next frees)
 // and the page's count of elements, text and other nodes, in the page or not

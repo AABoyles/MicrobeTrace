@@ -2,8 +2,7 @@
 // true genealogy (#472), and are made in a worker, so tens of thousands of them leave
 // the page responsive (#473).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open } = require('./helpers');
-const { frames } = require('./helpers');
+const { watchErrors, open, frames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {

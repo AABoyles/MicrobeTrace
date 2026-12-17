@@ -8,8 +8,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, launchView } = require('./helpers');
-const { frames } = require('./helpers');
+const { watchErrors, open, launchView, frames } = require('./helpers');
 
 const N = 10000, L = 70000;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-map-large-'));

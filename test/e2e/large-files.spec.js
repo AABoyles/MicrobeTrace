@@ -6,8 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
-const { watchErrors, open } = require('./helpers');
-const { frames } = require('./helpers');
+const { watchErrors, open, frames } = require('./helpers');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-large-files-'));
 let seed = 7;
