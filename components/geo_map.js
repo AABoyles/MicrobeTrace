@@ -14,6 +14,7 @@ import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewi
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from '../src/map-labels.js';
+import { ramp, showLegend, paintLegend } from '../src/map-legend.js';
 import { html } from '../src/trusted.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
@@ -143,7 +144,7 @@ export function mount(root, ctx) {
     const ticket = ++shadeRequest, kind = settings.get('map-shade');
     if (!SHADE_FIELDS[kind]) {
       regions = null;
-      showLegend();
+      showLegend(legend, regions, settings);
       return invalidate();
     }
     const [find, data] = await Promise.all([MT.placeFinders(field), MT.getMapData(kind + '.json')]);
@@ -165,7 +166,7 @@ export function mount(root, ctx) {
     regions = { kind, data, list, perPerson, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0,
       title: !name ? 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' : perPerson ? 'Cases per 100,000 people' : 'Nodes by ' + MT.titleize(name),
       note: perPerson ? `Each node counted as one case. Populations estimated about 2019 for countries and 2025 for US states; regions with no estimate or under ${intl.count(MIN_POPULATION)} people are not shaded.` : '' };
-    showLegend();
+    showLegend(legend, regions, settings);
     // Waits for a shading that holds nodes: one computed before the nodes are located has
     // none, and fitting to it would leave out the regions that come next (#443)
     if (fitShading && values.some(Boolean)) {
@@ -174,47 +175,8 @@ export function mount(root, ctx) {
     }
     invalidate();
   }
-  const ramp = () => d3.scaleLinear().domain([0, 0.5, 1]).range(['low', 'medium', 'high'].map(level => settings.get('map-shade-color-' + level)));
   // (Null where a region has no value to shade, so it gets no fill)
   const regionColor = (color, value) => value == null ? null : regions.max > regions.min ? color((value - regions.min) / (regions.max - regions.min)) : color(0);
-  const shown = v => regions.perPerson ? intl.number(v, { maximumFractionDigits: 1 }) : String(v);
-
-  // The legend of the shading: what's counted over the color ramp, with the
-  // lowest and highest counts below it
-  function showLegend() {
-    legend.hidden = !regions;
-    if (!regions) return;
-    const color = ramp();
-    legend.querySelector('.legend-title').textContent = regions.title;
-    legend.querySelector('.legend-ramp').style.background = `linear-gradient(to right, ${[0, 0.5, 1].map(t => d3.rgb(color(t)).formatHex()).join(', ')})`;
-    const [low, high] = legend.querySelectorAll('.legend-ends span');
-    low.textContent = shown(regions.min);
-    high.textContent = shown(regions.max);
-    const note = legend.querySelector('.legend-note');
-    note.textContent = regions.note;
-    note.hidden = !regions.note;
-  }
-  // The legend, as drawn into an exported image, at the bottom left
-  function paintLegend(c, h) {
-    if (!regions) return;
-    const color = ramp(), x = 10, w = 200, top = h - 64;
-    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    c.fillRect(x, top, w + 16, 56);
-    c.fillStyle = '#212529';
-    c.font = 'bold 13px sans-serif';
-    c.textAlign = 'left';
-    c.fillText(regions.title, x + 8, top + 17);
-    const gradient = c.createLinearGradient(x + 8, 0, x + 8 + w, 0);
-    [0, 0.5, 1].forEach(t => gradient.addColorStop(t, d3.rgb(color(t)).formatHex()));
-    c.fillStyle = gradient;
-    c.fillRect(x + 8, top + 24, w, 12);
-    c.fillStyle = '#212529';
-    c.font = '12px sans-serif';
-    c.fillText(shown(regions.min), x + 8, top + 50);
-    c.textAlign = 'right';
-    c.fillText(shown(regions.max), x + 8 + w, top + 50);
-  }
-
   // The projection. A flat one is fitted to the data (base), and zooming and
   // panning scale and move that fit (transform); the globe is fitted to the
   // view (baseScale), zooming scales it and dragging turns it.
@@ -460,7 +422,7 @@ export function mount(root, ctx) {
     { id: 'urban', data: () => tiles('urban'), fill: () => URBAN },
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
-      each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].value); } },
+      each: () => { const color = ramp(settings); return i => regionColor(color, regions.list[i].value); } },
     { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => OUTLINE, width: 0.5, flag: 'states' },
     { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
@@ -1097,7 +1059,7 @@ export function mount(root, ctx) {
     page.height = height;
     render(page.getContext('2d'), width, height);
     c.drawImage(page, 0, 0);
-    paintLegend(c, height);
+    paintLegend(c, height, regions, settings);
     copy.toBlob(blob => MT.saveImage(blob, filename + '.' + type), 'image/' + type);
   }
   MT.paneToggle($('.settings-toggle'), pane);
@@ -1127,7 +1089,7 @@ export function mount(root, ctx) {
     }),
     settings.subscribe('map-shade-measure', shade),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
-    settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
+    settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(legend, regions, settings); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km', 'link-opacity'], schedule),
