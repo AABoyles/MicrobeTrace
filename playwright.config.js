@@ -2,7 +2,7 @@
 // Browser regression tests: `npm run test:e2e` (see test/e2e/README.md)
 const { defineConfig } = require('@playwright/test');
 
-const port = process.env.E2E_PORT || 5057;
+const port = require('./test/e2e/port.js');
 const ci = !!process.env.CI;
 const site = !!process.env.E2E_SITE;
 

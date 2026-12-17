@@ -130,7 +130,7 @@ let seedSession;
 function fixtureSession(browser) {
   seedSession = seedSession || (async () => {
     const context = await browser.newContext({
-      baseURL: `http://localhost:${process.env.E2E_PORT || 5057}`,
+      baseURL: `http://localhost:${require('./port.js')}`,
       viewport: { width: 1400, height: 900 },
       serviceWorkers: 'block'
     });

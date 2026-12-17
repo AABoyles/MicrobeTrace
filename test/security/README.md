@@ -8,7 +8,7 @@ The automated check (this is what CI runs, as part of `npm run test:e2e`):
 npx playwright test test/e2e/injection.spec.js
 ```
 
-It starts its own server (port 5057 by default; set `E2E_PORT` to change it), so
+It starts its own server (on a port taken from the checkout's path; set `E2E_PORT` to change it), so
 nothing needs to be running first.
 
 ## What is here

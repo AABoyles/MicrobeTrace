@@ -1,6 +1,24 @@
 // Runs once after Playwright's webServer is up. With reuseExistingServer, whatever
-// answers on the E2E port is used outside CI, which may be another app (#443): make
-// sure it is this one, or refuse with a message that says what to do.
+// answers on the E2E port is used outside CI, which may be another app (#443), or
+// MicrobeTrace served from another checkout or from this one before its files changed:
+// make sure it serves this checkout's code as it is now, or refuse with a message that
+// says what to do.
+const fs = require('fs');
+const path = require('path');
+
+const repo = path.resolve(__dirname, '..', '..');
+
+// The app's own code, as server.js serves it: the files the published site holds, from the
+// repository, or with E2E_SITE from the build in _site/ (its scripts minified, so compared with those)
+function appFiles(root) {
+  const app = file => /^(src|components|workers)\//.test(file);
+  if (!process.env.E2E_SITE) return require('../../scripts/build-site.js').siteFiles().filter(app);
+  return fs.readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .filter(app);
+}
+
 module.exports = async config => {
   const base = config.projects[0].use.baseURL;
   const fail = why => {
@@ -19,4 +37,23 @@ module.exports = async config => {
   if (!health || health.status !== 'ok') fail('/health did not answer {"status":"ok"}');
   const page = await (await fetch(`${base}/index.html`)).text();
   if (!/MicrobeTrace/.test(page)) fail('/index.html is not the app');
+
+  const root = process.env.E2E_SITE ? path.join(repo, '_site') : repo;
+  const files = appFiles(root);
+  /** @type {string[]} */
+  const stale = [];
+  for (let i = 0; i < files.length; i += 32) {
+    await Promise.all(files.slice(i, i + 32).map(async file => {
+      const res = await fetch(`${base}/${file}`);
+      const served = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+      if (!served || !served.equals(fs.readFileSync(path.join(root, file)))) stale.push(file);
+    }));
+  }
+  if (stale.length) {
+    stale.sort();
+    throw new Error(`The server at ${base} is MicrobeTrace, but not this checkout as it is now: `
+      + `${stale.length} of its ${files.length} app files differ or are missing (${stale.slice(0, 3).join(', ')}`
+      + `${stale.length > 3 ? ', ...' : ''}). It was started from another checkout, or before these files `
+      + 'were added. Stop it and run again, or run with E2E_PORT=<a free port>.');
+  }
 };
