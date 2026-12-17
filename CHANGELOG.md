@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The injection tests cover the other file formats (GEXF, GML, Newick, Nexus, VCF, MEGA, GenBank, Auspice, Microreact, workbooks and a session in a zip), the add_file tool and the SVG and CSV exports, with hostile IDs, names, values and formulas (Refs #600)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)

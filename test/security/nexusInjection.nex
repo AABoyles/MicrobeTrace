@@ -1,0 +1,13 @@
+#NEXUS
+BEGIN DATA;
+  DIMENSIONS NTAX=3 NCHAR=8;
+  FORMAT DATATYPE=DNA GAP=- MISSING=?;
+  MATRIX
+    '<img src=x onerror=alert(1)>' ACGTACGT
+    __proto__ ACGTACGA
+    '=HYPERLINK("http://localhost:5000/x")' ACGTTCGA
+  ;
+END;
+BEGIN TREES;
+  TREE parsimony = [&U] (('<img src=x onerror=alert(1)>',__proto__),'=HYPERLINK("http://localhost:5000/x")');
+END;
