@@ -144,7 +144,7 @@ export function mount(root, ctx) {
   const stop = [
     MTBind(pane, settings),
     settings.subscribe('sankey-showNodes', () => { showFields(); draw(); }),
-    ...['node-selected', 'node-visibility', 'link-visibility', 'node-color-change', 'link-color-change']
+    ...['node-selection-change', 'node-visibility-change', 'link-visibility-change', 'node-color-change', 'link-color-change']
       .map(type => events.on(type, draw)),
     events.on('background-color-change', draw),
     // Clear of the tables docked at the right

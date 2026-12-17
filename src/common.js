@@ -513,7 +513,7 @@ MT.nodeById = id => {
 
 // What a click on a node does to the selection, in every view that has one: the node alone is
 // selected, or with add (Ctrl or Cmd held) it is added or removed. A click on the one node already
-// selected deselects it. The caller emits node-selected, naming itself (#437).
+// selected deselects it. The caller emits node-selection-change, naming itself (#437).
 MT.clickSelect = (node, add) => {
   const was = node.selected;
   if (!add) env.session.data.nodes.forEach(d => { d.selected = false; });
@@ -871,12 +871,12 @@ MT.events = new MTEvents();
 // MT.settings.set itself, so a setting any view adds is covered with no code of
 // its own. Only changes made while a person's input event (a click, a key, a
 // control's input or change) is being handled are steps: a load, a default or a timer
-// isn't. The selection is noted when node-selected is emitted, as the IDs selected
+// isn't. The selection is noted when node-selection-change is emitted, as the IDs selected
 // before and after.
 const selectedIds = () => (env.session.data.nodes || []).filter(d => d.selected).map(d => String(d._id));
 let knownSelection = [];
 // The person's input event being handled, if any. window.event can't say: while a handler emits
-// node-selected, that event is the current one. Set on the way down, cleared on the way back up.
+// node-selection-change, that event is the current one. Set on the way down, cleared on the way back up.
 let userEvent = null;
 const USER_EVENTS = ['click', 'dblclick', 'input', 'change', 'keydown', 'keyup', 'pointerdown', 'pointerup',
   'pointermove', 'mousedown', 'mouseup', 'mousemove', 'contextmenu', 'drop'];
@@ -897,14 +897,14 @@ MT.history = new MTHistory({
       const ids = new Set(value);
       env.session.data.nodes.forEach(d => { d.selected = ids.has(String(d._id)); });
       knownSelection = value;
-      MT.events.emit('node-selected');
+      MT.events.emit('node-selection-change');
     }
   },
   gesture: () => userEvent !== null,
   source: () => userEvent
 });
 MT.settings.history = MT.history;
-MT.events.on('node-selected', () => {
+MT.events.on('node-selection-change', () => {
   const now = selectedIds();
   const before = knownSelection;
   knownSelection = now;

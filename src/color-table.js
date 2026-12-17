@@ -165,12 +165,12 @@ export function installColorTables(MT, env) {
 
   // Selects the visible nodes whose color value is a row's value, in place of
   // the selection (#295): the menu's Select These Nodes, for keyboard users too.
-  // The selection's announcement comes from node-selected, as for any change.
+  // The selection's announcement comes from node-selection-change, as for any change.
   function selectNodesOfRow(cell) {
     if (!cell) return MT.announce("Choose a value in the table first.");
     const variable = get("node-color-variable"), value = cell.dataset.value;
     env.session.data.nodes.forEach(d => { d.selected = !!d.visible && String(d[variable]) === value; });
-    events.emit("node-selected");
+    events.emit("node-selection-change");
   }
 
   // A categorical node color with more values than a few is hard to tell apart

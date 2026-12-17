@@ -105,7 +105,7 @@ export function mount(root, ctx) {
   };
   const stop = [
     events.on('node-values-change', refresh),
-    events.on('node-visibility', refresh)
+    events.on('node-visibility-change', refresh)
   ];
   showFields();
 

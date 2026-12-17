@@ -931,7 +931,7 @@ export function mount(root, ctx) {
   });
   function select(d, add) {
     MT.clickSelect(d, add);
-    events.emit('node-selected', 'geo_map');
+    events.emit('node-selection-change', 'geo_map');
   }
 
   // The keyboard pans (or turns the globe) with the arrows, and zooms with + and -
@@ -1046,8 +1046,8 @@ export function mount(root, ctx) {
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km', 'link-opacity'], schedule),
     settings.subscribe('map-node-jitter-km', showJitter),
-    events.on('node-visibility', replace),
-    ...['node-selected', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility'].map(type => events.on(type, schedule))
+    events.on('node-visibility-change', replace),
+    ...['node-selection-change', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility-change'].map(type => events.on(type, schedule))
   ];
   loadMaps();
   replace();

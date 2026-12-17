@@ -69,7 +69,7 @@ export function mount(root, ctx) {
     onRowClick: (e, item) => {
       item.selected = !item.selected;
       table.refresh();
-      events.emit('node-selected', 'table');
+      events.emit('node-selection-change', 'table');
     },
     // A column dragged to a new place takes its checkbox with it: the columns shown take the
     // places in the list the shown ones had, in their new order
@@ -237,9 +237,9 @@ export function mount(root, ctx) {
 
   const stop = [
     events.on('session-data-change', onDataChange),
-    events.on('link-visibility', showData),
+    events.on('link-visibility-change', showData),
     events.on('node-values-change', () => { if (dataset === 'nodes') showData(); }),
-    events.on('node-selected', view => { if (view !== 'table') restyle(); }),
+    events.on('node-selection-change', view => { if (view !== 'table') restyle(); }),
     events.on('selected-color-change', restyle),
     // (The color maps are made again before these are told)
     events.on('node-color-change', restyle),

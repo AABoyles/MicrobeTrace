@@ -34,7 +34,7 @@ export function installLinkFiltering(MT, env) {
       //Because the network isn't robust to the order in which these operations
       //take place, we just do them all silently and then react as though we did
       //them each after all of them are already done.
-      events.emitTogether(["cluster", "link", "node"].map(thing => thing + "-visibility"));
+      events.emitTogether(["cluster-visibility-change", "link-visibility-change", "node-visibility-change"]);
       MT.updateStatistics();
     });
   };
@@ -90,7 +90,7 @@ export function installLinkFiltering(MT, env) {
     MT.setClusterVisibility(true);
     MT.setLinkVisibility(true);
     MT.setNodeVisibility(true);
-    events.emitTogether(["cluster", "link", "node"].map(thing => thing + "-visibility"));
+    events.emitTogether(["cluster-visibility-change", "link-visibility-change", "node-visibility-change"]);
     MT.updateStatistics();
   });
   // Each link field keeps its own threshold: filtering on another brings back

@@ -496,7 +496,7 @@ MT.finishUp = async (oldSession) => {
     MT.setClusterVisibility(true);
     MT.setLinkVisibility(true);
     MT.setNodeVisibility(true);
-    ["cluster", "link", "node"].forEach(thing => MT.events.emit(thing + "-visibility"));
+    ["cluster-visibility-change", "link-visibility-change", "node-visibility-change"].forEach(type => MT.events.emit(type));
     MT.showStatistics();
     // A launch is logged once its network is built (an opened session logged itself, #453)
     if (!oldSession) MT.logLaunch();

@@ -133,7 +133,7 @@ export function installThresholdSweepPanel(MT) {
   settings.subscribe('link-threshold', () => { showPlaceholders(); mark(); });
   // Pruning flags and new data arrive with the network's next redraw (the sweep is kept
   // while the graph hasn't changed, so this costs nothing when it hasn't)
-  events.on('link-visibility', soon);
+  events.on('link-visibility-change', soon);
   events.on('session-loaded', soon);
 
   byId('threshold-sweep-export').addEventListener('click', () => {

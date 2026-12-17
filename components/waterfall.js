@@ -94,7 +94,7 @@ export function mount(root, ctx) {
 
   const stop = [
     events.on('background-color-change', setBackground),
-    ...['link-visibility', 'node-visibility', 'cluster-visibility'].map(type => events.on(type, showClusters))
+    ...['link-visibility-change', 'node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, showClusters))
   ];
   showClusters();
   setBackground();

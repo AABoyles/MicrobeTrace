@@ -88,12 +88,12 @@ test('a date\'s color and transparency apply to its bars', async () => {
 test('redraws when nodes are hidden', async () => {
   await page.evaluate(() => {
     session.data.nodes.forEach((d, i) => { if (i < 50) d.visible = false; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect(bars()).toHaveCount(await visibleDated());
   await page.evaluate(() => {
     session.data.nodes.forEach(d => { d.visible = true; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect(bars()).toHaveCount(await visibleDated());
 });

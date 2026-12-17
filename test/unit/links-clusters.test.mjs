@@ -415,7 +415,7 @@ test('setNodeVisibility shows every node when there is no timeline, and announce
   session.data.clusters = [{ visible: true }];
   session.data.nodes = [{ _id: 'a', cluster: 0 }, { _id: 'b', cluster: 0 }];
   const heard = [];
-  const off = MT.events.on('node-visibility', () => heard.push('node'));
+  const off = MT.events.on('node-visibility-change', () => heard.push('node'));
   MT.setNodeVisibility(true);
   assert.deepStrictEqual(heard, [], 'silent');
   MT.setNodeVisibility();
@@ -470,7 +470,7 @@ test('setClusterVisibility shows the clusters of at least the minimum size', () 
   MT.setClusterVisibility(true);
   assert.deepStrictEqual(session.data.clusters.map(c => c.visible), [false, true, true]);
   const heard = [];
-  const off = MT.events.on('cluster-visibility', () => heard.push(true));
+  const off = MT.events.on('cluster-visibility-change', () => heard.push(true));
   MT.setClusterVisibility();
   off();
   assert.deepStrictEqual(heard, [true]);

@@ -182,7 +182,7 @@ export function installTimeline(MT, env, { fitBottom }) {
     // The visible links don't depend on the date (only which of them have
     // both nodes shown), so they aren't worked out again at each step
     MT.setNodeVisibility(true);
-    events.emitTogether(["node-visibility", "link-visibility"]);
+    events.emitTogether(["node-visibility-change", "link-visibility-change"]);
     MT.updateStatistics();
   }
 

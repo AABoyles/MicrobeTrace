@@ -439,7 +439,7 @@ function clickHandler(view, index, position, event) {
   view.focusId = n._id;
   view.walk = null;
   updateTracking(view);
-  view.events.emit('node-selected', 'network');
+  view.events.emit('node-selection-change', 'network');
 }
 
 // What the controls and the settings wiring need of the view, given to them rather than imported (#614)
@@ -649,7 +649,7 @@ export function mount(root, ctx) {
   };
   const openTree = () => app.MT.launchView('phylogenetic_tree');
   treeButton.addEventListener('click', openTree);
-  const stopNoLinks = ['link-visibility', 'node-visibility', 'session-loaded'].map(type => events.on(type, showNoLinks));
+  const stopNoLinks = ['link-visibility-change', 'node-visibility-change', 'session-loaded'].map(type => events.on(type, showNoLinks));
   const stopThreshold = settings.subscribe(['link-threshold', 'link-sort-variable'], showNoLinks);
   showNoLinks();
 

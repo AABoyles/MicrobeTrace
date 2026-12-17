@@ -188,7 +188,7 @@ test('Ctrl+dragging selects the nodes inside', async () => {
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBeGreaterThan(0);
   const selected = await page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
   expect(await page.evaluate(() => (temp.network.graph.config.outlinedPointIndices || []).length)).toBe(selected);
-  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selection-change'); });
   await expect.poll(() => page.evaluate(() => temp.network.graph.config.outlinedPointIndices)).toBeUndefined();
 });
 

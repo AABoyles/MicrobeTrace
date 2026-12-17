@@ -181,7 +181,7 @@ const FILTER_KEYS = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'l
 function visibilityWaiter(timeout = 120000) {
   let off, timer;
   const promise = /** @type {Promise<void> & { cancel?: () => void }} */ (new Promise((/** @type {(value?: any) => void} */ resolve, reject) => {
-    off = events().on('node-visibility', () => { clearTimeout(timer); off(); resolve(); });
+    off = events().on('node-visibility-change', () => { clearTimeout(timer); off(); resolve(); });
     timer = setTimeout(() => { off(); reject(new T.ToolError('Timed out waiting for the network to finish updating')); }, timeout);
   }));
   promise.cancel = () => { clearTimeout(timer); off(); };
@@ -333,7 +333,7 @@ export function applySelection(set, mode) {
     else if (mode === 'toggle') now = set.has(d) ? !was : was;
     if (now !== was) { d.selected = now; changed++; }
   });
-  events().emit('node-selected');
+  events().emit('node-selection-change');
   return changed;
 }
 

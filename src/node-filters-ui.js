@@ -156,11 +156,11 @@ export function installNodeFilterUI(MT, env) {
   // timeline's do. Clusters and links aren't worked out again (#456).
   settings.subscribe("node-filters", () => {
     MT.setNodeVisibility(true);
-    events.emitTogether(["node-visibility", "link-visibility"]);
+    events.emitTogether(["node-visibility-change", "link-visibility-change"]);
     MT.updateStatistics();
   });
   settings.subscribe("node-filters", show, { reload: true });
-  events.on("node-visibility", show);
+  events.on("node-visibility-change", show);
   events.on("session-data-change", what => {
     if (!Array.isArray(what) || what.includes("fields") || what.includes("reset")) fillFields();
   });

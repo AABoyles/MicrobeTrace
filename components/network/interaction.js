@@ -46,7 +46,7 @@ export function bindBrush(view) {
     host.app.session.data.nodes.forEach(d => {
       if (inside.has(d._id)) d.selected = !d.selected;
     });
-    view.events.emit('node-selected', 'network');
+    view.events.emit('node-selection-change', 'network');
   };
   view.brushLayer.addEventListener('mouseup', endBrush);
   view.brushLayer.addEventListener('mouseleave', endBrush);

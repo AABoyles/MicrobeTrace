@@ -179,7 +179,7 @@ export function mount(root, ctx) {
     MTBind($('.cluster-changes-at'), settings),
     settings.subscribe('cluster-changes-threshold', compare),
     onEarlier(compare),
-    events.on('cluster-visibility', soon),
+    events.on('cluster-visibility-change', soon),
     events.on('session-data-change', what => { if (what.includes('nodes') || what.includes('reset')) soon(); })
   ];
   listStashes();

@@ -145,7 +145,7 @@ MT.setNodeVisibility = silent => {
     if (timeEnd) node.visible = node.visible && !(times[i] > until);
     if (filter && !filter.pass[i]) node.visible = false;
   }
-  if (!silent) MT.events.emit("node-visibility");
+  if (!silent) MT.events.emit("node-visibility-change");
   MT.time('Node Visibility Setting', start);
 };
 
@@ -162,7 +162,7 @@ MT.setLinkVisibility = silent => {
     return !cluster || cluster.visible;
   } : () => true;
   g.computeVisible(metric, threshold, showNN, keep);
-  if (!silent) MT.events.emit("link-visibility");
+  if (!silent) MT.events.emit("link-visibility-change");
   MT.time('Link Visibility Setting', start);
 };
 
@@ -175,7 +175,7 @@ MT.setClusterVisibility = silent => {
     let cluster = clusters[i];
     cluster.visible = cluster.nodes >= min;
   }
-  if (!silent) MT.events.emit("cluster-visibility");
+  if (!silent) MT.events.emit("cluster-visibility-change");
   MT.time('Cluster Visibility Setting', start);
 };
 }
