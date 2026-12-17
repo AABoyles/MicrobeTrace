@@ -77,4 +77,11 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
   // About 80 ms on a laptop's CPU, where it took about 7,000; a CI runner is slower
   expect(gaps[Math.floor(gaps.length / 2)], 'ms between frames: ' + gaps.map(Math.round).join(', ')).toBeLessThan(1000);
   expect(errors).toEqual([]);
+  // Leave the browser idle for the next spec in this worker (#650). Without a GPU the links are
+  // drawn in software (SwiftShader), well behind the page: the frames above count the page's
+  // draws, not the GPU's, which went on for half a minute or more after the drag. The next
+  // spec's browser.newPage waited for them, past its 90 s on CI. With the map closed, the page's
+  // frames come once the GPU has caught up.
+  await page.evaluate(() => layout.contentItems.slice().forEach(i => i.remove()));
+  await frames(page, 5);
 });
