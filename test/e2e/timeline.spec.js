@@ -1,7 +1,8 @@
 // The global timeline (#551): the network it shows as it moves, its dates in dark mode, its
-// playback, and the fields it refuses. (global.spec.js has its ticks, labels and scrubbing.)
+// playback, the fields it refuses, its look, and its slider from the keyboard and to axe
+// (#651). (global.spec.js has its ticks, labels and scrubbing.)
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetworkFast, frames } = require('./helpers');
+const { watchErrors, loadNetworkFast, frames, loadAxe } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -118,4 +119,127 @@ test('a field of numbers that are not dates is refused for the timeline, not rea
   // A field of dates still makes a timeline
   await startTimeline();
   await expect(page.locator('#global-timeline-wrapper')).toBeVisible();
+});
+
+const handle = () => page.locator('#global-timeline .handle');
+const visible = () => page.evaluate(() => session.data.nodes.filter(d => d.visible).length);
+const aria = () => handle().evaluate(el => ({
+  now: Number(el.getAttribute('aria-valuenow')),
+  min: Number(el.getAttribute('aria-valuemin')),
+  max: Number(el.getAttribute('aria-valuemax')),
+  text: el.getAttribute('aria-valuetext')
+}));
+
+test('the timeline\'s handle is a slider that the keyboard moves through the dates (#651)', async () => {
+  await startTimeline();
+  const slider = page.getByRole('slider', { name: 'Timeline date' });
+  await expect(slider).toHaveCount(1);
+  // It starts at the end, with every node shown, and says its date in full
+  let now = await aria();
+  expect(now.now).toBe(now.max);
+  expect(now.min).toBeLessThan(now.max);
+  expect(now.text).toBe('December 30, 2020');
+  expect(await visible()).toBe(310);
+  // Tab reaches it from the Play button
+  await page.locator('#timeline-play-button').focus();
+  await page.keyboard.press('Tab');
+  if (!(await slider.evaluate(el => el === document.activeElement))) {
+    // (The title, editable, comes between them)
+    await page.keyboard.press('Tab');
+  }
+  await expect(slider).toBeFocused();
+  // Home: the start of the track, before every date, showing only the undated nodes
+  await page.keyboard.press('Home');
+  now = await aria();
+  expect(now.now).toBe(now.min);
+  await expect(page.locator('#global-timeline .label')).toHaveText('Jan 1');
+  const undated = await visible();
+  expect(undated).toBeLessThan(310);
+  // Each arrow step reaches the next date a node has, and shows more nodes
+  let before = undated;
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(visible).toBeGreaterThan(before);
+    before = await visible();
+  }
+  const third = await aria();
+  await page.keyboard.press('ArrowLeft');
+  expect((await aria()).now).toBeLessThan(third.now);
+  expect(await visible()).toBeLessThan(before);
+  // Page Up moves on by a tenth of the span, and the label and the text follow
+  const was = await aria();
+  await page.keyboard.press('PageUp');
+  now = await aria();
+  expect(now.now - was.now).toBeCloseTo((now.max - now.min) / 10, -3);
+  expect(now.text).toMatch(/^[A-Z][a-z]+ \d{1,2}, 2020$/);
+  expect(now.text.startsWith(await page.locator('#global-timeline .label').textContent().then(t => t.split(' ')[0]))).toBe(true);
+  await page.keyboard.press('PageDown');
+  expect((await aria()).now).toBeCloseTo(was.now, -3);
+  // End: the whole network again
+  await page.keyboard.press('End');
+  now = await aria();
+  expect(now.now).toBe(now.max);
+  await expect.poll(visible).toBe(310);
+  // The handle is drawn where its value says, with the track filled up to it
+  const [cx, fill, x2] = await page.evaluate(() => [
+    document.querySelector('#global-timeline .handle').getAttribute('cx'),
+    document.querySelector('#global-timeline .track-fill').getAttribute('x2'),
+    document.querySelector('#global-timeline .track').getAttribute('x2')
+  ].map(Number));
+  expect(cx).toBeCloseTo(x2);
+  expect(fill).toBeCloseTo(cx);
+});
+
+test('a key on the slider stops playing, and pressing the track focuses the handle (#651)', async () => {
+  await startTimeline();
+  const play = page.locator('#timeline-play-button');
+  await play.click();
+  await expect(play).toHaveText('Pause');
+  await handle().focus();
+  await page.keyboard.press('Home');
+  await expect(play).toHaveText('Play');
+  const now = await aria();
+  expect(now.now).toBe(now.min);
+  await page.locator('#timeline-play-button').focus();
+  const track = await page.locator('#global-timeline .track-overlay').boundingBox();
+  await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2);
+  await expect(handle()).toBeFocused();
+  // (Focused by the pointer, it shows no focus ring)
+  expect(await handle().evaluate(el => el.matches(':focus-visible'))).toBe(false);
+});
+
+test('the timeline looks like the app\'s range inputs, and axe finds nothing in it, light or dark (#551, #651)', async () => {
+  await startTimeline();
+  await loadAxe(page);
+  const run = () => page.evaluate(async () => {
+    const { violations } = await window.axe.run('#global-timeline-wrapper', {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+      resultTypes: ['violations']
+    });
+    return violations.flatMap(v => v.nodes.map(n => `${v.id}: ${n.target.join(' ')}`));
+  });
+  // The handle and the filled track take the theme's primary color, as a range input's thumb
+  const colors = () => page.evaluate(() => {
+    const primary = document.createElement('span');
+    primary.style.color = 'var(--bs-primary)';
+    document.body.append(primary);
+    const want = getComputedStyle(primary).color;
+    primary.remove();
+    return {
+      want,
+      handle: getComputedStyle(document.querySelector('#global-timeline .handle')).fill,
+      fill: getComputedStyle(document.querySelector('#global-timeline .track-fill')).stroke
+    };
+  });
+  const light = await colors();
+  expect(light.handle).toBe(light.want);
+  expect(light.fill).toBe(light.want);
+  expect(await run()).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  try {
+    await expect.poll(() => colors().then(c => c.handle === c.want)).toBe(true);
+    expect(await run()).toEqual([]);
+  } finally {
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
 });
