@@ -1,7 +1,7 @@
 // The heatmap view: its settings, what they draw, restoring them, and export.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport, untilStill } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -268,7 +268,8 @@ test('the Order setting changes the row order, and exports follow it', async () 
     expect(await widget('heatmap-order')).toBe(method);
     // (The tree is built the first time it is asked for. Clusters of one may leave the order as loaded.)
     if (method !== 'cluster') await expect.poll(async () => (await csvGrid()).names, { timeout: 60000 }).not.toEqual(loaded);
-    else await page.waitForTimeout(1500);
+    // (Read until the grid stops changing, so the cluster order is read after it is applied)
+    else await untilStill(page, async () => (await csvGrid()).names);
     const { names, values } = await csvGrid();
     expect([...names].sort()).toEqual([...loaded].sort());
     // The matrix was reordered with the labels: the diagonal is still zero

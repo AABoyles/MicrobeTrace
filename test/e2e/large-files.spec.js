@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
-const { watchErrors, open } = require('./helpers');
+const { watchErrors, open, frames } = require('./helpers');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-large-files-'));
 let seed = 7;
@@ -61,7 +61,8 @@ const watchLongTasks = () => page.evaluate(() => {
   new PerformanceObserver(list => list.getEntries().forEach(e => self.longTasks.push(Math.round(e.duration)))).observe({ type: 'longtask' });
 });
 const longest = async () => {
-  await page.waitForTimeout(300); // (a task still running is reported once it ends)
+  // (a task still running is reported once it ends: two frames let the observer's entries arrive)
+  await frames(page, 2);
   const tasks = await page.evaluate(() => self.longTasks);
   return { most: Math.max(0, ...tasks), tasks };
 };

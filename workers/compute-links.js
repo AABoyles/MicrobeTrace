@@ -4,6 +4,7 @@ import { debugTime, serve } from './serve.js';
 import { openStore } from '../src/opfs-store.js';
 import { SUBDIRECTORY, writeRows } from '../src/distance-store.js';
 import { sequencesOf } from '../src/shared-sequences.js';
+import { thresholdCut, widenedCut, withinCut } from '../src/threshold.js';
 
 // Computes genetic distances with bx-distance-models (WebAssembly) for rows
 // [rowStart, rowEnd) of the upper triangle of the pairwise matrix: pairs (i, j),
@@ -41,13 +42,27 @@ export function computeLinks(data) {
   const threshold = thresholds && thresholds[m];
   // Float32 is what the graph stores, and halves the transfer
   if (threshold === null || threshold === undefined) return { distances: Float32Array.from(set.distances(metric, rowStart, rowEnd)) };
-  const links = set.links(metric, threshold, rowStart, rowEnd);
-  const part = { source: links.source, target: links.target, distance: links.distance };
+  const links = set.links(metric, widenedCut(thresholdCut(threshold)), rowStart, rowEnd);
+  const part = withinThreshold(links, threshold);
   links.free();
   return part;
  });
  set.free();
  return results;
+}
+
+// The pairs of a links() result that are within the threshold as the graph reads it, in Float32
+// (#623): links() was asked for a little more, so the pairs that don't round to a Float32 at or
+// under the threshold are dropped here. Returns { source, target, distance } as arrays.
+export function withinThreshold(links, threshold) {
+ const cut = thresholdCut(threshold);
+ const kept = [];
+ for (let k = 0; k < links.distance.length; k++) if (withinCut(links.distance[k], cut)) kept.push(k);
+ return {
+  source: Uint32Array.from(kept, k => links.source[k]),
+  target: Uint32Array.from(kept, k => links.target[k]),
+  distance: Float64Array.from(kept, k => links.distance[k])
+ };
 }
 
 // Writes every distance of rows [rowStart, rowEnd), for each metric, to its own file in

@@ -112,3 +112,7 @@ test('the full matrix keeps saturated distances as Infinity, apart from missing 
   });
   assert.deepStrictEqual(Array.from(dm), [0, 0.1, I, 0.1, 0, NaN, I, NaN, 0]);
 });
+
+test('with no sequences there is no tree to build, and the worker says so instead of throwing (#606)', async () => {
+  assert.match((await build([], [])).error, /There are no sequences/);
+});

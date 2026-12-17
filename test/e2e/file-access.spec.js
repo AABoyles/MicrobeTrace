@@ -123,6 +123,7 @@ test.describe('where the browser can save in place', () => {
     const before = await page.evaluate(() => self.fileAccess.handles.length);
     await saveDialog(page, 'never', false);
     await page.waitForFunction(() => self.fileAccess.saves.at(-1).suggestedName === 'never.microbetrace');
+    // Checks that no file is written after the picker closes, so a fixed wait is the point
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => self.fileAccess.handles.length)).toBe(before);
     await expect(page.locator('body')).not.toContainText("couldn't be saved");

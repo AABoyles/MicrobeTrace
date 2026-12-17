@@ -1,7 +1,7 @@
 // The bubbles view: a bubble per node, grouping by variables, size, selection,
 // colors, redraws and export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport, untilStill } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -131,13 +131,13 @@ test('a big group neither covers nor traps its neighbours, and each header stays
     const off = Array.from(svg.querySelectorAll('.' + axis + 'title')).map(t => Math.abs(+t.getAttribute(axis) - sums[t.textContent] / counts[t.textContent]));
     const [width, height] = ['width', 'height'].map(a => +svg.getAttribute(a));
     const outside = circles.filter(({ x, y, r }) => x < r - 0.5 || x > width - r + 0.5 || y < r - 0.5 || y > height - r + 0.5).length;
-    return { caught, off: Math.max(...off), outside, order: Object.keys(spans).sort((a, b) => spans[a][0] - spans[b][0]).join('') };
+    return { caught, off: Math.max(...off), outside, order: Object.keys(spans).sort((a, b) => spans[a][0] - spans[b][0]).join(''), at: circles.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ') };
   }, axis);
   const settles = async (axis, order) => {
     // (It settles within a few seconds)
     await expect.poll(async () => (await layoutNow(axis)).caught, { timeout: 20000 }).toBe(0);
-    await fresh.waitForTimeout(2000);
-    const settled = await layoutNow(axis);
+    // Read until the layout stops moving (the positions are part of the reading)
+    const settled = await untilStill(fresh, () => layoutNow(axis));
     expect(settled.caught, axis).toBe(0);
     expect(settled.off, axis).toBeLessThan(1);
     expect(settled.outside, axis).toBe(0);

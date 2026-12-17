@@ -625,11 +625,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // changes, once for a bunch of writes.
   const conflictsButton = /** @type {HTMLElement | null} */ (document.querySelector('.viewbutton[data-href="conflicts"]'));
   let conflictsTimer;
+  // (Its reason shows in the menu as well as in the hover text, which keyboard and touch users
+  // don't get (#605))
   const markConflicts = () => {
     if (!conflictsButton) return;
     if (MT.nodeConflicts().size) delete conflictsButton.dataset.unavailable;
-    else conflictsButton.dataset.unavailable = "No disagreements about any nodes exist in the data.";
+    else conflictsButton.dataset.unavailable = "No conflicts in the loaded files: no node has a value that two files disagree about.";
     markUnavailable(conflictsButton);
+    const reason = /** @type {HTMLElement | null} */ (conflictsButton.querySelector(".unavailable-reason"));
+    if (reason) reason.hidden = !conflictsButton.dataset.unavailable;
   };
   events.on("session-data-change", () => {
     clearTimeout(conflictsTimer);
@@ -1162,20 +1166,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return overwrite[kind + "ColorHeaderVariable"] == variable ? overwrite[kind + "ColorHeaderTitle"] : (kind === "node" ? "Node " : "Link ") + MT.titleize(variable); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
   }
 
-  // Sorts values in place by name (as numbers, if they are), then by their
-  // counts in aggregates, each "ASC", "DESC" or unsorted
-  function sortColorValues(values, aggregates, nameSort, countSort) {
-    if (isNaN(values[0])) { // String sorting
-      if (nameSort === "ASC") values.sort();
-      else if (nameSort === "DESC") values.sort((a, b) => a > b ? -1 : b > a ? 1 : 0);
-    } else { // Number sorting
-      if (nameSort === "ASC") values.sort((a, b) => a - b);
-      else if (nameSort === "DESC") values.sort((a, b) => b - a);
-    }
-    if (countSort === "ASC") values.sort((a, b) => aggregates[a] - aggregates[b]);
-    else if (countSort === "DESC") values.sort((a, b) => aggregates[b] - aggregates[a]);
-  }
-
   // A value's new color, kept in the session's table for the variable (or the
   // timeline's copy of it, while the timeline is on)
   function setValueColor(kind, variable, value, color) {
@@ -1195,17 +1185,17 @@ document.addEventListener("DOMContentLoaded", () => {
     events.emit(kind + "-color-change");
   }
 
-  // The ith of values' new transparency
-  function setValueAlpha(kind, values, i, alpha) {
-    session.style[kind + "Alphas"].splice(i, 1, alpha);
-    temp.style[kind + "AlphaMap"] = MT.colorScale(session.style[kind + "Alphas"], values);
+  // A value's new transparency. The alphas are kept in the order the color map gives the
+  // values (order), which is not the table's sorted order, so the value's place is found in order (#623)
+  function setValueAlpha(kind, order, value, alpha) {
+    session.style[kind + "Alphas"].splice(order.indexOf(value), 1, alpha);
+    temp.style[kind + "AlphaMap"] = MT.colorScale(session.style[kind + "Alphas"], order);
     events.emit(kind + "-color-change");
   }
 
   // The color table's row for the ith of values: its swatch (which sets its color and
   // transparency), name, count and frequency; the name can be changed too
-  function colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }) {
-    const value = values[i];
+  function colorTableRow(kind, variable, order, value, { names, aggregates, total, counts, frequencies }) {
     const row = document.createElement("tr");
     const mark = row.appendChild(document.createElement("td"));
     mark.className = "legend-mark";
@@ -1215,7 +1205,7 @@ document.addEventListener("DOMContentLoaded", () => {
       alpha: () => temp.style[kind + "AlphaMap"](value),
       palette: () => session.style[kind + "Colors"] || MT.COLOR_BLIND_SAFE,
       onColor: color => setValueColor(kind, variable, value, color),
-      onAlpha: alpha => setValueAlpha(kind, values, i, alpha)
+      onAlpha: alpha => setValueAlpha(kind, order, value, alpha)
     }));
     row.append(html`<td data-value="${value}">${names[value] || MT.valueLabel(value)}</td>`);
     if (counts) row.append(html`<td class="legend-number">${aggregates[value]}</td>`);
@@ -1251,11 +1241,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const names = session.style[kind + "ValueNames"] = session.style[kind + "ValueNames"] || {};
     const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
     const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
-    const values = Object.keys(aggregates);
-    sortColorValues(values, aggregates, get(widget("name-sort")), get(widget("counts-sort")));
+    // The colors and transparencies are kept in the order the map gives (order); the table lists them sorted (#623)
+    const order = Object.keys(aggregates);
+    const values = MT.sortColorValues(order.slice(), aggregates, get(widget("name-sort")), get(widget("counts-sort")));
     const body = table.querySelector("tbody");
-    values.forEach((value, i) => {
-      body.append(colorTableRow(kind, variable, values, i, { names, aggregates, total, counts, frequencies }));
+    values.forEach(value => {
+      body.append(colorTableRow(kind, variable, order, value, { names, aggregates, total, counts, frequencies }));
     });
     MT.legendHead(wrapper, colorTableTitle(kind, variable), values.length);
 

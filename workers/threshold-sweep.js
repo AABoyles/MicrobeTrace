@@ -5,6 +5,7 @@
 // threshold by threshold, keeping the counts as components merge. That is one scan of
 // the distances and nearly linear work after it, rather than a network built per step.
 import { debugTime, serve } from './serve.js';
+import { thresholdCut } from '../src/threshold.js';
 
 // The decimals of a number as written (0.0005 -> 4, 1e-7 -> 7, 16 -> 0)
 const decimals = x => {
@@ -37,8 +38,8 @@ const grow = (array, size) => {
 
 /**
  * The sweep. `input` is what src/threshold-sweep.js gathers from the graph:
- * - thresholds: ascending thresholds; float32: compare them as Float32 values, as
- *   MTGraph.computeVisible does when the field has computed distances (#227);
+ * - thresholds: ascending thresholds, judged in Float32 as MTGraph.computeVisible judges
+ *   them, whatever the storage (#227, #623);
  * - nodeCount, and present: 1 for each node of the graph that is a node of the session
  *   (only those are counted in clusters, as MT.tagClusters counts them);
  * - src, tgt, values, flags: the explicit links (values NaN where a link has none);
@@ -52,17 +53,19 @@ const grow = (array, size) => {
  * @param {any} input
  */
 export function sweep(input) {
-  const { thresholds, float32, nodeCount, present, src, tgt, values, flags, nnOnly, dense } = input;
+  const { thresholds, nodeCount, present, src, tgt, values, flags, nnOnly, dense } = input;
   const steps = thresholds.length;
-  const cut = Float64Array.from(thresholds, t => float32 ? Math.fround(t) : t);
+  // Every value is judged in Float32, as the network judges it (src/threshold.js, #227, #623)
+  const cut = Float64Array.from(thresholds, thresholdCut);
   const top = steps ? cut[steps - 1] : -Infinity;
   // The first threshold a value is within, or -1
   const bucketOf = v => {
-    if (!(v <= top)) return -1;
+    const w = Math.fround(v);
+    if (!(w <= top)) return -1;
     let lo = 0, hi = steps - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (v <= cut[mid]) hi = mid;
+      if (w <= cut[mid]) hi = mid;
       else lo = mid + 1;
     }
     return lo;

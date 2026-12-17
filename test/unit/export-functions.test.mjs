@@ -639,3 +639,12 @@ test('unparseSVG serialises the SVG with its styles, and leaves the SVG as it wa
   assert.strictEqual(svg.inserted.length, 0, 'nothing is put into the SVG on screen, where the CSP would block the <style> (#488)');
   assert.strictEqual(svg.copies[0].inserted.length, 1);
 });
+
+// A spreadsheet can evaluate a formula that follows leading white space, so that is escaped too (#599)
+test('toCSV escapes a formula after leading white space, and reads back the same', () => {
+  const { MT } = loadApp();
+  assert.strictEqual(MT.toCSV([{ a: ' =cmd' }]), 'a\r\n"\' =cmd"');
+  assert.strictEqual(MT.toCSV([{ a: '  +1' }]), 'a\r\n"\'  +1"');
+  assert.strictEqual(MT.toCSV([{ a: '\n=1' }]), "a\r\n\"'\n=1\"");
+  assert.strictEqual(MT.toCSV([{ a: 'a =1' }]), 'a\r\na =1', 'a formula in the middle is not one');
+});

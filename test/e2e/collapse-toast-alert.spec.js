@@ -80,11 +80,14 @@ test('a toast shows, closes by its button, and hides on its own', async () => {
 });
 
 test('a toast waits while the pointer is on it, and a problem is announced as an alert', async () => {
-  await page.evaluate(() => MT.toast.warning('Held while read', 0.8));
+  // (A long delay, so that the hover below lands well before the toast would hide on its own)
+  await page.evaluate(() => MT.toast.warning('Held while read', 3));
   const toast = page.locator('.mt-toast-container .toast', { hasText: 'Held while read' });
   await expect(toast).toHaveAttribute('role', 'alert');
   await toast.hover();
-  await page.waitForTimeout(1500);
+  // Checks that the toast is NOT hidden: longer than its 3 s, so it would have
+  // gone by now if the hover did not hold it (a fixed wait is the point)
+  await page.waitForTimeout(3500);
   await expect(toast).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(toast).toBeHidden({ timeout: 5000 });

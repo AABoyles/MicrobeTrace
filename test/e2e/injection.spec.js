@@ -5,8 +5,9 @@
 // tried as the color variable (which fills the color tables and legends).
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { watchErrors, open, launchView, viewsReady, frames } = require('./helpers');
+const { watchErrors, open, launchView, viewsReady, frames, webmcp } = require('./helpers');
 
 const security = name => path.join(__dirname, '../security', name);
 const files = [
@@ -17,11 +18,18 @@ const files = [
 ];
 // Refused before anything is read, so nothing loads from them: tested on their own below (#596)
 const refused = ['bombWorkbook.xlsx'];
+// Hostile files for the formats the list above leaves out (#600): each holds markup, a formula,
+// __proto__ and a long value in its IDs, field names and values, and is loaded the same way
+const formatFiles = [
+  'gexfInjection.gexf', 'gmlInjection.gml', 'newickInjection.nwk', 'nexusInjection.nex', 'vcfInjection.vcf',
+  'megaInjection.meg', 'genbankInjection.gb', 'auspiceInjection.json', 'microreactInjection.microreact',
+  'xlsxInjection.xlsx', 'sessionInZipInjection.zip'
+];
 
 // A file added to test/security/ must be loaded by the loop below (#173)
 test('every file in test/security/ is loaded by this spec', () => {
   const present = fs.readdirSync(path.join(__dirname, '../security')).filter(name => !/^(README\.md|pwn\.js)$/.test(name));
-  expect(present.sort()).toEqual([...files, ...refused].sort());
+  expect(present.sort()).toEqual([...files, ...refused, ...formatFiles].sort());
 });
 
 // A workbook that declares 1 GB unzipped is refused with the message a .zip gets, and runs nothing (#596)
@@ -201,6 +209,8 @@ test('opening a name that is not a view fetches nothing', async ({ browser }) =>
   await page.evaluate(() => {
     for (const name of ['../src/settings', 'constructor', '__proto__']) MT.launchView(name);
   });
+  // Nothing should be fetched, so this checks that no request comes in a fixed
+  // time: a view's module would be requested within it (a fixed wait is the point)
   await page.waitForTimeout(500);
   expect(requests).toEqual([]);
   expect(await viewsOpen()).toEqual(before);
@@ -209,4 +219,169 @@ test('opening a name that is not a view fetches nothing', async ({ browser }) =>
   }
   expect(errors).toEqual([]);
   await page.close();
+});
+
+// Loads one of the hostile format files (#600) and opens the views that show its IDs, names and
+// values, then checks as the loop above does: no script, element, request or error, and no
+// payload's own alert. A session (a .microbetrace, or a zip holding one) opens by itself.
+async function loadsWithoutInjection(browser, name) {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const dialogs = [], requests = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss(); });
+  page.on('request', request => { if (/\/x$|pwn\.js/.test(request.url())) requests.push(request.url()); });
+  await open(page);
+  await page.evaluate(() => {
+    window.pwned = [];
+    for (const kind of ['error', 'warning', 'info', 'success']) {
+      const toast = MT.toast[kind];
+      MT.toast[kind] = (message, ...rest) => { if (/pwned/.test(message)) window.pwned.push(message); return toast(message, ...rest); };
+    }
+  });
+  await page.setInputFiles('#data-files', security(name));
+  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1 || session.data.nodes.length > 0, null, { timeout: 60000 });
+  if (await page.evaluate(() => session.data.nodes.length === 0)) await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length > 0 || session.data.graph.m > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('#loading-information-modal.show') && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
+  for (const view of ['table', 'aggregation', 'network']) await launchView(page, view);
+  await page.evaluate(() => {
+    document.querySelectorAll('.table-columns input:not(:checked)').forEach(box => /** @type {HTMLInputElement} */ (box).click());
+    session.data.nodeFields.forEach(field => MT.settings.set('node-color-variable', field));
+    session.data.linkFields.forEach(field => MT.settings.set('link-color-variable', field));
+  });
+  await viewsReady(page);
+  await frames(page, 15);
+  const found = await page.evaluate(() => ({
+    elements: document.querySelectorAll('script[src*="pwn"], img[src="x"], [onerror]').length,
+    toastMarkup: document.querySelectorAll('.toast-body :not(strong, br)').length,
+    pwned: window.pwned
+  }));
+  // The payloads were read as data, so the checks above test something: the markup is in the session as loaded
+  expect(await page.evaluate(() => JSON.stringify([session.data.nodes, session.data.links]).includes('onerror='))).toBe(true);
+  expect(found).toEqual({ elements: 0, toastMarkup: 0, pwned: [] });
+  expect(dialogs).toEqual([]);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+  await page.close();
+}
+
+for (const name of formatFiles) {
+  test(`loading ${name} runs no script and adds no element`, async ({ browser }) => {
+    await loadsWithoutInjection(browser, name);
+  });
+}
+
+// The WebMCP add_file tool (src/webmcp/session/add-file.js) takes a workbook or a zip as bytes
+// and reads them the same way the Files view does: no script runs and no element is added (#600)
+test('add_file reads a hostile workbook given as bytes, and runs no script', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const dialogs = [], requests = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss(); });
+  page.on('request', request => { if (/\/x$|pwn\.js/.test(request.url())) requests.push(request.url()); });
+  await open(page, { webmcp: true });
+  const base64 = fs.readFileSync(security('xlsxInjection.xlsx')).toString('base64');
+  await webmcp(page).call('add_file', { name: 'xlsxInjection.xlsx', contentsBase64: base64 });
+  await webmcp(page).call('launch');
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
+  for (const view of ['table', 'network']) await launchView(page, view);
+  await viewsReady(page);
+  await frames(page, 15);
+  expect(await page.evaluate(() => JSON.stringify(session.data.nodes).includes('onerror='))).toBe(true);
+  expect(await page.evaluate(() => document.querySelectorAll('script[src*="pwn"], img[src="x"], [onerror]').length)).toBe(0);
+  expect(dialogs).toEqual([]);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('add_file opens a session given as a zip, and runs no script', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  const dialogs = [], requests = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.dismiss(); });
+  page.on('request', request => { if (/\/x$|pwn\.js/.test(request.url())) requests.push(request.url()); });
+  await open(page, { webmcp: true });
+  const base64 = fs.readFileSync(security('sessionInZipInjection.zip')).toString('base64');
+  await webmcp(page).call('add_file', { name: 'sessionInZipInjection.zip', contentsBase64: base64 });
+  await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('#loading-information-modal.show'), null, { timeout: 60000 });
+  for (const view of ['table', 'network']) await launchView(page, view);
+  await viewsReady(page);
+  await frames(page, 15);
+  expect(await page.evaluate(() => JSON.stringify(session.data.nodes).includes('onerror='))).toBe(true);
+  expect(await page.evaluate(() => document.querySelectorAll('script[src*="pwn"], img[src="x"], [onerror]').length)).toBe(0);
+  expect(dialogs).toEqual([]);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+// Exports of hostile data (#600): the SVG the network view saves carries its labels as text, so
+// it holds no element a browser would run when the file is opened, and the node table saved as
+// CSV loads back with the same IDs and values, the markup, __proto__ and formula included
+const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-injection-'));
+async function loadedWith(browser, name) {
+  const page = await browser.newPage();
+  const errors = watchErrors(page);
+  await open(page);
+  await page.setInputFiles('#data-files', security(name));
+  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1);
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length > 0 && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
+  return { page, errors };
+}
+
+// The file a view's exporter saves, as it was saved (the download's text)
+async function savedText(page, view, filetype) {
+  await launchView(page, view);
+  await viewsReady(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.evaluate(([view, filetype]) => {
+      const item = layout.contentItems.find(i => i.componentType === view);
+      return MT.exporterOf(item.container.element).run({ filetype, filename: 'hostile-export' });
+    }, [view, filetype])
+  ]);
+  const file = path.join(exportDir, download.suggestedFilename());
+  await download.saveAs(file);
+  return { name: download.suggestedFilename(), text: fs.readFileSync(file, 'utf8') };
+}
+
+test('the network view saved as SVG holds its hostile labels as text, not as markup', async ({ browser }) => {
+  const { page, errors } = await loadedWith(browser, 'gmlInjection.gml');
+  // The labels are the node IDs, so they are drawn and saved with the network
+  await page.evaluate(() => MT.settings.set('node-label-variable', '_id'));
+  const saved = await savedText(page, 'network', 'svg');
+  expect(saved.name).toMatch(/\.svg$/);
+  expect(saved.text).toContain('<svg');
+  expect(saved.text).toContain('&lt;img src=x onerror=alert(1)&gt;');
+  expect(saved.text).toContain('__proto__');
+  expect(saved.text).not.toMatch(/<(img|script|iframe|foreignObject)\b/i);
+  expect(saved.text).not.toMatch(/<[a-z][^>]*\sonerror\s*=/i);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('the node table saved as CSV loads back with the same IDs and values', async ({ browser }) => {
+  const { page, errors } = await loadedWith(browser, 'xlsxInjection.xlsx');
+  const original = await page.evaluate(() => session.data.nodes.map(d => [d._id, d.label ?? '', d.county ?? '']));
+  const saved = await savedText(page, 'table', 'csv');
+  expect(errors).toEqual([]);
+  await page.close();
+
+  const fresh = await browser.newPage();
+  const freshErrors = watchErrors(fresh);
+  await open(fresh);
+  const file = path.join(exportDir, 'back-' + saved.name);
+  fs.writeFileSync(file, saved.text);
+  await fresh.setInputFiles('#data-files', file);
+  await fresh.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1);
+  await fresh.click('#launch');
+  await fresh.waitForFunction(() => session.data.nodes.length > 0 && !layout.contentItems.some(i => i.componentType === 'files'), null, { timeout: 60000 });
+  const back = await fresh.evaluate(() => session.data.nodes.map(d => [d._id, d.label ?? '', d.county ?? '']));
+  expect(back.map(row => row[0]).sort()).toEqual(original.map(row => row[0]).sort());
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
 });

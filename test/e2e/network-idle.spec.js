@@ -79,7 +79,8 @@ test('a run of threshold changes, as the arrow keys make, redraws the network at
   });
   await page.evaluate(() => MT.settings.set('link-threshold', 0.01));
   await expect.poll(() => page.evaluate(() => window.linkPasses)).toBeGreaterThan(0);
-  // (Past the debounce, so the next change starts a run of its own)
+  // (Past the debounce, so the next change starts a run of its own. The debounce
+  // is a time, so a fixed wait is the point)
   await page.waitForTimeout(400);
   await page.evaluate(() => { window.linkPasses = 0; });
   // Eight steps up, 30 ms apart, each committed as the threshold box commits

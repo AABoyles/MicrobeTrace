@@ -4,7 +4,7 @@
 // closed with its settings pane open was also kept by the pane's resize
 // observer and by Escape's list of open panes.
 const { test, expect } = require('@playwright/test');
-const { loadNetwork, launchView, closeView, viewsReady, frames, watchErrors } = require('./helpers');
+const { loadNetwork, launchView, closeView, viewsReady, frames, watchErrors, untilStill } = require('./helpers');
 
 // The heap after garbage collection (several passes: one can leave what the next frees)
 // and the page's count of elements, text and other nodes, in the page or not
@@ -58,10 +58,13 @@ test('a closed view is let go, with or without its settings pane open', async ({
     await cycle(page, view, { weak: true, pane: true });
     await cycle(page, view);
   }
-  await page.waitForTimeout(500); // the network's timers, and transitions on the way out
-  await heap();
-  const kept = await page.evaluate(() => window.closedViews.filter(c => c.root.deref()).map(c => c.view));
-  expect(kept, 'closed views still in memory').toEqual([]);
+  // A closed view is let go once the garbage collector has run, and the
+  // network's timers and transitions on the way out have ended: poll until
+  // no closed view is still held (heap() collects garbage each time it reads)
+  await expect.poll(async () => {
+    await heap();
+    return page.evaluate(() => window.closedViews.filter(c => c.root.deref()).map(c => c.view));
+  }, { message: 'closed views still in memory', timeout: 20000 }).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -77,7 +80,9 @@ test('the heap stays level as views open and close', { tag: '@slow' }, async ({ 
   for (let round = 0; round < 4; round++) for (const view of views) await cycle(page, view, { pane: true });
   const before = await heap(), nodesBefore = await heap.nodes();
   for (let round = 0; round < 6; round++) for (const view of views) await cycle(page, view, { pane: true });
-  await page.waitForTimeout(500);
+  // The heap is read once it stops moving, so the network's timers and the
+  // transitions of the last cycle are not counted as growth
+  await untilStill(page, heap);
   const growth = (await heap()) - before;
   const nodes = (await heap.nodes()) - nodesBefore;
   console.log(`Growth over 30 view cycles: ${Math.round(growth / 1024)} KB of heap, ${nodes} nodes`);
@@ -124,6 +129,8 @@ test('a view shown draws once, and closing Files stops its timer', async ({ page
   await viewsReady(page);
   await page.evaluate(() => { window.stillWorking = false; temp.messageTimeout = setTimeout(() => { window.stillWorking = true; }, 300); });
   await closeView(page, 'files');
+  // Longer than the 300 ms timer: the note must not fire once the view has gone
+  // (checking that something does NOT happen, so a fixed wait is the point)
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.stillWorking)).toBe(false);
   expect(errors).toEqual([]);
@@ -142,6 +149,9 @@ test('a transition running when the tree closes is stopped with it', async ({ pa
   // Recentering runs a transition of the tree's zoom on its SVG
   await page.locator('.lm_content .fit-button').first().click();
   await closeView(page, 'phylogenetic_tree');
+  // Nothing should happen after the close: a transition that wasn't stopped
+  // throws a little after it would have ended, so this waits a fixed time
+  // rather than for a condition (the point is that no error comes)
   await page.waitForTimeout(500);
   expect(errors).toEqual([]);
 });

@@ -6,6 +6,7 @@ import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { html } from '../src/trusted.js';
 import { header as fastaHeader } from '../src/formats/fasta.js';
+import { BASE_COLORS } from '../src/bases.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -20,9 +21,10 @@ export function mount(root, ctx) {
 
   const sequences = () => ctx.session.data.nodes.filter(d => d.seq);
 
-  // A color for each base, distinct from the others and light enough for
-  // its letter; anything else (gaps, ambiguity codes) is pale grey
-  const colors = { A: '#8dd38d', C: '#7fb3e6', G: '#ffd54f', T: '#f28482', ambig: '#ececec' };
+  // A color for each base, distinct from the others under colour blindness
+  // and light enough for its letter (#602); anything else (gaps, ambiguity
+  // codes) is pale grey
+  const colors = BASE_COLORS;
   // (Each swatch's color is set on the element, not in a style attribute, which
   // the CSP's style-src refuses, #488)
   $('.sequences-key').replaceChildren(...Object.entries(colors).map(([base, color]) => {
@@ -82,7 +84,7 @@ export function mount(root, ctx) {
       if (response.image) {
         c.width = response.image.width;
         c.height = response.image.height;
-        const context = c.getContext('2d');
+        const context = c.getContext('2d', { willReadFrequently: true }); // read back below (#606)
         // Under memory pressure the browser can drop the draw and leave the canvas
         // transparent, with no error (#510). The worker's image is opaque, so a
         // transparent corner means the draw was lost: draw again, and fail, so the

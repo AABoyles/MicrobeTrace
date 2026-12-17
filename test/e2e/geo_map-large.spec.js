@@ -8,7 +8,7 @@ const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { watchErrors, open, launchView } = require('./helpers');
+const { watchErrors, open, launchView, frames } = require('./helpers');
 
 const N = 10000, L = 70000;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-map-large-'));
@@ -68,7 +68,8 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
     await page.waitForFunction(n => self.mapFrames.length > n, drawn, { timeout: 60000 });
   }
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  // The last move's frame is drawn, and its observer's entry too
+  await frames(page, 2);
   const seen = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames; });
   expect(seen.length).toBeGreaterThanOrEqual(12);
   expect(seen.every(f => f.links === 70000)).toBe(true);

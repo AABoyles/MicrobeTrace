@@ -104,14 +104,16 @@ test('deleting a stash removes its sequences only when no other stash uses them'
   await expect(notice).toBeVisible();
   await notice.locator('.toast-close').click();
   await expect(notice).toBeHidden();
-  // The other stash still uses them
+  // The other stash still uses them: this checks that they are NOT removed,
+  // so a fixed wait is the point
   await page.waitForTimeout(500);
   expect(await blobs(page)).toEqual([file]);
   await recallRow(page, 'keep').click();
   await page.click('#recall-delete-stash');
   const second = page.locator('.mt-toast-container .toast', { hasText: 'Deleted "keep"' });
   await expect(second).toBeVisible();
-  // While it can be undone, they are kept; once it can't, they go
+  // While it can be undone, they are kept; once it can't, they go. This checks
+  // that they are NOT removed yet, so a fixed wait is the point.
   await page.waitForTimeout(500);
   expect(await blobs(page)).toEqual([file]);
   await second.locator('.toast-close').click();

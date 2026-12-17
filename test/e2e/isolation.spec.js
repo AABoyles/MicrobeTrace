@@ -150,7 +150,8 @@ test('under server.js the page is isolated, and shared sequences give the distan
   // The views that load other files (map boundaries from data/, a library, WebGL) still load
   await page.evaluate(() => MT.launchView('geo_map'));
   await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'geo_map'));
-  await page.waitForTimeout(1000);
+  // The view is drawn once its boundaries have loaded, and their errors would come before that
+  await page.waitForFunction(() => temp.geoMap?.drawn?.labels);
   expect(errors).toEqual([]);
 
   await leave(page);

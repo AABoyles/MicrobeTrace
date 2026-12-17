@@ -14,11 +14,15 @@
 // stays small.
 
 
+import { sortColorValues } from './color-order.js';
+
 // A color (or transparency) for each value, as the color tables list them.
 // Their values are text ("0", "null"), so a value is looked up as text too:
 // a d3 scale would give 0 or null a new color of its own, unlike its row's.
 
 export function installColors(MT, env) {
+  // The one order every color table uses (#623), for the table and for the colors it gives
+  MT.sortColorValues = sortColorValues;
 MT.colorScale = (range, domain) => {
   const scale = d3.scaleOrdinal(range).domain(domain);
   const lookup = value => scale(String(value));
@@ -330,6 +334,9 @@ MT.createPolygonColorMap = () => {
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
   // Names can be numbers written as text; the sorts below treat them as numbers (#433)
+  // (This is the polygon table's own order, components/network.js sortedPolygonValues, kept as it
+  // was so that a saved session's polygon colors stay on the same groups: they are stored by
+  // position, #623.)
   /** @type {any[]} */
   let values = Object.keys(aggregates);
 

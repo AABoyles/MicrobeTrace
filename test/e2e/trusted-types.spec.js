@@ -106,3 +106,30 @@ test('a hostile file still loads, and its values show as text, with Trusted Type
   expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// SVG animation elements name the attribute they change and the value they give it, so a value
+// put in either (or in the to, from, values or by of an animation) could make an href a
+// javascript: URL. The html tag refuses them, as it refuses href itself (#599).
+test('a value can\'t go in an SVG animation attribute that could set a link (#599)', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(async () => {
+    const { html } = await import('/src/trusted.js');
+    const attempt = fn => { try { fn(); return 'allowed'; } catch (error) { return error.name; } };
+    const js = 'javascript:alert(1)';
+    return {
+      attributeName: attempt(() => html`<svg><a><set attributeName="${'href'}" to="x"></set></a></svg>`),
+      to: attempt(() => html`<svg><a><set attributeName="href" to="${js}"></set></a></svg>`),
+      from: attempt(() => html`<svg><a><animate attributeName="href" from="${js}" to="x"></animate></a></svg>`),
+      values: attempt(() => html`<svg><a><animate attributeName="href" values="${js}"></animate></a></svg>`),
+      by: attempt(() => html`<svg><a><animate attributeName="href" by="${js}"></animate></a></svg>`),
+      // Static markup is the app's own, and a value elsewhere is still fine
+      staticAnimation: attempt(() => html`<svg><a><set attributeName="fill" to="red"></set></a></svg>`),
+      valueInText: attempt(() => html`<svg><text x="${js}">${js}</text></svg>`),
+      added: document.querySelectorAll('set, animate').length
+    };
+  });
+  expect(result).toEqual({
+    attributeName: 'TypeError', to: 'TypeError', from: 'TypeError', values: 'TypeError', by: 'TypeError',
+    staticAnimation: 'allowed', valueInText: 'allowed', added: 0
+  });
+});

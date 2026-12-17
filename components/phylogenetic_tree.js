@@ -380,9 +380,14 @@ export function mount(root, ctx) {
       // A Nexus file's tree, read again when a saved session opens (#316)
       const nexus = only && only.format === 'nexus' ? readNexus(only.contents) : null;
       if (nexus && nexus.tree) ctx.temp.tree = patristic.parseNewick(nexus.tree);
+      // With nothing to build a tree from, the view's note says what to add, and there is
+      // no computation to start (#606)
+      else if (MT.viewNeeds.phylogenetic_tree()) return;
       else return MT.computeTree({ scope, onProgress });
     }
   }, () => {
+    // No tree when there was nothing to build one from (#606)
+    if (!ctx.temp.tree) return;
     data = ctx.temp.tree.clone();
     draw();
   });

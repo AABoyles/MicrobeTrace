@@ -89,7 +89,6 @@ export function sweepInput(g, nodeIds, field, nnOnly, thresholds) {
   }
   const message = {
     thresholds: Float64Array.from(thresholds),
-    float32: !!tri,
     nodeCount: g.nodeCount,
     present, src, tgt, values, flags, nnOnly, dense
   };

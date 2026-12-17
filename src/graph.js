@@ -21,6 +21,7 @@
 // smaller, and adding another link thaws it again.
 
 import { parseDistance } from './distance-value.js';
+import { thresholdCut, withinCut } from './threshold.js';
 
 const IMPLICIT = 2 ** 31;
 const NN = 1, DIRECTED = 2, UNMEASURED = 4;
@@ -505,19 +506,17 @@ export class MTGraph {
 
   // Visibility -------------------------------------------------------------
 
-  // Recomputes the visible edge list: a value in field at or under threshold,
-  // the NN flag if nnOnly, and keep(source) for the cluster filter.
-  // One comparison rule for both storage modes: a distance is within the
-  // threshold if it is <= threshold. Dense storage keeps distances as Float32
-  // (and the values copied onto explicit edges from it are Float32 values),
-  // so there the threshold is rounded to Float32 too; otherwise a distance
-  // like 3/200 against 0.015 could be left out in dense mode and kept in
-  // sparse mode (#227).
+  // Recomputes the visible edge list: a value in field within threshold (see
+  // withinCut), the NN flag if nnOnly, and keep(source) for the cluster filter.
+  // One rule for both storage modes, in Float32 (#227, #623): a distance is
+  // within the threshold if it rounds to a Float32 at or under the threshold
+  // rounded to Float32. Dense storage keeps Float32 values already; a sparse
+  // value is rounded here, as the sparse worker's links are (compute-links.js).
   // visibleVersion changes only when the visible list does (the same
   // threshold, or a second pass over the same clusters, leaves it), so what
   // is built from it can be kept. (version is for the data of the links.)
   computeVisible(field, threshold, nnOnly, keep) {
-    if (this.denseValues(field)) threshold = Math.fround(threshold);
+    const cut = thresholdCut(threshold);
     let out = this.visible, c = 0;
     const before = this.visibleCount;
     let same = true;
@@ -534,7 +533,7 @@ export class MTGraph {
       // no value the threshold could judge, so it is shown; any other link
       // with no value for the field is not (#220)
       // (a numeric column holds NaN where a link has no value)
-      if (v == null || v !== v ? !(this.flags[e] & UNMEASURED) : !(v <= threshold)) continue;
+      if (v == null || v !== v ? !(this.flags[e] & UNMEASURED) : !withinCut(v, cut)) continue;
       if (nnOnly && !(this.flags[e] & NN)) continue;
       if (!keep(this.src[e])) continue;
       push(e);
@@ -543,7 +542,7 @@ export class MTGraph {
     if (tri) {
       if (nnOnly) {
         this.implicitFlags.forEach((f, k) => {
-          if ((f & NN) && tri[k] <= threshold && !this.isShadowed(k)) {
+          if ((f & NN) && withinCut(tri[k], cut) && !this.isShadowed(k)) {
             const e = IMPLICIT + k;
             if (keep(this.source(e))) push(e);
           }
@@ -553,7 +552,7 @@ export class MTGraph {
         let k = 0;
         for (let i = 0; i < n; i++) {
           for (let j = i + 1; j < n; j++, k++) {
-            if (tri[k] <= threshold && !((shadow[k >> 3] >> (k & 7)) & 1) && keep(rows[j])) push(IMPLICIT + k);
+            if (withinCut(tri[k], cut) && !((shadow[k >> 3] >> (k & 7)) & 1) && keep(rows[j])) push(IMPLICIT + k);
           }
         }
       }

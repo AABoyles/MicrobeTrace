@@ -167,8 +167,35 @@ export function mount(root, ctx) {
 
   // The plot area, in the view: below the toolbar, and clear of the docked tables
   let frame = { left: 0, top: 0, width: 0, height: 0 };
+  // The legend docks at the right and takes room from the plot (#604). In a narrow view that
+  // would squeeze the plot under it, so the legend sits above the plot instead, under the
+  // toolbar, and the plot starts below it. Its height is watched, so folding it redraws.
+  let legendAbove = false, legendHeight = -1;
+  const legendCards = () => Array.from(MT.panelDock(root).children);
+  const legendWatch = new ResizeObserver(() => {
+    const height = legendCards().reduce((sum, card) => sum + card.offsetHeight, 0);
+    if (legendAbove && height !== legendHeight) redraw();
+  });
   function setFrame(left = 70, bottom = 60) {
-    const width = MT.viewWidth(root), height = root.clientHeight, right = 20 + MT.dockRoom(root), top = 60;
+    const width = MT.viewWidth(root), height = root.clientHeight;
+    const dock = MT.panelDock(root), rootTop = root.getBoundingClientRect().top;
+    const beside = MT.dockRoom(root);
+    legendAbove = beside > 0 && width - left - 20 - beside < 260;
+    let top = 60, right = 20 + beside;
+    dock.style.top = '';
+    if (legendAbove) {
+      const controls = $('.view-controls');
+      dock.style.top = (controls ? controls.getBoundingClientRect().bottom - rootTop : 0) + 10 + 'px';
+      const cards = legendCards();
+      const bottomOfCards = Math.max(0, ...cards.map(card => card.getBoundingClientRect().bottom - rootTop));
+      top = Math.max(60, bottomOfCards + 30);
+      legendHeight = cards.reduce((sum, card) => sum + card.offsetHeight, 0);
+      right = 20;
+      legendWatch.disconnect();
+      cards.forEach(card => legendWatch.observe(card));
+    } else {
+      legendWatch.disconnect();
+    }
     frame = { left, top, width: Math.max(10, width - left - right), height: Math.max(10, height - top - bottom) };
   }
 
@@ -208,6 +235,9 @@ export function mount(root, ctx) {
       if (whole) axis.tickValues(scale.ticks(ticks).filter(Number.isInteger)).tickFormat(n => intl.count(n));
     }
     g.call(axis);
+    // d3 sets the ticks to 10 px on the group, too small to read; 12 px matches the other
+    // views' labels (#604)
+    g.attr('font-size', 12);
     if (kind === 'band' && x && turned(scale.domain(), length)) {
       g.selectAll('.tick text').attr('transform', 'rotate(-45)').attr('text-anchor', 'end').attr('dx', '-0.6em').attr('dy', '0.3em');
     }
@@ -562,6 +592,7 @@ export function mount(root, ctx) {
       // page, as the tree's did (#498); stopping it here, while the SVG is in the page, avoids that
       svg.interrupt().on('.zoom', null);
       stop.forEach(fn => fn());
+      legendWatch.disconnect();
       MT.tooltip(null);
     }
   };
