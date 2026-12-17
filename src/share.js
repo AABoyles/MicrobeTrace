@@ -29,12 +29,13 @@ async function shareData(MT, options) {
   return out;
 }
 
-export function installShare(MT, { byId, on, modal, getSession }) {
+export function installShare(MT, env, { byId, on, modal }) {
+  // (The page's session is read through env each time: loading one replaces it, #615)
   const fieldsBody = byId('share-fields');
   const dateChoices = [['month', 'Keep the month only'], ['year', 'Keep the year only']];
 
   const fieldNames = () => {
-    const data = getSession().data;
+    const data = env.session.data;
     const names = [];
     [data.nodeFields, data.linkFields].forEach(list => (list || []).forEach(f => { if (!KEPT.has(f) && !names.includes(f)) names.push(f); }));
     return names;
@@ -43,7 +44,7 @@ export function installShare(MT, { byId, on, modal, getSession }) {
   // One row for each field: its name, and what to do with it. Built of elements, as field
   // names come from files.
   const fillFields = () => {
-    const data = getSession().data;
+    const data = env.session.data;
     const dates = new Set(MT.dateFields(data.nodes, data.nodeFields));
     const rows = fieldNames().map((field, i) => {
       const id = 'share-field-' + i;

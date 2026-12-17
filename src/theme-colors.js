@@ -5,7 +5,7 @@
 import { transition } from './view-transition.js';
 
 /** @param {any} MT */
-export function installThemeColors(MT) {
+export function installThemeColors(MT, _env) {
   /** @type {(id: string) => any} */
   const byId = id => document.getElementById(id);
   const settings = MT.settings, events = MT.events;

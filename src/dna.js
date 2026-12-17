@@ -52,6 +52,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 // by drawing each frame: the strands' animation runs off the page's main thread, so while the
 // page was busy (computing distances, say) the strands turned on while pairs drawn by script
 // froze, and caught up in a jump when it was free (#527).
+// The one setup function that is not (MT, env, deps) (#615): it decorates the one dialog it is given
+// and never touches MT, so it takes that element.
 export function installHelix(dialog) {
   const svg = dialog && dialog.querySelector('svg.dna');
   const group = svg && svg.querySelector('.dna-bases');

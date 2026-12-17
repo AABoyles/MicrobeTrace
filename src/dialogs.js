@@ -374,8 +374,9 @@ const onMenuFocusout = e => {
 
 // ---------------------------------------------------------------------------------------------
 
-/** Wires the dialogs' and menus' buttons in a document (once, from index.js) */
-export function installDialogs(document) {
+/** Wires the dialogs' and menus' buttons in env.document (once, from index.js); takes MT like every installer, though it needs none of it (#615) */
+export function installDialogs(MT, env) {
+  const document = env.document;
   document.addEventListener('click', e => {
     const target = e.target;
     if (!target.closest) return;

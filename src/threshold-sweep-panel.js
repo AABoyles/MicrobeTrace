@@ -11,7 +11,7 @@ import * as intl from './format.js';
 
 const WIDTH = 560, HEIGHT = 160, MARGIN = { top: 8, right: 8, bottom: 22, left: 44 };
 
-export function installThresholdSweepPanel(MT) {
+export function installThresholdSweepPanel(MT, _env) {
   const settings = MT.settings, events = MT.events;
   const byId = id => document.getElementById(id);
   const box = /** @type {HTMLDetailsElement | null} */ (byId('threshold-sweep'));

@@ -143,8 +143,13 @@ export function prepareTabs(root) {
   }
 }
 
-/** @param {Document} document */
-export function installTabs(document) {
+/**
+ * Takes MT like every installer, though it needs none of it (#615).
+ * @param {any} MT
+ * @param {{ document: Document }} env
+ */
+export function installTabs(MT, env) {
+  const document = env.document;
   document.addEventListener('click', event => {
     const tab = event.target instanceof Element ? event.target.closest(TOGGLE) : null;
     if (!tab) return;
