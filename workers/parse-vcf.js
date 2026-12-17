@@ -18,9 +18,9 @@ import { serve, textOf } from './serve.js';
 //    from it, so use the SNPs metric (proportional metrics divide by this short length).
 //  - Work is bounded: see MAX_SAMPLES and MAX_CELLS.
 
-export const MAX_SAMPLES = 20000;
+const MAX_SAMPLES = 20000;
 // Samples x kept sites, one byte each. Past this the pairwise comparison could not finish anyway.
-export const MAX_CELLS = 200000000;
+const MAX_CELLS = 200000000;
 
 const BASES = 'ACGT';
 // The IUPAC code of each set of bases, the set as a bit mask of A=1, C=2, G=4, T=8

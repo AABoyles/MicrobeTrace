@@ -212,7 +212,7 @@ export function onEarlier(fn) {
 }
 
 // The current session's side of a comparison, as compareRuns takes it
-export const currentRun = (session, settings) => ({
+const currentRun = (session, settings) => ({
   graph: session.data.graph,
   ids: session.data.nodes.map(d => String(d._id)),
   settings: {

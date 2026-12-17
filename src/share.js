@@ -16,7 +16,7 @@ const KEPT = new Set(['_id', 'index', 'source', 'target']);
 
 // The text of the files for the options chosen: { files: [{ name, content, type }], key, stats }.
 // Resolves to it (the session's text is, #502). content is text; a sheet is made by the caller (see makeFiles), so this stays testable.
-export async function shareData(MT, options) {
+async function shareData(MT, options) {
   const saved = JSON.parse(await MT.sessionJSON());
   const nodes = saved.data.nodes;
   const links = MT.getVisibleLinks();

@@ -61,9 +61,6 @@ export function encodeProfiles(rows, locusCount) {
   return { n, loci: L, lane, stride, words, called, missing, missingStart };
 }
 
-// The metrics computed from profiles: the number of loci that differ, and that number over the
-// loci compared (MT.distanceMetrics in src/links-clusters.js names them)
-export const PROFILE_METRICS = ['alleles', 'allele_fraction'];
 
 // The loci at which two packed profiles (rows starting at words a0 and b0) differ, stopping
 // once past `allowed`. Words that agree are skipped whole. In a word that doesn't, the lanes
@@ -115,7 +112,7 @@ function common(list, a0, a1, b0, b1) {
 // The distances between the profiles of rows [rowStart, rowEnd) and the rows after them: pairs
 // (i, j), i < j, row by row, as workers/compute-links.js gives them for sequences, so the
 // results are merged the same way. options:
-//   metrics     of PROFILE_METRICS, each computed in one pass
+//   metrics     of 'alleles' and 'allele_fraction' (MT.distanceMetrics in src/links-clusters.js), each computed in one pass
 //   missing     'pairwise' (the default): a locus missing from either profile is not compared.
 //               'absolute': a locus called in one and missing from the other counts as a
 //               difference; one missing from both is not compared.

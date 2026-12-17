@@ -6,7 +6,7 @@
 // each part as it merges a file of that kind. Nothing here reads or writes the session.
 
 // The kinds, in the order the Files view loads them (its `hierarchy`), with each part's name
-export const PART_KINDS = [['tree', 'newick'], ['matrix', 'matrix'], ['links', 'link'], ['nodes', 'node'], ['sequences', 'fasta'], ['profiles', 'profile']];
+const PART_KINDS = [['tree', 'newick'], ['matrix', 'matrix'], ['links', 'link'], ['nodes', 'node'], ['sequences', 'fasta'], ['profiles', 'profile']];
 
 // A value as a node or link keeps it: text, a number or true/false; a list of those is joined
 // with "; ", as the exports join lists; anything else (an object) is left out.

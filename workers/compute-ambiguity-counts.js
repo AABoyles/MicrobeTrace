@@ -6,7 +6,7 @@ import { debugTime, serve } from './serve.js';
 const BASE = new Uint8Array(128);
 for (const c of 'ACGTacgt') BASE[c.charCodeAt(0)] = 1;
 
-export function ambiguityCounts(seqs) {
+function ambiguityCounts(seqs) {
  const n = seqs.length;
  let output = new Float32Array(n);
  for (let i = 0; i < n; i++) {

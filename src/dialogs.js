@@ -315,8 +315,6 @@ export function closeMenu(refocus = true) {
   menu.dispatchEvent(new CustomEvent('menu-hidden'));
 }
 
-export const openMenuElement = () => (current ? current.menu : null);
-
 const onMenuClick = e => {
   const target = /** @type {Element} */ (e.target);
   const toggle = target.closest && target.closest('[data-bs-toggle="dropdown"]');

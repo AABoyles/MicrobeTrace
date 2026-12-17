@@ -8,7 +8,7 @@
 // the limit's worth, not after it has frozen the page (compare src/zip-limits.js, #404).
 import { MAX_ZIP_ENTRY_BYTES } from './zip-limits.js';
 
-export const MAX_GZIP_BYTES = MAX_ZIP_ENTRY_BYTES;
+const MAX_GZIP_BYTES = MAX_ZIP_ENTRY_BYTES;
 
 /** @param {ArrayLike<number> | null | undefined} bytes */
 export const isGzip = bytes => !!bytes && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;

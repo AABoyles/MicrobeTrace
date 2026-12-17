@@ -38,7 +38,7 @@ import { gzip, gunzipText } from './gzip.js';
 import { releasedBlob, readText } from './file-source.js';
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 
-export const STASH_KEY = /^stash-(\d+)-([\s\S]*)$/;
+const STASH_KEY = /^stash-(\d+)-([\s\S]*)$/;
 export const SUBDIRECTORY = 'stash-sequences';
 const FORMAT = 'microbetrace-sequences';
 const PREFIX = '{"stored":{"sequences":"';

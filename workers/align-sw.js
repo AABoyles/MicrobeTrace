@@ -4,7 +4,7 @@ import { debugTime, serve } from './serve.js';
 
 // Aligns each node's sequence to the reference (a global alignment) and sets its
 // _score, _padding, _cigar and _seq (the aligned sequence), in place.
-export function alignNodes(subset, reference, { match, gap, band }) {
+function alignNodes(subset, reference, { match, gap, band }) {
  let n = subset.length;
  for (let i = 0; i < n; i++) {
   let node = subset[i];

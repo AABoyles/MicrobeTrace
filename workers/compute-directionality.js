@@ -6,7 +6,7 @@ import { debugTime, serve } from './serve.js';
 // For each link, whether the tree has its target upstream of its source (1) or not (0).
 // Takes the links' source and target IDs and the tree as flat-tree.js's arrays, which
 // any depth of tree survives being posted as (#369).
-export function directionFlips(sources, targets, flatTree) {
+function directionFlips(sources, targets, flatTree) {
  const n = sources.length;
  const tree = parseJSON(toObject(flatTree));
  let flips = new Uint8Array(n);

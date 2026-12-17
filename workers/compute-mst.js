@@ -4,7 +4,7 @@ import { debugTime, serve } from './serve.js';
 // Flags the links of the minimum spanning tree plus the near-ties allowed by
 // epsilon. Takes the condensed distance matrix (NaN where there's no link) of n
 // nodes and returns the flagged links as pairs of node positions.
-export function mstPairs(n, tri, epsilonExponent) {
+function mstPairs(n, tri, epsilonExponent) {
   const epsilon = Math.pow(10, epsilonExponent);
 
   // A missing link is no edge (Infinity), not a zero-weight one

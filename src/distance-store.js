@@ -114,7 +114,7 @@ const bytesOf = a => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 // loci, in row order. Locus names don't change a distance, so they aren't in it. The metric
 // is in the file name, as for sequences.
 /** @param {{ profile: any, missing: string, minShared: number }} what */
-export function profileCacheBytes({ profile, missing, minShared }) {
+function profileCacheBytes({ profile, missing, minShared }) {
   const head = new TextEncoder().encode(JSON.stringify({
     format: FORMAT, version: VERSION, kind: 'profiles', missing, minShared,
     n: profile.n, loci: profile.loci, lane: profile.lane, stride: profile.stride, missingCount: profile.missing.length
@@ -130,7 +130,7 @@ export function profileCacheBytes({ profile, missing, minShared }) {
 /** @param {string[]} ids @param {any} [env] */
 export const idsDigest = (ids, env = globalThis) => contentName(JSON.stringify(ids), env);
 
-export const isMetricName = metric => typeof metric === 'string' && METRIC.test(metric);
+const isMetricName = metric => typeof metric === 'string' && METRIC.test(metric);
 export const sliceName = (name, metric, rowStart, rowEnd, encoding = 'f32') => `${name}.${metric}.${rowStart}-${rowEnd}.${encoding}`;
 export const manifestName = (name, metric) => `${name}.${metric}.json`;
 // The entry a file belongs to (<name>.<metric>), or null for a file that isn't ours

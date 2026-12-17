@@ -7,7 +7,7 @@ import { serve } from './serve.js';
 // there's no distance. A saturated distance stays Infinity, which the tree and
 // the heatmap treat differently from a missing one (#368). Reports its progress
 // by rows (through onProgress), as it builds them.
-export function expandMatrix(n, tri, onProgress) {
+function expandMatrix(n, tri, onProgress) {
  const dm = new Float64Array(n * n).fill(NaN);
  const every = Math.max(1, Math.floor(n / 100));
  let k = 0;

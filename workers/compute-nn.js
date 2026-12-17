@@ -4,7 +4,7 @@ import { debugTime, serve } from './serve.js';
 // Flags each node's nearest neighbors: its shortest link, and any other within
 // a fraction epsilon of it (the same tie rule as workers/compute-mst.js). Takes the condensed distance matrix (NaN where there's no link) of n
 // nodes and returns the flagged links as pairs of node positions.
-export function nearestNeighbourPairs(n, tri, epsilonExponent) {
+function nearestNeighbourPairs(n, tri, epsilonExponent) {
  const epsilon = Math.pow(10, epsilonExponent);
  const value = (i, j) => i < j ? tri[i * n - i * (i + 1) / 2 + j - i - 1] : tri[j * n - j * (j + 1) / 2 + i - j - 1];
  let pairs = [];

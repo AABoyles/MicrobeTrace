@@ -27,7 +27,7 @@ const userError = (message, cause) => Object.assign(new Error(message), { forUse
 
 // Whether an error is the user closing the picker
 /** @param {any} error */
-export const isCancel = error => !!error && error.name === 'AbortError';
+const isCancel = error => !!error && error.name === 'AbortError';
 
 // The file types the save picker offers for a file named `name`
 /** @param {string} name */
@@ -38,7 +38,7 @@ export function saveTypes(name) {
 }
 
 // The file types File > Open's picker offers: sessions, as the file input takes
-export const OPEN_TYPES = [{
+const OPEN_TYPES = [{
   description: 'MicrobeTrace sessions',
   accept: { 'application/json': ['.microbetrace', '.hivtrace', '.json'], 'application/gzip': ['.gz'], 'application/zip': ['.zip'] }
 }];
