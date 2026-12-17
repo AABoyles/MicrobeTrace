@@ -1,0 +1,5 @@
+id,_id,index,selected,cluster,visible,degree,origin,seq,_seq,_seqInt,State
+N1,x1,10,no,ClusterAlpha,yes,high,lab A,ACGT,AC,1,Georgia
+N2,x2,11,no,ClusterAlpha,no,low,lab A,TTTT,TT,2,Texas
+N3,x3,12,no,ClusterBeta,yes,high,lab B,GGGG,GG,3,Ohio
+N4,x4,13,no,ClusterBeta,no,low,lab B,CCCC,CC,4,Maine

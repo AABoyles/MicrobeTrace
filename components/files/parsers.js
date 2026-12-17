@@ -7,7 +7,7 @@
 import * as intl from '../../src/format.js';
 import { thresholdCut, withinCut } from '../../src/threshold.js';
 import { formatByName as formatDescriptor, isComposite } from '../../src/formats/index.js';
-import { isSheet, loadModule } from '../../src/formats/shared.js';
+import { isSheet, loadModule, renamedNote } from '../../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../../src/formats/phylip.js';
 import { sourceFor } from '../../src/file-source.js';
 
@@ -240,6 +240,15 @@ export function createParsers({ app, MT, settings, log }) {
     }
   }
 
+  // Says which of a file's columns were renamed because MicrobeTrace has fields of their names
+  // (#581): in the log, and in a toast, since the columns are not where the file put them
+  function reportRenamed(file, renamed) {
+    if (!renamed || !renamed.length) return;
+    const text = `${shownName(file)}: ${renamedNote(renamed)}`;
+    message(' - ' + text);
+    MT.toast.warning(text);
+  }
+
   // `rows` are the links when a composite file's format has read them already
   async function parseLinkFile(file, ctx, origin, source, start, rows) {
     if (!rows) message(`Parsing ${shownName(file)} as Link List...`);
@@ -269,6 +278,7 @@ export function createParsers({ app, MT, settings, log }) {
       const what = rows ? 'its links' : 'Link Excel Table';
       const l = mergeLinks(parsed);
       message(` - Parsed ${l} New, ${parsed.total} Total Links from ${what}.`);
+      reportRenamed(file, parsed.renamed);
       reportDistances(file, parsed.noColumn, parsed.missing, parsed.bad, parsed.badExample);
       const n = mergeNodes(parsed);
       MT.time(rows ? 'Link Parse' : 'Link Excel Parse', start);
@@ -283,6 +293,7 @@ export function createParsers({ app, MT, settings, log }) {
       const parsed = linkFormat.parse(file.contents, Object.assign(options, { rows: results.rows, fields: results.fields }));
       const l = mergeLinks(parsed);
       message(` - Parsed ${l} New, ${parsed.total} Total Links from Link CSV.`);
+      reportRenamed(file, parsed.renamed);
       reportDistances(file, parsed.noColumn, parsed.missing, parsed.bad, parsed.badExample);
       const newNodes = mergeNodes(parsed);
       MT.time('Link CSV Parse', start);
@@ -309,6 +320,7 @@ export function createParsers({ app, MT, settings, log }) {
     tallyIds(ctx, parsed);
     MT.time(sheet ? 'Node Excel Parse' : 'Node CSV Parse', start);
     message(` - Parsed ${m} New, ${parsed.total} Total Nodes from ${rows ? 'its nodes' : 'Node ' + (sheet ? 'Excel Table' : 'CSV')}.`);
+    reportRenamed(file, parsed.renamed);
     return true;
   }
 

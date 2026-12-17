@@ -120,7 +120,9 @@ export function showDetected(row, file, kind, detected) {
 
 // Chooses the fields named for what they hold, or the next column, in the
 // file's selects for a file of the given type. The last name of a list that the file has
-// wins. A node table MicrobeTrace exported names its IDs _id, after its index column (#180)
+// wins. A node table MicrobeTrace exported names its IDs _id, after its index column (#180),
+// and may have an id column too, such as a GML file's own ids, which are not the IDs: so _id
+// comes last and wins (#634)
 export function matchHeaders(MT, file, selects, headers, type) {
   if (file.field1) {
     //#291 restore to previous variable selection if available
@@ -128,7 +130,7 @@ export function matchHeaders(MT, file, selects, headers, type) {
     return;
   }
   const names = [
-    type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['_id', 'ID', 'Id', 'id'] : ['SOURCE', 'Source', 'source'],
+    type === 'profile' ? PROFILE_ID_NAMES.slice().reverse() : type === 'node' ? ['ID', 'Id', 'id', '_id'] : ['SOURCE', 'Source', 'source'],
     type === 'node' ? ['SEQUENCE', 'SEQ', 'SEQS', 'Sequence', 'Seqs', 'sequence', 'seq', 'seqs'] : ['TARGET', 'Target', 'target'],
     ['length', 'Length', 'distance', 'Distance'].concat(...Object.keys(MT.distanceMetrics).reverse().map(k => [k, MT.distanceMetrics[k].label]))
   ];
