@@ -149,7 +149,9 @@ test('the menus open as popovers under their buttons, and keep Bootstrap\'s keys
   await toggle('View').click();
   await expect(menuOf('File')).toBeHidden();
   await expect(menuOf('View')).toBeVisible();
-  await page.mouse.click(600, 400);
+  // (Beside the menu, not a fixed point: the menu is as tall as its items, #605)
+  const view = await menuOf('View').boundingBox();
+  await page.mouse.click(view.x + view.width + 40, view.y + 40);
   await expect(menuOf('View')).toBeHidden();
 });
 
