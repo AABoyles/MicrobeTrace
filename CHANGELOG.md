@@ -8,6 +8,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The Heatmap draws its cells straight onto a canvas, not as a PNG encoded on every repaint, so a repaint at 3,000 nodes takes about 33 ms, not 350 ms; its SVG and PNG exports are unchanged (Fixes #620)
 - Links kept sparse, past the dense limit, are added to the graph in one batch per metric rather than one at a time, so a load with millions of links blocks the page for about a third as long (Fixes #618)
 - The distances kept on disk for a higher link threshold may take half the browser's storage quota, up to 16 GB, rather than a fixed 2 GB, so a dataset of about 50,000 sequences can keep its distances when the browser has the room (Refs #621)
+- A link run reports its progress as each worker goes, every two million pairs, not only when a worker finishes, and Cancel stops it, terminates its workers and leaves the settings as they were (Fixes #621)
 
 ## 0.10.1 (2026-12-16)
 

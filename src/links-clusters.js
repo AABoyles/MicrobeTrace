@@ -376,11 +376,6 @@ MT.computeLinks = async subset => {
   const thresholds = sparse ? metrics.map((m, i) => i === 0 ? parseFloat(widgets['link-threshold']) : MT.distanceMetrics[m].threshold) : null;
   if (sparse) MT.debug(`Keeping only links with ${metrics.map((m, i) => `${m} <= ${thresholds[i]}`).join(', ')} (${pairs.toLocaleString()} pairs)`);
 
-  // Where only links within a threshold are kept, remember it (#228)
-  const stored = Object.assign({}, widgets['link-stored-thresholds']);
-  metrics.forEach((m, i) => { if (sparse) stored[m] = thresholds[i]; else delete stored[m]; });
-  MT.settings.set('link-stored-thresholds', stored);
-
   const seqs = order.map(d => d.seq);
   const cores = Math.min(navigator.hardwareConcurrency || 4, 8);
   const workers = Math.max(1, Math.min(cores, Math.ceil(pairs / 1e5)));
@@ -406,18 +401,30 @@ MT.computeLinks = async subset => {
     MT.debug('Read every link within the threshold from the stored distances');
     parts = storedParts(found, metrics);
   } else {
+    // Each worker's share is a fraction of its pairs, reported as the worker goes (#621); the
+    // splits are balanced by pairs, so the bar is the mean of the shares
     const done = splits.slice(1).map(() => 0);
     const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
     report();
     // Several workers, cross-origin isolated: the sequences are packed once into shared memory
     // that every worker reads, rather than copied to each (#481). One worker gets the strings.
     const shared = workers > 1 ? Object.assign({}, message, { seqs: shareSequences(seqs, env) }) : message;
-    parts = await Promise.all(splits.slice(1).map((rowEnd, w) => new Promise((resolve, reject) => {
+    parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
       MT.runWorker('workers/compute-links.js',
-        Object.assign({ rowStart: splits[w], rowEnd }, shared), { name: "The distance computation" })
-        .then(data => { done[w] = 1; report(); resolve(data); }, reject);
-    })));
+        Object.assign({ rowStart: splits[w], rowEnd }, shared), {
+          name: "The distance computation",
+          onProgress: fraction => { done[w] = fraction; report(); }
+        })
+        .then(data => { done[w] = 1; report(); return data; })));
   }
+  // Cancel (MT.cancelWork) rejects the workers above, so nothing below runs for a cancelled run.
+  // The stored thresholds are remembered only once the links are going in, so a cancelled run
+  // leaves the settings as they were (#621)
+  if (MT.workCancelled()) throw Object.assign(new Error("it was cancelled"), { cancelled: true });
+  // Where only links within a threshold are kept, remember it (#228)
+  const stored = Object.assign({}, widgets['link-stored-thresholds']);
+  metrics.forEach((m, i) => { if (sparse) stored[m] = thresholds[i]; else delete stored[m]; });
+  MT.settings.set('link-stored-thresholds', stored);
 
   MT.time('Links Transit', Math.min(...parts.map(p => p.start)));
   let start = Date.now();

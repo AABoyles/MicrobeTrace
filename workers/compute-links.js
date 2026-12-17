@@ -29,7 +29,49 @@ export function load(wasm = new URL('../vendor/bx_distance_models_bg.wasm', impo
  return ready || (ready = init({ module_or_path: wasm }));
 }
 
-export function computeLinks(data) {
+// Pairs of rows [rowStart, rowEnd) of an n-row matrix: row r has n - 1 - r of them.
+export function pairsIn(n, rowStart, rowEnd) {
+ return (rowEnd - rowStart) * (n - 1) - (rowStart + rowEnd - 1) * (rowEnd - rowStart) / 2;
+}
+
+// The row ranges [a, b) that rowStart..rowEnd is cut into, each about `pairs` pairs, so a
+// worker can report progress between them (#621). Rows are counted, not pairs, so this costs
+// a step per row, not per pair.
+export function rowChunks(n, rowStart, rowEnd, pairs) {
+ const chunks = [];
+ let a = rowStart, count = 0;
+ for (let r = rowStart; r < rowEnd; r++) {
+  count += n - 1 - r;
+  if (count >= pairs) { chunks.push([a, r + 1]); a = r + 1; count = 0; }
+ }
+ if (a < rowEnd) chunks.push([a, rowEnd]);
+ return chunks;
+}
+
+// About how many pairs a worker computes between two progress reports (#621). Two million pairs
+// take about a tenth of a second for distances and about a second for links within a threshold,
+// so a worker's share of a run of a few thousand sequences is often a single chunk (no report
+// between its start and its end); a run of several thousand more has a few.
+export const PROGRESS_PAIRS = 2e6;
+
+// Concatenates the parts of one metric (typed arrays of one type, in row order).
+const concat = parts => {
+ if (parts.length === 1) return parts[0];
+ if (parts[0].distance) return {
+  source: concat(parts.map(p => p.source)),
+  target: concat(parts.map(p => p.target)),
+  distance: concat(parts.map(p => p.distance))
+ };
+ const out = new parts[0].constructor(parts.reduce((n, a) => n + a.length, 0));
+ let at = 0;
+ parts.forEach(a => { out.set(a, at); at += a.length; });
+ return out;
+};
+
+// `progress` (optional) is called with the fraction of this worker's pairs done, after each
+// chunk of about `chunkPairs` pairs (PROGRESS_PAIRS by default), so a long run shows that it
+// is moving (#621). The chunks only change when progress is reported, not the results.
+export function computeLinks(data, progress = /** @type {(fraction: number) => void} */ (() => {}), chunkPairs = PROGRESS_PAIRS) {
  const { metrics, mode, fraction, rowStart, rowEnd } = data;
  // Strings, or packed in shared memory where the page is cross-origin isolated (#481)
  const seqs = sequencesOf(data.seqs);
@@ -38,17 +80,37 @@ export function computeLinks(data) {
  const hivtrace = mode === 'hivtrace-g';
  const set = new SequenceSet(seqs, hivtrace ? 'resolve' : mode,
   hivtrace ? { maxAmbiguityFraction: fraction } : undefined);
- const results = metrics.map((metric, m) => {
-  const threshold = thresholds && thresholds[m];
-  // Float32 is what the graph stores, and halves the transfer
-  if (threshold === null || threshold === undefined) return { distances: Float32Array.from(set.distances(metric, rowStart, rowEnd)) };
-  const links = set.links(metric, widenedCut(thresholdCut(threshold)), rowStart, rowEnd);
-  const part = withinThreshold(links, threshold);
-  links.free();
-  return part;
+ const total = pairsIn(seqs.length, rowStart, rowEnd);
+ const parts = metrics.map(() => []);
+ let done = 0;
+ try {
+  // Rows in chunks gives the same pairs in the same order as one call for all of them
+  for (const [a, b] of rowChunks(seqs.length, rowStart, rowEnd, chunkPairs)) {
+   metrics.forEach((metric, m) => {
+    const threshold = thresholds && thresholds[m];
+    // Float32 is what the graph stores, and halves the transfer
+    if (threshold === null || threshold === undefined) {
+     parts[m].push(Float32Array.from(set.distances(metric, a, b)));
+     return;
+    }
+    const links = set.links(metric, widenedCut(thresholdCut(threshold)), a, b);
+    parts[m].push(withinThreshold(links, threshold));
+    links.free();
+   });
+   done += pairsIn(seqs.length, a, b);
+   if (total > 0) progress(done / total);
+  }
+ } finally {
+  set.free();
+ }
+ return parts.map((p, m) => {
+  // No rows, no chunks: each metric's result is empty, of the kind its threshold asks for
+  if (p.length === 0) return thresholds && thresholds[m] !== null && thresholds[m] !== undefined ?
+   { source: new Uint32Array(0), target: new Uint32Array(0), distance: new Float64Array(0) } :
+   { distances: new Float32Array(0) };
+  const merged = concat(p);
+  return merged.distance ? merged : { distances: merged };
  });
- set.free();
- return results;
 }
 
 // The pairs of a links() result that are within the threshold as the graph reads it, in Float32
@@ -100,7 +162,7 @@ export async function handle(data, post) {
   return post(result);
  }
  let start = Date.now();
- const results = computeLinks(data);
+ const results = computeLinks(data, progress => post({ progress }));
  debugTime('Links Compute (rows ' + data.rowStart + '-' + data.rowEnd + ', ' + data.metrics.join(', ') + ')', start);
  const buffers = results.flatMap(r => Object.values(r).map(v => v.buffer));
  post({ results, start: Date.now() }, buffers);
