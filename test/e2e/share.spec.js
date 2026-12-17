@@ -67,6 +67,38 @@ test('it makes a session with pseudonyms and a separate key, and leaves the open
   await expect(page.locator('body')).toContainText('Keep the key file apart');
 });
 
+// #598: no original ID appears anywhere in the shared file, and the reference sequence and the
+// timeline's position (both held by the session) are left out, which the dialog names
+test('the shared session has no original ID anywhere, and leaves out the reference sequence and the timeline', async () => {
+  const ids = await page.evaluate(() => session.data.nodes.map(n => n._id));
+  const before = await page.evaluate(() => ({ reference: session.data.reference, state: { ...session.state } }));
+  await page.evaluate(() => {
+    MT.session.setReference('ACGTACGTREFSEQ');
+    session.state.timeTarget = '2020-03-14';
+  });
+  try {
+    const modal = await openDialog();
+    await expect(modal.locator('#share-left-out')).toContainText('The reference sequence is left out');
+    await modal.locator('#share-file-name').fill('unidentified');
+    const downloads = await downloadsAfter(2, () => modal.locator('#share-data').click());
+    const byName = Object.fromEntries(downloads.map(d => [d.suggestedFilename(), d]));
+    const text = fs.readFileSync(await byName['unidentified.microbetrace'].path(), 'utf8');
+    for (const id of ids) expect(text, 'the file holds the ID ' + id).not.toContain('"' + id + '"');
+    expect(text).not.toContain('ACGTACGTREFSEQ');
+    expect(text).not.toContain('componentState');
+    expect(text).not.toContain('timeTarget');
+    const saved = JSON.parse(text);
+    expect(saved.data.reference).toBe('');
+    expect(saved.state).toBeUndefined();
+    expect(saved.meta).toBeUndefined();
+  } finally {
+    await page.evaluate(([reference, state]) => {
+      MT.session.setReference(reference);
+      Object.assign(session.state, state);
+    }, [before.reference, before.state]);
+  }
+});
+
 test('several files go in one .zip, with the key beside it', async () => {
   const modal = await openDialog();
   await modal.locator('#share-nodes').check();
