@@ -1,12 +1,12 @@
 // @ts-check
 // A file's row in the Files view, per kind of file (#614), moved out of components/files.js.
 
-import { delimiterNames, formatByName, isComposite } from '../formats/index.js';
-import { html } from '../trusted.js';
-import { textProblem, isSheet, previewRows } from '../formats/shared.js';
-import { isBytes } from '../file-bytes.js';
-import { headOf } from '../file-source.js';
-import { ID_NAMES as PROFILE_ID_NAMES } from '../formats/profile-file.js';
+import { delimiterNames, formatByName, isComposite } from '../../src/formats/index.js';
+import { html } from '../../src/trusted.js';
+import { textProblem, isSheet, previewRows } from '../../src/formats/shared.js';
+import { isBytes } from '../../src/file-bytes.js';
+import { headOf } from '../../src/file-source.js';
+import { ID_NAMES as PROFILE_ID_NAMES } from '../../src/formats/profile-file.js';
 
 const kinds = [['link', 'Link'], ['node', 'Node'], ['matrix', 'Matrix'], ['fasta', 'FASTA'], ['mega', 'MEGA'], ['newick', 'Newick'], ['profile', 'Allele Profile']];
 

@@ -7,21 +7,24 @@
 
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
-import { plural } from '../src/format.js';
 import { zipProblem } from '../src/zip-limits.js';
 import { readGzipSession } from '../src/session-file.js';
 import { db } from '../src/db.js';
-import { thresholdCut, withinCut } from '../src/threshold.js';
 import { MTAlignerScoring } from '../src/aligner.js';
-import { formatByName as formatDescriptor, detectFormat, guessByName, loadRank, isComposite } from '../src/formats/index.js';
+import { formatByName as formatDescriptor, detectFormat, guessByName } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, loadModule, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
-import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
 import { isBytes } from '../src/file-bytes.js';
-import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
-import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from '../src/files/file-row.js';
+import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
+import { auditSequences, logAudit } from './files/audit.js';
+import { createGenerator } from './files/generate.js';
+import { createPreview } from './files/preview.js';
+import { createLoadLog } from './files/load-log.js';
+import { createLoader } from './files/load.js';
+import { createParsers } from './files/parsers.js';
+import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from './files/file-row.js';
+
 // The format modules' shapes differ (some load a reader, some convert to text), so a format is
 // treated as dynamic here (#433).
 /** @param {string} name @returns {any} */
@@ -31,9 +34,8 @@ export function mount(root, app) {
   const { MT, settings } = app;
 
 
-  // How long the loading dialog may take to open before the load is given up,
-  // and when a long read says it is still working
-  const MODAL_WAIT_MS = 5000, STILL_WORKING_MS = 20000;
+  // How long the loading dialog may take to open before the load is given up
+  const MODAL_WAIT_MS = 5000;
 
   /** @returns {any} */
   const $ = selector => root.querySelector(selector);
@@ -564,63 +566,15 @@ export function mount(root, app) {
   const preview = $('.alignment-preview');
   const referenceSelect = $('.reference-sequence');
 
-  async function readFastas() {
-    let data = [];
-    await restoreTexts(app.session.files); // (#502)
-    // (A PHYLIP alignment is read as FASTA too (#304))
-    for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
-      data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? sourceFor(fasta, asFasta(fasta.contents)) : fasta.contents));
-    }
-    return data;
-  }
 
-  function previewFailed(error) {
-    console.error(error);
-    preview.replaceChildren();
-    MT.toast.error(`The sequences could not be previewed: ${(error && error.message) || '' + error}.`);
-  }
 
-  // The reference the preview aligns to. A consensus is kept for the same
-  // sequences and scores, so reopening the preview doesn't rebuild it; the
-  // load builds its own, from every sequence (not only the FASTA files').
-  let previewConsensus = { key: null, reference: '' };
-  async function previewReference(data) {
-    const source = referenceSource();
-    if (source === 'first') return data.length ? data[0].seq : '';
-    if (source === 'file') return app.session.data.reference;
-    const scoring = alignerScoring();
-    const key = JSON.stringify(scoring) + '|' + data.map(d => d.id + ':' + d.seq.length).join(',');
-    if (previewConsensus.key !== key) {
-      previewConsensus = { key, reference: await MT.consensusReference(data, scoring) };
-    }
-    return previewConsensus.reference;
-  }
-
-  async function updatePreview(data) {
-    preview.replaceChildren(html`<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>`);
-    if (get('align-sw')) {
-      const reference = await previewReference(data);
-      if (!reference) {
-        preview.textContent = referenceSource() === 'file' ? 'Load a reference from a FASTA file to preview the alignment.' : 'No reference could be made from these sequences.';
-        return;
-      }
-      data = await MT.align({
-        nodes: data,
-        reference,
-        ...alignerScoring()
-      });
-    }
-    await MT.loadLibrary('alignment');
-    // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
-    const canvas = await alignmentViewer(data, { worker: false });
-    preview.replaceChildren(canvas);
-  }
 
   const referenceSource = () => ['file', 'first', 'consensus'].find(s => get('reference-source-' + s)) || 'consensus';
   function showAlignmentRows() {
     show($$('.align-config-row'), get('align-sw'));
     show($('.reference-file-row'), get('align-sw') && referenceSource() === 'file');
   }
+  const { readFastas, showPreview } = createPreview({ app, MT, settings, preview, referenceSource, alignerScoring });
 
   // The reference source is three settings, one per choice
   $$('input[name="reference-source"]').forEach(input => {
@@ -652,65 +606,18 @@ export function mount(root, app) {
   referenceSelect.addEventListener('change', () => { MT.session.setReference(referenceSelect.value); });
 
   // Opening the controls (or clicking the preview) previews the sequences
-  const showPreview = () => readFastas().then(updatePreview).catch(previewFailed);
   $('.sequence-controls-button').addEventListener('click', showPreview);
   preview.addEventListener('click', showPreview);
 
   // The audit: sequences that look wrong, each of which can be excluded
   const audited = $('.audited-sequences');
-  function logAudit(id, type) {
-    const row = document.createElement('div');
-    row.className = 'alert alert-warning w-100 d-flex justify-content-between';
-    row.setAttribute('role', 'alert');
-    row.append(html`<span></span><button type="button" class="btn btn-warning btn-sm audit-exclude">Exclude</button>`);
-    row.querySelector('span').textContent = `${id} appears to be ${type}.`;
-    const button = row.querySelector('button');
-    button.addEventListener('click', () => {
-      if (button.textContent === 'Exclude') {
-        MT.session.excludeNodes(id);
-        button.classList.replace('btn-warning', 'btn-success');
-        button.textContent = 'Include';
-      } else {
-        MT.session.includeNodes(id);
-        button.classList.replace('btn-success', 'btn-warning');
-        button.textContent = 'Exclude';
-      }
-    });
-    audited.append(row);
-  }
 
-  // What looks wrong with each sequence, as [{id, type}]: check(name) says
-  // whether to look for each of the Audit tab's problems (empty, gaps, RNA,
-  // amino-acids, CIGAR, malformed)
-  function auditSequences(data, check) {
-    const isGaps = /^-+$/;
-    const isRNA = /^[ACGURYMKWSBDHVN-]+$/;
-    const isAA = /^[ARNDCQEGHILKMFPSTWYVBZN]+$/;
-    const isDNA = /^[ACGTRYMKWSBDHVN-]+$/;
-    const isCIGAR = /^[0-9MIDNSHP=X]+$/;
-    const isMalformed = /[^ACGTURYMKWSBDHVNQEILFPZX0-9-]+/;
-    const found = [];
-    const log = (id, type) => found.push({ id, type });
-    // The length of most sequences, to find ones far from it
-    const lengths = data.map(d => d.seq.replace(/-/g, '').length).sort((a, b) => a - b);
-    const median = lengths[Math.floor(lengths.length / 2)];
-    data.forEach(({ seq, id }) => {
-      if (check('empty') && seq === '') log(id, 'empty');
-      if (check('gaps') && isGaps.test(seq)) log(id, 'all gaps');
-      if (check('RNA') && isRNA.test(seq) && !isGaps.test(seq) && /U/.test(seq)) log(id, 'RNA');
-      if (check('amino-acids') && isAA.test(seq) && !isDNA.test(seq)) log(id, 'amino acids');
-      if (check('CIGAR') && isCIGAR.test(seq)) log(id, 'a CIGAR');
-      if (check('malformed') && isMalformed.test(seq)) log(id, 'malformed');
-      if (check('length') && data.length >= 10 && seq && !isGaps.test(seq) && Math.abs(seq.replace(/-/g, '').length - median) > median * 0.2) log(id, 'an outlier in length (median ' + intl.count(median) + ')');
-    });
-    return found;
-  }
 
   $('.audit-launcher').addEventListener('click', () => readFastas().then(data => {
     const start = Date.now();
     const check = name => modal.querySelector(`[name="audit-${name}"]`).checked;
     audited.replaceChildren();
-    auditSequences(data, check).forEach(({ id, type }) => logAudit(id, type));
+    auditSequences(data, check).forEach(({ id, type }) => logAudit(MT, audited, id, type));
     MT.time('Sequence Auditing', start);
   }));
 
@@ -741,33 +648,8 @@ export function mount(root, app) {
     if (first) first.type = view;
   };
 
-  // Generated sequences go in node files of up to about 200 million characters
-  // each: one CSV of hundreds of thousands of sequences is longer than the
-  // longest string a browser can hold (#301)
-  // (Both the Generate button and the generate_sequences tool.) A count that
-  // isn't a whole number from 1 to MT.maxGeneratedSequences is refused
-  const generateCountError = count => Number.isInteger(count) && count >= 1 && count <= MT.maxGeneratedSequences ? null :
-    `Generate makes from 1 to ${intl.count(MT.maxGeneratedSequences)} sequences. Enter a whole number in that range.`;
-  const isGenerated = name => /^generated(Nodes(-\d+)?|Data)\.csv$/.test(name);
-  // What Generate makes up to go with the sequences, as its checkboxes say (#513)
-  const generatedData = () => ({ demographics: !!get('generate-demographics'), places: !!get('generate-places'), dates: !!get('generate-dates') });
-  // Resolves [{name, blob}]: the generated sequences, a node file of CSV each.
-  // They are made in a worker (#473), and the Generate button shows how far it
-  // has got and can't be pressed again until they are done.
   const generateButton = $('.generate-sequences');
-  const generatedFiles = async (count, data = generatedData()) => {
-    generateButton.disabled = true;
-    generateButton.setAttribute('aria-busy', 'true');
-    const progress = fraction => { generateButton.textContent = `Generating (${Math.round(100 * fraction)}%)`; };
-    progress(0);
-    try {
-      return await MT.generateSeqs('gen-' + app.session.meta.readyTime + '-', count, { onProgress: progress, data });
-    } finally {
-      generateButton.disabled = false;
-      generateButton.removeAttribute('aria-busy');
-      generateButton.textContent = 'Sequences';
-    }
-  };
+  const { generateCountError, isGenerated, generatedData, generatedFiles } = createGenerator({ app, MT, settings, generateButton });
 
   $('.generate-number').max = MT.maxGeneratedSequences;
   generateButton.addEventListener('click', async () => {
@@ -799,26 +681,10 @@ export function mount(root, app) {
 
   // Launching -----------------------------------------------------------------
 
-  // The name as the user gave it: files from sessions saved before rawName existed only have the escaped name
-  const shownName = file => file.rawName ?? file.name;
-
-  // Log lines are plain text (file names included), so they are never parsed as HTML
-  function message(msg) {
-    app.session.messages.push(msg);
-    // A line that starts a step (not a detail of one) is the dialog's progress text
-    if (!msg.startsWith(' - ')) MT.progress(msg.replace(/\.+$/, ''));
-    const information = document.getElementById('loading-information');
-    information.replaceChildren();
-    app.session.messages.forEach((text, i) => {
-      if (i) information.appendChild(document.createElement('br'));
-      information.appendChild(document.createTextNode(text));
-    });
-  }
-
-  // Sequence length problems go in the log and in a warning
-  function reportLengths(warnings) {
-    warnings.forEach(w => { message(' - Warning: ' + w); MT.toast.warning(w, 20); });
-  }
+  const log = createLoadLog(app, MT, checkLaunch);
+  const { loadFailed } = log;
+  const parsers = createParsers({ app, MT, settings, log });
+  const { load } = createLoader({ app, MT, settings, log, parsers, referenceSource, alignerScoring });
 
   // The loading dialog, opened before the load starts so that the progress has
   // somewhere to show. Resolves when it is shown, rejects if it is not within
@@ -852,27 +718,6 @@ export function mount(root, app) {
     launch();
   });
 
-  // What the load is doing, for the message when it fails (#222)
-  let step = 'reading the files';
-
-  // Whatever goes wrong in the load stops it with a message: the dialog is
-  // closed and the user told what failed, not left to close it by hand.
-  // (fail, below, is for one file; this is for anything else, such as a
-  // worker that throws.)
-  const loadFailed = error => {
-    MT.progressDone();
-    if (error && error.cancelled) return; // the user cancelled; the cancel said so
-    const reason = (error && error.message) || error;
-    console.error(error);
-    const text = `The load failed while ${step}: ${'' + reason}.`;
-    message(text);
-    MT.toast.error(text, 20);
-    clearTimeout(app.temp.messageTimeout);
-    MT.hideModal('loading-information-modal');
-    checkLaunch();
-    MT.events.emit('session-load-failed', text);
-  };
-
   // Whatever the load throws ends in loadFailed (a file that cannot be read has already said so, in fail)
   async function launch() {
     try {
@@ -902,627 +747,6 @@ export function mount(root, app) {
   // the sequences. Each kind of file has its own parser below. A parser returns
   // true when it is done and false when it has failed, having said so (in fail),
   // which stops the load without an error.
-
-  // Says (in the log and a warning) how many links a file gave without a usable distance (#220)
-  function reportDistances(file, noColumn, missing, bad, example) {
-    const name = shownName(file);
-    if (noColumn) {
-      const text = `${name}: no distance column was chosen, so its ${intl.count(noColumn)} link${noColumn === 1 ? ' has' : 's have'} no distance and ${noColumn === 1 ? 'is' : 'are'} shown at any link threshold.`;
-      message(' - ' + text);
-      // A note beside the link threshold keeps this, which a toast did not (#426)
-      MT.settings.set('unmeasured-note-dismissed', false);
-    }
-    const parts = [];
-    if (missing) parts.push(`${intl.count(missing)} link${missing === 1 ? ' has' : 's have'} an empty distance`);
-    if (bad) parts.push(`${intl.count(bad)} distance${bad === 1 ? ' is' : 's are'} not numbers (for example "${example}")`);
-    if (!parts.length) return;
-    message(` - ${name}: ${parts.join('; ')}. Such links are kept without a distance and are not shown by the link threshold.`);
-    MT.toast.warning(`${name}: ${parts.join('; ')}. Such links are not shown by the link threshold; fix the values and load the file again.`);
-  }
-
-  // A file that cannot be read stops the load, with the reason (the dialog is not left up)
-  function fail(file, kind, error) {
-    if (error && error.cancelled) return; // the user cancelled; the cancel said so
-    const reason = (error && error.message) || error;
-    console.error(error);
-    const text = `Could not read ${shownName(file)} as ${kind}: ${'' + reason}.`;
-    message(text);
-    MT.toast.error(text);
-    clearTimeout(app.temp.messageTimeout);
-    MT.progressDone();
-    MT.hideModal('loading-information-modal');
-    checkLaunch();
-  }
-
-  // Files are read in the order their kinds need (LOAD_ORDER in src/formats/index.js: newick,
-  // matrix, link, node, fasta, then MEGA files), but where they disagree about a node, the
-  // values of the file nearest the top of the list win
-
-  // ctx is what the files of one load share: whether to check for repeats, what
-  // was merged, dropped or overwritten without a word (#219), the IDs from node
-  // and sequence files (taken) and from files of links (linked), and idOf.
-  async function parseFile(file, ctx) {
-    const start = Date.now();
-    const origin = [file.name];
-    const source = MT.session.addSource(file.name, app.session.files.indexOf(file));
-
-    // An empty file is said to be, not loaded as nothing (#222)
-    const contents = file.contents;
-    if (contents == null || (typeof contents === 'string' ? contents.trim() === '' : contents.byteLength === 0)) {
-      fail(file, (formatByName(file.format) || {}).label || 'a network file', 'the file is empty');
-      return false;
-    }
-
-    if (file.format === 'mega') {
-      // A MEGA file holds sequences or a distance matrix, which the FASTA and matrix paths
-      // read once it is turned into their text (#303)
-      // (The reader loads now, not with the page (Refs #421))
-      let mega, parsed;
-      try {
-        mega = await formatByName('mega').load();
-        parsed = mega.parse(contents);
-      } catch (error) {
-        fail(file, formatByName('mega').label, error);
-        return false;
-      }
-      if (parsed.problem) {
-        fail(file, mega.label, parsed.problem);
-        return false;
-      }
-      if (parsed.kind === 'matrix') return parseMatrixFile(Object.assign({}, file, { contents: parsed.csv, format: 'matrix', extension: 'csv', delimiter: ',' }), ctx, origin, source);
-      return parseFastaFile(Object.assign({}, file, { contents: mega.toFasta(parsed.sequences), format: 'fasta' }), ctx, origin, source, start);
-    }
-    if (file.format === 'fasta') return parseFastaFile(file, ctx, origin, source, start);
-    if (file.format === 'link') return parseLinkFile(file, ctx, origin, source, start);
-    if (file.format === 'node') return parseNodeFile(file, ctx, origin, source, start);
-    if (file.format === 'matrix') return parseMatrixFile(file, ctx, origin, source);
-    if (file.format === 'profile') return parseProfileFile(file, ctx, origin, source, start);
-    if (isComposite(file.format)) return parseCompositeFile(file, ctx, origin, source, start);
-    return parseNewickFile(file, ctx, origin, source, start);
-  }
-
-  // A file of a composite format holds several kinds of data (see src/formats/index.js): its
-  // format reads it into parts, and each part is merged as a file of its kind would be, in the
-  // load order. Every part is merged under the file's own source, so the file's place in the
-  // list ranks all the values it gives (#308, #309, #310, #316).
-  async function parseCompositeFile(file, ctx, origin, source, start) {
-    const format = formatByName(file.format);
-    message(`Parsing ${shownName(file)} as ${format.label}...`);
-    let parts;
-    try {
-      const metric = get('default-distance-metric');
-      // `run` lets a format do its parsing in a worker (VCF does, #306)
-      // (A worker is sent the File the text was read from, while it is still the whole text (#482))
-      const run = (script, text) => MT.runWorker(script, sourceFor(file, text), { name: 'The ' + format.label + ' parser' });
-      // (readParts and the format's reader load now, not with the page (Refs #421))
-      const { readParts } = await loadModule(import('../src/formats/composite.js'));
-      parts = readParts(await format.parse(file.contents, { origin, metric, fileName: shownName(file), run, tree: file.tree }));
-      // A format can suggest the distance metric that suits what it gives, if the user has not chosen one
-      if (format.suggestedMetric && metric === 'tn93' && parts.sequences) {
-        settings.set('default-distance-metric', format.suggestedMetric);
-        message(` - ${shownName(file)}: distance metric set to ${format.suggestedMetric.toUpperCase()}, which suits ${format.label} files; change it in the settings if you prefer another.`);
-      }
-    } catch (error) {
-      fail(file, format.label, error);
-      return false;
-    }
-    parts.warnings.forEach(text => {
-      message(` - ${shownName(file)}: ${text}`);
-      MT.toast.warning(`${shownName(file)}: ${text}`);
-    });
-    // (The sequences are aligned and compared after the load, as a FASTA file's are)
-    if (parts.sequences && parts.sequences.length || parts.nodes && parts.nodes.seq) app.session.meta.anySequences = true;
-    // The parts as files of their kinds: text for the tree and matrix, rows for the others
-    const as = changes => Object.assign({}, file, { extension: 'csv', delimiter: ',' }, changes);
-    for (const kind of parts.kinds) {
-      let done;
-      if (kind === 'newick') done = await parseNewickFile(as({ contents: parts.tree, format: 'newick' }), ctx, origin, source, start);
-      else if (kind === 'matrix') done = await parseMatrixFile(as({ contents: parts.matrix, format: 'matrix' }), ctx, origin, source);
-      else if (kind === 'link') {
-        done = await parseLinkFile(as({ format: 'link', field1: 'source', field2: 'target', field3: parts.links.distance ? 'distance' : 'None' }), ctx, origin, source, start, parts.links.rows);
-      } else if (kind === 'node') {
-        done = await parseNodeFile(as({ format: 'node', field1: '_id', field2: parts.nodes.seq ? 'seq' : 'None' }), ctx, origin, source, start, parts.nodes.rows);
-      } else if (kind === 'profile') {
-        done = mergeProfiles(file, ctx, origin, source, start, { loci: parts.profiles.loci, profiles: parts.profiles.rows });
-      } else done = await parseFastaFile(file, ctx, origin, source, start, parts.sequences);
-      if (!done) return false;
-    }
-    return true;
-  }
-
-  // An allele profile table (#305): read in a worker (a spreadsheet on the page), each row a
-  // node, and its calls kept for the distances, computed once every file is read
-  async function parseProfileFile(file, ctx, origin, source, start) {
-    message(`Parsing ${shownName(file)} as Allele Profiles...`);
-    const profileFormat = formatByName('profile');
-    let parsed;
-    try {
-      parsed = isSheet(file.extension) ?
-        await profileFormat.parse(file.contents, { field1: file.field1, origin, sheet: true, sheetName: file.sheet }) :
-        await MT.runWorker('workers/parse-profiles.js', { text: sourceFor(file), delimiter: file.delimiter, idColumn: file.field1 }, { name: 'The allele profile parser' });
-    } catch (error) {
-      fail(file, profileFormat.label, error);
-      return false;
-    }
-    if (!parsed.loci.length) {
-      fail(file, profileFormat.label, 'no column holds allele calls');
-      return false;
-    }
-    return mergeProfiles(file, ctx, origin, source, start, parsed);
-  }
-
-  // Merges allele profiles, { loci, profiles: [{ id, calls }], nodes?, fields? }, as nodes (with
-  // their metadata, or else bare) and keeps the calls for the distances (#305). A composite
-  // format's profiles part comes here too (see src/formats/index.js).
-  function mergeProfiles(file, ctx, origin, source, start, parsed) {
-    let nodes = parsed.nodes, fields = parsed.fields;
-    if (!nodes) {
-      // (idOf counts the blank and repeated IDs)
-      const seen = new Set();
-      nodes = [];
-      parsed.profiles.forEach(p => {
-        const id = ctx.idOf(p.id, seen);
-        if (id !== null) nodes.push({ _id: id, origin });
-      });
-      fields = [];
-      seen.forEach(id => ctx.taken.add(id));
-    } else {
-      nodes.forEach(node => { node.origin = origin; });
-      tallyIds(ctx, parsed);
-    }
-    MT.session.addNodeField(...fields);
-    const added = MT.session.addNodes(nodes, source);
-    ctx.profiles.push({ loci: parsed.loci, profiles: parsed.profiles });
-    MT.time('Allele Profile Parse', start);
-    message(` - Parsed ${added} New, ${nodes.length} Total Nodes from ${intl.count(parsed.profiles.length)} allele profiles over ${intl.count(parsed.loci.length)} loci.`);
-    return true;
-  }
-
-  // The links between the loaded allele profiles (#305). Several files' profiles are compared
-  // over every locus any of them names; where two give the same isolate, the first read wins.
-  async function computeProfiles(ctx) {
-    if (!ctx.profiles.length) return;
-    const loci = [], at = new Map();
-    ctx.profiles.forEach(p => p.loci.forEach(name => { if (!at.has(name)) { at.set(name, loci.length); loci.push(name); } }));
-    const rows = [], seen = new Set();
-    ctx.profiles.forEach(p => {
-      const columns = p.loci.map(name => at.get(name));
-      p.profiles.forEach(({ id, calls }) => {
-        const key = MT.cleanID(id);
-        if (key === '' || seen.has(key)) return;
-        seen.add(key);
-        const aligned = new Array(loci.length).fill('');
-        columns.forEach((c, k) => { aligned[c] = calls[k]; });
-        rows.push({ id: key, calls: aligned });
-      });
-    });
-    message('Comparing Allele Profiles...');
-    step = 'comparing the allele profiles';
-    const { encodeProfiles } = await loadModule(import('../src/alleles.js'));
-    const profile = encodeProfiles(rows, loci.length);
-    const ids = rows.map(r => r.id);
-    const k = await MT.computeProfileLinks(ids, profile);
-    const metric = MT.metricsFrom('profiles')[0], threshold = parseFloat(get('link-threshold'));
-    let within = 0;
-    if (metric === get('link-sort-variable')) app.session.data.graph.forEachValue(metric, v => { if (withinCut(v, thresholdCut(threshold))) within++; });
-    message(` - Compared ${intl.count(rows.length)} allele profiles over ${intl.count(loci.length)} loci: ${intl.count(k)} distances` +
-      (metric === get('link-sort-variable') ? `; ${intl.count(within)} links are within the link threshold (${threshold}).` : '.'));
-  }
-
-  // The parsers below read a file with its format module (src/formats), which gives
-  // plain data, and merge what it gives into the session: the side effects, and the
-  // messages, are here (#337).
-
-  // A file's repeated and blank IDs are counted for the report, and the IDs it gave
-  // are those the links are checked against (#219)
-  function tallyIds(ctx, parsed) {
-    ctx.report.duplicates += parsed.duplicates;
-    ctx.report.blanks += parsed.blanks;
-    parsed.ids.forEach(id => ctx.taken.add(id));
-  }
-
-  // `records` are the sequences when a composite file's format has read them already
-  async function parseFastaFile(file, ctx, origin, source, start, records) {
-    if (!records) message(`Parsing ${shownName(file)} as FASTA...`);
-    let newNodes = 0;
-    try {
-      // The sequences are read in a worker; what to make of them is the format's
-      // (A PHYLIP alignment is turned into FASTA text first (#304))
-      const text = typeof file.contents === 'string' ? asFasta(file.contents) : file.contents;
-      // (The worker reads the File the text came from, unless it was PHYLIP (#482))
-      const sequences = records || await MT.parseFASTA(sourceFor(file, text));
-      const parsed = formatByName('fasta').parse(text, { sequences, origin });
-      if (parsed.problem) {
-        fail(file, 'FASTA', parsed.problem);
-        return false;
-      }
-      MT.session.addNodeField(...parsed.fields);
-      newNodes += MT.session.addNodes(parsed.nodes, source);
-      tallyIds(ctx, parsed);
-      MT.time('FASTA Merge', start);
-      message(` - Parsed ${newNodes} New, ${parsed.total} Total Nodes from ${records ? 'its sequences' : 'FASTA'}.`);
-      return true;
-    } catch (error) {
-      fail(file, 'FASTA', error);
-      return false;
-    }
-  }
-
-  // `rows` are the links when a composite file's format has read them already
-  async function parseLinkFile(file, ctx, origin, source, start, rows) {
-    if (!rows) message(`Parsing ${shownName(file)} as Link List...`);
-    const metric = get('default-distance-metric');
-    MT.session.addLinkField(metric);
-    const sheet = file.extension === 'xls' || file.extension === 'xlsx';
-    const options = { field1: file.field1, field2: file.field2, field3: file.field3, metric, origin, delimiter: file.delimiter, sheet, sheetName: file.sheet };
-    const linkFormat = formatByName('link');
-
-    const mergeLinks = parsed => {
-      let l = 0;
-      MT.session.addLinkField(...parsed.fields);
-      ctx.report.blanks += parsed.blanks;
-      parsed.links.forEach(link => {
-        const { source, target } = link;
-        const added = MT.session.addLink(link, ctx.check);
-        l += added;
-        if (!added) ctx.report[source === target ? 'selfLinks' : 'repeatedLinks']++;
-        ctx.linked.add(source).add(target);
-      });
-      return l;
-    };
-    const mergeNodes = parsed => MT.session.addNodes(parsed.nodes, source);
-
-    if (sheet || rows) {
-      const parsed = linkFormat.parse(file.contents, rows ? Object.assign(options, { rows }) : options);
-      const what = rows ? 'its links' : 'Link Excel Table';
-      const l = mergeLinks(parsed);
-      message(` - Parsed ${l} New, ${parsed.total} Total Links from ${what}.`);
-      reportDistances(file, parsed.noColumn, parsed.missing, parsed.bad, parsed.badExample);
-      const n = mergeNodes(parsed);
-      MT.time(rows ? 'Link Parse' : 'Link Excel Parse', start);
-      message(` - Parsed ${n} New, ${parsed.nodes.length} Total Nodes from ${what}.`);
-      return true;
-    }
-
-    try {
-      // The text is parsed in a worker, so a large list does not freeze the page
-      // (It is sent the File the text was read from, which costs the page nothing (#482))
-      const results = await MT.runWorker('workers/parse-links.js', { text: sourceFor(file), delimiter: file.delimiter, field1: file.field1, field2: file.field2 }, { name: 'The link list parser' });
-      const parsed = linkFormat.parse(file.contents, Object.assign(options, { rows: results.rows, fields: results.fields }));
-      const l = mergeLinks(parsed);
-      message(` - Parsed ${l} New, ${parsed.total} Total Links from Link CSV.`);
-      reportDistances(file, parsed.noColumn, parsed.missing, parsed.bad, parsed.badExample);
-      const newNodes = mergeNodes(parsed);
-      MT.time('Link CSV Parse', start);
-      message(` - Parsed ${newNodes} New, ${parsed.nodes.length} Total Nodes from Link CSV.`);
-      return true;
-    } catch (error) {
-      fail(file, 'a link list', error);
-      return false;
-    }
-  }
-
-  // `rows` are the nodes when a composite file's format has read them already
-  async function parseNodeFile(file, ctx, origin, source, start, rows) {
-    if (!rows) message(`Parsing ${shownName(file)} as Node List...`);
-    const sheet = file.extension === 'xls' || file.extension === 'xlsx';
-    const parsed = formatByName('node').parse(file.contents, { field1: file.field1, field2: file.field2, delimiter: file.delimiter, origin, sheet, sheetName: file.sheet, rows });
-    // A CSV used to be read through a promise, so the other files' parsers got to
-    // start before this one went on; their messages stay in the order of the list
-    if (!sheet && !rows) await null;
-    let m = 0;
-    // (The columns chosen as the ID and sequence are not among the fields)
-    MT.session.addNodeField(...parsed.fields);
-    m += MT.session.addNodes(parsed.nodes, source);
-    tallyIds(ctx, parsed);
-    MT.time(sheet ? 'Node Excel Parse' : 'Node CSV Parse', start);
-    message(` - Parsed ${m} New, ${parsed.total} Total Nodes from ${rows ? 'its nodes' : 'Node ' + (sheet ? 'Excel Table' : 'CSV')}.`);
-    return true;
-  }
-
-  async function parseMatrixFile(file, ctx, origin, source) {
-    message(`Parsing ${shownName(file)} as Distance Matrix...`);
-
-    // Excel sheets are read as CSV text by the same parser as CSV files, which
-    // finds the shape (square, or either triangle) from the first row
-    let matrixFile = file, nodeOrigin;
-    if (file.extension === 'xls' || file.extension === 'xlsx') {
-      try {
-        matrixFile = Object.assign({}, file, { contents: formatByName('matrix').toText(file.contents, file.sheet) });
-        nodeOrigin = origin;
-      } catch (error) {
-        fail(file, 'a distance matrix', error);
-        return false;
-      }
-    }
-    // A PHYLIP matrix is turned into the CSV text the parser reads (#304)
-    if (typeof file.contents === 'string') {
-      try {
-        const csv = asMatrixCsv(file.contents);
-        if (csv !== file.contents) matrixFile = Object.assign({}, file, { contents: csv });
-      } catch (error) {
-        fail(file, 'a PHYLIP distance matrix', error);
-        return false;
-      }
-    }
-    let o;
-    try {
-      o = await MT.parseCSVMatrix(matrixFile, source, nodeOrigin);
-    } catch (error) { // (only the parse is caught: a throw below fails the whole load)
-      fail(file, 'a distance matrix', error);
-      return false;
-    }
-    o.ids.forEach(id => ctx.linked.add(MT.cleanID(id)));
-    message(` - Parsed ${o.nn} New, ${o.tn} Total Nodes from Distance Matrix.`);
-    message(` - Parsed ${o.nl} New, ${o.tl} Total Links from Distance Matrix.`);
-    if (o.unparseable) {
-      const text = `${shownName(file)}: ${intl.count(o.unparseable)} matrix cell${o.unparseable === 1 ? ' is' : 's are'} not numbers (for example "${o.example}") and ${o.unparseable === 1 ? 'was' : 'were'} skipped.`;
-      message(' - ' + text);
-      MT.toast.warning(text);
-    }
-    if (o.asymmetric) {
-      const x = o.asymmetricExample;
-      const text = `${shownName(file)}: ${intl.count(o.asymmetric)} pair${o.asymmetric === 1 ? ' is' : 's are'} given two different distances, one for each direction (for example "${x.source}" and "${x.target}": ${x.first} and ${x.second}). The smaller distance was used.`;
-      message(' - ' + text);
-      MT.toast.warning(text);
-    }
-    return true;
-  }
-
-  // (A tree is parsed in place, so this is async only to match the others)
-  async function parseNewickFile(file, ctx, origin, source, start) {
-    const metric = get('default-distance-metric');
-    MT.session.addLinkField(metric);
-    let newLinks = 0;
-    let newNodes = 0;
-    await MT.loadLibrary('tree'); // patristic, which parsing a Newick tree needs, comes with it (#324)
-    let parsed;
-    try {
-      parsed = formatByName('newick').parse(file.contents, { origin, metric });
-    } catch (error) {
-      fail(file, 'a Newick tree', error);
-      return false;
-    }
-    parsed.warnings.forEach(text => {
-      message(` - ${shownName(file)}: ${text}`);
-      MT.toast.warning(`${shownName(file)}: ${text}`);
-    });
-    app.temp.tree = parsed.tree;
-    // Each node is added before its links, as the pairs are met
-    parsed.nodes.forEach((node, i) => {
-      // The node's provenance is the tree file, not its label: a label there made
-      // a tree loaded with a FASTA fail on their shared IDs
-      newNodes += MT.session.addNode(node, ctx.check, source);
-      for (const link of parsed.linksOf(i)) newLinks += MT.session.addLink(link, ctx.check);
-    });
-    MT.time('Newick Tree Parse', start);
-    message(` - Parsed ${newNodes} New, ${parsed.labels.length} Total Nodes from Newick Tree.`);
-    message(` - Parsed ${newLinks} New, ${parsed.linkCount} Total Links from Newick Tree.`);
-    parsed.labels.forEach(id => ctx.linked.add(MT.cleanID(id)));
-    return true;
-  }
-
-  async function load() {
-    step = 'reading the files';
-    MT.progress('Reading the files');
-    app.temp.messageTimeout = setTimeout(() => {
-      MT.toast.info('Still working. Large sets of sequences can take several minutes to align and compare. Cancel in the loading dialog stops the work and keeps your files listed.', 15);
-    }, STILL_WORKING_MS);
-
-    // A large file's text, let go after the last launch, is read again from its File (#502)
-    await restoreTexts(app.session.files);
-    const files = app.session.files.slice().sort((a, b) => loadRank(a.format) - loadRank(b.format));
-    MT.session.resetSources();
-
-    app.session.meta.anySequences = app.session.files.some(file => (file.format === "fasta") || (file.format === "mega" && !/datatype\s*=\s*distance/i.test(file.contents)) || (file.format === "node" && file.field2 !== "None"));
-
-    const report = { duplicates: 0, blanks: 0, selfLinks: 0, repeatedLinks: 0 };
-    const ctx = {
-      check: app.session.files.length > 1,
-      // Allele profiles read, compared once every file is (#305)
-      profiles: [],
-      report,
-      taken: new Set(), linked: new Set(),
-      // A node's ID as it is kept; a repeat within its file is counted, and a blank one is not a node
-      idOf: (value, seen) => {
-        const id = MT.cleanID(value);
-        if (id === '') { report.blanks++; return null; }
-        if (seen.has(id)) report.duplicates++;
-        seen.add(id);
-        return id;
-      }
-    };
-
-    // Parsers finish in any order (FASTA and matrix parsing is asynchronous), so
-    // processing waits for every file, not for the last one in the list (#212).
-    // Each parser runs up to its first wait before the next one starts, which
-    // keeps the files' messages in the order of the list. A parser that throws
-    // fails the load only once the others have settled, so none of them is still
-    // merging into the session after the user is told the load failed (#240).
-    const settled = await Promise.allSettled(files.map(file => parseFile(file, ctx)));
-    const thrown = settled.find(result => result.status === 'rejected');
-    if (thrown) throw thrown.reason;
-    if (settled.some(result => result.status === 'fulfilled' && result.value === false)) return; // a file failed and said so
-    if (MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
-    reportMerges(ctx);
-    return processSequences(ctx);
-  }
-
-  // Merged, dropped and overwritten rows are said, not silent (#219)
-  function reportMerges({ report, taken, linked }) {
-    const unmatched = taken.size ? Array.from(linked).filter(id => !taken.has(id)).length : 0;
-    const notes = [];
-    if (report.duplicates) notes.push(`${plural(report.duplicates, 'repeated ID was', 'repeated IDs were')} merged into the node with the same ID (the first row's values are kept, and later rows fill in its blanks)`);
-    if (report.blanks) notes.push(`${plural(report.blanks, 'row with a blank ID was', 'rows with a blank ID were')} skipped`);
-    if (report.selfLinks) notes.push(`${plural(report.selfLinks, 'link from a node to itself was', 'links from a node to itself were')} dropped`);
-    if (report.repeatedLinks) notes.push(`${plural(report.repeatedLinks, 'link repeated', 'links repeated')} a pair of nodes already linked (in either direction), so overwrote its values`);
-    if (unmatched) notes.push(`${plural(unmatched, 'node in the links is', 'nodes in the links are')} not in the node or sequence files`);
-    notes.forEach(note => message(' - ' + note[0].toUpperCase() + note.slice(1) + '.'));
-    if (notes.length) MT.toast.warning(notes.map(note => note[0].toUpperCase() + note.slice(1)).join('. ') + '. See the loading log for details.', 15);
-  }
-
-  // Sets the reference the sequences are aligned to, from the chosen source
-  async function chooseReference(subset) {
-    const source = referenceSource();
-    if (source === 'consensus') {
-      message('Building a consensus reference from the sequences...');
-      step = 'building the consensus reference';
-      MT.progress('Building a consensus reference');
-      MT.session.setReference(await MT.consensusReference(subset, alignerScoring()));
-    } else if (source === 'first') {
-      MT.session.setReference(subset.length ? subset[0].seq : '');
-    }
-    if (!app.session.data.reference) {
-      throw new Error(source === 'file' ?
-        'no reference sequence was loaded: load one from a FASTA file, or use the consensus or the first sequence as the reference' :
-        'no reference sequence could be made from the sequences');
-    }
-  }
-
-  async function processSequences(ctx) {
-    if (!app.session.data.nodes.length) throw new Error('no nodes were found in the files (are they empty, or the wrong kind of file?)');
-    if (!ctx.profiles.length && app.session.meta.anySequences && MT.metricSource(get('default-distance-metric')) === 'profiles') {
-      throw new Error('the distance metric is computed from allele profiles, and no allele profile table was loaded: choose a sequence metric in the Files settings, or add the profiles');
-    }
-    // Where files disagree about nodes, say so (the top file's values are used)
-    const differ = Array.from(MT.nodeConflicts().values()).reduce((n, ids) => n + ids.length, 0);
-    if (differ) message(` - ${intl.count(differ)} node value${differ === 1 ? '' : 's'} differ between files; the top file's are used.`);
-    if (!app.session.meta.anySequences) {
-      await computeProfiles(ctx);
-      await checkLinkCount();
-      return MT.runHamsters();
-    }
-    MT.session.addNodeField('seq');
-    const nodes = app.session.data.nodes;
-    // A sequence of nothing but gaps is no sequence: it is what a node without one is given below,
-    // so a node table exported with those gaps reads back as it went out, rather than as a node
-    // whose every distance is unknown (#180)
-    for (const d of nodes) if (d.seq && !/[^-]/.test(d.seq)) d.seq = '';
-    const subset = nodes.filter(d => d.seq);
-    const align = get('align-sw');
-    if (align) await chooseReference(subset);
-    // Nodes without a sequence get only gaps, as long as the aligned
-    // sequences (the reference) or, unaligned, the longest sequence
-    let width = 0;
-    if (align) width = app.session.data.reference.length;
-    else for (const d of subset) if (d.seq.length > width) width = d.seq.length;
-    const gapString = '-'.repeat(width);
-    for (const d of nodes) if (!d.seq) d.seq = gapString;
-    if (align){
-      message('Aligning Sequences...');
-      step = 'aligning the sequences';
-      const fit = await MT.alignSequences(subset, app.session.data.reference, alignerScoring());
-      reportLengths(MT.lengthWarnings(fit));
-    } else {
-      reportLengths(MT.lengthWarnings(null, subset.map(d => d.seq.length)));
-    }
-    // Nodes without a sequence hold only gaps; they are left out of the consensus
-    step = 'computing the consensus sequence';
-    MT.progress('Computing the consensus sequence');
-    MT.session.setConsensus(await MT.computeConsensus(subset));
-    await MT.computeConsensusDistances();
-    subset.sort((a, b) => a['_diff'] - b['_diff']);
-    if(get('ambiguity-resolution-strategy')){
-      await MT.computeAmbiguityCounts();
-    }
-    const blank = MT.uninformativeSequences(subset, get('ambiguity-resolution-strategy'));
-    if (blank.length) {
-      const text = `${intl.count(blank.length)} sequence${blank.length === 1 ? ' has' : 's have'} fewer than ${MT.minUnambiguousFraction * 100}% unambiguous sites (for example "${blank[0]}"). With resolve ambiguity, ${blank.length === 1 ? 'it is' : 'they are'} close to every sequence and may join every cluster. Remove ${blank.length === 1 ? 'it' : 'them'} or choose another ambiguity strategy.`;
-      message(' - ' + text);
-      MT.toast.warning(text, 15);
-    }
-    message('Computing Links based on Genomic Proximity...');
-    step = 'computing the links';
-    MT.progress('Computing distances');
-    const k = await MT.computeLinks(subset);
-    // Every pair has a distance; the network shows those within the threshold
-    const threshold = parseFloat(get('link-threshold'));
-    let within = 0;
-    app.session.data.graph.forEachValue(get('default-distance-metric'), v => { if (withinCut(v, thresholdCut(threshold))) within++; });
-    message(` - Computed ${intl.count(k)} distances between sequences; ${intl.count(within)} links are within the link threshold (${threshold}).`);
-    const also = MT.computedMetrics().slice(1);
-    if (also.length) message(` - Also computed ${also.map(m => MT.distanceMetrics[m].label).join(', ')}, to filter links on in Settings.`);
-    // (After the sequences', so that profiles of other nodes are kept as links beside them)
-    await computeProfiles(ctx);
-    await checkLinkCount();
-    step = 'drawing the network';
-    MT.progress('Drawing the network');
-    return MT.runHamsters();
-  }
-
-  // Too many links to draw quickly: drawing a million froze the page for
-  // 18 seconds with no way out (#423). The distances are known by now, so the
-  // links within the threshold are counted before anything is drawn, and above
-  // the limit (link-draw-limit) the loading dialog asks whether to lower the
-  // threshold (to one it suggests, which draws no more than the limit) or to
-  // draw them all. Its Cancel stops the load as at any other step.
-  async function checkLinkCount() {
-    const limit = get('link-draw-limit');
-    // Pruned links (nearest neighbours, a spanning tree) are few whatever the threshold
-    if (!(limit > 0) || get('link-prune') !== 'none') return;
-    const g = app.session.data.graph, field = get('link-sort-variable');
-    const threshold = parseFloat(get('link-threshold'));
-    // As the network will count them (finishUp recomputes this list)
-    const shown = g.computeVisible(field, threshold, false, () => true).length;
-    if (shown <= limit) return;
-    // The distances within the threshold, sorted, to suggest a threshold and to
-    // count the links at another, judged as the network judges them (#623)
-    const t = thresholdCut(threshold);
-    let values = new Float64Array(shown), k = 0;
-    g.forEachValue(field, v => {
-      if (typeof v !== 'number') v = parseFloat(v); // XLSX link files give strings
-      if (withinCut(v, t) && k < values.length) values[k++] = Math.fround(v);
-    });
-    values = values.subarray(0, k).sort();
-    // Links from files with no distance column show at any threshold
-    const always = shown - k;
-    const suggested = suggestThreshold(values, limit, always);
-    const linksAt = x => always + countAtMost(values, thresholdCut(x));
-    message(` - ${intl.count(shown)} links are within the link threshold, more than the ${intl.count(limit)} that draw quickly.`);
-
-    /** @returns {any} */
-    const byId = id => document.getElementById(id);
-    const box = byId('too-many-links'), input = byId('too-many-links-threshold'), count = byId('too-many-links-count');
-    const lower = byId('too-many-links-lower'), all = byId('too-many-links-all'), cancel = byId('loading-cancel');
-    byId('too-many-links-text').textContent = `${linkCountText(shown)} links are within the link threshold (${threshold}). ` +
-      'Drawing that many can freeze the page for a while. Lower the threshold, or draw them all anyway?';
-    input.value = String(suggested ?? threshold);
-    const showCount = () => {
-      const x = parseFloat(input.value);
-      lower.disabled = !(x >= 0);
-      count.textContent = !(x >= 0) ? 'Enter a threshold of 0 or more.' :
-        x > threshold ? `More than ${linkCountText(shown)} links at this threshold.` :
-          `${linkCountText(linksAt(x))} links at this threshold.`;
-    };
-    showCount();
-    const progress = byId('loading-progress');
-    progress.hidden = true;
-    [box, lower, all].forEach(el => { el.hidden = false; });
-    lower.focus();
-
-    // (Cancel's own handler, set up above, has dropped the load by the time this hears it)
-    const listening = new AbortController(), signal = listening.signal;
-    const choice = await new Promise(resolve => {
-      lower.addEventListener('click', () => resolve('lower'), { signal });
-      all.addEventListener('click', () => resolve('all'), { signal });
-      cancel.addEventListener('click', () => resolve('cancel'), { signal });
-      input.addEventListener('input', showCount, { signal });
-      input.addEventListener('keydown', event => { if (event.key === 'Enter' && !lower.disabled) resolve('lower'); }, { signal });
-    });
-    listening.abort();
-    [box, lower, all].forEach(el => { el.hidden = true; });
-    if (choice === 'cancel' || MT.workCancelled()) throw Object.assign(new Error('it was cancelled'), { cancelled: true });
-    if (choice === 'all') {
-      message(` - Drawing all ${intl.count(shown)} links, as asked.`);
-      return;
-    }
-    const chosen = parseFloat(input.value);
-    settings.set('link-threshold', chosen);
-    message(` - Lowered the link threshold to ${chosen}, which shows ${intl.count(linksAt(chosen))} links.`);
-    // The new threshold is applied a frame later (MT.updateNetwork); that is let
-    // happen before the network is put together, rather than during it
-    await new Promise(resolve => setTimeout(resolve, 150));
-  }
 
   // Other metrics to compute too: any but the distance metric
   const alsoList = MT.checkList($('#distance-metrics-also'), {
