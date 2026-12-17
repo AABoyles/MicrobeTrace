@@ -276,11 +276,13 @@ MT.paneToggle = (button, pane, open = false, { push, beside, resize } = {}) => {
     if (!pane.isConnected) return openPanes.delete(close);
     if (open) set(false);
   };
+  // A text Close, not an icon: on a phone the pane fills the view, and an X alone
+  // was the only way out (#603)
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
-  closeButton.className = 'btn-close pane-close';
+  closeButton.className = 'btn btn-light btn-sm pane-close';
   closeButton.title = 'Close settings';
-  closeButton.setAttribute('aria-label', 'Close settings');
+  closeButton.textContent = 'Close';
   closeButton.addEventListener('click', close);
   pane.prepend(closeButton);
   // The pane's tabs start below the view's toolbar, however tall it grows

@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- On a phone, a view's settings pane has a text Close button in place of the icon-only X, clear of the toolbar, and the network summary along the bottom wraps its figures rather than cutting them off (Fixes #603)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)
