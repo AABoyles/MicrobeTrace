@@ -521,6 +521,19 @@ export class MTGraph {
 
   // Any edges --------------------------------------------------------------
 
+  // How many distinct origins (files) the edges come from, read from the interned origin
+  // lists, so no link object is made: with 10,000 sequences the computed pairs number 50
+  // million, and making a link for each crashed the tab (#642).
+  originCount() {
+    const used = new Set();
+    for (let e = 0; e < this.m; e++) used.add(this.combo[e]);
+    const d = this.dense;
+    if (d && this.densePairs > d.shadowCount) used.add(d.combo);
+    const origins = new Set();
+    used.forEach(id => this.combos[id].forEach(o => { if (o != null) origins.add(o); }));
+    return origins.size;
+  }
+
   get edgeCount() {
     return this.m + (this.dense ? this.densePairs - this.dense.shadowCount : 0);
   }

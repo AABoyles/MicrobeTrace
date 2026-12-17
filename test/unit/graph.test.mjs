@@ -99,6 +99,24 @@ test('a column falls back to a plain array for non-numeric values', () => {
   assert.deepStrictEqual([0, 1, 2].map(e => g.getValue(e, 'w')), [1, 'x', null]);
 });
 
+// The origins are read from the interned lists, not from a link object per edge: with
+// 10,000 sequences there are 50 million computed pairs, and making links for them
+// crashed the tab (#642)
+test('originCount counts the distinct origins of explicit edges and computed pairs', () => {
+  const g = new MTGraph();
+  assert.strictEqual(g.originCount(), 0);
+  g.addLink({ source: 'a', target: 'b', origin: ['links.csv'] });
+  g.addLink({ source: 'b', target: 'c', origin: ['links.csv'] });
+  assert.strictEqual(g.originCount(), 1);
+  g.setDistances(['a', 'b', 'c', 'd'], new Float32Array(6).fill(0.1), 'distance', 'Genetic Distance');
+  assert.strictEqual(g.originCount(), 2, 'the computed pairs add their origin');
+  g.addLink({ source: 'c', target: 'd', origin: ['other.csv', 'links.csv'] });
+  assert.strictEqual(g.originCount(), 3);
+  const only = new MTGraph();
+  only.setDistances(['a', 'b', 'c'], new Float32Array(3).fill(0.1), 'distance', 'Genetic Distance');
+  assert.strictEqual(only.originCount(), 1);
+});
+
 test('dense distances behave like one explicit link per pair', () => {
   const r = rng(2), ids = Array.from({ length: 40 }, (_, i) => 's' + i);
   const n = ids.length, tri = new Float32Array(n * (n - 1) / 2).map(() => Math.round(r() * 100) / 1000);

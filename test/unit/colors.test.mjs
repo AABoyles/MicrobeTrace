@@ -10,6 +10,7 @@ import * as d3Color from 'd3-color';
 import * as d3Interpolate from 'd3-interpolate';
 import * as d3Scale from 'd3-scale';
 import { createMT } from '../../src/common.js';
+import { MTGraph } from '../../src/graph.js';
 
 // The d3 functions src/colors.js reads from the global, as the primary bundle provides them (#354)
 globalThis.d3 = { ...d3Color, ...d3Interpolate, ...d3Scale };
@@ -282,11 +283,17 @@ test('link origins are counted once per file, and only for links that are shown'
 
 test('links count their distinct origins, which decides whether they start out colored by origin (#545)', () => {
   const { MT } = makeApp();
-  assert.strictEqual(MT.countLinkOrigins([]), 0);
-  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: ['f1'] }]), 1);
-  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1', 'f2'] }]), 2);
-  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: 'f2' }]), 2);
-  assert.strictEqual(MT.countLinkOrigins([{ origin: ['f1'] }, { origin: [] }, {}]), 1);
+  // It takes the session's graph (#642): links in, then the count
+  const count = links => {
+    const graph = new MTGraph();
+    links.forEach((l, i) => graph.addLink({ source: 'a' + i, target: 'b' + i, ...l }));
+    return MT.countLinkOrigins(graph);
+  };
+  assert.strictEqual(count([]), 0);
+  assert.strictEqual(count([{ origin: ['f1'] }, { origin: ['f1'] }]), 1);
+  assert.strictEqual(count([{ origin: ['f1', 'f2'] }]), 2);
+  assert.strictEqual(count([{ origin: ['f1'] }, { origin: 'f2' }]), 2);
+  assert.strictEqual(count([{ origin: ['f1'] }, { origin: [] }, {}]), 1);
 });
 
 test('with the link variable None every link has the one colour, at the opacity set', () => {
