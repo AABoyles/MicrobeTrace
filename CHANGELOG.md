@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The distances kept on disk for a higher link threshold may take half the browser's storage quota rather than a fixed 2 GB, so a dataset of about 50,000 sequences can keep its distances when the browser has the room (Refs #621)
+
 ## 0.10.1 (2026-12-16)
 
 - The Sequences view draws A, C, G and T in Okabe-Ito colours that stay apart under red-green and blue-yellow colour blindness, where the old green and red pair did not (Fixes #602)
