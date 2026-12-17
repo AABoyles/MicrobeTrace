@@ -105,6 +105,17 @@ body {
   min-width: 2rem;
   font-weight: 500;
 }
+/* Which match the network shows, and the buttons that step through them (#575) */
+.search-count {
+  min-width: 3.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.search-step {
+  min-width: 1.75rem;
+}
 .search-option .whole-word {
   text-decoration: underline;
   text-underline-offset: 2px;
