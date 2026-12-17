@@ -343,6 +343,20 @@ const keepStored = async (found, what) => {
   });
 };
 
+// The sparse links of metric i from every worker's part, joined into one set of arrays, so the
+// graph takes them in one batch and builds its index once (#618). The parts are in row order, and
+// each array keeps its type (Uint32Array rows, Float64Array distances from compute-links.js).
+const joinSparse = (parts, i) => {
+  const join = key => {
+    const arrays = parts.map(({ results }) => results[i][key]);
+    const out = new arrays[0].constructor(arrays.reduce((n, a) => n + a.length, 0));
+    let at = 0;
+    arrays.forEach(a => { out.set(a, at); at += a.length; });
+    return out;
+  };
+  return { source: join('source'), target: join('target'), distance: join('distance') };
+};
+
 MT.computeLinks = async subset => {
   const widgets = env.session.style.widgets;
   const metrics = MT.computedMetrics(widgets), metric = metrics[0];
@@ -361,11 +375,6 @@ MT.computeLinks = async subset => {
   // own default thresholds for the others
   const thresholds = sparse ? metrics.map((m, i) => i === 0 ? parseFloat(widgets['link-threshold']) : MT.distanceMetrics[m].threshold) : null;
   if (sparse) MT.debug(`Keeping only links with ${metrics.map((m, i) => `${m} <= ${thresholds[i]}`).join(', ')} (${pairs.toLocaleString()} pairs)`);
-
-  // Where only links within a threshold are kept, remember it (#228)
-  const stored = Object.assign({}, widgets['link-stored-thresholds']);
-  metrics.forEach((m, i) => { if (sparse) stored[m] = thresholds[i]; else delete stored[m]; });
-  MT.settings.set('link-stored-thresholds', stored);
 
   const seqs = order.map(d => d.seq);
   const cores = Math.min(navigator.hardwareConcurrency || 4, 8);
@@ -392,39 +401,44 @@ MT.computeLinks = async subset => {
     MT.debug('Read every link within the threshold from the stored distances');
     parts = storedParts(found, metrics);
   } else {
+    // Each worker's share is a fraction of its pairs, reported as the worker goes (#621); the
+    // splits are balanced by pairs, so the bar is the mean of the shares
     const done = splits.slice(1).map(() => 0);
     const report = () => MT.progress('Computing distances', done.reduce((a, b) => a + b, 0), done.length);
     report();
     // Several workers, cross-origin isolated: the sequences are packed once into shared memory
     // that every worker reads, rather than copied to each (#481). One worker gets the strings.
     const shared = workers > 1 ? Object.assign({}, message, { seqs: shareSequences(seqs, env) }) : message;
-    parts = await Promise.all(splits.slice(1).map((rowEnd, w) => new Promise((resolve, reject) => {
+    parts = await Promise.all(splits.slice(1).map((rowEnd, w) =>
       MT.runWorker('workers/compute-links.js',
-        Object.assign({ rowStart: splits[w], rowEnd }, shared), { name: "The distance computation" })
-        .then(data => { done[w] = 1; report(); resolve(data); }, reject);
-    })));
+        Object.assign({ rowStart: splits[w], rowEnd }, shared), {
+          name: "The distance computation",
+          onProgress: fraction => { done[w] = fraction; report(); }
+        })
+        .then(data => { done[w] = 1; report(); return data; })));
   }
+  // Cancel (MT.cancelWork) rejects the workers above, so nothing below runs for a cancelled run.
+  // The stored thresholds are remembered only once the links are going in, so a cancelled run
+  // leaves the settings as they were (#621)
+  if (MT.workCancelled()) throw Object.assign(new Error("it was cancelled"), { cancelled: true });
+  // Where only links within a threshold are kept, remember it (#228)
+  const stored = Object.assign({}, widgets['link-stored-thresholds']);
+  metrics.forEach((m, i) => { if (sparse) stored[m] = thresholds[i]; else delete stored[m]; });
+  MT.settings.set('link-stored-thresholds', stored);
 
   MT.time('Links Transit', Math.min(...parts.map(p => p.start)));
   let start = Date.now();
   const g = env.session.data.graph;
   const before = g.edgeCount;
+  const ids = order.map(d => d._id);
   metrics.forEach((m, i) => {
     const field = m;
     MT.session.addLinkField(field);
     if (sparse) {
-      parts.forEach(({ results }) => {
-        const { source, target, distance } = results[i];
-        const k = distance.length;
-        for (let l = 0; l < k; l++) {
-          g.addLink({
-            source: order[target[l]]._id,
-            target: order[source[l]]._id,
-            [field]: distance[l],
-            origin: ['Genetic Distance']
-          });
-        }
-      });
+      // One batch per metric (#618). The workers' rows are swapped here, as they always were:
+      // the source of a link is the row the worker calls its target.
+      const { source, target, distance } = joinSparse(parts, i);
+      g.addLinkBatch(ids, target, source, field, distance, 'Genetic Distance');
     } else {
       // The parts are consecutive runs of the upper triangle, in order.
       const tri = new Float32Array(pairs);
@@ -492,12 +506,9 @@ MT.computePairwise = async ({ ids, metrics, worker, message = /** @type {any} */
   metrics.forEach((field, i) => {
     MT.session.addLinkField(field);
     if (sparse) {
-      parts.forEach(({ results }) => {
-        const { source, target, distance } = results[i];
-        for (let l = 0; l < distance.length; l++) {
-          g.addLink({ source: ids[source[l]], target: ids[target[l]], [field]: distance[l], origin: [origin] });
-        }
-      });
+      // One batch per metric (#618)
+      const joined = joinSparse(parts, i);
+      g.addLinkBatch(ids, joined.source, joined.target, field, joined.distance, origin);
     } else {
       const tri = new Float32Array(pairs);
       let offset = 0;
@@ -593,8 +604,25 @@ MT.dmTooLargeMessage = (maxNodes = MT.DM_MAX_NODES) => {
 };
 
 // The distance matrix computed last, kept while the graph, the metric and the
-// nodes are as they were, so restyling a view doesn't compute it again.
+// nodes are as they were, so restyling a view doesn't compute it again. It is
+// kept only while a view holds it (see MT.getDM's holder), and let go when the
+// last holder closes or the data is replaced (#619): at 5,000 nodes it is 200 MB.
 let dmCache = null;
+// The views (each one's root element) that hold dmCache, and the generation of
+// dmCache, which changes when it is let go, so a computation in flight that
+// finishes after that doesn't keep its matrix.
+const dmHolders = new Set();
+let dmGeneration = 0;
+const dropDM = () => { dmCache = null; dmGeneration++; };
+// Lets go of the matrix a holder (a view's root) was keeping, and drops it when that
+// was the last holder (#619). A holder that holds nothing does nothing.
+MT.releaseDM = holder => {
+  if (dmHolders.delete(holder) && dmHolders.size === 0) dropDM();
+};
+// The data being replaced, or changed, makes the matrix stale; let it go now (#619)
+MT.events.on('session-data-change', what => {
+  if (what.includes('reset') || what.includes('nodes') || what.includes('links')) dropDM();
+});
 
 // The full distance matrix for the link sort variable, in the order of
 // MT.getDMLabels(): a Float64Array of n * n, row by row, NaN where there's no
@@ -602,9 +630,15 @@ let dmCache = null;
 // a worker). Rejects, saying why, when there are more than maxNodes nodes.
 // The matrix is filled in a worker (workers/expand-dm.js), so it can be
 // cancelled and reports its progress; options are as MT.runWorker's scope and
-// onProgress.
-/** @param {number} [maxNodes] @param {{ scope?: any, onProgress?: any, metric?: any }} [options] */
-MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {}) => {
+// onProgress, and holder, the root of the view that uses the matrix: it is kept
+// for as long as a holder is open, and MT.releaseDM(holder) lets it go when the view
+// closes (#619). A call with no holder keeps it until a holder releases it, or the
+// data changes.
+/** @param {number} [maxNodes] @param {{ scope?: any, onProgress?: any, metric?: any, holder?: any }} [options] */
+MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked, holder } = {}) => {
+  // The holder is recorded now, not when the work starts, so that a view which closes
+  // straight after asking releases the computation as well (#619)
+  if (holder !== undefined) dmHolders.add(holder);
   return Promise.resolve().then(() => {
     const tooLarge = MT.dmTooLargeMessage(maxNodes);
     if (tooLarge) throw new Error(tooLarge);
@@ -613,11 +647,14 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {
     const n = nodes.length, metric = asked || MT.settings.get('link-sort-variable');
     const c = dmCache;
     if (c && c.graph === g && c.version === g.version && c.metric === metric && c.nodes === nodes && c.n === n) return c.dm;
-    const start = Date.now(), version = g.version;
+    const start = Date.now(), version = g.version, generation = dmGeneration;
     const { tri } = MT.getCondensedDM(metric, MT.getDMLabels());
     return MT.runWorker("workers/expand-dm.js", { n, tri }, { transfer: [tri.buffer], name: "The distance matrix", scope, onProgress }).then(response => {
       const dm = response.dm;
-      dmCache = { graph: g, version, metric, nodes, n, dm };
+      // Kept only if it is still wanted: the holder didn't close meanwhile (#619)
+      if (generation === dmGeneration && (holder === undefined || dmHolders.has(holder))) {
+        dmCache = { graph: g, version, metric, nodes, n, dm };
+      }
       MT.time('DM Compute', start);
       return dm;
     });
@@ -630,16 +667,21 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {
 // caller (the tree view, directions, WebMCP) would otherwise use the tree without
 // saying, and kept with the tree for get_tree (MT.treeWarningFor). It's kept by the
 // tree, not on temp, so a tree loaded later (files.js sets temp.tree) has none.
-/** @param {{ scope?: any, onProgress?: any }} [options] */
-MT.computeTree = ({ scope, onProgress } = {}) => {
+/** @param {{ scope?: any, onProgress?: any, holder?: any }} [options] */
+MT.computeTree = ({ scope, onProgress, holder } = {}) => {
+  // Without a view to hold the matrix (the load builds the tree, #250), it is let go once
+  // the tree is built, rather than kept for the whole session (#619)
+  const user = holder === undefined ? {} : holder;
   // Every way out settles the promise, as MT.runHamsters waits on it
-  return MT.getDM(undefined, { scope, onProgress }).then(dm => {
-    const matrix = dm.slice(); // the worker takes this copy; the cached one stays
+  return MT.getDM(undefined, { scope, onProgress, holder: user }).then(dm => {
+    // The worker only reads the matrix, so the slice that made a copy to transfer is
+    // gone (#619). Posting it without a transfer list leaves the cache usable, at the
+    // cost of the browser's own copy for the worker.
     return MT.runWorker("workers/compute-tree.js", {
       labels: MT.getDMLabels(),
-      matrix,
+      matrix: dm,
       round: MT.settings.get("tree-round")
-    }, { transfer: [matrix.buffer], name: "The tree computation", scope });
+    }, { name: "The tree computation", scope });
   }).then(async response => {
     // patristic comes with the tree bundle, which the tree view loads too (#324)
     await MT.loadLibrary("tree");
@@ -651,6 +693,8 @@ MT.computeTree = ({ scope, onProgress } = {}) => {
       MT.toast.warning(warning, 15);
     }
     MT.time('Tree Transit', response.start);
+  }).finally(() => {
+    if (holder === undefined) MT.releaseDM(user);
   });
 };
 

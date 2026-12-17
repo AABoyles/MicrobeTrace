@@ -142,3 +142,21 @@ test('the alignment says it is computing, Cancel stops its worker, and Retry dra
   await expect(view.locator('canvas.alignment')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+// The matrix the tree computed is let go when the tree closes (#619): a view that holds
+// the matrix keeps it only while it is open. Tested by identity: the same matrix comes
+// back from MT.getDM while it is kept, and a new one once it is let go.
+test('closing the tree lets go of the distance matrix it computed (#619)', async () => {
+  // An open heatmap holds the matrix too, so it is closed first
+  await closeView(page, 'heatmap');
+  await closeView(page, 'phylogenetic_tree');
+  await page.evaluate(() => { temp.tree = null; });
+  await forgetDM();
+  await launchView(page, 'phylogenetic_tree');
+  await expect.poll(() => leaves().count(), { timeout: 60000 }).toBeGreaterThan(0);
+  await page.evaluate(async () => { window.heldDM = await MT.getDM(); });
+  expect(await page.evaluate(async () => (await MT.getDM()) === window.heldDM)).toBe(true);
+  await closeView(page, 'phylogenetic_tree');
+  expect(await page.evaluate(async () => (await MT.getDM()) === window.heldDM)).toBe(false);
+  expect(errors).toEqual([]);
+});
