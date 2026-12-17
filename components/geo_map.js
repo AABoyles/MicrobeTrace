@@ -15,7 +15,7 @@ import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from './geo_map/labels.js';
 import { ramp, showLegend, paintLegend } from './geo_map/legend.js';
-import { html } from '../src/trusted.js';
+import { distance, inBounds, regionTip } from './geo_map/pointing.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
@@ -906,31 +906,8 @@ export function mount(root, ctx) {
     }
     return {};
   }
-  // From point p to the segment from a to b
-  function distance([px, py], [ax, ay], [bx, by]) {
-    const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
-    const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0;
-    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
-  }
-  // Whether a place is in a region's bounding box (worked out once), to check
-  // only the regions it might be in
-  const bounds = new WeakMap();
-  function inBounds(feature, [lon, lat]) {
-    if (!bounds.has(feature)) bounds.set(feature, d3.geoBounds(feature));
-    const [[x0, y0], [x1, y1]] = bounds.get(feature);
-    return lat >= y0 && lat <= y1 && (x0 <= x1 ? lon >= x0 && lon <= x1 : lon >= x0 || lon <= x1);
-  }
-
   /** @returns {[number, number]} */
   const pointer = e => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
-  // A region's name and count; in the per-person measure also its population and rate (#525)
-  function regionTip({ feature, count, population, year, rate }) {
-    const name = feature.properties.name;
-    if (!regions.perPerson) return html`<b>${name}</b>&nbsp;${intl.count(count)}`;
-    const people = population == null ? 'population unknown' : `population ${intl.count(population)}${year ? ' (about ' + year + ')' : ''}`;
-    const text = rate == null ? `${intl.count(count)} nodes, ${people}, no rate shown` : `${intl.count(count)} nodes, ${people}, ${intl.number(rate, { maximumFractionDigits: 1 })} per 100,000`;
-    return html`<b>${name}</b>&nbsp;${text}`;
-  }
   function showTooltip(e) {
     const found = hit(pointer(e));
     const text = (key, d) => {
@@ -939,7 +916,7 @@ export function mount(root, ctx) {
     };
     const content = found.node ? text('map-node-tooltip-variable', found.node)
       : found.link ? text('map-link-tooltip-variable', found.link)
-      : found.region ? regionTip(found.region) : '';
+      : found.region ? regionTip(regions, found.region) : '';
     MT.tooltip(content || null, e);
     canvas.style.cursor = found.node ? 'pointer' : '';
   }
