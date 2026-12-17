@@ -3,10 +3,10 @@
 // stay globals. MT, the session and temp come from the ctx that mount is given; the
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
 
-import { MTBind } from '../src/binder.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
 import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
 import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable, showSymbolTable as buildSymbolTable } from './network/legends.js';
@@ -555,6 +555,12 @@ function clickHandler(view, index, position, event) {
   view.events.emit('node-selected', 'network');
 }
 
+// What the controls and the settings wiring need of the view, given to them rather than imported (#614)
+const controlOps = () => ({ app, tooltipVariables, showPinned, pinAll, fit, fitSoon, buildExportSVG, exportGraphML, redrawLabels, redrawNodes, showSymbolTable, reheat,
+  updateArrows, updateLinkColor, showDashTable, drawOverlays, setLinkOpacity, scaleLinkWidth, regroup, showPolygonTable, setBackground, updateNodeColors, updateSelection, renderSoon });
+const bindControls = view => bindIn(view, controlOps());
+const subscribeSettings = (view, floaters) => subscribeIn(view, floaters, controlOps());
+
 // What the keyboard needs of the view, given to it rather than imported (#614)
 const bindKeyboard = view => bindKeys(view, { app, clickHandler, togglePin, showContextMenu, hideContextMenu, updateTracking, drawOverlays, tooltipVariables });
 
@@ -965,133 +971,9 @@ function setHovered(view, index) {
 
 // Controls ----------------------------------------------------------------------
 
-// Rows that only apply with some settings
-function showRows(view) {
-  const rows = (selector, show) => view.root.querySelectorAll(selector).forEach(row => row.hidden = !show);
-  const none = key => !view.get(key) || view.get(key) === 'None';
-  rows('.node-label-row', !none('node-label-variable'));
-  rows('.node-symbol-table-row', !none('node-symbol-variable'));
-  rows('.node-symbol-row', none('node-symbol-variable'));
-  rows('.node-max-radius-row, .node-min-radius-row', !none('node-radius-variable'));
-  rows('.node-radius-row', none('node-radius-variable'));
-  rows('.link-max-width-row, .link-min-width-row', !none('link-width-variable'));
-  rows('.link-width-row', none('link-width-variable'));
-  rows('.polygons-settings-row', view.get('polygons-show'));
-  rows('.polygon-color-table-row', view.get('polygons-show') && view.get('polygons-color-show'));
-  rows('.polygon-color-value-row', view.get('polygons-show') && !view.get('polygons-color-show'));
-}
-
 function setBackground(view) {
   paintBackground(view.container, view.get('background-color'));
   drawOverlays(view);
-}
-
-// The tooltip variables menu, the buttons, the export and the floating tables.
-// Returns the floating tables (to be released with the settings' subscriptions)
-// and the tooltip list's subscription.
-function bindControls(view) {
-  // The tooltip variables menu: up to three node variables
-  const tooltipList = app.MT.checkList(view.$('.node-tooltip-variable'), {
-    name: 'node-tooltip-variable',
-    max: 3,
-    onChange: chosen => view.settings.set('node-tooltip-variable', chosen)
-  });
-  tooltipList.setOptions(app.session.data.nodeFields.map(field => ({ value: field, text: app.MT.titleize(field) })), tooltipVariables(view));
-  // A setting changed from elsewhere (a session, a WebMCP tool) shows in the boxes (#563)
-  const stopTooltip = view.settings.subscribe('node-tooltip-variable', () => tooltipList.setValues(tooltipVariables(view)));
-
-  showPinned(view);
-  view.$('.pin-button').addEventListener('click', () => pinAll(view));
-  view.$('.fit-button').addEventListener('click', () => fit(view));
-  app.MT.paneToggle(view.$('.settings-toggle'), view.pane);
-  // GraphML (#314) is the visible network as data, for other graph tools: the nodes' fields
-  // and the links' fields, without the index and visible flags, which only the view uses
-  const graphmlOptions = view.$('.export-graphml-options');
-  view.$('[name="export-filetype"]').addEventListener('change', e => { graphmlOptions.hidden = e.target.value !== 'graphml'; });
-  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {
-    graphml: name => exportGraphML(view, name)
-  }, () => {
-    view.exportExtras.forEach(element => element.remove());
-    view.exportExtras = [];
-  });
-
-  // The floating tables
-  const toggle = key => () => view.settings.set(key, !view.get(key));
-  const floaters = [
-    app.MT.floatingTable(view.symbolWrapper, view.$('.node-symbol-table-menu'), {
-      label: 'Node shape legend',
-      onHide: () => view.settings.set('node-symbol-table-show', false),
-      onCounts: toggle('node-symbol-table-counts'),
-      onFrequencies: toggle('node-symbol-table-frequencies'),
-      checked: action => !!view.get('node-symbol-table-' + action),
-      onTitle: title => { app.session.style.overwrite.nodeSymbolHeaderTitle = title; }
-    }),
-    app.MT.floatingTable(view.dashWrapper, view.$('.link-dash-table-menu'), {
-      label: 'Link line legend',
-      onHide: () => view.settings.set('link-dash-table-show', false)
-    }),
-    app.MT.floatingTable(view.polygonWrapper, view.$('.polygon-color-table-menu'), {
-      label: 'Polygon color legend',
-      onHide: () => view.settings.set('polygon-color-table-show', false),
-      onCounts: toggle('polygon-color-table-counts'),
-      onFrequencies: toggle('polygon-color-table-frequencies'),
-      checked: action => !!view.get('polygon-color-table-' + action),
-      onTitle: title => {
-        app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
-        app.session.style.overwrite.polygonColorHeaderTitle = title;
-      }
-    })
-  ];
-
-  // The global timeline replays itself when the window changes size
-  // (once it stops: it's redrawn for every size it passes through otherwise)
-  view.onWindowResize = () => {
-    if (view.get('node-timeline-variable') === 'None') return;
-    clearTimeout(view.resizeTimer);
-    view.resizeTimer = setTimeout(() => {
-      if (view.get('node-timeline-variable') === 'None') return;
-      app.MT.showTimeline();
-      setTimeout(() => fitSoon(view), 0);
-    }, 150);
-  };
-  window.addEventListener('resize', view.onWindowResize);
-  return { floaters, stopTooltip };
-}
-
-// Every setting and event the view redraws from, in the order they were made.
-// Returns what undoes them.
-function subscribeSettings(view, floaters) {
-  const { pane, settings, events, symbolWrapper, polygonWrapper } = view;
-  return [
-    MTBind(pane, settings),
-    settings.subscribe(['node-label-variable', 'node-symbol-variable', 'node-radius-variable', 'link-width-variable',
-      'polygons-show', 'polygons-color-show'], () => showRows(view)),
-    settings.subscribe(['node-label-variable', 'node-label-size', 'node-label-orientation'], () => redrawLabels(view)),
-    settings.subscribe(['node-symbol', 'node-radius', 'node-radius-max', 'node-radius-min', 'node-radius-variable'], () => redrawNodes(view)),
-    settings.subscribe(['node-symbol-variable', 'node-symbol-table-counts', 'node-symbol-table-frequencies'], () => showSymbolTable(view)),
-    settings.subscribe('node-symbol-table-show', show => { symbolWrapper.hidden = !show || view.get('node-symbol-variable') === 'None'; }),
-    settings.subscribe(['node-charge', 'network-gravity', 'network-friction', 'network-link-strength', 'link-length'], () => reheat(view)),
-    settings.subscribe('link-directed', () => updateArrows(view)),
-    settings.subscribe('link-dash-variable', () => updateLinkColor(view)),
-    settings.subscribe('link-dash-table-show', () => showDashTable(view)),
-    settings.subscribe('link-label-variable', () => drawOverlays(view)),
-    settings.subscribe('link-opacity', () => setLinkOpacity(view)),
-    settings.subscribe(['link-width', 'link-width-max', 'link-width-min', 'link-width-variable'], () => scaleLinkWidth(view)),
-    settings.subscribe(['network-gridlines-show', 'polygon-color'], () => drawOverlays(view)),
-    settings.subscribe(['polygons-show', 'polygons-foci', 'polygons-gather-force'], () => regroup(view)),
-    settings.subscribe(['polygons-show', 'polygons-color-show', 'polygon-color-table-counts', 'polygon-color-table-frequencies'], () => showPolygonTable(view)),
-    settings.subscribe('polygon-color-table-show', show => { polygonWrapper.hidden = !show || !view.get('polygons-show') || !view.get('polygons-color-show'); }),
-    events.on('background-color-change', () => setBackground(view)),
-    events.on('node-color-change', () => updateNodeColors(view)),
-    events.on('link-color-change', () => updateLinkColor(view)),
-    events.on('node-selected', () => updateSelection(view)),
-    ...['node-visibility', 'link-visibility', 'cluster-visibility'].map(type => events.on(type, () => renderSoon(view))),
-    events.on('stop-force-simulation', () => {
-      if (!view.graph) return;
-      view.graph.pause();
-    }),
-    ...floaters
-  ];
 }
 
 // Creates the graph once cosmos.gl has loaded, and publishes the handle that
