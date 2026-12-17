@@ -28,6 +28,8 @@ export function ruleFromInputs({ field, op, value, values, min, max }) {
   if (op === "range") {
     const from = min === "" ? null : +min, to = max === "" ? null : +max;
     if (from === null && to === null) return { error: "Give a number to start from, or one to end at, or both." };
+    // A number box keeps text out, but a rule made another way must not carry NaN (#616)
+    if (Number.isNaN(from) || Number.isNaN(to)) return { error: "Give the range as numbers." };
     if (from !== null && to !== null && from > to) return { error: "The first number must not be larger than the second." };
     return { rule: { field, op: "range", min: from, max: to } };
   }

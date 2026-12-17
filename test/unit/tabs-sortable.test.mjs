@@ -68,8 +68,7 @@ test('dropIndex with odd pointers and boxes', () => {
   assert.equal(dropIndex([{ top: 100, height: 10 }, { top: 0, height: 10 }], 20), 0);
 });
 
-// A KeyboardEvent's key is never an inherited property name, so a page can't reach this, but the
-// lookup is in a plain object, so one gives NaN, not -1 (#616).
-test('tabKeyTarget takes an inherited property name for a key', { todo: 'looked up in a plain object' }, () => {
+// A KeyboardEvent's key is never an inherited property name, but the lookup must not take one (#616)
+test('tabKeyTarget ignores an inherited property name for a key', () => {
   assert.equal(tabKeyTarget('toString', false, 4, 1), -1);
 });

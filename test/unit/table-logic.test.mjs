@@ -167,9 +167,8 @@ test('keyTarget: arrows, Home, End and pages, kept within the rows', () => {
   assert.equal(keyTarget('End', 0, 0, 5), 0, 'no rows: clamps to 0');
 });
 
-// A KeyboardEvent's key is never one of these names, so it can't be reached from a page, but the
-// lookup is in a plain object, so an inherited name gives NaN, not undefined (#616).
-test('keyTarget takes an inherited property name for a key', { todo: 'looked up in a plain object' }, () => {
+// A KeyboardEvent's key is never one of these names, but the lookup must not take one (#616)
+test('keyTarget ignores an inherited property name for a key', () => {
   assert.equal(keyTarget('toString', 1, 10, 5), undefined);
   assert.equal(keyTarget('__proto__', 1, 10, 5), undefined);
 });

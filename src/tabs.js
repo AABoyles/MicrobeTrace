@@ -118,10 +118,12 @@ export function tabKeyTarget(key, vertical, count, at) {
   if (!count) return -1;
   if (key === 'Home') return 0;
   if (key === 'End') return count - 1;
-  const step = {
+  const steps = {
     ArrowLeft: vertical ? 0 : -1, ArrowRight: vertical ? 0 : 1,
     ArrowUp: vertical ? -1 : 0, ArrowDown: vertical ? 1 : 0
-  }[/** @type {'ArrowLeft'} */ (key)];
+  };
+  // Own keys only, so an inherited name such as toString is not a step (#616)
+  const step = Object.hasOwn(steps, key) ? steps[/** @type {'ArrowLeft'} */ (key)] : 0;
   return step ? (at + step + count) % count : -1;
 }
 

@@ -176,7 +176,9 @@ export function dropPlace(boxes, x, from) {
  * @param {number} page Rows in a page
  */
 export function keyTarget(key, index, count, page) {
-  const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: count - 1, PageDown: index + page, PageUp: index - page }[key];
+  const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: count - 1, PageDown: index + page, PageUp: index - page };
+  // Own keys only, so an inherited name such as toString is not a move (#616)
+  const to = Object.hasOwn(moves, key) ? moves[key] : undefined;
   return to === undefined ? undefined : Math.max(0, Math.min(count - 1, to));
 }
 

@@ -37,7 +37,7 @@ test('range: either end or both, and the first must not pass the second', () => 
   assert.equal(make({ op: 'range', min: '-1e999' }).rule.min, -Infinity);
 });
 
-test('range from text that is not a number gives NaN, which is kept', { todo: 'a number box never holds text, but nothing here checks it' }, () => {
+test('a range from text that is not a number is refused, not kept as NaN', () => {
   assert.ok('error' in make({ op: 'range', min: 'abc' }));
 });
 
