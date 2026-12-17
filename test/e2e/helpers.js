@@ -141,6 +141,21 @@ const frames = (page, n) => page.evaluate(n => new Promise(resolve => {
   requestAnimationFrame(next);
 }), n);
 
+// Waits until a reading stops changing (a zoom, a transition or a layout has
+// ended), by comparing it a couple of frames apart. The wait is the page's own
+// pace, not a guess at how long the change takes (#616).
+async function untilStill(page, read, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  let last = JSON.stringify(await read());
+  for (;;) {
+    await frames(page, 2);
+    const now = JSON.stringify(await read());
+    if (now === last) return JSON.parse(now);
+    if (Date.now() > deadline) throw new Error(`still changing after ${timeout} ms: ${now}`);
+    last = now;
+  }
+}
+
 // Waits until every opened view has finished its first draw (a view's `ready`
 // is a promise while it opens, and null after)
 const viewsReady = page => page.waitForFunction(() => layout.contentItems.every(i => !i.ready));
@@ -198,4 +213,4 @@ const tablesIn = locator => locator.evaluateAll(async els => {
 // The same, for the first table a locator finds (null before it is drawn)
 const tableIn = async locator => (await tablesIn(locator.first()))[0] || null;
 
-module.exports = { tableIn, tablesIn, loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };
+module.exports = { tableIn, tablesIn, loadAxe, frames, untilStill, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };

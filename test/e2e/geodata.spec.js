@@ -7,6 +7,7 @@ const { test, expect } = require('@playwright/test');
 const T = require('../../scripts/geodata-transforms.js');
 const scheme = require('../../src/geodata.js');
 const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
+const { untilStill } = require('./helpers');
 
 const VERSION = 'ne-fixture-1';
 // An island in the open Atlantic, from 45 to 35 W and 25 to 35 N, its coast, a river across it,
@@ -74,13 +75,15 @@ async function zoomTo(page, [lon, lat], degrees, out = false) {
     if (out ? width >= degrees : width <= degrees) return;
     if (out) {
       await view(page).locator('.zoom-out-button').click();
-      await page.waitForTimeout(300);
+      // (the zoom's transition ends before the next read, or click)
+      await untilStill(page, () => page.evaluate(() => temp.geoMap.projection.scale()));
       continue;
     }
     const [x, y] = await page.evaluate(p => temp.geoMap.projection(p), [lon, lat]);
     await page.mouse.move(box.x + x, box.y + y);
     await page.mouse.wheel(0, -400);
-    await page.waitForTimeout(30);
+    // (let the page handle the wheel before the next step reads the scale)
+    await frames(page, 2);
   }
 }
 

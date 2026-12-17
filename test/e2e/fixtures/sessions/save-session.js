@@ -10,6 +10,7 @@
 // It prints the statistics the release showed, for old-sessions.spec.js.
 const path = require('path');
 const { chromium } = require('@playwright/test');
+const { untilStill } = require('../../helpers');
 
 const [url, out] = process.argv.slice(2);
 if (!url || !out) {
@@ -29,20 +30,16 @@ const input = ['seqs.fasta', 'links.csv', 'nodes.csv'].map(f => path.join(__dirn
   await page.waitForSelector('#data-files', { state: 'attached' });
   const accept = page.locator('#acceptAgreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-  if (await accept.isVisible()) {
-    await page.waitForTimeout(800);
-    await accept.click();
-  }
+  if (await accept.isVisible()) await accept.click();
   await page.setInputFiles('#data-files', input);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
   await page.waitForFunction(() => self.session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
-  await page.waitForTimeout(3000);
-  const stats = await page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent));
+  // The statistics are read once they stop changing as the layout settles
+  const stats = await untilStill(page, () => page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent)));
   console.log('Nodes, visible links, singletons, components:', JSON.stringify(stats));
   await page.keyboard.press('Control+s');
   await page.waitForSelector('#session-save-modal.show');
-  await page.waitForTimeout(800);
   await page.fill('#save-file-name', 'session');
   const compress = page.locator('#save-file-compress');
   if (await compress.count()) await compress.uncheck();

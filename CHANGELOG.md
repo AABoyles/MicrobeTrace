@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The test suite covers more of the UI's own modules (dialogs, toasts, collapsible sections, sortable lists, the file descriptors) and waits on what it checks rather than on fixed times, so it runs faster and flakes less (Refs #616)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)
