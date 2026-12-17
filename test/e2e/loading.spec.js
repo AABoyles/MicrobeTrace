@@ -155,6 +155,15 @@ test('binary, empty and one-column files each say what is wrong (#430)', async (
   await expect(problem('one.csv')).toHaveText('This file has one column; a link list needs at least two.');
 });
 
+// A file that isn't text has no columns: its first line is not offered as a column name (#605)
+test('a binary file offers no column named for its first line (#605)', async () => {
+  await open(page);
+  await page.setInputFiles('#data-files', file('notes.csv', 'Hello This Is Not Data\n\u0000\u0001\u0002\u0003 junk\n'));
+  await expect(row('notes.csv').locator('.file-problem')).toHaveText('This isn\u2019t a text file.');
+  expect(await row('notes.csv').locator('.file-field select').evaluateAll(s => s.map(s => [...s.options].map(o => o.text)))).toEqual([['None'], ['None'], ['None']]);
+  expect(await row('notes.csv').textContent()).not.toContain('Hello This Is Not Data');
+});
+
 // A file's row: the columns it suggests, what keeps it from loading, and its
 // Resave and Remove buttons, pinned down before the row was split into
 // helpers (#434)

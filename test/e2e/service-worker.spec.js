@@ -276,7 +276,7 @@ test('offline, the View menu marks the views that are not saved, and they do not
   await expect(table).not.toHaveAttribute('aria-disabled');
   await expect(table).not.toHaveAttribute('title');
   // ...but Conflicts keeps its own reason: there's nothing to disagree
-  await expect(page.locator('.view-menu .viewbutton[data-href="conflicts"]')).toHaveAttribute('title', 'No disagreements about any nodes exist in the data.');
+  await expect(page.locator('.view-menu .viewbutton[data-href="conflicts"]')).toHaveAttribute('title', 'No conflicts in the loaded files: no node has a value that two files disagree about.');
 });
 
 test('everything a first visit fetches is in the shell, so it is cached before the second', async ({ page }) => {

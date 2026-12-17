@@ -151,7 +151,7 @@ test('a saved session keeps the choices', async () => {
 
 // The View menu's Conflicts button: available when files disagree about a node, and otherwise
 // marked unavailable, saying why, and opening nothing
-const NONE = 'No disagreements about any nodes exist in the data.';
+const NONE = 'No conflicts in the loaded files: no node has a value that two files disagree about.';
 const conflictsButton = p => p.locator('.viewbutton[data-href="conflicts"]');
 
 test('the Conflicts button is available while files disagree', async () => {
@@ -182,6 +182,10 @@ test('with files that agree, or none, the Conflicts button is unavailable and sa
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(button).toHaveAttribute('title', NONE);
   await expect(button).toHaveClass(/\bunavailable\b/);
+  // The reason shows in the menu too, not only in the hover text (#605)
+  await fresh.locator('.view-menu').evaluate(menu => menu.previousElementSibling.click());
+  await expect(button.locator('.unavailable-reason')).toBeVisible();
+  await expect(button.locator('.unavailable-reason')).toHaveText('No conflicts in the loaded files');
   // Two files that agree about every node they share
   const agree = csv('nodes-agree.csv', ['id', 'state'], ids(50).map(id => [id, 'Texas']));
   for (const [i, file] of [links, cases, agree].entries()) {
@@ -192,6 +196,7 @@ test('with files that agree, or none, the Conflicts button is unavailable and sa
   await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
   await expect.poll(() => fresh.evaluate(() => session.data.sources.list.length)).toBeGreaterThan(1);
   await expect(button).toHaveAttribute('title', NONE);
+  await expect(button.locator('.unavailable-reason')).toHaveJSProperty('hidden', false);
   // Clicked, it opens nothing
   await fresh.locator('.view-menu').evaluate(menu => menu.previousElementSibling.click());
   // (Playwright won't click a button marked disabled, so the click is sent)
@@ -205,6 +210,7 @@ test('with files that agree, or none, the Conflicts button is unavailable and sa
   });
   await expect(button).not.toHaveAttribute('aria-disabled');
   await expect(button).not.toHaveAttribute('title');
+  await expect(button.locator('.unavailable-reason')).toHaveJSProperty('hidden', true);
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });

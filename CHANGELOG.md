@@ -9,6 +9,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Every view opens with no data and says what to add, instead of the phylogenetic tree throwing "parseMatrix needs at least one taxon" and the browser logging warnings (Fixes #606)
 - Loaded rows and exported cells are guarded further: SVG animation attributes can't take a value, a `__proto__` key in a loaded row is left out and no longer changes a node's prototype, a formula after leading spaces is escaped in exports, and an AI agent's change to the excluded sequences asks the user first (Fixes #599)
 - Share Without Identifiers leaves out the reference sequence and the timeline's position, keeps only the shape of the layout, and names a source by its place rather than its file, so no original ID is left in the shared file (Fixes #598)
+- The Map view with no places to draw is blank under its note instead of over a live world map; the Conflicts menu item says why it is unavailable in the menu as well as its hover text; a file that isn't text no longer shows its first line as a column name; and the Settings button's label ends in an ellipsis, as the items that open dialogs do (Fixes #605)
 
 ## 0.10.0 (2026-12-16)
 
