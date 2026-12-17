@@ -44,7 +44,7 @@ export function sweepNotes(result, fmt) {
   return notes.join(' ');
 }
 
-export function installThresholdSweepPanel(MT) {
+export function installThresholdSweepPanel(MT, _env) {
   const settings = MT.settings, events = MT.events;
   const byId = id => document.getElementById(id);
   const box = /** @type {HTMLDetailsElement | null} */ (byId('threshold-sweep'));

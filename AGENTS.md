@@ -57,7 +57,14 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   makes an `MT`, runs the others' `installX(MT, env)` on it and returns it. `src/mt.js` calls it once
   and sets `self.MT`. `env` is `self` on the page; it supplies `session`, `temp` and `layout`, which the
   installed functions read as `env.session` and so on, while `document`, `Worker` and the libraries are
-  read as globals. They still call each other through `MT.x` at run time. Unit tests that need a fresh
+  read as globals. They still call each other through `MT.x` at run time.
+  Every setup function takes the same arguments, `installX(MT, env, deps?)` (#615): `deps` is an
+  object of the page-local helpers it needs (`{ modal }`, `{ fitBottom }`), and it may return what
+  its caller needs. Read `env.session` live, as a loaded session replaces it; `installDialogs`,
+  `installTabs` and `installCollapse` read `env.document`. One that doesn't use `env` names it `_env`
+  (the lint rule ignores a leading underscore). The one exception is `installHelix(element)` in
+  `dna.js`: it decorates the one dialog it is given and never touches `MT`, so it takes that element.
+  Unit tests that need a fresh
   `MT` per test call `createMT` with a fake `env` and set the globals they fake on `globalThis` (see
   `test/golden/harness.js`).
   The page script `src/index.js` and the WebMCP core `src/webmcp.js` are modules as well, and read only

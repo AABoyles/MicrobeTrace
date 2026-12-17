@@ -40,9 +40,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const all = selector => Array.from(document.querySelectorAll(selector));
   const on = (id, type, fn) => byId(id).addEventListener(type, fn);
   // The dialogs and menus (on the browser's <dialog> and popover, #490)
-  installDialogs(document);
-  installTabs(document);
-  installCollapse(document);
+  installDialogs(MT, self);
+  installTabs(MT, self);
+  installCollapse(MT, self);
   const modal = (id, options) => dialogOf(byId(id), options);
   // The loading dialog's base pairs, which turn with the helix (#514)
   installHelix(byId("loading-information-modal"));
@@ -224,7 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveItem.firstChild.nodeValue = fileOf(self.session) ? "Save " : "Save… ";
   });
 
-  installShare(MT, { byId, on, modal, getSession: () => self.session });
+  installShare(MT, self, { byId, on, modal });
   // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
   const showCompress = () => { byId("save-compress-row").hidden = byId("save-file-format").value === "report"; };
   on("save-file-format", "change", showCompress);
@@ -348,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
   installColorTables(MT, self);
 
   // The drawing colors, the view colors and the interface theme: src/theme-colors.js (#614)
-  installThemeColors(MT);
+  installThemeColors(MT, self);
 
   // The global timeline ----------------------------------------------------
 
@@ -464,7 +464,7 @@ document.addEventListener("DOMContentLoaded", () => {
   else fetch("package.json").then(r => r.json()).then(showVersion);
 
   MTBind(byId("global-settings-modal"), settings);
-  installThresholdSweepPanel(MT);
+  installThresholdSweepPanel(MT, self);
   MTBind(byId("search-form"), settings);
   showRows();
   if (navigator.onLine) MT.showOnline(document);
