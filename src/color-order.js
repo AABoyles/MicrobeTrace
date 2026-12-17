@@ -1,8 +1,10 @@
 // @ts-check
 // The order of a color table's values (#623). The colors are given to the values in this
-// order, and the table lists them in it, so the node, link and polygon tables all use this one
-// function: a value is sorted by name, then by its count, and the count decides when both are
-// set, as the tables' headers show (the arrow that shows is the one that decides).
+// order, and the table lists them in it, so the node and link tables use this one function: a
+// value is sorted by name, then by its count, and the count decides when both are set, as the
+// tables' headers show (the arrow that shows is the one that decides). The polygon table keeps
+// its own order (components/network.js), so a saved session's polygon colors, which are stored
+// by position, stay on their groups.
 //
 // Names are text, but a name made of digits sorts as a number (07 and 10 come out 07, 10), and
 // the names are read as numbers only if all of them are, so that the order does not depend on

@@ -1042,19 +1042,18 @@ function regroup(view) {
 // The polygon table's heading row: the swatches' column, then Value and Count, which sort
 // it, and Frequency. Its title is in its header, where it can be renamed (#295).
 function polygonTableHeader(view, header, counts, frequencies) {
-  // (Sorted by name and then by count, the count decides the order, so only its arrow shows, as
-  // the node and link tables do (#623))
-  const bycount = counts && !!view.get('polygon-color-table-counts-sort');
+  // (Sorted by count and then by name, the name decides the order, so only its arrow shows)
+  const byname = !!view.get('polygon-color-table-name-sort');
   // The column it's sorted by flips; the other sorts ascending
   const sortBy = (key, other) => () => {
-    const sorted = (key === 'polygon-color-table-counts-sort') === bycount;
+    const sorted = (key === 'polygon-color-table-name-sort') === byname;
     view.settings.set(other, '');
     view.settings.set(key, sorted && view.get(key) === 'ASC' ? 'DESC' : 'ASC');
     showPolygonTable(view);
   };
   header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th>`);
-  header.append(app.MT.sortHeader('Value', bycount ? '' : view.get('polygon-color-table-name-sort'), sortBy('polygon-color-table-name-sort', 'polygon-color-table-counts-sort')));
-  if (counts) header.append(app.MT.sortHeader('Count', view.get('polygon-color-table-counts-sort'), sortBy('polygon-color-table-counts-sort', 'polygon-color-table-name-sort')));
+  header.append(app.MT.sortHeader('Value', view.get('polygon-color-table-name-sort'), sortBy('polygon-color-table-name-sort', 'polygon-color-table-counts-sort')));
+  if (counts) header.append(app.MT.sortHeader('Count', byname ? '' : view.get('polygon-color-table-counts-sort'), sortBy('polygon-color-table-counts-sort', 'polygon-color-table-name-sort')));
   if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
 }
 
@@ -1064,10 +1063,15 @@ function polygonTableTitle(view) {
   return app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
 }
 
-// The groups, in the order the colors are given to them (app.MT.sortColorValues, #623), as the
+// The groups, sorted by their counts in aggregates and then by name, as the
 // table's settings say
 function sortedPolygonValues(view, aggregates) {
-  return app.MT.sortColorValues(Object.keys(aggregates), aggregates, view.get('polygon-color-table-name-sort'), view.get('polygon-color-table-counts-sort'));
+  const values = Object.keys(aggregates);
+  if (view.get('polygon-color-table-counts-sort') === 'ASC') values.sort((a, b) => aggregates[a] - aggregates[b]);
+  else if (view.get('polygon-color-table-counts-sort') === 'DESC') values.sort((a, b) => aggregates[b] - aggregates[a]);
+  if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => Number(a) - Number(b));
+  else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => Number(b) - Number(a));
+  return values;
 }
 
 // The polygon table's row for the ith of values: its swatch (which sets its color and

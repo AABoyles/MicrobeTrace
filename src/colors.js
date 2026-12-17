@@ -333,12 +333,21 @@ MT.createPolygonColorMap = () => {
   let aggregates = Object.create(null); // no inherited keys: a value such as "constructor" or "__proto__" is a plain key (#403)
   let groups = env.temp.polygonGroups;
   groups.forEach(d => aggregates[d.key] = d.values.length);
-  // Names can be numbers written as text; sortColorValues treats them as numbers (#433)
+  // Names can be numbers written as text; the sorts below treat them as numbers (#433)
+  // (This is the polygon table's own order, components/network.js sortedPolygonValues, kept as it
+  // was so that a saved session's polygon colors stay on the same groups: they are stored by
+  // position, #623.)
   /** @type {any[]} */
   let values = Object.keys(aggregates);
 
-  // The same order as the polygon table lists them in (#623): the colors go by it
-  MT.sortColorValues(values, aggregates, MT.settings.get("polygon-color-table-name-sort"), MT.settings.get("polygon-color-table-counts-sort"));
+  if (MT.settings.get("polygon-color-table-counts-sort") === "ASC")
+    values.sort(function(a, b) { return aggregates[a] - aggregates[b] });
+  else if (MT.settings.get("polygon-color-table-counts-sort") === "DESC")
+    values.sort(function(a, b) { return aggregates[b] - aggregates[a] });
+  if (MT.settings.get("polygon-color-table-name-sort") === "ASC")
+    values.sort(function(a, b) { return a - b });
+  else if (MT.settings.get("polygon-color-table-name-sort") === "DESC")
+    values.sort(function(a, b) { return b - a });
 
   if (values.length > env.session.style.polygonColors.length) {
     let colors = [];
