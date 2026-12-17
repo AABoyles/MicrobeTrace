@@ -4,9 +4,10 @@
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
 
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
-import { html, scriptURL } from '../src/trusted.js';
+import { scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
 import { dashStyles, linkColor, linkPattern, linkWidths, nodeAreas, nodeColor, nodeSymbol, redrawNodes, scaleLinkWidth, setLinkOpacity, updateArrows, updateLinkColor, updateNodeColors, updateSelection, useStyling } from './network/styling.js';
+import { bindBrush, bindHover, hideTooltip, showLinkTooltip, tooltipVariables, useInteraction } from './network/interaction.js';
 import { initialPositions, SPACE } from './network/positions.js';
 import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
 import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
@@ -526,93 +527,7 @@ function updatePins(view) {
   view.graph.setPinnedPoints(pinned.length ? pinned : null);
 }
 
-// Ctrl + drag selects the nodes in a rectangle (toggling any already
-// selected), as the SVG view's brush did. Returns what removes its window listeners.
-function bindBrush(view) {
-  const brushPointer = e => { view.brushLayer.style.pointerEvents = e.ctrlKey ? 'all' : 'none'; };
-  window.addEventListener('keydown', brushPointer);
-  window.addEventListener('keyup', brushPointer);
-  const brushPoint = e => {
-    const box = view.container.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
-  };
-  view.brushLayer.addEventListener('mousedown', e => {
-    view.brushStart = brushPoint(e);
-    Object.assign(view.brushRect.style, { display: 'block', left: view.brushStart[0] + 'px', top: view.brushStart[1] + 'px', width: 0, height: 0 });
-  });
-  view.brushLayer.addEventListener('mousemove', e => {
-    if (!view.brushStart) return;
-    const [x, y] = brushPoint(e);
-    Object.assign(view.brushRect.style, {
-      left: Math.min(x, view.brushStart[0]) + 'px', top: Math.min(y, view.brushStart[1]) + 'px',
-      width: Math.abs(x - view.brushStart[0]) + 'px', height: Math.abs(y - view.brushStart[1]) + 'px'
-    });
-  });
-  const endBrush = e => {
-    if (!view.brushStart || !view.graph) return;
-    const [x, y] = brushPoint(e);
-    const rect = [[Math.min(x, view.brushStart[0]), Math.min(y, view.brushStart[1])], [Math.max(x, view.brushStart[0]), Math.max(y, view.brushStart[1])]];
-    view.brushStart = null;
-    view.brushRect.style.display = 'none';
-    if (rect[1][0] - rect[0][0] < 2 && rect[1][1] - rect[0][1] < 2) return;
-    const inside = new Set(view.graph.findPointsInRect(rect).map(i => view.points[i]._id));
-    app.session.data.nodes.forEach(d => {
-      if (inside.has(d._id)) d.selected = !d.selected;
-    });
-    view.events.emit('node-selected', 'network');
-  };
-  view.brushLayer.addEventListener('mouseup', endBrush);
-  view.brushLayer.addEventListener('mouseleave', endBrush);
-  return () => {
-    window.removeEventListener('keydown', brushPointer);
-    window.removeEventListener('keyup', brushPointer);
-  };
-}
-
-// Tooltips ----------------------------------------------------------------------
-
-// Tooltips: a node's tooltip variables (a table when there are several),
-// a link's tooltip variable
-function tooltipVariables(view) {
-  return [].concat(view.get('node-tooltip-variable')).filter(v => v && v !== 'None');
-}
-
-function showNodeTooltip(view, index, position, event) {
-  const d = view.points[index];
-  if (!d) return;
-  if (view.get('node-highlight')) highlightNeighbors(view, index);
-  // With no tooltip variable chosen, the tooltip gives the value the node
-  // is colored by, so a category is never told by its color alone
-  let variables = tooltipVariables(view);
-  if (!variables.length && view.get('node-color-variable') && view.get('node-color-variable') !== 'None') variables = [view.get('node-color-variable')];
-  if (!variables.length) return;
-  const content = variables.length === 1 ? String(d[variables[0]] ?? '') :
-    html`<table><tbody>${variables.map(v => html`<tr><td>${app.MT.titleize(v)}</td><td>${d[v] ?? ''}</td></tr>`)}</tbody></table>`;
-  app.MT.tooltip(content, event || view.mouse);
-}
-
-function highlightNeighbors(view, index) {
-  view.graph.setConfigPartial({
-    highlightedPointIndices: [index].concat(view.graph.getNeighboringPointIndices(index)),
-    highlightedLinkIndices: view.graph.getConnectedLinkIndices(index)
-  });
-}
-
-function showLinkTooltip(view, index) {
-  let v = view.get('link-tooltip-variable'); const d = view.links[index];
-  if ((!v || v === 'None') && view.get('link-color-variable') && view.get('link-color-variable') !== 'None') v = view.get('link-color-variable');
-  if (!v || v === 'None' || !d) return;
-  app.MT.tooltip(String(d[v] ?? ''), view.mouse);
-}
-
-function hideTooltip(view) {
-  if (view.graph && view.get('node-highlight')) {
-    view.graph.setConfigPartial({ highlightedPointIndices: undefined, highlightedLinkIndices: undefined });
-  }
-  app.MT.tooltip(null);
-}
-
-// Node and link styling -------------------------------------------------------------
+// Labels and polygon groups (the styling is in network/styling.js, #614) ----
 
 function redrawLabels(view) {
   updateTracking(view);
@@ -655,12 +570,12 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// Export ------------------------------------------------------------------------
+// Zoom ------------------------------------------------------------------------
 
 // Screen pixels per unit of simulation space
 const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
 
-// Overlays ----------------------------------------------------------------------
+// Overlay tracking (the overlays are in network/overlays.js) --------------
 
 // Points whose positions the overlays need every frame (labels, polygons)
 function updateTracking(view) {
@@ -668,53 +583,6 @@ function updateTracking(view) {
   const needAll = view.get('polygons-show') || (view.get('node-label-variable') !== 'None' && view.points.length <= 2000);
   // (and the keyboard's, for its ring)
   view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : view.focused !== undefined ? [view.focused] : []);
-}
-
-// Node hover is found here with cosmos.gl's synchronous point query: its own
-// hover detection reads the GPU back asynchronously, and that read can stall
-// once the layout stops moving.
-function bindHover(view) {
-  view.container.addEventListener('mousemove', e => {
-    view.mouse = { clientX: e.clientX, clientY: e.clientY, buttons: e.buttons };
-    if (view.hoverQueued) return;
-    view.hoverQueued = true;
-    requestAnimationFrame(() => {
-      view.hoverQueued = false;
-      detectHover(view);
-    });
-  });
-  view.container.addEventListener('mouseleave', () => setHovered(view, undefined));
-}
-
-function detectHover(view) {
-  if (!view.graph || !view.points.length || view.brushStart || view.mouse.buttons) return;
-  const box = view.container.getBoundingClientRect();
-  const k = zoomScale(view);
-  const x = view.mouse.clientX - box.left, y = view.mouse.clientY - box.top, r = Math.max(8, view.maxDiameter * k / 2);
-  const hits = view.graph.findPointsInRect([[x - r, y - r], [x + r, y + r]]);
-  let best, bestDistance = Infinity;
-  if (hits.length) {
-    const p = view.positions.get();
-    hits.forEach(i => {
-      const [sx, sy] = view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
-      const distance = Math.hypot(sx - x, sy - y);
-      if (distance <= Math.max(4, view.diameters[i] * k / 2 + 2) && distance < bestDistance) {
-        best = i;
-        bestDistance = distance;
-      }
-    });
-  }
-  setHovered(view, best);
-}
-
-function setHovered(view, index) {
-  if (index === view.hovered) return;
-  if (view.hovered !== undefined) hideTooltip(view);
-  view.hovered = index;
-  if (!view.graph) return;
-  view.graph.setConfigPartial({ focusedPointIndex: index });
-  view.cosmosDiv.style.cursor = index === undefined ? '' : 'pointer';
-  if (index !== undefined) showNodeTooltip(view, index, null, view.mouse);
 }
 
 // Controls ----------------------------------------------------------------------
@@ -745,6 +613,7 @@ function startGraph(view, handle) {
 
 export function mount(root, ctx) {
   app = ctx;
+  useInteraction({ app, zoomScale });
   useStyling({ app, refresh, rgba, diameter, showDashTable });
   const { settings, events } = ctx;
   // The network is drawn and laid out on the GPU by cosmos.gl
