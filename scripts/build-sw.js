@@ -83,7 +83,8 @@ const SHELL_FILES = [
   "index.html", "manifest.json", "favicon.ico", "humans.txt",
   "dist/bundle.primary.js", "dist/bundle.primary.css", "dist/bundles.json", "components/files.html", "components/files.js"
 ];
-const NOT_SHELL = ["vendor/cosmos.min.js"];
+// workers/messages.js holds only the worker messages' types (#612): nothing loads it at run time.
+const NOT_SHELL = ["vendor/cosmos.min.js", "workers/messages.js"];
 const webManifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 const INSTALL_ICONS = [...(webManifest.icons || []), ...(webManifest.screenshots || [])].map(entry => path.posix.normalize(entry.src));
 
