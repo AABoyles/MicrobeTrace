@@ -17,6 +17,44 @@ export function installSearch(MT, env, { note }) {
   const get = key => settings.get(key);
 
   const search = byId("search"), results = byId("search-results");
+  const countBox = byId("search-count"), previous = byId("search-previous"), next = byId("search-next");
+
+  // The matches the search steps through (#575): the shown nodes it selected, in the data's
+  // order, and which of them the views are showing. Each move is told with search-match-change,
+  // which the network answers by bringing that node to the middle and ringing it.
+  /** @type {string[]} */
+  let matches = [];
+  let current = -1;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let matchTimer;
+  const showCount = () => {
+    countBox.textContent = matches.length ? `${intl.count(current + 1)} of ${intl.count(matches.length)}` : "";
+    previous.disabled = next.disabled = !matches.length;
+  };
+  const tellMatch = () => {
+    clearTimeout(matchTimer);
+    events.emit("search-match-change", { id: current < 0 ? null : matches[current], index: current, count: matches.length });
+  };
+  // After a search the first match is shown; while the user types, only once they pause, so the
+  // view doesn't swing about on every key
+  const findMatches = (wait = 0) => {
+    matches = search.value === "" ? [] : env.session.data.nodes.filter(node => node.selected && node.visible).map(node => String(node._id));
+    current = matches.length ? 0 : -1;
+    showCount();
+    clearTimeout(matchTimer);
+    if (wait) matchTimer = setTimeout(tellMatch, wait);
+    else tellMatch();
+  };
+  // Next (1) or previous (-1) match, round from the last to the first
+  const step = by => {
+    if (!matches.length) return;
+    current = (current + by + matches.length) % matches.length;
+    showCount();
+    hideResults();
+    tellMatch();
+  };
+  previous.addEventListener("click", () => step(-1));
+  next.addEventListener("click", () => step(1));
   // The box is a combobox over its suggestions (the list is never focused:
   // the active suggestion is named by aria-activedescendant)
   const options = () => Array.from(results.querySelectorAll("li"));
@@ -89,6 +127,7 @@ export function installSearch(MT, env, { note }) {
     hideResults();
     selectMatches(new RegExp(get("search-whole-word") ? "\\b" + escapeText(v) + "\\b" : escapeText(v), get("search-case-sensitive") ? "" : "i"), v);
     events.emit("node-selection-change");
+    findMatches();
   };
 
   search.addEventListener("blur", () => setTimeout(hideResults, 300));
@@ -107,6 +146,10 @@ export function installSearch(MT, env, { note }) {
       if (open && at >= 0) {
         e.preventDefault();
         choose(items[at]);
+      } else if (matches.length) {
+        // Enter goes to the next match, Shift+Enter to the one before (#575)
+        e.preventDefault();
+        step(e.shiftKey ? -1 : 1);
       }
     } else if (e.key === "Escape") {
       if (open) {
@@ -162,8 +205,17 @@ export function installSearch(MT, env, { note }) {
       note(count ? `${intl.count(count)} suggestion${count === 1 ? "" : "s"}` : "No matches");
     }
     events.emit("node-selection-change");
+    findMatches(typing ? 300 : 0);
   }
-  search.addEventListener("input", runSearch);
+  let typing = false;
+  search.addEventListener("input", () => {
+    typing = true;
+    try {
+      runSearch();
+    } finally {
+      typing = false;
+    }
+  });
   settings.subscribe("search-field", runSearch);
 
   // The search box for code (WebMCP's search_nodes and clear_selection), which searches as the
@@ -179,7 +231,10 @@ export function installSearch(MT, env, { note }) {
     search.value = "";
     search.classList.remove("is-invalid");
     hideResults();
+    findMatches();
   };
+  // Steps through the matches as the Previous and Next buttons do (for code and tests)
+  MT.searchStep = step;
 
   // The search form is hidden until Edit > Find or Ctrl+F opens it, which puts
   // the focus in its box (once there is data to search); its close button hides

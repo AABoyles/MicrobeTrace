@@ -20,6 +20,7 @@ const EVENTS = {
   'session-loaded': 'a network finished loading and its clusters are tagged (files were launched or a session was opened)',
   'session-load-failed': 'launching the files failed (detail: the message the user was shown)',
   'stored-distances-change': 'every distance started or finished being written to disk, or could not be (src/distance-store.js, #468)',
+  'search-match-change': 'the search box moved to one of its matches, or was cleared (detail: { id, index, count }: the node to show, or null, which match it is and how many there are, #575)',
   'stop-force-simulation': 'the network layout should stop (a new session is replacing this one)'
 };
 
