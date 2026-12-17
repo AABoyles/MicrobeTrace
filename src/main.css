@@ -22,9 +22,6 @@
   --mt-tab-inactive: #e9ecef;
   --mt-panel-border: #cccccc; /* a panel's frame and its tabs, one line round both */
   --mt-tab-inactive-hover: #dee2e6;
-  --mt-track: #000000;
-  --mt-track-inset: #dcdcdc;
-  --mt-handle: #ffffff;
   --mt-ink: #000000;
   /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
   --mt-drawing: #ffffff;
@@ -52,9 +49,6 @@
   --mt-tab-inactive: #343a40;
   --mt-panel-border: #495057;
   --mt-tab-inactive-hover: #3d434a;
-  --mt-track: #adb5bd;
-  --mt-track-inset: #495057;
-  --mt-handle: #dee2e6;
   --mt-ink: #ced4da;
 }
 
@@ -110,6 +104,17 @@ body {
 .search-option {
   min-width: 2rem;
   font-weight: 500;
+}
+/* Which match the network shows, and the buttons that step through them (#575) */
+.search-count {
+  min-width: 3.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.search-step {
+  min-width: 1.75rem;
 }
 .search-option .whole-word {
   text-decoration: underline;
@@ -1101,6 +1106,30 @@ label[for="OpenTab"] {
 .file-table-row .btn:not(.active) {
   background-color: var(--mt-surface);
 }
+/* The Files view's data check (#582, #624): each finding opens to its full list */
+.data-check {
+  margin-bottom: 1rem;
+}
+.data-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.data-check-item {
+  border: 1px solid var(--mt-rule);
+  border-left: 4px solid var(--bs-warning);
+  border-radius: 0.25rem;
+  background: var(--mt-panel);
+  padding: 6px 10px;
+  margin: 6px 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.data-check-all {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 6px 0;
+}
 .filename {
   white-space: nowrap;
   overflow: hidden;
@@ -1304,31 +1333,49 @@ button.btn.btn-light,
 #global-timeline .label {
   font-weight: 600;
 }
+/* The slider looks like the app's other range inputs (Bootstrap's form-range): a gray track,
+   filled up to the handle and with a round handle in the theme's primary color (#551). The
+   handle is the slider for the keyboard, and shows the focus ring when it has focus (#651). */
 .track,
 .track-inset,
+.track-fill,
 .track-overlay {
   stroke-linecap: round;
 }
 .track {
-  stroke: var(--mt-track);
-  stroke-opacity: 0.3;
+  stroke: var(--mt-border-control);
   stroke-width: 10px;
 }
 .track-inset {
-  stroke: var(--mt-track-inset);
+  stroke: var(--bs-secondary-bg);
   stroke-width: 8px;
+}
+.track-fill {
+  stroke: var(--bs-primary);
+  stroke-width: 8px;
+  pointer-events: none;
 }
 .track-overlay {
   pointer-events: stroke;
   stroke-width: 50px;
   stroke: transparent;
-  cursor: crosshair;
+  cursor: pointer;
 }
+/* A ring of the page's color sets the handle off the filled track; drawn under the fill
+   (paint-order), so a wider stroke grows it outward */
 .handle {
-  fill: var(--mt-handle);
-  stroke: var(--mt-track);
-  stroke-opacity: 0.5;
-  stroke-width: 1.25px;
+  fill: var(--bs-primary);
+  stroke: var(--mt-page);
+  stroke-width: 4px;
+  paint-order: stroke;
+  transition: stroke 0.15s ease-in-out, stroke-width 0.15s ease-in-out;
+}
+.handle:focus {
+  outline: none;
+}
+.handle:focus-visible {
+  stroke: rgba(var(--bs-primary-rgb), 0.5);
+  stroke-width: 12px;
 }
 
 /* 2D NETWORK */

@@ -78,13 +78,15 @@ export function createLoader({ app, MT, settings, log, parsers, referenceSource,
 
   // Merged, dropped and overwritten rows are said, not silent (#219)
   function reportMerges({ report, taken, linked }) {
-    const unmatched = taken.size ? Array.from(linked).filter(id => !taken.has(id)).length : 0;
+    const missing = taken.size ? Array.from(linked).filter(id => !taken.has(id)) : [];
+    const unmatched = missing.length;
     const notes = [];
     if (report.duplicates) notes.push(`${plural(report.duplicates, 'repeated ID was', 'repeated IDs were')} merged into the node with the same ID (the first row's values are kept, and later rows fill in its blanks)`);
     if (report.blanks) notes.push(`${plural(report.blanks, 'row with a blank ID was', 'rows with a blank ID were')} skipped`);
     if (report.selfLinks) notes.push(`${plural(report.selfLinks, 'link from a node to itself was', 'links from a node to itself were')} dropped`);
     if (report.repeatedLinks) notes.push(`${plural(report.repeatedLinks, 'link repeated', 'links repeated')} a pair of nodes already linked (in either direction), so overwrote its values`);
-    if (unmatched) notes.push(`${plural(unmatched, 'node in the links is', 'nodes in the links are')} not in the node or sequence files`);
+    // (The Files view's data check lists them all before Launch, #582)
+    if (unmatched) notes.push(`${plural(unmatched, 'node in the links is', 'nodes in the links are')} not in the node or sequence files (for example ${missing.slice(0, 3).map(id => '"' + id + '"').join(', ')}), so ${unmatched === 1 ? 'it has' : 'they have'} no node values`);
     notes.forEach(note => message(' - ' + note[0].toUpperCase() + note.slice(1) + '.'));
     if (notes.length) MT.toast.warning(notes.map(note => note[0].toUpperCase() + note.slice(1)).join('. ') + '. See the loading log for details.', 15);
   }
