@@ -18,6 +18,7 @@ import { installStashDialogs } from './stash-dialogs.js';
 import { installLinkFiltering } from './link-filtering.js';
 import { installThresholdHistogram } from './threshold-histogram.js';
 import { installSearch } from './search.js';
+import { installTimeline } from './timeline.js';
 import { installStatistics } from './statistics.js';
 import { installColorTables } from './color-table.js';
 import { installSessionSave } from './session-save.js';
@@ -351,15 +352,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // The global timeline ----------------------------------------------------
 
-  // Drawing it, and the dates' steps, are in src/timeline.js, loaded the first time a timeline
-  // is shown or turned off, so the app shell doesn't carry it (#614). Calls run in order: they
-  // all wait on the same module.
-  /** @type {Promise<(variable: string, previous: string) => void> | null} */
-  let timelineModule = null;
-  MT.showTimeline = (variable = get("node-timeline-variable"), previous = variable) => {
-    timelineModule ??= import("./timeline.js").then(module => module.installTimeline(MT, self, { fitBottom }));
-    return timelineModule.then(show => show(variable, previous));
-  };
+  // Drawing it, and the dates' steps, are in src/timeline.js (#614). It is imported up front, not on
+  // first use: showTimeline must draw before it returns, because a caller (WebMCP's set_timeline)
+  // sets the field and then scrubs to a date in the same call.
+  const showTimeline = installTimeline(MT, self, { fitBottom });
+  MT.showTimeline = (variable = get("node-timeline-variable"), previous = variable) => showTimeline(variable, previous);
 
   // The timeline variable it last showed: a new choice starts it over
   let timelineVariable = get("node-timeline-variable");

@@ -1,8 +1,7 @@
 // @ts-check
 // The global timeline: a slider over the dates of the timeline variable that shows the
-// network as of each date, and its Play button. Moved out of src/index.js (#614) and loaded
-// by it the first time a timeline is shown or turned off, so the app shell doesn't carry it.
-// d3 comes from the page's bundle.
+// network as of each date, and its Play button. Moved out of src/index.js (#614), which
+// imports it. d3 comes from the page's bundle.
 
 /**
  * @param {any} MT
