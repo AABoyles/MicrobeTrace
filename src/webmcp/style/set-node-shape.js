@@ -1,9 +1,10 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str } from '../schema.js';
 import { T, W, checkVariable, applyAll, result } from './helpers.js';
 
-const SHAPES = () => self.session.style.nodeSymbols.slice();
+const SHAPES = () => ctx.session.style.nodeSymbols.slice();
 
 const shapeName = s => {
   if (typeof s !== 'string') fail('shape must be text');

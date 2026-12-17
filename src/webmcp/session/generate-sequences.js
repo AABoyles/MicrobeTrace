@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, bool } from '../schema.js';
 import { timeoutSchema, dataLoaded, filesView, loading, summary, pending } from './helpers.js';
@@ -10,7 +11,7 @@ export default {
     'demographics, places and dates add generatedData.csv, made-up data about each case that follows the genealogy (cases mostly live where the case that infected them does, and are exposed after them); each defaults to the Files view\'s checkbox. ' +
     'With launch true, launches immediately and returns the network summary; otherwise returns the pending files.',
   inputSchema: obj({
-    count: { type: 'integer', minimum: 1, maximum: self.MT.maxGeneratedSequences, default: 100, description: 'How many sequences to generate (at most ' + self.MT.maxGeneratedSequences.toLocaleString('en-US') + ', as the Generate button)' },
+    count: { type: 'integer', minimum: 1, maximum: ctx.MT.maxGeneratedSequences, default: 100, description: 'How many sequences to generate (at most ' + ctx.MT.maxGeneratedSequences.toLocaleString('en-US') + ', as the Generate button)' },
     demographics: { type: 'boolean', description: 'Also make up age, sex, gender, race/ethnicity, region, transmission category and care' },
     places: { type: 'boolean', description: 'Also make up a city, state, latitude and longitude, mostly that of the case that infected them' },
     dates: { type: 'boolean', description: 'Also make up the dates risk began, of exposure (after the case that infected them), interview, treatment and risk ending' },

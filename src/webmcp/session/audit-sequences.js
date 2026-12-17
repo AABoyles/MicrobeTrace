@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { filesView, checksSchema, pendingSequences } from './helpers.js';
@@ -14,6 +15,6 @@ export default {
     const data = await pendingSequences();
     if (!data.length) fail('There are no sequences to audit. Add a FASTA file or a node file with a sequence column first.');
     const findings = view.auditSequences(data, args.checks || {});
-    return { sequences: data.length, findings: findings.length, problems: findings, excluded: self.session.data.nodeExclusions.slice() };
+    return { sequences: data.length, findings: findings.length, problems: findings, excluded: ctx.session.data.nodeExclusions.slice() };
   }
 };

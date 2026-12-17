@@ -1,16 +1,16 @@
 // @ts-check
 import { fail } from '../core.js';
 import { same } from '../schema.js';
-import { MTWebMCP } from '../../webmcp.js';
+import { ctx } from '../context.js';
 import { normalizeFilters, describeRule } from '../../node-filters.js';
 
-export const T = MTWebMCP;
+export const T = ctx.W;
 
-export const S = () => self.MT.settings;
+export const S = () => ctx.MT.settings;
 
-export const W = () => self.session.style.widgets;
+export const W = () => ctx.session.style.widgets;
 
-const events = () => self.MT.events;
+const events = () => ctx.MT.events;
 
 export const readOnly = { readOnlyHint: true };
 
@@ -18,9 +18,9 @@ export const strList = description => ({ type: 'array', items: { type: 'string' 
 
 export const nodes = () => T.requireData().nodes;
 
-const nodeFields = () => self.session.data.nodeFields.slice();
+const nodeFields = () => ctx.session.data.nodeFields.slice();
 
-export const linkFields = () => self.session.data.linkFields.slice();
+export const linkFields = () => ctx.session.data.linkFields.slice();
 
 // A node (or link) field name, or None, as the variable menus offer them
 export function checkVariable(kind, name, { allowNone = true, what = 'variable' } = {}) {
@@ -35,9 +35,9 @@ export function checkVariable(kind, name, { allowNone = true, what = 'variable' 
 }
 
 export const linkFieldNumeric = field => {
-  const g = self.session.data.graph;
+  const g = ctx.session.data.graph;
   // Own properties only: a field named "constructor" is not a metric (#386)
-  if (Object.hasOwn(self.MT.distanceMetrics, field)) return true;
+  if (Object.hasOwn(ctx.MT.distanceMetrics, field)) return true;
   const col = g.columns.get(field);
   if (col && col.numeric) return true;
   return !!g.denseValues(field);
@@ -62,7 +62,7 @@ export function toHex(color) {
 }
 
 export function counts() {
-  const d = self.session.data, g = d.graph;
+  const d = ctx.session.data, g = d.graph;
   const all = d.nodes;
   return {
     nodes: { total: all.length, visible: all.filter(n => n.visible).length, selected: all.filter(n => n.selected).length },
@@ -120,10 +120,10 @@ export function controls() {
   return out;
 }
 
-export const allKeys = () => Array.from(new Set(Object.keys(self.MT.defaultWidgets).concat(Object.keys(W())))).sort();
+export const allKeys = () => Array.from(new Set(Object.keys(ctx.MT.defaultWidgets).concat(Object.keys(W())))).sort();
 
 export function describeSetting(key, ctl) {
-  const def = self.MT.defaultWidgets[key], value = W()[key];
+  const def = ctx.MT.defaultWidgets[key], value = W()[key];
   const entry = { key, value: value === undefined ? null : value, default: def === undefined ? null : def, type: typeOf(def === null || def === undefined ? value : def), modified: !same(value, def) };
   const c = ctl.get(key);
   if (c) {
@@ -132,7 +132,7 @@ export function describeSetting(key, ctl) {
     if (c.view) entry.view = c.view;
     if (c.options) entry.options = c.options;
     ['min', 'max', 'step'].forEach(a => { if (c[a] !== undefined) entry[a] = c[a]; });
-  } else if (!(key in self.MT.defaultWidgets)) {
+  } else if (!(key in ctx.MT.defaultWidgets)) {
     entry.note = 'Not a standard setting';
   }
   return entry;
@@ -141,7 +141,7 @@ export function describeSetting(key, ctl) {
 // The value, checked and coerced to what the setting holds. Returns {value, warnings}.
 export function coerce(key, value, ctl) {
   const warnings = [];
-  const ref = self.MT.defaultWidgets[key] !== undefined ? self.MT.defaultWidgets[key] : W()[key];
+  const ref = ctx.MT.defaultWidgets[key] !== undefined ? ctx.MT.defaultWidgets[key] : W()[key];
   const c = ctl.get(key);
   const bad = msg => fail(key + ': ' + msg);
   if (ref === null || ref === undefined) return { value, warnings };
@@ -224,7 +224,7 @@ const PRIORITY = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'link
 export const rank = key => PRIORITY.includes(key) ? PRIORITY.indexOf(key) : /-variable$/.test(key) ? 10 : 20;
 
 function linkValueRange(variable, bins) {
-  const g = self.session.data.graph;
+  const g = ctx.session.data.graph;
   let min = Infinity, max = -Infinity, n = 0, infinite = 0;
   // Saturated distances are Infinity (#281): counted, but not part of the range
   g.forEachValue(variable, v => { v = +v; if (isNaN(v)) return; if (!isFinite(v)) { infinite++; return; } n++; if (v < min) min = v; if (v > max) max = v; });
@@ -240,7 +240,7 @@ function linkValueRange(variable, bins) {
 }
 
 export function filterState(bins) {
-  const w = W(), data = self.session.data;
+  const w = W(), data = ctx.session.data;
   const state = {
     linkVariable: w['link-sort-variable'],
     linkThreshold: w['link-threshold'],
@@ -255,7 +255,7 @@ export function filterState(bins) {
   };
   if (data.nodes.length) {
     state.numericLinkFields = linkFields().filter(linkFieldNumeric).map(f => {
-      const metric = Object.hasOwn(self.MT.distanceMetrics, f) ? self.MT.distanceMetrics[f] : null;
+      const metric = Object.hasOwn(ctx.MT.distanceMetrics, f) ? ctx.MT.distanceMetrics[f] : null;
       return metric ? { field: f, label: metric.label, defaultThreshold: metric.threshold, countsSites: !!metric.count } : { field: f };
     });
     state.linkValueRange = data.graph && linkFields().includes(state.linkVariable) ? linkValueRange(state.linkVariable, bins) : null;
@@ -270,26 +270,26 @@ export function filterState(bins) {
 // match all, the nodes it removes) and matches, and the nodes kept
 export function nodeFilterState() {
   const filters = normalizeFilters(W()['node-filters']);
-  const result = self.temp && self.temp.nodeFilter;
+  const result = ctx.temp && ctx.temp.nodeFilter;
   const counted = result && result.rules.length === filters.rules.length ? result : null;
   return {
     filters: {
       match: filters.match,
       rules: filters.rules.map((rule, i) => Object.assign({}, rule, { description: describeRule(rule) },
         counted ? { fails: counted.counts[i].fails, matches: counted.counts[i].matches } : {})),
-      kept: counted ? counted.kept : self.session.data.nodes.length
+      kept: counted ? counted.kept : ctx.session.data.nodes.length
     },
     counts: counts()
   };
 }
 
-const iso = v => { const d = self.MT.parseDate(v); return d ? d.toISOString() : null; };
+const iso = v => { const d = ctx.MT.parseDate(v); return d ? d.toISOString() : null; };
 
 // The drawn timeline's first and last dates, or null until the timeline view has drawn it. Until
 // then timeStart is 0 (which would read as 1970) and timeTarget is null (#385).
 export function drawnRange() {
-  const start = self.session.state.timeStart ? self.MT.parseDate(self.session.state.timeStart) : null;
-  const end = self.MT.parseDate(self.session.state.timeTarget);
+  const start = ctx.session.state.timeStart ? ctx.MT.parseDate(ctx.session.state.timeStart) : null;
+  const end = ctx.MT.parseDate(ctx.session.state.timeTarget);
   return start && end ? { start, end } : null;
 }
 
@@ -299,9 +299,9 @@ export function timelineState() {
   const state = { variable, active: variable !== 'None' };
   if (state.active) {
     const drawn = !!drawnRange();
-    state.start = drawn ? iso(self.session.state.timeStart) : null;
-    state.end = drawn ? iso(self.session.state.timeEnd) : null;
-    state.target = drawn ? iso(self.session.state.timeTarget) : null;
+    state.start = drawn ? iso(ctx.session.state.timeStart) : null;
+    state.end = drawn ? iso(ctx.session.state.timeEnd) : null;
+    state.target = drawn ? iso(ctx.session.state.timeTarget) : null;
     state.playing = (document.getElementById('timeline-play-button') || {}).textContent === 'Pause';
     state.barVisible = getComputedStyle(document.getElementById('global-timeline-wrapper')).display !== 'none';
   }
@@ -314,7 +314,7 @@ export function timelineState() {
 export const dateFields = () => nodeFields().filter(f => {
   let n = 0;
   for (const d of nodes()) {
-    if (self.MT.isDate(d[f]) && ++n >= 2) return true;
+    if (ctx.MT.isDate(d[f]) && ++n >= 2) return true;
   }
   return false;
 });
@@ -351,9 +351,9 @@ export const modeSchema = { type: 'string', enum: MODES, description: 'How the r
 
 export const KINDS = {
   node: { variable: 'node-color-variable', fields: nodeFields, table: 'nodeColorsTable', keys: 'nodeColorsTableKeys', alphas: 'nodeAlphas', names: 'nodeValueNames',
-    colorMap: 'nodeColorMap', alphaMap: 'nodeAlphaMap', palette: 'nodeColors', create: () => self.MT.createNodeColorMap(), single: 'node-color' },
+    colorMap: 'nodeColorMap', alphaMap: 'nodeAlphaMap', palette: 'nodeColors', create: () => ctx.MT.createNodeColorMap(), single: 'node-color' },
   link: { variable: 'link-color-variable', fields: linkFields, table: 'linkColorsTable', keys: 'linkColorsTableKeys', alphas: 'linkAlphas', names: 'linkValueNames',
-    colorMap: 'linkColorMap', alphaMap: 'linkAlphaMap', palette: 'linkColors', create: () => self.MT.createLinkColorMap(), single: 'link-color' }
+    colorMap: 'linkColorMap', alphaMap: 'linkAlphaMap', palette: 'linkColors', create: () => ctx.MT.createLinkColorMap(), single: 'link-color' }
 };
 
 export function legend(kind) {
@@ -367,22 +367,22 @@ export function legend(kind) {
     };
   }
   const aggregates = cfg.create();
-  const names = self.session.style[cfg.names] || {};
+  const names = ctx.session.style[cfg.names] || {};
   const total = Object.values(aggregates).reduce((a, b) => a + b, 0);
   const values = Object.keys(aggregates).map(value => ({
     value,
-    label: self.MT.valueLabel(value),
+    label: ctx.MT.valueLabel(value),
     name: names[value] !== undefined ? names[value] : null,
     count: aggregates[value],
     frequency: total ? aggregates[value] / total : 0,
-    color: self.temp.style[cfg.colorMap](value),
-    opacity: self.temp.style[cfg.alphaMap](value)
+    color: ctx.temp.style[cfg.colorMap](value),
+    opacity: ctx.temp.style[cfg.alphaMap](value)
   }));
   return { kind, variable, total, valueCount: values.length, values };
 }
 
 export function refreshTable(kind) {
-  if (typeof self.MT.showColorTable === 'function') self.MT.showColorTable(kind);
+  if (typeof ctx.MT.showColorTable === 'function') ctx.MT.showColorTable(kind);
   else events().emit(kind + '-color-change');
 }
 

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, bool } from '../schema.js';
 import { timeoutSchema, dataLoaded, filesView, loading, summary, pending, checkSession } from './helpers.js';
@@ -25,7 +26,7 @@ export default {
     timeoutMs: timeoutSchema(300000)
   }),
   annotations: { consequentialHint: true },
-  confirm: () => dataLoaded() || self.session.files.length ? 'Load the demo outbreak, replacing the current data and files.' : null,
+  confirm: () => dataLoaded() || ctx.session.files.length ? 'Load the demo outbreak, replacing the current data and files.' : null,
   execute: async (args) => {
     const source = args.source || 'session';
     const timeout = args.timeoutMs || 300000;
@@ -34,7 +35,7 @@ export default {
       if (!response.ok) fail('Could not fetch the demo session (HTTP ' + response.status + ')');
       const session = await response.json();
       checkSession(session);
-      await loading(() => self.MT.applySession(session), timeout);
+      await loading(() => ctx.MT.applySession(session), timeout);
       return summary();
     }
     const keys = args.files && args.files.length ? args.files : ['edgeList', 'nodeList'];
@@ -45,7 +46,7 @@ export default {
       if (!response.ok) fail('Could not fetch demo/' + DEMO_FILES[k][0]);
       return response.text();
     }));
-    if (dataLoaded() || self.session.files.length) self.MT.reset();
+    if (dataLoaded() || ctx.session.files.length) ctx.MT.reset();
     const view = await filesView();
     keys.forEach((k, i) => view.add({ name: DEMO_FILES[k][0], contents: texts[i], format: DEMO_FILES[k][1] }));
     if (args.launch === false) return pending(view);

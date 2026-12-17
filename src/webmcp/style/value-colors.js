@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, num, bool } from '../schema.js';
 import { T, S, W, checkVariable, toHex, KINDS, legend, refreshTable } from './helpers.js';
@@ -30,7 +31,7 @@ function valueColorTool(kind) {
       }
       const current = W()[cfg.variable];
       if (current === 'None') fail('The ' + Kind + 's are not colored by a field. Use color_' + Kind + 's with a variable first, or pass variable');
-      const style = self.session.style;
+      const style = ctx.session.style;
       if (reset) {
         delete style[cfg.table][current];
         delete style[cfg.keys][current];

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj, str, bool } from '../schema.js';
 import { quote } from './helpers.js';
 import { buildReport } from '../../report.js';
@@ -18,7 +19,7 @@ export default {
   annotations: { consequentialHint: true },
   confirm: args => args.download ? 'Download the analysis report as a file' + (args.filename ? ' named ' + quote(args.filename) : '') + ' to this computer.' : null,
   execute: async (args) => {
-    const MT = self.MT;
+    const MT = ctx.MT;
     const facts = await MT.reportFacts({ figures: !!(args.download || args.returnHTML) });
     const html = args.download || args.returnHTML ? buildReport(facts) : null;
     const { figures, ...rest } = facts;

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { RO, MT_, session_, settings, isInternal, linkFieldNames } from './helpers.js';
 
 const hasData = () => !!(session_() && session_().data && session_().data.nodes.length);
@@ -12,7 +13,7 @@ export default {
   annotations: RO,
   execute: async () => {
     const MT = MT_(), s = settings();
-    const lay = self.layout;
+    const lay = ctx.layout;
     const views = lay && lay.contentItems ? lay.contentItems.map(i => i.componentType).filter(Boolean) : [];
     const out = { loaded: hasData(), views };
     const sess = session_();
