@@ -89,15 +89,21 @@ async function zoomTo(page, [lon, lat], degrees, out = false) {
 test.describe('with the detailed data installed', () => {
   let page, errors, asked;
   test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
+    // Each step named and given part of the hook's 90 s, so one that hangs fails by its name
+    // (#650: in the nightly run browser.newPage waited out the hook, behind the GPU's backlog
+    // from geo_map-large.spec.js in the same browser)
+    page = await test.step('open a page', () => browser.newPage(), { timeout: 25000 });
     await page.setViewportSize({ width: 1400, height: 900 });
     errors = watchErrors(page);
     asked = await serve(page, fixture());
-    await loadNetwork(page);
-    await launchView(page, 'geo_map');
-    await expect.poll(() => page.evaluate(() => temp.geoMap && temp.geoMap.geodata.status)).toBe('ready');
+    await test.step('load the network', () => loadNetwork(page), { timeout: 40000 });
+    await test.step('open the map with the detailed data', async () => {
+      await launchView(page, 'geo_map');
+      await expect.poll(() => page.evaluate(() => temp.geoMap && temp.geoMap.geodata.status)).toBe('ready');
+    }, { timeout: 25000 });
   });
-  test.afterAll(() => page.close());
+  // (page is unset if the hook failed before it opened one)
+  test.afterAll(() => page?.close());
 
   test('zoomed out, the map draws and asks for nothing but the rivers and cities that show at that zoom', async () => {
     await zoomTo(page, [-40, 0], 360, true);
@@ -247,16 +253,19 @@ test.describe('with the detailed data installed', () => {
 test.describe('without the detailed data', () => {
   let page, errors;
   test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
+    page = await test.step('open a page', () => browser.newPage(), { timeout: 25000 });
     await page.setViewportSize({ width: 1400, height: 900 });
     errors = watchErrors(page);
     // The placeholder manifest scripts/ensure-built.js writes when geodata/ hasn't been built
     await serve(page, { 'manifest.json': { format: 1, layers: null } });
-    await loadNetwork(page);
-    await launchView(page, 'geo_map');
-    await expect.poll(() => page.evaluate(() => temp.geoMap && temp.geoMap.geodata.status)).toBe('missing');
+    await test.step('load the network', () => loadNetwork(page), { timeout: 40000 });
+    await test.step('open the map without the detailed data', async () => {
+      await launchView(page, 'geo_map');
+      await expect.poll(() => page.evaluate(() => temp.geoMap && temp.geoMap.geodata.status)).toBe('missing');
+    }, { timeout: 25000 });
   });
-  test.afterAll(() => page.close());
+  // (page is unset if the hook failed before it opened one)
+  test.afterAll(() => page?.close());
 
   test('the map draws its base outlines, and says so once zoomed in', async () => {
     const note = view(page).locator('.map-detail-note');
