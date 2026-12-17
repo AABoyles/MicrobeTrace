@@ -69,7 +69,7 @@ const classicScripts = ["src/theme.js"];
 // The views, ES modules loaded with import() by src/views.js (#339). They get MT, the session and
 // temp from the ctx their mount function is given, so those are not globals here and no-undef
 // catches a leftover. Library globals stay (d3, XLSX, ...).
-const moduleViews = ["components/*.js"];
+const moduleViews = ["components/**/*.js"];
 
 module.exports = [
   { ignores },

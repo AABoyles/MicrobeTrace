@@ -9,6 +9,10 @@ import { plural } from '../src/format.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
+import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable, showSymbolTable as buildSymbolTable } from './network/legends.js';
+import { buildExportSVG as buildSVG, exportGraphML as buildGraphMLFile } from './network/export.js';
+import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -552,23 +556,26 @@ function clickHandler(view, index, position, event) {
   view.events.emit('node-selected', 'network');
 }
 
-// The node menu: pin or unpin it, copy its ID or sequence, see its attributes
-function showContextMenu(view, index, position, event) {
-  if (event) event.preventDefault();
-  hideTooltip(view);
-  view.menuNode = view.points[index];
-  if (!view.menuNode) return;
-  view.menu.querySelector('.pin-node').textContent = view.menuNode.fixed ? 'Unpin Node' : 'Pin Node';
-  const box = view.root.getBoundingClientRect();
-  Object.assign(view.menu.style, { display: 'block', zIndex: 1000, opacity: 1, left: (event.clientX - box.left) + 'px', top: (event.clientY - box.top) + 'px' });
-}
+// What the overlays need of the view, given to them rather than imported (#614)
+const overlayOps = () => ({ app, zoomScale, ringed });
+const drawOverlays = view => drawIn(view, overlayOps());
+const labelPositions = view => labelsIn(view, overlayOps());
 
+// What the legend tables need of the view, given to them rather than imported (#614)
+const legendOps = () => ({ app, DASH_ATTRIBUTES, redrawNodes, drawOverlays, dashStyles });
+const showSymbolTable = view => buildSymbolTable(view, legendOps());
+const showDashTable = view => buildDashTable(view, legendOps());
+const showPolygonTable = view => buildPolygonTable(view, legendOps());
 
-// (Opened from the keyboard, the focus goes back to the network)
-function hideContextMenu(view) {
-  view.menu.style.display = 'none';
-  if (view.menu.contains(document.activeElement)) view.container.focus();
-}
+// What the exports need of the view, given to them rather than imported (#614)
+const exportOps = () => ({ app, DASH_ATTRIBUTES, syncPositions, zoomScale, linkWidths, dashStyles, linkColor, linkPattern, nodeAreas, nodeColor, nodeSymbol, labelPositions });
+const buildExportSVG = view => buildSVG(view, exportOps());
+const exportGraphML = (view, name) => buildGraphMLFile(view, name, exportOps());
+
+// What the node menu needs of the view, given to it rather than imported (#614)
+const menuOps = () => ({ MT: app.MT, hideTooltip, togglePin });
+const showContextMenu = (view, index, position, event) => openContextMenu(view, index, position, event, menuOps());
+const bindContextMenu = view => bindMenu(view, menuOps());
 
 function togglePin(view, d) {
   if (d.fixed) {
@@ -585,34 +592,6 @@ function togglePin(view, d) {
     updatePins(view);
     refresh(view);
   }
-}
-
-function bindContextMenu(view) {
-  view.menu.querySelector('.pin-node').addEventListener('click', e => {
-    e.preventDefault();
-    const d = view.menuNode;
-    hideContextMenu(view);
-    if (d) togglePin(view, d);
-  });
-
-  view.menu.querySelector('.view-attributes').addEventListener('click', e => {
-    e.preventDefault();
-    const fromKeys = view.menu.contains(document.activeElement);
-    hideContextMenu(view);
-    if (!view.menuNode) return;
-    const node = app.MT.nodeById(view.menuNode._id) || view.menuNode;
-    const modal = view.$('.network-attribute-modal');
-    if (fromKeys) modal.addEventListener('dialog-hidden', () => view.container.focus(), { once: true });
-    // Its ID first (_id), then the attributes that aren't MicrobeTrace's own
-    modal.querySelector('tbody').replaceChildren(...['_id'].concat(Object.keys(node).filter(attribute => attribute[0] !== '_'))
-      .map(attribute => html`<tr><td><strong>${app.MT.titleize(attribute)}</strong></td><td>${node[attribute]}</td></tr>`));
-    app.MT.dialog(modal).show();
-  });
-  [['.copy-id', '_id'], ['.copy-sequence', 'seq']].forEach(([selector, key]) => view.menu.querySelector(selector).addEventListener('click', e => {
-    e.preventDefault();
-    if (!view.menuNode) return;
-    navigator.clipboard.writeText(String(view.menuNode[key] ?? '')).then(() => hideContextMenu(view), () => app.MT.toast.error("Couldn't copy to the clipboard"));
-  }));
 }
 
 function pinAll(view) {
@@ -783,109 +762,6 @@ function redrawLabels(view) {
   drawOverlays(view);
 }
 
-// Shapes by a node variable: the symbol for each value, listed in a table
-// where each can be changed
-function showSymbolTable(view) {
-  const variable = view.get('node-symbol-variable');
-  if (!variable || variable === 'None') {
-    app.temp.style.nodeSymbolMap = () => view.get('node-symbol');
-    view.symbolWrapper.hidden = true;
-    view.symbolTable.replaceChildren();
-    redrawNodes(view);
-    return;
-  }
-
-  let nodeSymbols = app.session.style.nodeSymbolsTable[variable] = app.session.style.nodeSymbolsTable[variable] || [...app.session.style.nodeSymbols];
-  // Each visible value, the most common first
-  const tally = nodes => {
-    const aggregates = {}, values = [];
-    let count = 0;
-    nodes.forEach(d => {
-      if (!d.visible) return;
-      count++;
-      const dv = d[variable];
-      if (!(dv in aggregates)) {
-        aggregates[dv] = 0;
-        values.push(dv);
-      }
-      aggregates[dv]++;
-    });
-    values.sort((a, b) => aggregates[b] - aggregates[a]); //#297
-    return { aggregates, values, count };
-  };
-  const repeat = (symbols, n) => {
-    let out = [];
-    while (out.length < n) out = out.concat(symbols);
-    return out.length ? out : symbols;
-  };
-  const { aggregates, values, count } = tally(app.session.data.nodes);
-  if (values.length > nodeSymbols.length) nodeSymbols = repeat(nodeSymbols, values.length);
-
-  if (view.get('node-timeline-variable') === 'None') {
-    app.session.style.nodeSymbolsTableKeys[variable] = values;
-    app.session.style.nodeSymbolsTable[variable] = nodeSymbols;
-  } else {
-    // During the timeline the shapes stay with the values they had when it
-    // started (keys from the timeline's nodes, if the variable has none yet)
-    if (!app.session.style.nodeSymbolsTableKeys[variable]) {
-      const timeline = tally(app.session.network.timelineNodes);
-      app.session.style.nodeSymbolsTableKeys[variable] = timeline.values;
-      app.session.style.nodeSymbolsTable[variable] = repeat([...app.session.style.nodeSymbols], timeline.values.length);
-    }
-    const keys = app.session.style.nodeSymbolsTableKeys[variable];
-    nodeSymbols = values.map(v => nodeSymbols[keys.findIndex(k => k === v)]);
-  }
-
-  app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
-  const title = app.session.style.overwrite && app.session.style.overwrite.nodeSymbolHeaderTitle ? app.session.style.overwrite.nodeSymbolHeaderTitle : 'Node ' + app.MT.titleize(variable);
-  const counts = view.get('node-symbol-table-counts'), frequencies = view.get('node-symbol-table-frequencies');
-  view.symbolTable.replaceChildren(html`<thead><tr><th scope="col" class="legend-mark"><span class="visually-hidden">Shape</span></th><th scope="col">Value</th></tr></thead><tbody></tbody>`);
-  const symbolHeader = view.symbolTable.querySelector('tr');
-  if (counts) symbolHeader.append(html`<th scope="col" class="legend-number">Count</th>`);
-  if (frequencies) symbolHeader.append(html`<th scope="col" class="legend-number">Frequency</th>`);
-  // (Each row's choices are the Shape setting's)
-  const shapes = Array.from(view.$('[data-setting="node-symbol"]').options, option => ({ value: option.value, label: option.textContent.replace(/^.*\((.*)\)\s*$/, '$1').trim() }));
-  const body = view.symbolTable.querySelector('tbody');
-  values.forEach((v, i) => {
-    const row = document.createElement('tr');
-    const shape = row.appendChild(html`<td class="legend-mark"><button type="button" class="legend-shape" aria-haspopup="dialog"></button></td>`.firstElementChild).firstElementChild;
-    const draw = () => shape.replaceChildren(app.MT.shapeGlyph(app.temp.style.nodeSymbolMap(v)));
-    draw();
-    row.append(html`<td data-value="${v}">${app.MT.valueLabel(v)}</td>`);
-    if (counts) row.append(html`<td class="legend-number">${aggregates[v]}</td>`);
-    if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[v] / count))}</td>`);
-    app.MT.nameRow(row, app.MT.valueLabel(v));
-    shape.addEventListener('click', () => app.MT.shapePopover(shape, {
-      title: 'Shape for ' + row.querySelector('td[data-value]').textContent,
-      shape: app.temp.style.nodeSymbolMap(v),
-      shapes,
-      onShape: symbol => {
-        nodeSymbols.splice(i, 1, symbol);
-        app.temp.style.nodeSymbolMap = d3.scaleOrdinal(nodeSymbols).domain(values);
-        // During the timeline, the saved shapes change too
-        if (view.get('node-timeline-variable') !== 'None') {
-          const key = app.session.style.nodeSymbolsTableKeys[variable].findIndex(k => k === v);
-          app.session.style.nodeSymbolsTable[variable].splice(key, 1, symbol);
-        }
-        draw();
-        redrawNodes(view);
-      }
-    }));
-    // Double-click a value (or press F2 or Enter on it) to rename it here
-    const name = /** @type {HTMLElement} */ (row.querySelector('td[data-value]'));
-    app.MT.renamable(name);
-    name.addEventListener('focusout', () => {
-      name.contentEditable = 'false';
-      app.MT.nameRow(row, name.textContent);
-    });
-    body.append(row);
-  });
-  app.MT.legendHead(view.symbolWrapper, title, values.length);
-  app.MT.sortableLegend(body);
-  view.symbolWrapper.hidden = !view.get('node-symbol-table-show');
-  redrawNodes(view);
-}
-
 function nodeColor(view, d) {
   const variable = view.get('node-color-variable');
   if (variable === 'None') return rgba(view.get('node-color'), 1);
@@ -958,24 +834,6 @@ function updateLinkColor(view) {
   showDashTable(view);
 }
 
-// The dash legend: each value of the dash variable, with its line
-function showDashTable(view) {
-  const dash = dashStyles(view);
-  view.dashWrapper.hidden = !dash || !view.get('link-dash-table-show');
-  if (!dash) {
-    view.dashTable.replaceChildren();
-    return;
-  }
-  view.dashTable.replaceChildren(html`<thead><tr><th scope="col" class="legend-mark legend-line"><span class="visually-hidden">Line</span></th><th scope="col">Value</th></tr></thead><tbody></tbody>`);
-  view.dashTable.querySelector('tbody').append(...dash.values.map(v => {
-    const row = html`<tr><td class="legend-mark legend-line"><svg width="40" height="10" aria-hidden="true"><line x1="0" y1="5" x2="40" y2="5" stroke="currentColor" stroke-width="2"/></svg></td><td data-value="${v}">${app.MT.valueLabel(v)}</td></tr>`;
-    const line = row.querySelector('line');
-    Object.entries(DASH_ATTRIBUTES[dash.patterns.get(v)] || {}).forEach(([name, value]) => line.setAttribute(name, value));
-    return row;
-  }));
-  app.MT.legendHead(view.dashWrapper, 'Link ' + app.MT.titleize(dash.variable), dash.values.length);
-}
-
 function setLinkOpacity(view) {
   if (view.graph) view.graph.setConfigPartial({ linkOpacity: 1 - view.get('link-opacity') });
   refresh(view);
@@ -1041,252 +899,10 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// The polygon table's heading row: the swatches' column, then Value and Count, which sort
-// it, and Frequency. Its title is in its header, where it can be renamed (#295).
-function polygonTableHeader(view, header, counts, frequencies) {
-  // (Sorted by count and then by name, the name decides the order, so only its arrow shows)
-  const byname = !!view.get('polygon-color-table-name-sort');
-  // The column it's sorted by flips; the other sorts ascending
-  const sortBy = (key, other) => () => {
-    const sorted = (key === 'polygon-color-table-name-sort') === byname;
-    view.settings.set(other, '');
-    view.settings.set(key, sorted && view.get(key) === 'ASC' ? 'DESC' : 'ASC');
-    showPolygonTable(view);
-  };
-  header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th>`);
-  header.append(app.MT.sortHeader('Value', view.get('polygon-color-table-name-sort'), sortBy('polygon-color-table-name-sort', 'polygon-color-table-counts-sort')));
-  if (counts) header.append(app.MT.sortHeader('Count', byname ? '' : view.get('polygon-color-table-counts-sort'), sortBy('polygon-color-table-counts-sort', 'polygon-color-table-name-sort')));
-  if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
-}
-
-// The polygon table's title: the grouping variable's name, or the one it was renamed to
-function polygonTableTitle(view) {
-  const foci = view.get('polygons-foci');
-  return app.session.style.overwrite && app.session.style.overwrite.polygonColorHeaderVariable == foci ? app.session.style.overwrite.polygonColorHeaderTitle : 'Polygon ' + app.MT.titleize(foci); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
-}
-
-// The groups, sorted by their counts in aggregates and then by name, as the
-// table's settings say
-function sortedPolygonValues(view, aggregates) {
-  const values = Object.keys(aggregates);
-  if (view.get('polygon-color-table-counts-sort') === 'ASC') values.sort((a, b) => aggregates[a] - aggregates[b]);
-  else if (view.get('polygon-color-table-counts-sort') === 'DESC') values.sort((a, b) => aggregates[b] - aggregates[a]);
-  if (view.get('polygon-color-table-name-sort') === 'ASC') values.sort((a, b) => Number(a) - Number(b));
-  else if (view.get('polygon-color-table-name-sort') === 'DESC') values.sort((a, b) => Number(b) - Number(a));
-  return values;
-}
-
-// The polygon table's row for the ith of values: its swatch (which sets its color and
-// transparency), name, count and frequency; the name can be changed too
-function polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }) {
-  const value = values[i];
-  app.session.style.polygonColors.splice(i, 1, app.temp.style.polygonColorMap(value));
-  app.session.style.polygonAlphas.splice(i, 1, app.temp.style.polygonAlphaMap(value));
-  const row = document.createElement('tr');
-  const mark = row.appendChild(document.createElement('td'));
-  mark.className = 'legend-mark';
-  mark.append(app.MT.legendSwatch({
-    value: app.session.style.polygonValueNames[value] || app.MT.valueLabel(value),
-    color: () => app.temp.style.polygonColorMap(value),
-    alpha: () => app.temp.style.polygonAlphaMap(value),
-    palette: () => app.MT.COLOR_BLIND_SAFE,
-    onColor: color => {
-      app.session.style.polygonColors.splice(i, 1, color);
-      remap();
-      drawOverlays(view);
-    },
-    onAlpha: alpha => {
-      app.session.style.polygonAlphas.splice(i, 1, alpha);
-      remap();
-      drawOverlays(view);
-    }
-  }));
-  row.append(html`<td data-value="${value}">${app.session.style.polygonValueNames[value] || app.MT.valueLabel(value)}</td>`);
-  if (counts) row.append(html`<td class="legend-number">${aggregates[value]}</td>`);
-  if (frequencies) row.append(html`<td class="legend-number">${intl.count((aggregates[value] / total))}</td>`);
-  app.MT.nameRow(row, app.session.style.polygonValueNames[value] || app.MT.valueLabel(value));
-  // Double-click a value (or press F2 or Enter on it) to rename it
-  const name = /** @type {HTMLElement} */ (row.querySelector('td[data-value]'));
-  app.MT.renamable(name);
-  name.addEventListener('focusout', () => {
-    name.contentEditable = 'false';
-    app.session.style.polygonValueNames[value] = name.textContent;
-    app.MT.nameRow(row, name.textContent);
-  });
-  return row;
-}
-
-// Polygon colors by group, listed in a table where each can be changed
-function showPolygonTable(view) {
-  if (!view.get('polygons-show') || !view.get('polygons-color-show')) {
-    view.polygonTable.replaceChildren();
-    view.polygonWrapper.hidden = true;
-    return;
-  }
-  const counts = view.get('polygon-color-table-counts'), frequencies = view.get('polygon-color-table-frequencies');
-  view.polygonTable.replaceChildren(html`<thead><tr></tr></thead><tbody></tbody>`);
-  polygonTableHeader(view, view.polygonTable.querySelector('tr'), counts, frequencies);
-
-  if (!app.session.style.polygonValueNames) app.session.style.polygonValueNames = {};
-  const aggregates = app.MT.createPolygonColorMap();
-  const values = sortedPolygonValues(view, aggregates);
-  const total = values.reduce((sum, v) => sum + aggregates[v], 0);
-  const remap = () => {
-    app.temp.style.polygonColorMap = d3.scaleOrdinal(app.session.style.polygonColors).domain(values);
-    app.temp.style.polygonAlphaMap = d3.scaleOrdinal(app.session.style.polygonAlphas).domain(values);
-  };
-  const body = view.polygonTable.querySelector('tbody');
-  values.forEach((value, i) => {
-    body.append(polygonTableRow(view, values, i, { aggregates, total, counts, frequencies, remap }));
-  });
-  remap();
-  app.MT.legendHead(view.polygonWrapper, polygonTableTitle(view), values.length);
-  app.MT.sortableLegend(body);
-  view.polygonWrapper.hidden = !view.get('polygon-color-table-show');
-  drawOverlays(view);
-}
-
 // Export ------------------------------------------------------------------------
 
 // Screen pixels per unit of simulation space
 const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
-
-// An SVG copy of what's on screen, with real d3 symbols and the selected nodes' outlines,
-// the color legends and the network summary, for export.
-function buildExportSVG(view) {
-  syncPositions(view);
-  const width = view.container.clientWidth, height = view.container.clientHeight, k = zoomScale(view);
-  const svgNode = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const svg = d3.select(svgNode)
-    .attr('xmlns', 'http://www.w3.org/2000/svg')
-    .attr('width', width)
-    .attr('height', height);
-  // Off screen while it's being saved (the SVG itself must stay unstyled,
-  // since its computed styles are copied into the file)
-  const wrapper = document.createElement('div');
-  wrapper.style.cssText = 'position: absolute; left: -100000px; top: 0;';
-  wrapper.appendChild(svgNode);
-  view.container.appendChild(wrapper);
-  svg.append('rect').attr('width', width).attr('height', height).attr('fill', view.get('background-color'));
-  const screen = view.points.map(d => view.graph.spaceToScreenPosition([d.x, d.y]));
-
-  svg.append('defs').append('marker')
-    .attr('id', 'export-end-arrow')
-    .attr('viewBox', '0 0 10 10')
-    .attr('refX', 20)
-    .attr('refY', 5)
-    .attr('markerWidth', 4)
-    .attr('markerHeight', 4)
-    .attr('orient', 'auto')
-    .append('path')
-    .attr('d', 'M0,0 L0,10 L10,5 z');
-
-  exportPolygons(view, svg, screen, k);
-  exportLinks(view, svg, screen, k);
-  exportNodes(view, svg, screen, k);
-  exportLabels(view, svg);
-  const [nodeLegend, linkLegend] = exportLegends(view, svgNode);
-  const stats = exportStatistics(view, svg);
-  view.exportExtras = [wrapper, nodeLegend, linkLegend, stats].filter(Boolean);
-  return svgNode;
-}
-
-function exportPolygons(view, svg, screen, k) {
-  if (!view.get('polygons-show')) return;
-  const polygons = svg.append('g').attr('class', 'clusters');
-  view.groups.forEach(group => {
-    const hull = d3.polygonHull(group.indices.map(i => screen[i]));
-    if (!hull) return;
-    const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
-    const opacity = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
-    polygons.append('path')
-      .attr('d', 'M' + hull.join('L') + 'Z')
-      .style('fill', fill).style('stroke', fill)
-      .style('stroke-width', 40 * k).style('stroke-linejoin', 'round')
-      .style('opacity', opacity);
-  });
-}
-
-function exportLinks(view, svg, screen, k) {
-  const widths = linkWidths(view) || view.links.map(() => view.get('link-width'));
-  const linkOpacity = 1 - view.get('link-opacity');
-  const linkGroup = svg.append('g').attr('class', 'links');
-  const dash = dashStyles(view);
-  view.links.forEach((l, i) => {
-    const a = screen[view.pointIndex.get(l.source)], b = screen[view.pointIndex.get(l.target)];
-    const [r, g, bl, alpha] = linkColor(view, l);
-    const line = linkGroup.append('line')
-      .attr('x1', a[0]).attr('y1', a[1]).attr('x2', b[0]).attr('y2', b[1])
-      .attr('stroke', d3.rgb(r * 255, g * 255, bl * 255).toString())
-      .attr('opacity', alpha * linkOpacity)
-      .attr('stroke-width', widths[i] * k);
-    Object.entries(DASH_ATTRIBUTES[linkPattern(view, l, dash)] || {}).forEach(([name, value]) => line.attr(name, value));
-    if (view.get('link-directed')) line.attr('marker-end', 'url(#export-end-arrow)');
-  });
-}
-
-function exportNodes(view, svg, screen, k) {
-  const areas = nodeAreas(view);
-  const nodeGroup = svg.append('g').attr('class', 'nodes');
-  view.points.forEach((d, i) => {
-    const [r, g, b, alpha] = nodeColor(view, d);
-    nodeGroup.append('path')
-      .attr('d', d3.symbol().size(areas[i] * k * k).type(d3[nodeSymbol(view, d)] || d3.symbolCircle)())
-      .attr('transform', `translate(${screen[i][0]}, ${screen[i][1]})`)
-      .attr('fill', d3.rgb(r * 255, g * 255, b * 255).toString())
-      .attr('opacity', alpha)
-      // Only the selected nodes have an outline, as on screen (#544)
-      .attr('stroke', d.selected ? '#ff8300' : 'none')
-      .attr('stroke-width', d.selected ? 4 : 0);
-  });
-}
-
-function exportLabels(view, svg) {
-  labelPositions(view).forEach(({ text, x, y, anchor, size }) => {
-    svg.append('text').attr('x', x).attr('y', y).attr('text-anchor', anchor)
-      .style('font-size', size + 'px').style('font-family', 'sans-serif').text(text);
-  });
-}
-
-// Whether a floating panel is on screen: one with no colour variable, or that the user hid, has
-// display: none and an empty box, and would be exported as an empty table at a stray place (#387)
-const shown = element => !!element && element.getClientRects().length > 0;
-
-// The color legends, as their tables show them, or null for one that isn't shown (#387)
-function exportLegends(view, svgNode) {
-  const legend = (kind, aggregates, total) => {
-    const wrapper = document.getElementById(kind + '-color-table-wrapper');
-    const variable = view.get(kind + '-color-variable');
-    if (variable === 'None' || !shown(wrapper)) return null;
-    const columns = [(kind === 'node' ? 'Node ' : 'Link ') + app.MT.titleize(variable)];
-    if (view.get(kind + '-color-table-counts')) columns.push('Count');
-    if (view.get(kind + '-color-table-frequencies')) columns.push('Frequency');
-    columns.push('Color');
-    const names = app.session.style[kind + 'ValueNames'], colorMap = app.temp.style[kind + 'ColorMap'];
-    const data = Object.keys(aggregates).map(value => ({
-      [kind === 'node' ? 'Node' : 'Link']: names[value] ? names[value] : app.MT.valueLabel(value),
-      Count: view.get(kind + '-color-table-counts') ? aggregates[value] : undefined,
-      Frequency: view.get(kind + '-color-table-frequencies') ? intl.count((aggregates[value] / total)) : undefined,
-      Color: { swatch: colorMap(value) }
-    }));
-    return app.MT.tabulate(data, columns, wrapper, svgNode, view.container);
-  };
-  return [legend('node', app.MT.createNodeColorMap(), app.MT.getVisibleNodes().length), legend('link', app.MT.createLinkColorMap(), app.MT.getVisibleLinks().length)];
-}
-
-// The network summary, as one line of text along the bottom of the image, or null when it isn't
-// shown. It is a line along the bottom of the page now, under every view, rather than a box over
-// the network (#529), and its words are written as text, never as markup (#388).
-function exportStatistics(view, svg) {
-  const summary = document.getElementById('network-statistics');
-  if (!shown(summary)) return null;
-  const text = app.MT.networkSummaryText();
-  return svg.append('text').attr('class', 'network-summary')
-    .attr('x', 8).attr('y', view.container.clientHeight - 8)
-    .attr('fill', view.get('background-color-contrast'))
-    .style('font-size', '12px').style('font-family', 'sans-serif')
-    .text(text).node();
-}
 
 // Overlays ----------------------------------------------------------------------
 
@@ -1296,184 +912,6 @@ function updateTracking(view) {
   const needAll = view.get('polygons-show') || (view.get('node-label-variable') !== 'None' && view.points.length <= 2000);
   // (and the keyboard's, for its ring)
   view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : view.focused !== undefined ? [view.focused] : []);
-}
-
-// While the layout runs, the overlays (labels, polygons, the focus ring) are
-// drawn where the GPU last said the points were, a frame or two behind, rather
-// than waiting for it on every frame (#415)
-const readOptions = view => view.graph && view.graph.isSimulationRunning ? { nonBlocking: true } : undefined;
-
-function spacePosition(view, i, tracked) {
-  const p = tracked.get(i);
-  if (p) return p;
-  return [view.points[i].x, view.points[i].y];
-}
-
-// Node labels to draw: every point while there are few, otherwise the
-// evenly spaced sample of on-screen points cosmos.gl provides. Labels keep
-// their size on screen as the view zooms (their place beside the node
-// follows the node's size).
-function labelPositions(view) {
-  const labelVar = view.get('node-label-variable');
-  if (!labelVar || labelVar === 'None' || !view.graph || !view.points.length) return [];
-  const k = zoomScale(view), size = view.get('node-label-size');
-  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  const sample = view.points.length <= 2000 ? null : view.graph.getSampledPointPositionsMap(readOptions(view));
-  const indices = sample ? Array.from(sample.keys()) : view.points.map((d, i) => i);
-  let anchor = 'start', dx = 8, dy = (size - 4 * k) / 2;
-  switch (view.get('node-label-orientation')) {
-    case 'Left': anchor = 'end'; dx = -8; break;
-    case 'Top': anchor = 'middle'; dx = 0; dy = 4 * k - size; break;
-    case 'Bottom': anchor = 'middle'; dx = 0; dy = size + 4 * k; break;
-    case 'Middle': anchor = 'middle'; dx = 0; break;
-  }
-  return indices.map(i => {
-    const [x, y] = view.graph.spaceToScreenPosition(sample ? sample.get(i) : spacePosition(view, i, tracked));
-    return { text: view.points[i][labelVar], x: x + dx * k, y: y + dy, anchor, size };
-  }).filter(l => l.text != null && l.text !== '');
-}
-
-function drawOverlays(view) {
-  if (view.overlayQueued) return;
-  view.overlayQueued = true;
-  requestAnimationFrame(() => {
-    view.overlayQueued = false;
-    paintOverlays(view);
-  });
-}
-
-function sizeCanvas(view, canvas) {
-  const ratio = window.devicePixelRatio || 1;
-  const w = view.container.clientWidth, h = view.container.clientHeight;
-  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-    canvas.style.width = w + 'px';
-    canvas.style.height = h + 'px';
-  }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  return ctx;
-}
-
-// Gridlines every 100 pixels, on the underlay
-function paintGridlines(under, w, h) {
-  under.strokeStyle = 'lightgray';
-  under.lineWidth = 1;
-  under.beginPath();
-  for (let d = 0; d * 100 <= Math.max(w, h); d++) {
-    under.moveTo(0, d * 100); under.lineTo(w, d * 100);
-    under.moveTo(d * 100, 0); under.lineTo(d * 100, h);
-  }
-  under.stroke();
-}
-
-// A rounded hull around each group's nodes, on the underlay
-function paintPolygons(view, under, k, tracked) {
-  view.groups.forEach(group => {
-    const hull = d3.polygonHull(group.indices.map(i => view.graph.spaceToScreenPosition(spacePosition(view, i, tracked))));
-    if (!hull) return;
-    const fill = view.get('polygons-color-show') ? app.temp.style.polygonColorMap(group.key) : view.get('polygon-color');
-    under.globalAlpha = view.get('polygons-color-show') ? app.temp.style.polygonAlphaMap(group.key) : 0.4;
-    under.fillStyle = under.strokeStyle = fill;
-    under.lineWidth = 40 * k;
-    under.lineJoin = 'round';
-    under.beginPath();
-    hull.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
-    under.closePath();
-    under.fill();
-    under.stroke();
-    view.drawn.polygons++;
-  });
-  under.globalAlpha = 1;
-}
-
-// Labels in the contrast color with a halo of the background, skipping
-// any that would run into one already drawn (or off the view). This leaves
-// the overlay's fill and stroke in those colors, for the focus ring.
-function paintNodeLabels(view, over, w, h) {
-  over.fillStyle = d3.hsl(view.get('background-color')).l < 0.5 ? '#ffffff' : '#000000';
-  over.strokeStyle = view.get('background-color');
-  over.lineWidth = 3;
-  over.lineJoin = 'round';
-  const placed = [];
-  labelPositions(view).forEach(({ text, x, y, anchor, size }) => {
-    over.font = size + 'px sans-serif';
-    over.textAlign = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
-    const width = over.measureText(text).width;
-    const left = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
-    const box = [left - 2, y - size, left + width + 2, y + size * 0.25];
-    if (box[0] < 0 || box[2] > w || box[1] < 0 || box[3] > h) return;
-    if (placed.some(b => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) return;
-    placed.push(box);
-    over.strokeText(text, x, y);
-    over.fillText(text, x, y);
-    view.drawn.labels++;
-  });
-}
-
-// The link label variable along the sampled links, turned to read left to
-// right, while it is big enough to read
-function paintLinkLabels(view, over, k) {
-  const linkLabel = view.get('link-label-variable');
-  if (!linkLabel || linkLabel === 'None' || !view.links.length) return;
-  const size = 16 * k;
-  if (size < 4) return;
-  const { indices, positions, angles } = view.graph.getSampledLinks();
-  over.font = size + 'px sans-serif';
-  over.textAlign = 'center';
-  indices.forEach((l, i) => {
-    const text = view.links[l] && view.links[l][linkLabel];
-    if (text == null) return;
-    const [x, y] = view.graph.spaceToScreenPosition([positions[2 * i], positions[2 * i + 1]]);
-    let angle = angles[i];
-    if (angle > Math.PI / 2) angle -= Math.PI;
-    if (angle < -Math.PI / 2) angle += Math.PI;
-    over.save();
-    over.translate(x, y);
-    over.rotate(angle);
-    over.fillText(text, 0, view.get('link-width') * k + 2 + size);
-    over.restore();
-  });
-}
-
-// The keyboard's node: a ring in the contrast color with a halo of the
-// background, and its ID above it
-function paintFocusRing(view, over, k, tracked) {
-  const p = spacePosition(view, view.focused, tracked);
-  if (!isNumber(p[0]) || !isNumber(p[1])) return;
-  const [x, y] = view.graph.spaceToScreenPosition(p);
-  const r = Math.max(6, view.diameters[view.focused] * k / 2) + 5;
-  over.beginPath();
-  over.arc(x, y, r, 0, 2 * Math.PI);
-  over.lineWidth = 6;
-  over.stroke();
-  over.lineWidth = 2.5;
-  over.strokeStyle = over.fillStyle;
-  over.stroke();
-  over.font = 'bold 14px sans-serif';
-  over.textAlign = 'center';
-  over.lineWidth = 3;
-  over.strokeStyle = view.get('background-color');
-  over.strokeText(view.points[view.focused]._id, x, y - r - 6);
-  over.fillText(view.points[view.focused]._id, x, y - r - 6);
-  view.drawn.focus = 1;
-}
-
-// Draws what goes under the nodes (gridlines, polygons) and over them
-// (labels, the focus ring) on their two canvases
-function paintOverlays(view) {
-  if (!view.graph) return;
-  const w = view.container.clientWidth, h = view.container.clientHeight, k = zoomScale(view);
-  const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
-  const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  view.drawn.labels = view.drawn.polygons = view.drawn.focus = 0;
-  if (view.get('network-gridlines-show')) paintGridlines(under, w, h);
-  if (view.get('polygons-show')) paintPolygons(view, under, k, tracked);
-  paintNodeLabels(view, over, w, h);
-  paintLinkLabels(view, over, k);
-  if (ringed(view)) paintFocusRing(view, over, k, tracked);
 }
 
 // Node hover is found here with cosmos.gl's synchronous point query: its own
@@ -1801,37 +1239,6 @@ function showRows(view) {
 function setBackground(view) {
   paintBackground(view.container, view.get('background-color'));
   drawOverlays(view);
-}
-
-// Saves the visible network as GraphML and says what was written (#314). The layout is what the
-// view shows: positions read back from the GPU, the color and the diameter in pixels.
-// (The writer loads when the export runs, not with the view (Refs #421))
-async function exportGraphML(view, name) {
-  const { buildGraphML, prepareGraphML } = await import('../src/formats/graphml.js');
-  const checked = field => view.$(`[name="${field}"]`).checked;
-  const nodes = app.MT.getVisibleNodes(true);
-  let layout = null;
-  if (checked('export-graphml-layout') && view.graph) {
-    syncPositions(view);
-    layout = new Map();
-    nodes.forEach(d => {
-      const i = view.pointIndex.get(d._id);
-      const point = i === undefined ? undefined : view.points[i];
-      if (!point || !isNumber(point.x)) return;
-      const c = d3.rgb(...nodeColor(view, point).slice(0, 3).map(v => v * 255));
-      layout.set(String(d._id), { x: point.x, y: point.y, color: c.formatHex(), size: view.diameters[i] });
-    });
-  }
-  const prepared = prepareGraphML({
-    nodes, links: app.MT.getVisibleLinks(),
-    nodeFields: app.session.data.nodeFields.filter(field => field !== 'index' && field !== 'visible'),
-    linkFields: app.session.data.linkFields,
-    metric: view.get('default-distance-metric') ?? app.session.style.widgets['default-distance-metric'],
-    layout, sequences: checked('export-graphml-sequences')
-  });
-  const result = buildGraphML(prepared.nodes, prepared.links, prepared.nodeFields, prepared.linkFields, !!view.get('link-directed'));
-  app.MT.exportBlob(result.text, 'application/xml', name + '.graphml');
-  app.MT.toast.success('Saved ' + plural(result.nodes, 'node') + ' and ' + plural(result.links, 'link') + ' as GraphML.');
 }
 
 // The tooltip variables menu, the buttons, the export and the floating tables.
