@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The Graph view's histogram ticks are 12 px, as the other views' labels are, and its legend sits above the plot in a narrow view instead of covering it (Fixes #604)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)

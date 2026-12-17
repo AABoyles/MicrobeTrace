@@ -379,6 +379,57 @@ test('the graph follows the panel size', async () => {
   await expect.poll(async () => (await graph()).width).toBe(before);
 });
 
+// The axes' tick labels are read at the size of the other views' labels (#604): d3's 10 px
+// was too small, in either theme
+test('the axes’ tick labels are 12 px, in light and dark (#604)', async () => {
+  const initial = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  try {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'))).toBe(scheme);
+      const sizes = await view().locator('.axis .tick text').evaluateAll(els => [...new Set(els.map(el => getComputedStyle(el).fontSize))]);
+      expect(sizes, scheme).toEqual(['12px']);
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: initial });
+  }
+});
+
+// The legend card docks at the right and takes room from the plot. In a narrow view it sits
+// above the plot instead, so no bar is under it (#604), in either theme
+test('the legend sits off the plot, above it when the view is narrow, in light and dark (#604)', async () => {
+  const initial = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // Resizes, and waits for the graph to draw at its new width (it redraws when the view resizes)
+  const resize = async width => {
+    const before = (await graph()).width;
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await graph()).width).not.toBe(before);
+  };
+  try {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [1400, 420]) {
+        await resize(1000);
+        await resize(width);
+        const result = await view().evaluate(root => {
+          const card = root.querySelector('.legend-card');
+          const r = el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+          return { card: r(card), bars: Array.from(root.querySelectorAll('.graph-svg .bar')).map(r), axis: r(root.querySelector('.graph-svg .axis--x')) };
+        });
+        const where = `${scheme} at ${width}`;
+        expect(result.bars.filter(bar => overlaps(bar, result.card)), where).toEqual([]);
+        // The plot keeps room to read: the bottom axis is at least 200 px across
+        expect(result.axis.right - result.axis.left, where).toBeGreaterThanOrEqual(200);
+        if (width === 420) expect(result.card.bottom, where).toBeLessThanOrEqual(result.axis.top + 1);
+      }
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: initial });
+    await page.setViewportSize({ width: 1400, height: 900 });
+  }
+});
+
 test('exports a PNG', async () => {
   const modal = await openExport(page, view(), 'Export Graph');
   await modal.getByPlaceholder('Filename').fill('graph-test');
