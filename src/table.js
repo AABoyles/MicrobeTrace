@@ -71,7 +71,7 @@ const ROW_HEIGHT = 30, ROWS_UNSEEN = 40;
 const MIN_WIDTH = 40;
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const isEmpty = value => value == null || value === '' || (typeof value === 'number' && Number.isNaN(value));
+export const isEmpty = value => value == null || value === '' || (typeof value === 'number' && Number.isNaN(value));
 
 /**
  * Black or white text, whichever stands out more from a background (by WCAG's contrast ratio,
@@ -90,6 +90,120 @@ export function compareValues(a, b) {
   return collator.compare(Array.isArray(a) ? a.join(', ') : String(a), Array.isArray(b) ? b.join(', ') : String(b));
 }
 
+/**
+ * The direction a click on a column's header sorts it in: ascending, then descending
+ * @param {{ field: string, dir: 'asc' | 'desc' } | null} sortBy The sort now
+ * @param {string | undefined} field
+ * @returns {'asc' | 'desc'}
+ */
+export function nextSortDir(sortBy, field) {
+  return sortBy && sortBy.field === field && sortBy.dir === 'asc' ? 'desc' : 'asc';
+}
+
+/**
+ * The rows sorted by a column (a copy; no column, no sort), empty values last either way
+ * (#616, moved out of createTable so it can be tested without a page)
+ * @param {any[]} data
+ * @param {Column | undefined} column The column to sort by
+ * @param {{ field: string, dir: 'asc' | 'desc' } | null} sortBy
+ */
+export function sortRows(data, column, sortBy) {
+  const order = data.slice();
+  if (column && sortBy) {
+    const compare = typeof column.sort === 'function' ? column.sort : compareValues;
+    const dir = sortBy.dir === 'desc' ? -1 : 1, field = column.field;
+    order.sort((a, b) => {
+      const x = a[field], y = b[field];
+      const ex = isEmpty(x), ey = isEmpty(y);
+      // (Empty values go last, either way)
+      if (ex || ey) return Number(ex) - Number(ey);
+      return dir * compare(x, y);
+    });
+  }
+  return order;
+}
+
+/**
+ * Pinned rows go first. A few stay in sight as the rest scroll (`pins`); more than `room` would
+ * hide the rest, so then they lead the rows instead.
+ * @param {any[]} order
+ * @param {((row: any) => boolean) | undefined} isPinned
+ * @param {number} room How many pinned rows fit
+ * @returns {{ pins: any[], rest: any[] }}
+ */
+export function splitPinned(order, isPinned, room) {
+  if (!isPinned) return { pins: [], rest: order };
+  const pinned = [], others = [];
+  order.forEach(row => (isPinned(row) ? pinned : others).push(row));
+  if (pinned.length && pinned.length <= room) return { pins: pinned, rest: others };
+  return { pins: [], rest: pinned.length ? pinned.concat(others) : order };
+}
+
+/** How many pinned rows fit in a third of a table `height` tall (3 before it is shown) */
+export const pinRoom = (height, rowHeight) => height ? Math.floor(height / 3 / rowHeight) : 3;
+
+/**
+ * The main rows to draw, by index: those in sight with OVERSCAN to spare, or all of them
+ * @param {{ virtual: boolean, count: number, scrollTop: number, above: number, height: number, rowHeight: number }} view
+ *   `above` is the header and pinned rows, which the scroll offset includes
+ */
+export function rowWindow({ virtual, count, scrollTop, above, height, rowHeight }) {
+  if (!virtual) return { start: 0, end: count };
+  const top = Math.max(0, scrollTop - above);
+  const seen = height ? Math.ceil(height / rowHeight) : ROWS_UNSEEN;
+  const first = Math.floor(top / rowHeight);
+  return { start: Math.max(0, first - OVERSCAN), end: Math.min(count, first + seen + OVERSCAN) };
+}
+
+/**
+ * Where a header dragged to `x` is let go: the index of the first column whose middle is right
+ * of the pointer (the count if none), and the index the dragged column `from` ends at
+ * @param {({ left: number, width: number } | null)[]} boxes The columns' headers, if drawn
+ * @param {number} x
+ * @param {number} from
+ */
+export function dropPlace(boxes, x, from) {
+  let before = boxes.findIndex(h => h && x < h.left + h.width / 2);
+  if (before < 0) before = boxes.length;
+  return { before, to: before > from ? before - 1 : before };
+}
+
+/**
+ * The row the keys move to from row `index` of `count`, clamped; undefined for any other key
+ * @param {string} key
+ * @param {number} index
+ * @param {number} count
+ * @param {number} page Rows in a page
+ */
+export function keyTarget(key, index, count, page) {
+  const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: count - 1, PageDown: index + page, PageUp: index - page }[key];
+  return to === undefined ? undefined : Math.max(0, Math.min(count - 1, to));
+}
+
+/**
+ * Column widths given the contents' widths: dragged and fixed widths win; with `fit` 'content'
+ * the last column takes what's left, and with 'fill' the rest share the room out
+ * @param {{ natural: number[], dragged: (number | undefined)[], fixed: (number | undefined)[], room: number, fit: 'content' | 'fill' }} args
+ */
+export function fitWidths({ natural, dragged, fixed, room, fit }) {
+  const widths = natural.map((n, i) => dragged[i] ?? fixed[i] ?? Math.ceil(n));
+  const set = natural.map((_, i) => dragged[i] !== undefined || fixed[i] !== undefined);
+  const sum = widths.reduce((a, b) => a + b, 0);
+  if (room && sum < room && fit === 'content') {
+    // The last column takes what's left
+    widths[widths.length - 1] += room - sum;
+  } else if (room && sum !== room && fit === 'fill') {
+    // Columns not set by hand share out the width, in proportion to their contents
+    const fixedSum = widths.reduce((a, w, i) => a + (set[i] ? w : 0), 0);
+    const free = sum - fixedSum;
+    if (free > 0) {
+      const scale = Math.max(0, room - fixedSum) / free;
+      widths.forEach((w, i) => { if (!set[i]) widths[i] = Math.max(MIN_WIDTH, Math.floor(w * scale)); });
+    }
+  }
+  return widths;
+}
+
 const tables = new WeakMap();
 /** The table drawn in an element (the one given to createTable, or its scroller). */
 export const tableOf = element => tables.get(element) || null;
@@ -99,7 +213,7 @@ const make = (tag, className) => {
   if (className) element.className = className;
   return element;
 };
-const text = value => value == null ? '' : Array.isArray(value) ? value.join(', ') : String(value);
+export const text = value => value == null ? '' : Array.isArray(value) ? value.join(', ') : String(value);
 
 /**
  * Draws a table in an element.
@@ -203,8 +317,7 @@ export function createTable(where, options = {}) {
       arrow.setAttribute('aria-hidden', 'true');
       button.append(label, arrow);
       button.addEventListener('click', () => {
-        const dir = sortBy && sortBy.field === column.field && sortBy.dir === 'asc' ? 'desc' : 'asc';
-        api.sort(column.field, dir);
+        api.sort(column.field, nextSortDir(sortBy, column.field));
       });
       th.append(button);
     } else {
@@ -271,10 +384,10 @@ export function createTable(where, options = {}) {
         e.preventDefault();
         // The place: before the first column beside it whose middle is right of the pointer
         const siblings = siblingsOf(column), headers = siblings.map(c => headerOf.get(c) || null);
-        let before = headers.findIndex(h => h && e.clientX < h.getBoundingClientRect().left + h.getBoundingClientRect().width / 2);
-        if (before < 0) before = siblings.length;
         const from = siblings.indexOf(column);
-        to = before > from ? before - 1 : before;
+        const place = dropPlace(headers.map(h => h && h.getBoundingClientRect()), e.clientX, from);
+        const before = place.before;
+        to = place.to;
         marks();
         if (to === from) return;
         if (before < siblings.length) headers[before].classList.add('mt-table-drop-before');
@@ -342,40 +455,13 @@ export function createTable(where, options = {}) {
 
   // The rows in order: sorted when a sort is chosen, as given otherwise
   function arrange() {
-    order = data.slice();
     const column = sortBy && leaves.find(c => c.field === sortBy.field);
-    if (column) {
-      const compare = typeof column.sort === 'function' ? column.sort : compareValues;
-      const dir = sortBy.dir === 'desc' ? -1 : 1, field = column.field;
-      order.sort((a, b) => {
-        const x = a[field], y = b[field];
-        const ex = isEmpty(x), ey = isEmpty(y);
-        // (Empty values go last, either way)
-        if (ex || ey) return Number(ex) - Number(ey);
-        return dir * compare(x, y);
-      });
-    }
+    order = sortRows(data, column, sortBy);
     pin();
   }
 
-  // Pinned rows go first. A few stay in sight as the rest scroll; more than fit in a third of
-  // the table would hide the rest, so then they lead the rows instead.
   function pin() {
-    if (!options.pinned) {
-      pins = [];
-      rest = order;
-      return;
-    }
-    const pinned = [], others = [];
-    order.forEach(row => (options.pinned(row) ? pinned : others).push(row));
-    const room = scroller.clientHeight ? Math.floor(scroller.clientHeight / 3 / rowHeight) : 3;
-    if (pinned.length && pinned.length <= room) {
-      pins = pinned;
-      rest = others;
-    } else {
-      pins = [];
-      rest = pinned.length ? pinned.concat(others) : order;
-    }
+    ({ pins, rest } = splitPinned(order, options.pinned, pinRoom(scroller.clientHeight, rowHeight)));
   }
 
   function drawRow(row, index) {
@@ -453,11 +539,7 @@ export function createTable(where, options = {}) {
 
   // The main rows in sight (with some to spare), or all of them in a table that doesn't scroll
   function windowOf() {
-    if (!virtual()) return { start: 0, end: rest.length };
-    const top = Math.max(0, scroller.scrollTop - head.offsetHeight - pinnedBody.offsetHeight);
-    const seen = scroller.clientHeight ? Math.ceil(scroller.clientHeight / rowHeight) : ROWS_UNSEEN;
-    const first = Math.floor(top / rowHeight);
-    return { start: Math.max(0, first - OVERSCAN), end: Math.min(rest.length, first + seen + OVERSCAN) };
+    return rowWindow({ virtual: virtual(), count: rest.length, scrollTop: scroller.scrollTop, above: head.offsetHeight + pinnedBody.offsetHeight, height: scroller.clientHeight, rowHeight });
   }
 
   function drawPins() {
@@ -517,21 +599,7 @@ export function createTable(where, options = {}) {
     if (!natural) measure();
     if (!natural) return;
     const room = scroller.clientWidth;
-    const widths = leaves.map((column, i) => dragged.get(column) ?? column.width ?? Math.ceil(natural[i]));
-    const set = leaves.map(column => dragged.has(column) || column.width !== undefined);
-    const sum = widths.reduce((a, b) => a + b, 0);
-    if (room && sum < room && fit === 'content') {
-      // The last column takes what's left
-      widths[widths.length - 1] += room - sum;
-    } else if (room && sum !== room && fit === 'fill') {
-      // Columns not set by hand share out the width, in proportion to their contents
-      const fixed = widths.reduce((a, w, i) => a + (set[i] ? w : 0), 0);
-      const free = sum - fixed;
-      if (free > 0) {
-        const scale = Math.max(0, room - fixed) / free;
-        widths.forEach((w, i) => { if (!set[i]) widths[i] = Math.max(MIN_WIDTH, Math.floor(w * scale)); });
-      }
-    }
+    const widths = fitWidths({ natural, dragged: leaves.map(column => dragged.get(column)), fixed: leaves.map(column => column.width), room, fit });
     Array.from(colgroup.children).forEach((col, i) => { /** @type {HTMLElement} */ (col).style.width = widths[i] + 'px'; });
     table.style.tableLayout = 'fixed';
     table.style.width = widths.reduce((a, b) => a + b, 0) + 'px';
@@ -592,10 +660,10 @@ export function createTable(where, options = {}) {
       if (!tr || event.target !== tr) return;
       const index = Number(tr.dataset.index), count = pins.length + rest.length;
       const page = Math.max(1, Math.floor(scroller.clientHeight / rowHeight) - 1);
-      const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: count - 1, PageDown: index + page, PageUp: index - page }[event.key];
+      const to = keyTarget(event.key, index, count, page);
       if (to !== undefined) {
         event.preventDefault();
-        focusRow(Math.max(0, Math.min(count - 1, to)));
+        focusRow(to);
       } else if (event.key === ' ' || event.key === 'Enter') {
         // (The row clicked keeps the focus, wherever it moves)
         focusOn(tr);
