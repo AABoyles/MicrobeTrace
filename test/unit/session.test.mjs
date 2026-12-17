@@ -162,6 +162,16 @@ test('restoreData adds nodes and links, merges field lists and drops an ID field
   assert.deepStrictEqual(d.nodeExclusions, ['Z']);
 });
 
+test('restoreData keeps a file\'s own _seq and _seqInt columns, which the session lists as fields (#581)', () => {
+  const { root, S } = setup();
+  S.restoreData({
+    nodes: [{ _id: 'A', seq: 'ACGT', _seq: 'lab note', _seqInt: 3 }],
+    links: [], nodeFields: ['_id', '_seq', '_seqInt'],
+  });
+  const [a] = root.session.data.nodes;
+  assert.deepStrictEqual([a.seq, a._seq, a._seqInt], ['ACGT', 'lab note', 3]);
+});
+
 test('restoreData makes an older session\'s aligned sequence (_seq) the sequence (#462)', () => {
   const { root, S } = setup();
   S.restoreData({

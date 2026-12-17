@@ -193,7 +193,13 @@ function createGraph(view) {
 function refresh(view) {
   if (!view.refreshQueued) view.refreshQueued = Promise.resolve().then(() => {
     view.refreshQueued = null;
-    if (view.graph) view.graph.render();
+    // New points are put in place at once (#551). cosmos.gl 3.6 would otherwise animate them
+    // from the old points' places, matched by index rather than by node, and pinned points
+    // (all of them, while the timeline is on) then stay where that left them: nodes stacked
+    // on each other, and their links drawn between the wrong places.
+    const snap = view.snapPositions;
+    view.snapPositions = false;
+    if (view.graph) view.graph.render(undefined, snap ? 0 : undefined);
     drawOverlays(view);
   });
   return view.refreshQueued;
@@ -364,6 +370,9 @@ function render(view) {
   const oldNodes = same ? view.points : timeline ? app.session.network.timelineNodes : app.session.network.nodes;
 
   const previous = new Map(oldNodes.map(d => [d._id, d]));
+  // The nodes shown now stay where they are; the timeline's copies place those it brings back.
+  // (It has none when it was turned on before the network was open, #551.)
+  if (timeline && !same) view.points.forEach(d => previous.set(d._id, d));
   newNodes.forEach(d => {
     const match = previous.get(d._id);
     if (match) {
@@ -385,7 +394,10 @@ function render(view) {
     pairs[2 * i + 1] = view.pointIndex.get(l.target);
   });
 
-  if (!same) view.graph.setPointPositions(initialPositions(view));
+  if (!same) {
+    view.graph.setPointPositions(initialPositions(view));
+    view.snapPositions = true;
+  }
   view.graph.setLinks(pairs);
   describeView(view);
   redrawNodes(view);

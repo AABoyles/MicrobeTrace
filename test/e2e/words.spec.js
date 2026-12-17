@@ -240,8 +240,9 @@ test('the table views use the node color legend’s fonts', async () => {
     // (Polled: a view may draw its table again as it opens)
     await expect.poll(async () => { const cell = await table.locator('tbody td').last().evaluate(font); return [view, cell.size, cell.weight]; }).toEqual([view, value.size, value.weight]);
     await expect.poll(async () => [view, await table.locator('thead th').first().evaluate(font)]).toEqual([view, heading]);
-    // (Counts line up)
-    if (view !== 'table') expect(await table.locator('td.mt-right').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+    // (Counts line up. Polled as above: read once, it caught a cell without the
+    // style while the view drew, and failed a nightly run, #644)
+    if (view !== 'table') await expect.poll(() => table.locator('td.mt-right').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
   }
   expect(errors).toEqual([]);
 });

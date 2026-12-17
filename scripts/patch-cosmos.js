@@ -9,7 +9,7 @@
 // notifications" as an uncaught error. Starting the watch on the next animation
 // frame makes it outside that delivery; its first notification (every new
 // observation gets one) still syncs the size, so nothing is lost.
-const fs = require('fs');
+const { patchPlugin } = require('./patch-plugin');
 
 const FILE = /[\\/]@cosmos\.gl[\\/]graph[\\/]dist[\\/]index\.js$/;
 const FROM = 'this.resizeObserver.observe(this.canvas));';
@@ -25,11 +25,7 @@ function patchCosmos(source) {
   return source.replace(FROM, TO);
 }
 
-const cosmosPlugin = {
-  name: 'patch-cosmos',
-  setup(build) {
-    build.onLoad({ filter: FILE }, args => ({ contents: patchCosmos(fs.readFileSync(args.path, 'utf8')), loader: 'js' }));
-  }
-};
+// Fails the build, through assertApplied(), if no file matches FILE (#610)
+const cosmosPatch = patchPlugin('patch-cosmos', FILE, 'js', patchCosmos);
 
-module.exports = { patchCosmos, cosmosPlugin };
+module.exports = { patchCosmos, cosmosPatch };

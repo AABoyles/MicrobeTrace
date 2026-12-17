@@ -9,14 +9,19 @@ const path = require('path');
 const repo = path.resolve(__dirname, '..', '..');
 
 // The app's own code, as server.js serves it: the files the published site holds, from the
-// repository, or with E2E_SITE from the build in _site/ (its scripts minified, so compared with those)
+// repository, or with E2E_SITE from the build in _site/ (its scripts minified, so compared with those).
+// _site/ also holds the .br and .gz copies build-site.js writes beside its text files: the server
+// sends one of those when a request asks for /file (fetch undoes the encoding), and nothing asks
+// for file.br itself, so compare the file and leave its copies out (#648).
 function appFiles(root) {
   const app = file => /^(src|components|workers)\//.test(file);
   if (!process.env.E2E_SITE) return require('../../scripts/build-site.js').siteFiles().filter(app);
-  return fs.readdirSync(root, { recursive: true, withFileTypes: true })
+  const files = fs.readdirSync(root, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
     .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
     .filter(app);
+  const listed = new Set(files);
+  return files.filter(file => !/\.(br|gz)$/.test(file) || !listed.has(file.replace(/\.(br|gz)$/, '')));
 }
 
 module.exports = async config => {

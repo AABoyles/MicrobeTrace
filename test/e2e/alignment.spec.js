@@ -28,8 +28,7 @@ async function launch(page, align) {
     const modal = page.locator('#sequence-controls-modal');
     await modal.locator('label', { hasText: 'Smith-Waterman' }).click();
     await modal.locator('label', { hasText: 'First Sequence' }).click();
-    // Clicked, the preview aligns the sequences and draws them
-    await modal.locator('.alignment-preview').click();
+    // The preview aligns the sequences and draws them, unasked (#550)
     await expect(modal.locator('.alignment-preview canvas')).toHaveCount(1, { timeout: 30000 });
     await modal.locator('button', { hasText: 'Close' }).click();
     await expect(modal).toBeHidden();
@@ -110,5 +109,36 @@ test('an older session with aligned sequences has its distances computed again (
   expect(result.fromA).toEqual([0, 0, 1]);
   expect(result.contact).toBe('household');
   expect(result.logged).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+// Turning alignment on emptied the preview, and nothing drew it again until the empty box was
+// clicked, so it looked as though no preview was made (#550). It now draws the aligned sequences,
+// and draws them again for a new reference.
+test('the alignment preview draws when alignment is turned on and the reference changes (#550)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.setInputFiles('#data-files', { name: 'indels.fasta', mimeType: 'text/plain', buffer: Buffer.from(fasta) });
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await page.locator('.sequence-controls-button').click();
+  await waitForModal(page, '#sequence-controls-modal');
+  const modal = page.locator('#sequence-controls-modal');
+  const canvas = modal.locator('.alignment-preview canvas');
+  const width = () => canvas.evaluate(c => /** @type {HTMLCanvasElement} */ (c).width);
+  // Unaligned, the widest sequence (c, with its insertion) sets the width
+  await expect(canvas).toHaveCount(1, { timeout: 30000 });
+  expect(await width()).toBe(loaded.c.length);
+  // Aligned to the first sequence, every sequence is on its coordinates
+  await modal.locator('label', { hasText: 'Smith-Waterman' }).click();
+  await modal.locator('label', { hasText: 'First Sequence' }).click();
+  await expect.poll(async () => await canvas.count() && await width(), { timeout: 30000 }).toBe(reference.length);
+  // A reference from a file, shorter than the sequences, is drawn with too
+  await modal.locator('label', { hasText: 'Load From FASTA' }).click();
+  const short = reference.slice(0, 20);
+  await modal.locator('.reference-file').setInputFiles({ name: 'ref.fasta', mimeType: 'text/plain', buffer: Buffer.from(`>ref\n${short}\n`) });
+  await expect.poll(async () => await canvas.count() && await width(), { timeout: 30000 }).toBe(short.length);
+  // Turned off again, the sequences are drawn as loaded
+  await modal.locator('label:has(input[data-setting="align-sw"][value="false"])').click();
+  await expect.poll(async () => await canvas.count() && await width(), { timeout: 30000 }).toBe(loaded.c.length);
   expect(errors).toEqual([]);
 });

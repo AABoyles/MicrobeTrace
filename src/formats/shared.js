@@ -185,3 +185,42 @@ export const loadModule = promise => promise.catch(error => {
   console.error(error);
   throw new Error("the part of MicrobeTrace that reads it couldn't be loaded; check your connection and try again");
 });
+
+// The names of what MicrobeTrace writes on a node or a link itself: its identity, its
+// bookkeeping (index, flags, cluster, degree, where it came from) and the aligner's working
+// fields. A loaded column of one of these names was overwritten, or overwrote ours: a `cluster`
+// column held our component numbers, and a `selected` column of "no" selected every node
+// (#581). Such a column is kept under another name (`ownName`), and the load says so. The
+// node and link skeletons' fields (MT.dataSkeleton) are all here; a unit test checks it.
+// A link's `directed` is not: a file's `directed` column is how a file says a link has a
+// direction, which the readers of graph files give it too.
+export const NODE_OWN = new Set(['_id', 'index', 'selected', 'cluster', 'visible', 'degree', 'origin', 'seq', '_seq', '_seqInt', '_padding', '_score', '_cigar']);
+export const LINK_OWN = new Set(['source', 'target', 'index', 'visible', 'cluster', 'origin', 'nn', 'unmeasured']);
+
+// Renames loaded columns that would collide with the item's own fields: `cluster` is kept as
+// `cluster (file)`, or `cluster (file 2)` when the file has that name too. `own` is the set of
+// names to move aside and `keep` the columns that are what they name (the chosen ID column).
+// Returns rename(key, row), the name to store a column under, and `renamed`, the
+// [from, to] pairs it made, in the order met.
+export function columnRenamer(own, keep = []) {
+  const names = new Map(), renamed = [];
+  const rename = (key, row) => {
+    // eslint-disable-next-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
+    if (!own.has(key) || keep.some(k => k == key)) return key;
+    let name = names.get(key);
+    if (name === undefined) {
+      const taken = n => (row && Object.prototype.hasOwnProperty.call(row, n)) || [...names.values()].includes(n);
+      name = `${key} (file)`;
+      for (let i = 2; taken(name); i++) name = `${key} (file ${i})`;
+      names.set(key, name);
+      renamed.push([key, name]);
+    }
+    return name;
+  };
+  return { rename, renamed };
+}
+
+// What the loading log says of the columns that were renamed
+export const renamedNote = renamed => renamed.length
+  ? `${renamed.length === 1 ? 'A column was' : renamed.length + ' columns were'} renamed, because MicrobeTrace uses ${renamed.length === 1 ? 'its name' : 'their names'} for its own fields: ${renamed.map(([from, to]) => `${from} is now ${to}`).join(', ')}.`
+  : '';

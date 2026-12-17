@@ -1,5 +1,5 @@
 // @ts-check
-import { claimId, cleanCell, sheetRows } from './shared.js';
+import { claimId, cleanCell, sheetRows, NODE_OWN, columnRenamer } from './shared.js';
 import { typeRow } from '../../workers/cells.js';
 
 // A node list: a row for each node, with an ID column, perhaps a sequence column,
@@ -26,16 +26,16 @@ export function detect(text, fileName, table) {
 // The nodes of a node list. options: field1 (the ID column), field2 (the sequence
 // column, or 'None'), delimiter, origin, sheet (the contents are a spreadsheet,
 // not text), sheetName (which of its sheets, #307) and rows (the rows as objects, when
-// they are read already). Returns { nodes, fields, ids, total, blanks, duplicates }: a node for
-// each row with an ID (a repeat is a node again, for the caller to merge), the
+// they are read already). Returns { nodes, fields, ids, total, blanks, duplicates, renamed }: a
+// node for each row with an ID (a repeat is a node again, for the caller to merge), the
 // other columns in the order they were first met (the node fields to list), the IDs
-// the file gave, and how many rows it had.
-// Columns that would overwrite what the node is: its identity, provenance and sequence.
-// The old loader had the same hole; a column named so was copied over them (#337).
-const RESERVED = new Set(['_id', 'origin', 'seq']);
-
+// the file gave, how many rows it had, and the columns renamed ([from, to] pairs).
+// A column named like one of the node's own fields (its identity, provenance, sequence,
+// flags, cluster and degree: NODE_OWN) is kept under another name, `cluster (file)`, so it
+// neither overwrites them nor is overwritten by them (#337, #581).
 export function parse(contents, { field1, field2, delimiter, origin, sheet, sheetName, rows }) {
-  const result = { nodes: [], fields: [], ids: new Set(), total: 0, blanks: 0, duplicates: 0 };
+  const { rename, renamed } = columnRenamer(NODE_OWN);
+  const result = { nodes: [], fields: [], ids: new Set(), total: 0, blanks: 0, duplicates: 0, renamed };
   const known = new Set();
   const addRow = row => {
     result.total++;
@@ -43,9 +43,10 @@ export function parse(contents, { field1, field2, delimiter, origin, sheet, shee
     if (id === null) return;
     const node = { _id: id, seq: field2 === 'None' ? '' : row[field2], origin };
     Object.keys(row).forEach(key => {
-      if (RESERVED.has(key) || key == field1 || key == field2) return; // eslint-disable-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
-      if (!known.has(key)) { known.add(key); result.fields.push(key); }
-      node[key] = row[key]; // (#173)
+      if (key == field1 || key == field2) return; // eslint-disable-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
+      const name = rename(key, row);
+      if (!known.has(name)) { known.add(name); result.fields.push(name); }
+      node[name] = row[key]; // (#173)
     });
     result.nodes.push(node);
   };

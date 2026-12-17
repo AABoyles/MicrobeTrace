@@ -1,6 +1,6 @@
 // @ts-check
 import { MTGraph } from '../graph.js';
-import { cleanID, sheetRows } from './shared.js';
+import { cleanID, sheetRows, LINK_OWN, columnRenamer } from './shared.js';
 import { typeRow } from '../../workers/cells.js';
 
 // A link list: a row for each link, with a source and a target column, perhaps a
@@ -43,38 +43,46 @@ function readRows(contents, { field1, field2, delimiter, sheet, sheetName }) {
 //   total: how many rows,
 //   blanks: rows without a source or target,
 //   noColumn, missing, bad, badExample: how many links had no distance column, an empty
-//     distance, or one that is not a number (and the first of those, as text) (#220).
+//     distance, or one that is not a number (and the first of those, as text) (#220),
+//   renamed: the columns renamed, as [from, to] pairs.
+// A column named like one of the link's own fields (LINK_OWN), or like the distance metric
+// when it is not the distance column, is kept under another name, `cluster (file)`, so it
+// neither overwrites them nor is overwritten by them (#581). The source and target columns
+// are what they name.
 export function parse(contents, options) {
   const { field1, field2, field3, metric, origin } = options;
   const { rows, fields: columns } = options.rows ? { rows: options.rows, fields: options.fields || [] } : readRows(contents, options);
-  const result = { links: [], nodes: [], fields: [], total: rows.length, blanks: 0, noColumn: 0, missing: 0, bad: 0, badExample: null };
+  // eslint-disable-next-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
+  const { rename, renamed } = columnRenamer(new Set([...LINK_OWN, metric]), [field1, field2].concat(field3 == metric ? [field3] : []));
+  const result = { links: [], nodes: [], fields: [], total: rows.length, blanks: 0, noColumn: 0, missing: 0, bad: 0, badExample: null, renamed };
   const known = new Set();
   const noteField = key => { if (!known.has(key)) { known.add(key); result.fields.push(key); } };
 
   for (const row of rows) {
     const copy = {};
     for (const key of Object.keys(row)) {
-      // Read the row by its own header; store under its name as written (#217)
-      copy[key] = row[key];
-      noteField(key);
+      // Read the row by its own header; store under its name as written (#217), or as renamed
+      const name = rename(key, row);
+      copy[name] = row[key];
+      noteField(name);
     }
-    const source = cleanID(copy[field1]), target = cleanID(copy[field2]);
+    const source = cleanID(row[field1]), target = cleanID(row[field2]);
     if (source === '' || target === '') { result.blanks++; continue; }
     /** @type {Record<string, any>} */
     const link = Object.assign({ origin, visible: true }, copy, { source, target });
     // A file's distances are taken to be the distance metric's
-    const distance = field3 === 'None' ? null : MTGraph.parseDistance(copy[field3], { decimalComma: !!options.delimiter && options.delimiter !== ',' });
+    const distance = field3 === 'None' ? null : MTGraph.parseDistance(row[field3], { decimalComma: !!options.delimiter && options.delimiter !== ',' });
     if (distance === null || distance !== distance) {
       if (field3 === 'None') { result.noColumn++; link.unmeasured = true; }
       else if (distance === null) result.missing++;
-      else { result.bad++; if (result.badExample === null) result.badExample = '' + copy[field3]; }
+      else { result.bad++; if (result.badExample === null) result.badExample = '' + row[field3]; }
       if (field3 === 'None' || field3 == metric) delete link[metric]; // eslint-disable-line eqeqeq -- field names arrive from menus and files; a number and its text name the same column
     } else {
       link[metric] = distance;
     }
     result.links.push(link);
   }
-  columns.forEach(noteField);
+  columns.forEach(key => noteField(rename(key, null)));
 
   // Each endpoint once, in the order the rows name them (a blank one is no node)
   const seen = new Set();

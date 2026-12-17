@@ -163,7 +163,7 @@ test('saves the session and reopens it', async () => {
   expect(await fails('open_session', { contents: 'nope' })).toMatch(/valid JSON/);
 });
 
-test('stashes, lists, recalls and deletes', async () => {
+test('stashes, lists, recalls and deletes', { tag: '@slow' }, async () => {
   await launchFixtures();
   const stash = await call('stash_session', { name: 'tool stash' });
   expect(stash.name).toBe('tool stash');

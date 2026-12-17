@@ -574,7 +574,7 @@ export function mount(root, app) {
     show($$('.align-config-row'), get('align-sw'));
     show($('.reference-file-row'), get('align-sw') && referenceSource() === 'file');
   }
-  const { readFastas, showPreview } = createPreview({ app, MT, settings, preview, referenceSource, alignerScoring });
+  const { readFastas, showPreview, refreshPreview } = createPreview({ app, MT, settings, preview, referenceSource, alignerScoring });
 
   // The reference source is three settings, one per choice
   $$('input[name="reference-source"]').forEach(input => {
@@ -587,6 +587,7 @@ export function mount(root, app) {
       // must not be used as though it had been loaded)
       if (input.value === 'file') MT.session.setReference(referenceSelect.value);
       showAlignmentRows();
+      if (get('align-sw')) refreshPreview();
     });
   });
 
@@ -603,7 +604,12 @@ export function mount(root, app) {
     $('.reference-file-name').textContent = file.name;
   });
 
-  referenceSelect.addEventListener('change', () => { MT.session.setReference(referenceSelect.value); });
+  referenceSelect.addEventListener('change', () => {
+    MT.session.setReference(referenceSelect.value);
+    if (get('align-sw') && referenceSource() === 'file') refreshPreview();
+  });
+  // New scores align the preview again (#550)
+  Object.values(alignerInputs).forEach(selector => $(selector).addEventListener('change', () => { if (get('align-sw')) refreshPreview(); }));
 
   // Opening the controls (or clicking the preview) previews the sequences
   $('.sequence-controls-button').addEventListener('click', showPreview);
@@ -810,7 +816,7 @@ export function mount(root, app) {
     settings.subscribe('align-sw', () => {
       settings.set('align-none', !get('align-sw'));
       showAlignmentRows();
-      preview.replaceChildren();
+      refreshPreview();
     })
   ];
   applyMetric(false);

@@ -2,6 +2,69 @@
 // The global timeline: a slider over the dates of the timeline variable that shows the
 // network as of each date, and its Play button. Moved out of src/index.js (#614), which
 // imports it. d3 comes from the page's bundle.
+import { MTDates } from './dates.js';
+
+// How long playing takes from the first date to the last (as the 151 steps of 200 ms it
+// used to take), and how often at most the network is shown again while it plays (#551)
+export const PLAY_MS = 30000;
+export const STEP_MS = 100;
+
+// Whether a value is a date the timeline can run along (#551). Dates read as MT.parseDate
+// reads them, but not every number: parseDate reads a number that isn't a year or a yyyymmdd
+// day as milliseconds into 1970, and Date reads text such as "35" as the year 2035, so a
+// column of ages or counts would make a timeline of absurd dates.
+/**
+ * @param {unknown} value
+ * @param {string} [order] the order of the field's numeric dates (MTDates.dateOrderOf)
+ */
+export function isTimelineDate(value, order) {
+  if (value == null || value === '') return false;
+  if (value instanceof Date) return !isNaN(+value);
+  if (typeof value === 'number') return MTDates.isDateNumber(value);
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return MTDates.isDateNumber(+text) || MTDates.isDayNumber(text);
+  if (text !== '' && !isNaN(+text)) return false;
+  return !!MTDates.parseDate(text, order);
+}
+
+// Whether a field's values are dates to run the timeline along: at least half of those
+// present are (the rest are undated, as MT.dateFields counts them), and there is one
+/** @param {unknown[]} values */
+export function isTimelineField(values) {
+  const present = values.filter(v => v != null && v !== '');
+  const { order } = MTDates.dateOrderOf(present);
+  const dated = present.filter(v => isTimelineDate(v, order)).length;
+  return dated > 0 && dated * 2 >= present.length;
+}
+
+// How many of the sorted times are at or before `until`: the nodes the timeline shows,
+// besides the undated (NaN sorts last, and NaN <= until is false, so they aren't counted)
+/**
+ * @param {Float64Array} sorted
+ * @param {number} until
+ */
+export function countUpTo(sorted, until) {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] <= until) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// Where the handle is after `elapsed` ms of playing, on a track `width` long that it
+// crosses in `duration` ms, having started from `from`
+/**
+ * @param {number} from
+ * @param {number} elapsed
+ * @param {number} width
+ * @param {number} [duration]
+ */
+export function playPosition(from, elapsed, width, duration = PLAY_MS) {
+  return Math.max(0, Math.min(width, from + elapsed / duration * width));
+}
 
 /**
  * @param {any} MT
@@ -14,11 +77,32 @@ export function installTimeline(MT, env, { fitBottom }) {
   const byId = id => document.getElementById(id);
   const settings = MT.settings, events = MT.events;
   const get = key => settings.get(key);
+  // The animation frame of playing, while it plays
+  let frame = 0;
+  // A field refused for the timeline, until the setting is put back to None
+  let refused = null;
 
   // The timeline's bar sits below the views, which shrink to make room for it
   function showTimelineBar(open) {
     byId("global-timeline-wrapper").style.display = open ? "block" : "none";
     fitBottom();
+  }
+
+  // The Play button says what it does next: Play, or Pause while playing. (Its text is
+  // exactly that, which WebMCP's get_timeline reads; the icon has none.)
+  function showPlaying(playing) {
+    const button = byId("timeline-play-button");
+    if (!button) return;
+    const icon = document.createElement("span");
+    icon.className = "bi me-1 " + (playing ? "bi-pause-fill" : "bi-play-fill");
+    icon.setAttribute("aria-hidden", "true");
+    button.replaceChildren(icon, playing ? "Pause" : "Play");
+  }
+  const isPlaying = () => frame !== 0;
+  function stopPlaying() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    showPlaying(false);
   }
 
   // A new timeline variable starts over from the whole network, if the old one
@@ -97,32 +181,32 @@ export function installTimeline(MT, env, { fitBottom }) {
   }
 
   // Draws the timeline for the dates of field: its track, ticks, handle and
-  // label. Returns what the functions below work on: the scale x, the handle's
-  // place (current) and the end of the track (target).
+  // label, across the bar beside its Play button (so the bar is shown first,
+  // to be measured). Returns what the functions below work on: the scale x,
+  // the handle's place (current) and the end of the track (target).
   function drawTimeline(field) {
     const [startDate, endDate] = timelineDomain(field);
     const formats = timelineDateFormats(Math.floor((endDate - startDate) / 864e5));
-    var margin = {top:50, right:50, bottom:0, left:50},
-      network = document.querySelector(".network-view"),
-      width = (((network && network.parentElement.clientWidth) || window.innerWidth) * 4 / 5) - margin.left - margin.right,
-      height = 200 - margin.top - margin.bottom;
+    const margin = { left: 40, right: 40 };
+    const bar = byId("global-timeline"), controls = byId("global-timeline-controls");
+    const room = (bar && bar.clientWidth) || window.innerWidth;
+    const width = Math.max(200, room - ((controls && controls.offsetWidth) || 0) - margin.left - margin.right - 16);
+    // The handle's label above the track, the ticks' dates below it
+    const height = 64, trackY = 30;
     var svgTimeline = d3.select("#global-timeline")
         .append("svg")
         .attr("width", width + margin.left + margin.right)
-        .attr("height", 120);
-    var playButton = d3.select("#timeline-play-button");
-    if (playButton.text() === "Pause") playButton.text("Play");
+        .attr("height", height);
     var x = d3.scaleTime()
         .domain([startDate, endDate])
         .range([0, width])
         .clamp(true)
         .nice();
     // The handle starts at the end, as the network does, showing every node
-    const tl = { x, start: startDate, current: width, target: width, playButton, formatHandle: formats.handle };
-    // (Centered, as wide on each side as its title)
+    const tl = { x, field, start: startDate, current: width, target: width, formatHandle: formats.handle, shown: -1, times: null, sorted: null };
     var slider = svgTimeline.append("g")
         .attr("class", "slider")
-        .attr("transform", "translate(" + margin.left + "," + height/2 + ")");
+        .attr("transform", "translate(" + margin.left + "," + trackY + ")");
     slider.append("line")
         .attr("class", "track")
         .attr("x1", x.range()[0])
@@ -134,79 +218,105 @@ export function installTimeline(MT, env, { fitBottom }) {
         .call(d3.drag()
             .on("start.interrupt", function() { slider.interrupt(); })
             .on("start drag", function(event) {
-              tl.current = event.x;
+              if (isPlaying()) stopPlaying();
+              tl.current = Math.max(0, Math.min(tl.target, event.x));
               moveTimeline(tl, x.invert(tl.current));
-              if (playButton.text() === "Pause") {
-                playButton.text("Play");
-                clearInterval(env.session.timeline);
-              }
             })
         );
     slider.insert("g", ".track-overlay")
       .attr("class", "ticks")
-      .attr("transform", "translate(0," + 18 + ")")
       .selectAll("text")
-      .data(x.ticks(12))
+      .data(x.ticks(Math.max(2, Math.min(12, Math.floor(width / 70)))))
       .enter()
       .append("text")
       .attr("x", x)
-      .attr("y", 10)
+      .attr("y", 24)
       .attr("text-anchor", "middle")
       .text(function(d, i) { return formats.tick(d, i); });
     tl.handle = slider.insert("circle", ".track-overlay")
         .attr("class", "handle")
-        .attr("r", 9)
+        .attr("r", 8)
         .attr("cx", width);
     tl.label = slider.append("text")
         .attr("class", "label")
         .attr("text-anchor", "middle")
         .attr("x", width)
-        .text(formats.handle(endDate))
-        .attr("transform", "translate(0," + (-20) + ")");
+        .attr("y", -14)
+        .text(formats.handle(endDate));
     return tl;
   }
 
   // Puts the timeline's handle and its label at date h
   function placeTimelineHandle(tl, h) {
-    tl.handle.attr("cx", tl.x(h));
+    const at = tl.x(h);
+    tl.handle.attr("cx", at);
     tl.label
-      .attr("x", tl.x(h))
+      .attr("x", at)
       .text(tl.formatHandle(h));
   }
 
-  // Moves the handle to date h, and shows the network as of that date
-  function moveTimeline(tl, h) {
-    placeTimelineHandle(tl, h);
+  // How many dated nodes the timeline shows at h. The sorted times are made again only
+  // when the nodes' dates change (MT.nodeTimes keeps the same array until then).
+  function shownAt(tl, h) {
+    const times = MT.nodeTimes(tl.field);
+    if (times !== tl.times) {
+      tl.times = times;
+      tl.sorted = Float64Array.from(times).sort();
+    }
+    return countUpTo(tl.sorted, +h);
+  }
+
+  // Shows the network as of date h. While playing (lazy), it is shown again only when that
+  // changes which nodes are shown: most frames move the handle past no node's date, and
+  // showing the network again is the slow part of a step (#551).
+  function showNetworkAt(tl, h, lazy) {
     env.session.state.timeEnd = h;
+    const shown = shownAt(tl, h);
+    if (lazy && shown === tl.shown) return false;
+    tl.shown = shown;
     // The visible links don't depend on the date (only which of them have
     // both nodes shown), so they aren't worked out again at each step
     MT.setNodeVisibility(true);
     events.emitTogether(["node-visibility-change", "link-visibility-change"]);
     MT.updateStatistics();
+    return true;
   }
 
-  // One step of playing: it stops once past the end of the track
-  function stepTimeline(tl) {
-    moveTimeline(tl, tl.x.invert(tl.current));
-    if (tl.current > tl.target) {
-      tl.current = 0;
-      clearInterval(env.session.timeline);
-      tl.playButton.text("Play");
-      return;
-    }
-    tl.current = tl.current + (tl.target/151);
+  // Moves the handle to date h, and shows the network as of that date
+  function moveTimeline(tl, h) {
+    placeTimelineHandle(tl, h);
+    showNetworkAt(tl, h, false);
+  }
+
+  // Plays from where the handle is (from the start again, once it's reached the end). Each
+  // frame places the handle by the time since it started, so it moves at a steady pace
+  // however long showing the network takes; the network follows at most every STEP_MS.
+  function play(tl) {
+    if (tl.current >= tl.target) tl.current = 0;
+    const from = tl.current, began = performance.now();
+    let shownAt = -Infinity;
+    showPlaying(true);
+    const tick = now => {
+      tl.current = playPosition(from, now - began, tl.target);
+      const h = tl.x.invert(tl.current);
+      placeTimelineHandle(tl, h);
+      const end = tl.current >= tl.target;
+      if (end || now - shownAt >= STEP_MS) {
+        if (showNetworkAt(tl, h, true)) shownAt = now;
+      }
+      if (end) {
+        frame = 0;
+        showPlaying(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
   }
 
   function toggleTimelinePlayback(tl) {
-    if (tl.playButton.text() === "Pause") {
-      tl.playButton.text("Play");
-      clearInterval(env.session.timeline);
-    } else {
-      tl.playButton.text("Pause");
-      // From the start again, once it's reached the end
-      if (tl.current >= tl.target) tl.current = 0;
-      env.session.timeline = setInterval(() => stepTimeline(tl), 200);
-    }
+    if (isPlaying()) stopPlaying();
+    else play(tl);
   }
 
   // The global timeline: a slider over the dates of the timeline variable that
@@ -214,7 +324,7 @@ export function installTimeline(MT, env, { fitBottom }) {
   // (previous == variable, as when a session is loaded) keeps its place.
   const showTimeline = (variable = get("node-timeline-variable"), previous = variable) => {
       d3.select('#global-timeline svg').remove();
-      clearInterval(env.session.timeline);
+      stopPlaying();
       MT.scrubTimeline = null;
       MT.setTimelinePlaying = null;
       const pin = document.getElementById("pinbutton");
@@ -224,7 +334,18 @@ export function installTimeline(MT, env, { fitBottom }) {
       // only when showTimeline is called directly with another variable
       settings.set("node-timeline-variable", variable);
       if (variable === "None") {
-        hideTimeline(pin);
+        // (Nothing was shown for a refused field, nor pinned)
+        if (refused !== null && previous === refused) refused = null;
+        else hideTimeline(pin);
+        return;
+      }
+      // A field of numbers or words would make a timeline of absurd dates (#551). It is turned
+      // off again once the setting's other subscribers have heard of this choice.
+      if (!isTimelineField(env.session.data.nodes.map(d => d[variable]))) {
+        if (MT.toast) MT.toast.warning(`The timeline runs along dates, and ${MT.titleize(variable)} has none, so it is off. Choose a field of dates in Timeline By.`);
+        if (get("timeline-date-field") !== 'None') hideTimeline(pin);
+        refused = variable;
+        queueMicrotask(() => { if (get("node-timeline-variable") === variable) settings.set("node-timeline-variable", "None"); });
         return;
       }
       if(!env.temp.style.nodeColor) MT.showColorTable("node");
@@ -232,11 +353,13 @@ export function installTimeline(MT, env, { fitBottom }) {
       let globalTimelineField =  (env.session.style.overwrite && variable == env.session.style.overwrite.globalTimelineFieldVariable ? env.session.style.overwrite.globalTimelineField : MT.titleize(variable)); // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
       document.getElementById("global-timeline-field").textContent = globalTimelineField;
 
+      // (Shown before it's drawn, so the track can be as wide as the bar)
+      showTimelineBar(true);
       const tl = drawTimeline(variable);
-      tl.playButton.on("click", () => toggleTimelinePlayback(tl));
+      d3.select("#timeline-play-button").on("click", () => toggleTimelinePlayback(tl));
       // Plays or pauses the animation, as the Play button does (WebMCP's control_timeline_playback)
       MT.setTimelinePlaying = play => {
-        if (play != (tl.playButton.text() === "Pause")) toggleTimelinePlayback(tl); // eslint-disable-line eqeqeq -- play may arrive from WebMCP as 1 or 0, which must match a boolean
+        if (play != isPlaying()) toggleTimelinePlayback(tl); // eslint-disable-line eqeqeq -- play may arrive from WebMCP as 1 or 0, which must match a boolean
       };
       env.session.state.timeStart = tl.start;
       env.session.state.timeTarget = tl.x.invert(tl.target);
@@ -247,10 +370,10 @@ export function installTimeline(MT, env, { fitBottom }) {
         tl.current = tl.x(t);
         placeTimelineHandle(tl, t);
       }
-      showTimelineBar(true);
       // Moves the timeline's handle to a date (for scripts and agents)
       MT.scrubTimeline = date => {
         const h = MT.parseDate(date);
+        if (isPlaying()) stopPlaying();
         tl.current = tl.x(h);
         moveTimeline(tl, h);
       };

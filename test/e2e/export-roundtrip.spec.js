@@ -135,3 +135,45 @@ test('the distance matrix, exported as CSV, loads back with the same distances',
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });
+
+// A GML file names its nodes by label, and keeps its own ids (0, 1, 2) as an `id` field. The
+// Table writes both `_id` and `id`, and loaded back the IDs are `_id`'s, not the GML ids (#634).
+test('a GML network\'s node table, exported as CSV, loads back with the same IDs', async ({ browser }) => {
+  const gml = await browser.newPage();
+  const gmlErrors = watchErrors(gml);
+  await open(gml);
+  await gml.setInputFiles('#data-files', path.join(__dirname, 'fixtures', 'outbreak.gml'));
+  await expect(gml.locator('#file-table .file-table-row')).toHaveCount(1);
+  await gml.click('#launch');
+  await gml.waitForFunction(() => session.data.nodes.length === 3 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  const before = await gml.evaluate(() => Object.fromEntries(session.data.nodes.map(d => [d._id, { id: d.id, county: d.county }])));
+  expect(Object.keys(before).sort()).toEqual(['P1', 'P2', 'P3']);
+  await launchView(gml, 'table');
+  await viewsReady(gml);
+  const [download] = await Promise.all([
+    gml.waitForEvent('download'),
+    gml.evaluate(() => {
+      const item = layout.contentItems.find(i => i.componentType === 'table');
+      // Every field, so both _id and the GML's own id are written
+      const columns = item.container.element.querySelector('[name="export-columns"]');
+      columns.value = 'all';
+      return MT.exporterOf(item.container.element).run({ filetype: 'csv', filename: 'roundtrip-gml-nodes' });
+    })
+  ]);
+  const file = path.join(dir, download.suggestedFilename());
+  await download.saveAs(file);
+  const header = fs.readFileSync(file, 'utf8').split(/\r?\n/)[0].split(',');
+  expect(header).toEqual(expect.arrayContaining(['_id', 'id']));
+  expect(gmlErrors).toEqual([]);
+  await gml.close();
+
+  const { fresh, freshErrors } = await reload(browser, [file]);
+  const after = await fresh.evaluate(() => Object.fromEntries(session.data.nodes.map(d => [d._id, { id: d.id, county: d.county }])));
+  expect(Object.keys(after).sort()).toEqual(['P1', 'P2', 'P3']);
+  for (const [id, values] of Object.entries(before)) {
+    expect(String(after[id].id), id).toBe(String(values.id));
+    expect(after[id].county ?? null, id).toBe(values.county ?? null);
+  }
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
+});

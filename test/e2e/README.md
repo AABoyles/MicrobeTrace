@@ -60,10 +60,17 @@ npx playwright test test/e2e/graph.spec.js:60
 ```
 
 Tests that take a long time and check performance or large inputs more than behaviour are
-tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
-runners (`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions
-tab, and on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull
-request skips E2E until it's marked ready.
+tagged `@slow`, and so are the slowest tests whose ground the fast tier covers in other ways
+(every view's image through WebMCP, a stash's round trip through WebMCP, #644). Pull requests and
+master run the other tests (the fast tier), split across six runners
+(`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions tab, and
+on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull request
+skips E2E until it's marked ready.
+
+A test that takes more than about 20 seconds on CI is a candidate for `@slow`: the CI log's
+list reporter prints each test's time. Rather than wait for the network's layout to settle
+(up to 30 seconds on CI, #415), a test that only needs the nodes to stay still can hold it with
+`temp.network.graph.pause()`; `network-idle.spec.js` is the test that the layout settles.
 
 ```sh
 npx playwright test --grep-invert @slow   # the fast tier, as on a pull request
@@ -75,7 +82,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | File | Covers |
 |---|---|
 | `smoke.spec.js` | The smoke tests, in Chromium, Firefox and WebKit (#177): the page loads, the fixture network draws with WebGL, every view opens without errors, the WebAssembly engine gives the golden TN93 distances, a stash is recalled, a saved session opens again, and the service worker takes control |
-| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, each exported from its view, loaded into a fresh page and compared value by value with what went out |
+| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, and a GML network's node table keeping its IDs (#634), each exported from its view, loaded into a fresh page and compared value by value with what went out |
 | `old-sessions.spec.js` | Sessions saved by earlier releases (#180), from `fixtures/sessions/` (format 0 from 2019, format 1 from v0.8.0, format 2): each opens with every node and value it holds, shows the network it showed then, opens every view, and saves and opens again in today's format |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, no original ID anywhere in the shared file and the reference sequence and timeline left out (#598), a .zip for several files |
@@ -147,6 +154,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `graph.spec.js` | The Graph view: histograms, bar charts, line plots, scatterplots and wind roses of nodes, links and clusters, what they leave out, zooming and panning scatterplots and line plots, restoring and export; sessions from when its types were views of their own |
 | `table.spec.js` | The table: its settings pane (dataset buttons and a checkbox per column in two columns, kept per dataset, following columns dragged to a new place or moved with Alt+arrows, filtered by name, checked or unchecked at once), its dataset, columns and their order saved with the session and read safely from a hostile one, a second copy with its own, sorting, virtual rows, row selection and pinning, row colors and outlines, and export as shown or with all columns |
 | `threshold-sweep.spec.js` | The threshold sweep in Settings > Link Filtering (#452): its table and chart agreeing with the network, the current threshold marked, click-to-set from the table and chart, a new range, pruning respected, and the CSV export |
+| `timeline.spec.js` | The global timeline (#551): the links among the nodes it shows staying drawn, each node in its pinned place, as it moves; its dates in dark mode; playing moving the handle every frame while showing the network only when a date is passed; and a field of numbers refused |
 | `node-filters.spec.js` | Settings > Node Filtering > Filter Nodes (#456): rules on node values hiding nodes in the Network, the Table and its CSV export, as chips with counts; Pass All and Pass Any; range and date rules; composing with the timeline and the minimum cluster size; reveal_all clearing them; the WebMCP tools; values shown as text |
 | `aggregation.spec.js` | The Aggregation view (once the Crosstab): its Column and Row Variables, either of them None (counting by the other alone, sorted by count), pivot, datasets, redraws and export; its frame ending under the last row; cells shown as counts, percentages or both (either first), exported as shown; X values' columns dragged into another order, kept and exported; a second copy with its own variables; a Total column and a Total row (last whatever the sort, exported, each hidden while its variable is None); rows or columns of the color variable in its colors; an old layout's Crosstab opening it; and its choices as settings, followed when set, saved with the session for each copy, an old session's Aggregation reopening by cluster, and hostile ones read safely |
 | `data-change.spec.js` | The table and aggregation redrawing when data is written through MT.session outside a load (new nodes, a new field), as a WebMCP edit does |
