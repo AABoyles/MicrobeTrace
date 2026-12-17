@@ -37,3 +37,24 @@ test('a file that is not gzip is refused in words the user can read, with its na
     return true;
   });
 });
+
+test('a gzip file cut short is refused with its name, not read as a partial session', async () => {
+  const whole = gz('{"format": 2, "data": "a long enough session to be cut"}');
+  const file = new File([whole.slice(0, whole.length - 8)], 'cut.microbetrace.gz');
+  await assert.rejects(readGzipSession(file), error => {
+    assert.match(error.message, /^"cut\.microbetrace\.gz" was not opened: /);
+    return true;
+  });
+});
+
+test('only the last .gz is taken off, and the format is the one before it', async () => {
+  const file = new File([gz('{}')], 'run.hivtrace.old.microbetrace.gz');
+  assert.strictEqual((await readGzipSession(file)).extension, 'microbetrace');
+  const bare = new File([gz('{}')], 'x.gz');
+  assert.strictEqual((await readGzipSession(bare)).extension, 'microbetrace', 'a name with no format is microbetrace');
+});
+
+test('a file of exactly the two gzip bytes is gzip, and a one-byte file is not', async () => {
+  assert.strictEqual(await isGzipFile(new Blob([new Uint8Array([0x1f, 0x8b])])), true);
+  assert.strictEqual(await isGzipFile(new Blob([new Uint8Array([0x8b, 0x1f])])), false);
+});
