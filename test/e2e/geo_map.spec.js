@@ -876,9 +876,10 @@ test('the dark theme draws the map, the globe, its notes and its image export da
     await expect.poll(async () => (await frame()).theme).toBe(scheme);
     await frames(page, 2);
   };
+  // The base palette is measured unshaded: the shading ramp is the user's, and earlier tests in
+  // this file change its colours, so it would make the brightness depend on the order they run in
   await set('map-projection', 'mercator');
-  await set('map-shade', 'states');
-  await expect.poll(total).toBe(300);
+  await set('map-shade', 'none');
   await page.evaluate(() => temp.geoMap.fit());
 
   await theme('light');
@@ -891,6 +892,8 @@ test('the dark theme draws the map, the globe, its notes and its image export da
   expect(Object.values((await frame()).labels).flat().length).toBeGreaterThan(0);
   expect((await frame()).nodes).toBe(await placed());
   // The shading's legend is a dark card with light text
+  await set('map-shade', 'states');
+  await expect.poll(total).toBe(300);
   const legend = await view().locator('.map-legend').evaluate(el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
   const lum = rgb => rgb.match(/[\d.]+/g).slice(0, 3).map(Number).reduce((a, b) => a + b) / 3;
   expect(lum(legend[0])).toBeGreaterThan(180);
