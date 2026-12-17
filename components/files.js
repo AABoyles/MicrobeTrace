@@ -21,7 +21,7 @@ import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
 import { linkCountText, countAtMost, suggestThreshold } from '../src/link-limit.js';
-import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from '../src/files/file-row.js';
+import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from './files/file-row.js';
 // The format modules' shapes differ (some load a reader, some convert to text), so a format is
 // treated as dynamic here (#433).
 /** @param {string} name @returns {any} */
