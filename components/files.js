@@ -1225,7 +1225,7 @@ export function mount(root, app) {
       nodes.forEach(node => { node.origin = origin; });
       tallyIds(ctx, parsed);
     }
-    MT.addNodeField(...fields);
+    MT.session.addNodeField(...fields);
     const added = MT.session.addNodes(nodes, source);
     ctx.profiles.push({ loci: parsed.loci, profiles: parsed.profiles });
     MT.time('Allele Profile Parse', start);
@@ -1291,7 +1291,7 @@ export function mount(root, app) {
         fail(file, 'FASTA', parsed.problem);
         return false;
       }
-      MT.addNodeField(...parsed.fields);
+      MT.session.addNodeField(...parsed.fields);
       newNodes += MT.session.addNodes(parsed.nodes, source);
       tallyIds(ctx, parsed);
       MT.time('FASTA Merge', start);
@@ -1318,7 +1318,7 @@ export function mount(root, app) {
       ctx.report.blanks += parsed.blanks;
       parsed.links.forEach(link => {
         const { source, target } = link;
-        const added = MT.addLink(link, ctx.check);
+        const added = MT.session.addLink(link, ctx.check);
         l += added;
         if (!added) ctx.report[source === target ? 'selfLinks' : 'repeatedLinks']++;
         ctx.linked.add(source).add(target);
@@ -1367,7 +1367,7 @@ export function mount(root, app) {
     if (!sheet && !rows) await null;
     let m = 0;
     // (The columns chosen as the ID and sequence are not among the fields)
-    MT.addNodeField(...parsed.fields);
+    MT.session.addNodeField(...parsed.fields);
     m += MT.session.addNodes(parsed.nodes, source);
     tallyIds(ctx, parsed);
     MT.time(sheet ? 'Node Excel Parse' : 'Node CSV Parse', start);
@@ -1447,8 +1447,8 @@ export function mount(root, app) {
     parsed.nodes.forEach((node, i) => {
       // The node's provenance is the tree file, not its label: a label there made
       // a tree loaded with a FASTA fail on their shared IDs
-      newNodes += MT.addNode(node, ctx.check, source);
-      for (const link of parsed.linksOf(i)) newLinks += MT.addLink(link, ctx.check);
+      newNodes += MT.session.addNode(node, ctx.check, source);
+      for (const link of parsed.linksOf(i)) newLinks += MT.session.addLink(link, ctx.check);
     });
     MT.time('Newick Tree Parse', start);
     message(` - Parsed ${newNodes} New, ${parsed.labels.length} Total Nodes from Newick Tree.`);
@@ -1548,7 +1548,7 @@ export function mount(root, app) {
       await checkLinkCount();
       return MT.runHamsters();
     }
-    MT.addNodeField('seq');
+    MT.session.addNodeField('seq');
     const nodes = app.session.data.nodes;
     // A sequence of nothing but gaps is no sequence: it is what a node without one is given below,
     // so a node table exported with those gaps reads back as it went out, rather than as a node

@@ -7,7 +7,7 @@
 //
 // An ES module (#323) that adds to MT: installX(MT, env), which createMT in common.js calls
 // (#341). It uses these MT names from the other files at run time, through MT:
-//   common.js: addNodeField, debug, events, linkObject, nodeConflicts,
+//   common.js: debug, events, linkObject, nodeConflicts,
 //     parseDate, progress, progressDone, runWorker, settings, time
 //   colors.js: countLinkOrigins
 //   loading.js: align, reportDateColumns
@@ -106,7 +106,7 @@ MT.computeAmbiguityCounts = () => {
       for (let j = 0; j < subsetLength; j++) {
         nodes[subset[j].index]._ambiguity = dists[j];
       }
-      MT.addNodeField('_ambiguity');
+      MT.session.addNodeField('_ambiguity');
       MT.time('Ambiguity Count Merge', start);
       resolve();
     }).catch(reject);
@@ -145,7 +145,7 @@ MT.computeConsensusDistances = () => {
       for (let j = 0; j < subsetLength; j++) {
         nodes[subset[j].index]._diff = dists[j];
       }
-      MT.addNodeField('_diff');
+      MT.session.addNodeField('_diff');
       MT.time('Consensus Difference Merge', start);
       resolve();
     }).catch(reject);

@@ -8,7 +8,7 @@
 // An ES module (#323) that adds to MT: installX(MT, env), which createMT in common.js calls
 // (#341). It uses these MT names from the other files at run time, through MT:
 //   colors.js: createLinkColorMap, createNodeColorMap, createPolygonColorMap
-//   common.js: addLink, addNode, addNodeField, defaultWidgets, events,
+//   common.js: defaultWidgets, events,
 //     parseDate, reset, runWorker, sessionSkeleton, settings, time, uniq
 //   links-clusters.js: finishUp, runHamsters
 // It reads the session and temp (and the layout) from env, which is self on the page and a
@@ -67,7 +67,7 @@ MT.processSVG = svg => {
     all("#nodes circle").forEach(node => {
       const gephid = node.getAttribute("class");
       nodes.push(gephid);
-      MT.addNode(
+      MT.session.addNode(
         {
           id: gephid + "",
           color: node.getAttribute("fill"),
@@ -76,7 +76,7 @@ MT.processSVG = svg => {
         }
       );
     });
-    MT.addNodeField("color", "size");
+    MT.session.addNodeField("color", "size");
     all("#edges path").forEach(link => {
       const coords = link.getAttribute("class").split(" ");
       let base = {
@@ -86,13 +86,13 @@ MT.processSVG = svg => {
         origin: ["Scraped MicrobeTrace SVG"]
       };
       base[MT.settings.get('default-distance-metric')] = 0;
-      MT.addLink(base);
+      MT.session.addLink(base);
     });
     MT.session.addLinkField("color");
   } else {
     all(".nodes g").forEach((node, i) => {
       nodes.push(node.getAttribute("transform").slice(10, -1).split(",").map(parseFloat));
-      MT.addNode({ id: i + "", origin: ["Scraped SVG"] });
+      MT.session.addNode({ id: i + "", origin: ["Scraped SVG"] });
     });
     all("line").forEach(link => {
       const at = name => parseFloat(link.getAttribute(name));
@@ -105,7 +105,7 @@ MT.processSVG = svg => {
         origin: ["Scraped SVG"]
       };
       base[MT.settings.get('default-distance-metric')] = 0;
-      MT.addLink(base);
+      MT.session.addLink(base);
     });
   }
   MT.runHamsters();
@@ -284,18 +284,18 @@ MT.applyStyle = style => {
 };
 
 MT.applyHIVTrace = hivtrace => {
-  MT.resetSession({ temp: false });
+  MT.session.reset({ temp: false });
   env.session.meta.startTime = Date.now();
   hivtrace["trace_results"]["Nodes"].forEach(node => {
     let newNode = JSON.parse(JSON.stringify(node.patient_attributes));
     newNode._id = node._id;
     newNode.origin = "HIVTRACE Import";
-    MT.addNode(newNode);
+    MT.session.addNode(newNode);
   });
   Object.keys(
     hivtrace["trace_results"]["Nodes"][0]["patient_attributes"]
   ).forEach(key => {
-    MT.addNodeField(key);
+    MT.session.addNodeField(key);
   });
   let n = hivtrace["trace_results"]["Edges"].length;
   let metric = MT.settings.get('default-distance-metric');
@@ -308,24 +308,24 @@ MT.applyHIVTrace = hivtrace => {
       visible: true
     };
     newLink[metric] = parseFloat(link.length);
-    MT.addLink(newLink);
+    MT.session.addLink(newLink);
   }
   MT.session.addLinkField(metric);
   MT.runHamsters();
 };
 
 MT.applyGHOST = ghost => {
-  MT.resetSession({ temp: false });   
+  MT.session.reset({ temp: false });   
   env.session.meta.startTime = Date.now();
   ghost["samples"].forEach(node => {     
     let newNode = JSON.parse(JSON.stringify(node));     
     newNode.origin = ["GHOST Import"];     
     newNode.genotypes = Object.keys(newNode.genotypes)[0];     
     newNode.id = "" + newNode.id;     
-    MT.addNode(newNode);   
+    MT.session.addNode(newNode);   
   });
   // (A sample's id is its ID, _id, so isn't listed as a field too)
-  MT.addNodeField("genotypes", "group", "name");
+  MT.session.addNodeField("genotypes", "group", "name");
   let links = ghost["links"];   
   let n = links.length;   
   for (let i = 0; i < n; i++) {     
@@ -335,7 +335,7 @@ MT.applyGHOST = ghost => {
       target: "" + link.target, 
       [MT.settings.get('default-distance-metric')]: parseFloat(link.dist), 
       origin: ["GHOST Import"], visible: true });     
-    MT.addLink(newLink);   
+    MT.session.addLink(newLink);   
   }
   MT.session.addLinkField(MT.settings.get('default-distance-metric'), "density", "dist", "shared", "src_genotype", "src_haps", "tgt_genotype", "tgt_haps");
   MT.runHamsters();
@@ -506,7 +506,7 @@ MT.align = params => {
         subset[i].seq = subset[i]._seq;
         delete subset[i]._seq;
       }
-      MT.addNodeField('_score', '_padding', '_cigar');
+      MT.session.addNodeField('_score', '_padding', '_cigar');
       MT.time('Alignment Padding', start);
       subset.fit = fit;
       resolve(subset);

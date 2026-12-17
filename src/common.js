@@ -496,11 +496,9 @@ MT.uniq = uniq;
 MT.cleanID = cleanID;
 
 // The session's owner (src/session.js): every write to session.data goes through it (#338).
-// These are its older names, which loading code and the tests use.
+// The old MT.addNode, addLink, addNodeField, preferSource, pickSource and resetSession aliases
+// are gone: callers use MT.session.* directly (#615).
 MT.session = makeSession(MT, env);
-MT.addNodeField = MT.session.addNodeField;
-MT.addNode = MT.session.addNode;
-MT.addLink = MT.session.addLink;
 
 // The node with an ID, or undefined. IDs from files, links, views and agents may be numbers or
 // text, so they're matched as text (#437). MT.session keeps session.data.nodeIndex in step with
@@ -527,9 +525,6 @@ MT.provenance = (id, field) => env.session.data.sources.provenance('' + id, fiel
 
 // Where files disagree: each field, with the IDs of the nodes they disagree on
 MT.nodeConflicts = () => env.session.data.sources.conflicts();
-
-MT.preferSource = MT.session.preferSource;
-MT.pickSource = MT.session.pickSource;
 
 // The link between two node IDs, or undefined.
 MT.getLink = (source, target) => {
@@ -822,15 +817,12 @@ MT.viewComputing = (root, what) => {
   };
 };
 
-// The one place that replaces the session and temp globals is MT.session.reset (src/session.js)
-MT.resetSession = MT.session.reset;
-
 MT.reset = () => {
 
   // temp variables is affecting the recall file's link visibility when recalling the same file
   // reset temp causing register component error since file view has been registered and 2nd_network view via ansyc call also causing register error
   // reset temp but retain componentCache
-  MT.resetSession({ keepComponents: true });
+  MT.session.reset({ keepComponents: true });
   
   // The controls show the new session's settings (and the statistics hide,
   // having no network)

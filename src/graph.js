@@ -117,7 +117,7 @@ export class MTGraph {
     return id;
   }
 
-  // New origins first, then old ones not repeated (as MT.addLink always did).
+  // New origins first, then old ones not repeated (as MT.session.addLink always did).
   mergeOrigins(comboID, origins) {
     if (!origins || origins.length === 0) return comboID;
     const seen = new Set();

@@ -74,7 +74,7 @@ export function mount(root, ctx) {
         if (row.used === i) return html`<span class="conflict-value used"><span class="bi bi-check2"></span> ${value}</span>`;
         if (fixed(field)) return html`<span class="conflict-value">${value}</span>`;
         const button = html`<button type="button" class="conflict-value" title="Use ${s.name}'s value for ${row.id}">${value}</button>`.firstElementChild;
-        button.addEventListener('click', () => MT.pickSource(row.id, field, s.name));
+        button.addEventListener('click', () => MT.session.pickSource(row.id, field, s.name));
         return button;
       }
     }))), rows());
@@ -85,10 +85,10 @@ export function mount(root, ctx) {
     field = fieldMenu.value;
     showField();
   });
-  ruleMenu.addEventListener('change', () => MT.preferSource(field, ruleMenu.value || null));
+  ruleMenu.addEventListener('change', () => MT.session.preferSource(field, ruleMenu.value || null));
   clear.addEventListener('click', () => {
     const ids = (conflicts.get(field) || []).filter(id => sources().picked(id, field));
-    if (ids.length) MT.pickSource(ids, field, null);
+    if (ids.length) MT.session.pickSource(ids, field, null);
   });
 
   root.style.overflow = 'hidden';

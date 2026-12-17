@@ -141,12 +141,12 @@ test('IDs are text without surrounding spaces, however they arrive (#219), and a
   assert.strictEqual(MT.cleanID(' 007 '), '007');
   assert.strictEqual(MT.cleanID(7), '7');
   assert.strictEqual(MT.cleanID(null), '');
-  MT.addNode({ _id: ' A/California/07/2009 ' });
-  MT.addNode({ id: 'A/California/07/2009' });
+  MT.session.addNode({ _id: ' A/California/07/2009 ' });
+  MT.session.addNode({ id: 'A/California/07/2009' });
   assert.deepStrictEqual(Array.from(ctx.session.data.nodes, d => d._id), ['A/California/07/2009']);
-  MT.addLink({ source: ' A/California/07/2009', target: 'B ' });
+  MT.session.addLink({ source: ' A/California/07/2009', target: 'B ' });
   assert.ok(MT.getLink('A/California/07/2009', 'B'));
-  assert.strictEqual(MT.addLink({ source: 'B', target: ' B' }), 0); // a self-link
+  assert.strictEqual(MT.session.addLink({ source: 'B', target: ' B' }), 0); // a self-link
 });
 
 test('no menu of fields is built as markup any more', () => {

@@ -12,7 +12,7 @@ function rng(seed) {
   };
 }
 
-// The old representation: link objects plus temp.matrix, merged like MT.addLink.
+// The old representation: link objects plus temp.matrix, merged like MT.session.addLink.
 function reference() {
   const matrix = {}, links = [];
   return {
@@ -54,7 +54,7 @@ test('pairIndex and pairRows are inverses', () => {
   }
 });
 
-test('explicit links merge like MT.addLink', () => {
+test('explicit links merge like MT.session.addLink', () => {
   const r = rng(1), g = new MTGraph(), ref = reference();
   const origins = ['a.csv', 'b.csv', 'Genetic Distance'];
   for (let x = 0; x < 3000; x++) {

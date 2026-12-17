@@ -156,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loaded: view => temp.componentCache.has(view)
   });
 
-  MT.resetSession();
+  MT.session.reset();
   MT.createLayout();
 
   const settings = MT.settings, events = MT.events;
