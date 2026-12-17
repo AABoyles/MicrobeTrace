@@ -17,6 +17,7 @@
 // fake in tests; the browser and library globals (document, Worker, d3, ...) it reads bare.
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
+/** @template {string} S @typedef {import('../workers/messages.js').WorkerReply<S>} Reply */
 import { db } from './db.js';
 import * as intl from './format.js';
 import { isSupported as isOpfsSupported } from './opfs-support.js';
@@ -32,7 +33,7 @@ export function installLinksClusters(MT, env) {
 
 MT.computeConsensus = nodes => {
   if (!nodes) nodes = env.session.data.nodes.filter(d => d.seq);
-  return MT.runWorker("workers/compute-consensus.js", nodes, { name: "The consensus computation" }).then(response => {
+  return MT.runWorker("workers/compute-consensus.js", nodes, { name: "The consensus computation" }).then(/** @param {Reply<'workers/compute-consensus.js'>} response */ response => {
     MT.time('Consensus Transit', response.start);
     return response.consensus;
   });
@@ -41,7 +42,7 @@ MT.computeConsensus = nodes => {
 // The index of a provisional reference among seqs (strings): their medoid by
 // k-mer distance, which needs no alignment (#317). -1 if none is usable.
 MT.pickReference = (seqs, options = {}) => {
-  return MT.runWorker("workers/pick-reference.js", { seqs, ...options }, { name: "Choosing a reference" }).then(response => response.index);
+  return MT.runWorker("workers/pick-reference.js", { seqs, ...options }, { name: "Choosing a reference" }).then(/** @param {Reply<'workers/pick-reference.js'>} response */ response => response.index);
 };
 
 // Fewer sequences than this make too noisy a vote; their medoid is used instead
@@ -99,7 +100,7 @@ MT.computeAmbiguityCounts = () => {
     let nodes = env.session.data.nodes;
     let subset = nodes.filter(d => d.seq);
     const subsetLength = subset.length;
-    MT.runWorker("workers/compute-ambiguity-counts.js", subset.map(d => d.seq), { name: "The ambiguity count" }).then(response => {
+    MT.runWorker("workers/compute-ambiguity-counts.js", subset.map(d => d.seq), { name: "The ambiguity count" }).then(/** @param {Reply<'workers/compute-ambiguity-counts.js'>} response */ response => {
       MT.time('Ambiguity Count Transit', response.start);
       let start = Date.now();
       const dists = new Float32Array(response.counts);
@@ -138,7 +139,7 @@ MT.computeConsensusDistances = () => {
       consensus: env.session.data.consensus,
       subset: subset,
       start: start
-    }, { name: "The consensus distance computation" }).then(response => {
+    }, { name: "The consensus distance computation" }).then(/** @param {Reply<'workers/compute-consensus-distances.js'>} response */ response => {
       let dists = new Uint32Array(response.dists);
       MT.time('Consensus Difference Transit', response.start);
       start = Date.now();
@@ -649,7 +650,7 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked, hold
     if (c && c.graph === g && c.version === g.version && c.metric === metric && c.nodes === nodes && c.n === n) return c.dm;
     const start = Date.now(), version = g.version, generation = dmGeneration;
     const { tri } = MT.getCondensedDM(metric, MT.getDMLabels());
-    return MT.runWorker("workers/expand-dm.js", { n, tri }, { transfer: [tri.buffer], name: "The distance matrix", scope, onProgress }).then(response => {
+    return MT.runWorker("workers/expand-dm.js", { n, tri }, { transfer: [tri.buffer], name: "The distance matrix", scope, onProgress }).then(/** @param {Reply<'workers/expand-dm.js'>} response */ response => {
       const dm = response.dm;
       // Kept only if it is still wanted: the holder didn't close meanwhile (#619)
       if (generation === dmGeneration && (holder === undefined || dmHolders.has(holder))) {
@@ -737,7 +738,7 @@ MT.computeDirectionality = () => {
       // Flat arrays: patristic's Branches keep nothing a structured clone copies (#360),
       // and a clone of nested objects recurses, which a deep tree overflowed (#369)
       tree
-    }, { name: "The directionality computation", transfer: MTFlatTree.transfer(tree) }).then(response => {
+    }, { name: "The directionality computation", transfer: MTFlatTree.transfer(tree) }).then(/** @param {Reply<'workers/compute-directionality.js'>} response */ response => {
       let flips = new Uint8Array(response.output);
       MT.time('Directionality Transit', response.start);
       let start = Date.now();
@@ -773,7 +774,7 @@ MT.computeNNFlags = (script, name, metric) => {
       n: labels.length,
       matrix: tri,
       epsilon: MT.settings.get("filtering-epsilon")
-    }, { transfer: [tri.buffer], name }).then(response => {
+    }, { transfer: [tri.buffer], name }).then(/** @param {Reply<'workers/compute-nn.js'>} response */ response => {
       let pairs = new Uint32Array(response.pairs);
       MT.time(name + ' Transit', response.start);
       const start = Date.now();

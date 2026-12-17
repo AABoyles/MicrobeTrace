@@ -12,7 +12,7 @@ npm test                                      # unit tests (node --test test/uni
 npm run test:e2e                              # Playwright, Chromium only; starts its own server
 npm run test:e2e -- test/e2e/graph.spec.js   # one spec
 npm run test:e2e:browsers                     # smoke.spec.js in Firefox and WebKit (#177)
-npm run typecheck                             # tsc: app and workers, scripts (Node), service worker
+npm run typecheck                             # tsc: app and workers, the strict leaf modules, scripts (Node), service worker
 npm run lint                                  # ESLint; errors fail CI, and the warning count should stay at 0
 npm start                                     # http://localhost:5000 (builds dist/ first if missing)
 npm run bundle && npm run cache               # build dist/, vendor/, fonts/ and sw.js (not committed)
@@ -111,6 +111,10 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
 - Every JS file outside `scripts/entries` starts with `// @ts-check` (a unit test checks it, #433); fix
   type errors with JSDoc or casts, not `@ts-ignore`. CI runs `npm run lint` and `npm run typecheck`. `no-unused-vars` and `eqeqeq` are errors, so
   keep the warning count at zero; loose equality needs a disable comment that says why (#346).
+- `tsconfig.strict.json` turns on `strictNullChecks` for the leaf state modules (`session`, `events`,
+  `settings`, `graph`, `nodes`, `dates`, and what they import; #612). `npm run typecheck` runs it. Handle a
+  possible `null` for real (a check, or a cast with a comment saying why it can't be), don't widen to `any`;
+  add a file to its `include` once it passes.
 - Behaviour changes need tests: unit tests for logic that runs in Node, an E2E spec for UI.
   Add a row to `test/e2e/README.md` for a new spec.
 - Known numerical discrepancies in the golden tests are `todo` tests, and known console errors live

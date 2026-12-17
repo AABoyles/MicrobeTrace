@@ -644,7 +644,16 @@ MT.debug = (...args) => { if (MT.debugging) console.log(...args); };
 // start is the Date.now() value from when the work began
 MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
 
-MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = /** @type {any} */ ({})) => {
+/**
+ * Runs one job in a new worker. The message and the answer are typed by the script
+ * (workers/messages.js, #612); a script it doesn't list takes and gives any.
+ * @template {string} S
+ * @param {S} script
+ * @param {import('../workers/messages.js').WorkerRequest<S>} message
+ * @param {{ transfer?: Transferable[], name?: string, worker?: Worker, onProgress?: (fraction: number) => void, scope?: any }} [options]
+ * @returns {Promise<import('../workers/messages.js').WorkerReply<S>>}
+ */
+MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = {}) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
     const computer = worker || new Worker(scriptURL(script), { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
