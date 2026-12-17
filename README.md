@@ -68,7 +68,7 @@ npm ci                            # install the locked dependencies
 npm start                         # serve the app at http://localhost:5000
 npm test                          # unit tests (no browser needed)
 npx playwright install chromium   # once: the browser for the end-to-end tests
-npm run test:e2e                  # end-to-end tests in Chromium (E2E_PORT sets the port)
+npm run test:e2e                  # end-to-end tests in Chromium (on a port of their own; E2E_PORT sets it)
 ```
 
 The build scripts (see [scripts/README.md](scripts/README.md)):
