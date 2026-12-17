@@ -3,7 +3,7 @@
 // no usable estimate (Firefox and WebKit in some versions, private modes that throw).
 import test from 'node:test';
 import assert from 'node:assert';
-import { FLOOR_BYTES, QUOTA_SHARE, storeLimit, storageQuota, pairsIn } from '../../src/distance-store.js';
+import { FLOOR_BYTES, CEILING_BYTES, QUOTA_SHARE, storeLimit, storageQuota, pairsIn } from '../../src/distance-store.js';
 
 const GB = 1024 ** 3;
 
@@ -21,7 +21,14 @@ test('a small quota gets the floor', () => {
 test('a large quota gets its share, above the floor', () => {
   assert.strictEqual(QUOTA_SHARE, 0.5);
   assert.strictEqual(storeLimit(10 * GB), 5 * GB);
-  assert.strictEqual(storeLimit(100 * GB), 50 * GB);
+  assert.strictEqual(storeLimit(30 * GB), 15 * GB);
+});
+
+test('a very large quota stops at the ceiling (#621)', () => {
+  assert.strictEqual(CEILING_BYTES, 16 * GB);
+  assert.strictEqual(storeLimit(32 * GB), 16 * GB);
+  assert.strictEqual(storeLimit(100 * GB), 16 * GB);
+  assert.strictEqual(storeLimit(10_000 * GB), 16 * GB);
 });
 
 test('a missing, non-finite or non-numeric quota gets the floor', () => {

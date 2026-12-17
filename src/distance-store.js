@@ -62,12 +62,16 @@ export const FLOOR_BYTES = 2 * 1024 ** 3;
 // The share of the origin's storage quota the cache may take (#621). Half: 50,000 sequences
 // make 1.25 billion pairs, about 5 GB a metric, which fits a quota of 10 GB or more.
 export const QUOTA_SHARE = 0.5;
-// The most the cache may keep, given the origin's storage quota (#621): QUOTA_SHARE of it, and
-// never less than FLOOR_BYTES. A quota that is missing, not a finite number, or below the
+// The most the cache may keep, whatever the quota (#621). Chrome's quota can be 60% of the disk,
+// so half of it could take hundreds of GB on a large drive; 16 GB holds two metrics for 65,000
+// sequences or one for 92,000.
+export const CEILING_BYTES = 16 * 1024 ** 3;
+// The most the cache may keep, given the origin's storage quota (#621): QUOTA_SHARE of it, never
+// less than FLOOR_BYTES and never more than CEILING_BYTES. A quota that is missing, not a finite number, or below the
 // floor's share gets the floor, so the cache behaves as it did before the quota was read.
 /** @param {number | null | undefined} quota */
 export const storeLimit = quota => (typeof quota === 'number' && Number.isFinite(quota))
-  ? Math.max(FLOOR_BYTES, Math.floor(quota * QUOTA_SHARE))
+  ? Math.min(CEILING_BYTES, Math.max(FLOOR_BYTES, Math.floor(quota * QUOTA_SHARE)))
   : FLOOR_BYTES;
 
 // The origin's storage quota from navigator.storage.estimate(), or null where the browser has no
