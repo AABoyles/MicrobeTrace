@@ -9,6 +9,12 @@ ES-module Web Workers (#334), started through `MT.runWorker(script, message, opt
   `handle` (which may return a promise) is done. Send large numeric results as typed-array buffers
   in the transfer list, not JSON. A reply of just `{ progress }` is a progress report; any other
   is the answer (`MT.runWorker` ends the worker on the first one), and `{ error }` fails the job.
+- `workers/messages.js` holds JSDoc typedefs of each worker's request and reply (`WorkerProtocol`, keyed by
+  script; #612). `MT.runWorker` is generic over them, so a script it lists has its message and answer typed
+  (any other is `any`). Add an entry there for a new worker or a changed message, and annotate callers'
+  `.then` with `WorkerReply<'workers/x.js'>`. It is types only and nothing loads it at run time. `{ progress }`
+  and `{ error }` are not part of a reply type: `MT.runWorker` consumes them.
+- `tsconfig.strict.json` checks `strictNullChecks` on the state modules in `src/` only, not on workers.
 - Put the computation in plain exported functions that `handle` calls (`parseFasta`,
   `consensusOf`, ...), so a test imports and calls them: importing a worker starts nothing.
   Don't read `self` or `e.data` outside `handle` and `serve`.

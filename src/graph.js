@@ -60,6 +60,11 @@ const pairRows = (k, n) => {
   return [i, k - pairIndex(i, i + 1, n) + i + 1];
 };
 
+/**
+ * The computed-distance triangle that stands in for implicit edges.
+ * @typedef {{ rows: Uint32Array, pos: Int32Array, n: number, combo: number, tris: Map<any, any>, shadow: Uint8Array, shadowCount: number }} Dense
+ */
+
 export class MTGraph {
   constructor() {
     // Nodes
@@ -72,12 +77,15 @@ export class MTGraph {
     this.flags = new Uint8Array(0);
     this.combo = new Uint16Array(0);
     this.columns = new Map();
+    /** @type {Map<any, any> | null} */
     this.pairs = new Map();
+    /** @type {{ offsets: Uint32Array, nbr: Uint32Array, eid: Uint32Array } | null} */
     this.csr = null;
     // Interned origin lists: each edge stores the ID of its list
     this.combos = [[]];
     this.comboIDs = new Map([['', 0]]);
     // Implicit edges
+    /** @type {Dense | null} */
     this.dense = null;
     this.implicitFlags = new Map();
     // Derived state
@@ -195,14 +203,15 @@ export class MTGraph {
     const s = this.node(link.source), t = this.node(link.target);
     if (s === t) return 0;
     this.thaw();
+    const pairs = /** @type {Map<any, any>} */ (this.pairs); // thaw() rebuilds it
     this.version++;
     const key = MTGraph.pairKey(s, t);
-    let e = this.pairs.get(key);
+    let e = pairs.get(key);
     let isNew = 0;
     if (e === undefined) {
       const k = this.densePair(s, t);
       e = this.pushEdge(s, t);
-      this.pairs.set(key, e);
+      pairs.set(key, e);
       if (k >= 0) this.shadowDense(e, k);
       else isNew = 1;
     }
@@ -223,7 +232,7 @@ export class MTGraph {
   // A pair that already had computed distances (pair k of the triangle) becomes the explicit edge
   // e: the distances are copied onto it, and the implicit edge is skipped from then on.
   shadowDense(e, k) {
-    const d = this.dense;
+    const d = /** @type {Dense} */ (this.dense); // only called when dense edges exist
     d.shadow[k >> 3] |= 1 << (k & 7);
     d.shadowCount++;
     d.tris.forEach((tri, field) => this.setValue(e, field, tri[k]));
@@ -389,7 +398,7 @@ export class MTGraph {
 
   explicitEdge(a, b) {
     if (!this.csr) {
-      const e = this.pairs.get(MTGraph.pairKey(a, b));
+      const e = /** @type {Map<any, any>} */ (this.pairs).get(MTGraph.pairKey(a, b)); // the map exists whenever the CSR doesn't
       return e === undefined ? -1 : e;
     }
     const { offsets, nbr, eid } = this.csr;
@@ -507,7 +516,7 @@ export class MTGraph {
   }
 
   isShadowed(k) {
-    return (this.dense.shadow[k >> 3] >> (k & 7)) & 1;
+    return (/** @type {Dense} */ (this.dense).shadow[k >> 3] >> (k & 7)) & 1;
   }
 
   // Any edges --------------------------------------------------------------
@@ -534,18 +543,18 @@ export class MTGraph {
 
   source(e) {
     if (e < IMPLICIT) return this.src[e];
-    const d = this.dense;
+    const d = /** @type {Dense} */ (this.dense);
     return d.rows[pairRows(e - IMPLICIT, d.n)[1]];
   }
 
   target(e) {
     if (e < IMPLICIT) return this.tgt[e];
-    const d = this.dense;
+    const d = /** @type {Dense} */ (this.dense);
     return d.rows[pairRows(e - IMPLICIT, d.n)[0]];
   }
 
   origins(e) {
-    return this.combos[e < IMPLICIT ? this.combo[e] : this.dense.combo];
+    return this.combos[e < IMPLICIT ? this.combo[e] : /** @type {Dense} */ (this.dense).combo];
   }
 
   getFlags(e) {
@@ -617,7 +626,7 @@ export class MTGraph {
       }
     }
     const d = this.dense, tri = this.denseValues(field);
-    if (!tri) return;
+    if (!tri || !d) return;
     const { rows, n, shadow } = d;
     let k = 0;
     for (let i = 0; i < n; i++) {
@@ -665,7 +674,7 @@ export class MTGraph {
       push(e);
     }
     const d = this.dense, tri = this.denseValues(field);
-    if (tri) {
+    if (tri && d) {
       if (nnOnly) {
         this.implicitFlags.forEach((f, k) => {
           if ((f & NN) && withinCut(tri[k], cut) && !this.isShadowed(k)) {

@@ -15,6 +15,7 @@
 // fake in tests; the browser and library globals (document, Worker, d3, ...) it reads bare.
 // The body of the installer is not indented, so that the diff of the change that wrapped it
 // stays small.
+/** @template {string} S @typedef {import('../workers/messages.js').WorkerReply<S>} Reply */
 import { MTDates } from './dates.js';
 import * as intl from './format.js';
 import { decodeFiles } from './file-bytes.js';
@@ -342,7 +343,7 @@ MT.applyGHOST = ghost => {
 }; 
 
 // The records of FASTA text, or of a File or Blob, which the worker reads as a stream (#482)
-MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "The FASTA parser" }).then(data => {
+MT.parseFASTA = text => MT.runWorker("workers/parse-fasta.js", text, { name: "The FASTA parser" }).then(/** @param {Reply<'workers/parse-fasta.js'>} data */ data => {
   MT.time('FASTA Transit', data.start);
   return data.nodes;
 });
@@ -355,7 +356,7 @@ MT.parseCSVMatrix = (file, source, nodeOrigin) => {
     let nn = 0,
         nl = 0;
     // (The worker is sent the File the text was read from, where there is one (#482))
-    MT.runWorker("workers/parse-csv-matrix.js", sourceFor(file), { name: "The matrix parser" }).then(response => {
+    MT.runWorker("workers/parse-csv-matrix.js", sourceFor(file), { name: "The matrix parser" }).then(/** @param {Reply<'workers/parse-csv-matrix.js'>} response */ response => {
       const data = response.data;
       MT.time('CSV Matrix Transit', response.start);
       const start = Date.now();
@@ -487,7 +488,7 @@ MT.align = params => {
     let n = params.nodes.length;
     let referenceLength = params.reference.length;
     const originals = params.nodes.map(d => d.seq || "");
-    MT.runWorker("workers/align-sw.js", params, { name: "The aligner" }).then(response => {
+    MT.runWorker("workers/align-sw.js", params, { name: "The aligner" }).then(/** @param {Reply<'workers/align-sw.js'>} response */ response => {
       let subset = response.nodes;
       MT.time('Alignment transit', response.start);
       let start = Date.now();

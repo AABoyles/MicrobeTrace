@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strictNullChecks": true },
+  "include": ["types/*.d.ts", "src/session.js", "src/events.js", "src/settings.js", "src/graph.js", "src/nodes.js", "src/dates.js"]
+}
