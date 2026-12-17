@@ -13,6 +13,8 @@ import * as intl from '../src/format.js';
 import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText, midway, naturalCurve, within } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
+import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from '../src/map-labels.js';
+import { ramp, showLegend, paintLegend } from '../src/map-legend.js';
 import { html } from '../src/trusted.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
@@ -27,20 +29,7 @@ const OCEAN = '#c6d7e1', LAND = '#f4f2ec', BORDER = '#8f989e', OUTLINE = '#b3bbc
 const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
-const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', CITY = '#3d4449', URBAN = '#e6dccd';
-// Airports and ports (#524): a symbol each (a cross for an airport's runways, a square for a
-// port), named where there is room, an airport by its IATA code
-const SPOTS = [
-  { layer: 'airports', color: '#6a3d9a', shape: 'cross', label: (/** @type {any} */ p) => p.code || p.name },
-  { layer: 'ports', color: '#1f5f8b', shape: 'square', label: (/** @type {any} */ p) => p.name },
-];
-// The names written on the map (#523), from data/labels.json, by kind: the setting that shows
-// them, and how they look. Seas are in a lighter italic, so they don't read as places.
-const LABELS = [
-  { kind: 'countries', setting: 'map-labels-countries-show', font: 'bold 12px sans-serif', color: '#3d4449', halo: 'rgba(255, 255, 255, 0.85)' },
-  { kind: 'provinces', setting: 'map-labels-states-show', font: '10px sans-serif', color: '#5d666c', halo: 'rgba(255, 255, 255, 0.85)' },
-  { kind: 'seas', setting: 'map-labels-seas-show', font: 'italic 11px sans-serif', color: '#3f6f8c', halo: 'rgba(198, 215, 225, 0.9)' },
-];
+const RIVER = '#7fa9c9', ROAD = '#c79a6b', RAIL = '#8a8f94', URBAN = '#e6dccd';
 const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show', 'map-urban-show', 'map-airports-show', 'map-ports-show'];
 // While the globe moves, its outlines are drawn simplified to within this many pixels (#508)
 const MOVING_DETAIL = 0.75;
@@ -155,7 +144,7 @@ export function mount(root, ctx) {
     const ticket = ++shadeRequest, kind = settings.get('map-shade');
     if (!SHADE_FIELDS[kind]) {
       regions = null;
-      showLegend();
+      showLegend(legend, regions, settings);
       return invalidate();
     }
     const [find, data] = await Promise.all([MT.placeFinders(field), MT.getMapData(kind + '.json')]);
@@ -177,7 +166,7 @@ export function mount(root, ctx) {
     regions = { kind, data, list, perPerson, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0,
       title: !name ? 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' : perPerson ? 'Cases per 100,000 people' : 'Nodes by ' + MT.titleize(name),
       note: perPerson ? `Each node counted as one case. Populations estimated about 2019 for countries and 2025 for US states; regions with no estimate or under ${intl.count(MIN_POPULATION)} people are not shaded.` : '' };
-    showLegend();
+    showLegend(legend, regions, settings);
     // Waits for a shading that holds nodes: one computed before the nodes are located has
     // none, and fitting to it would leave out the regions that come next (#443)
     if (fitShading && values.some(Boolean)) {
@@ -186,47 +175,8 @@ export function mount(root, ctx) {
     }
     invalidate();
   }
-  const ramp = () => d3.scaleLinear().domain([0, 0.5, 1]).range(['low', 'medium', 'high'].map(level => settings.get('map-shade-color-' + level)));
   // (Null where a region has no value to shade, so it gets no fill)
   const regionColor = (color, value) => value == null ? null : regions.max > regions.min ? color((value - regions.min) / (regions.max - regions.min)) : color(0);
-  const shown = v => regions.perPerson ? intl.number(v, { maximumFractionDigits: 1 }) : String(v);
-
-  // The legend of the shading: what's counted over the color ramp, with the
-  // lowest and highest counts below it
-  function showLegend() {
-    legend.hidden = !regions;
-    if (!regions) return;
-    const color = ramp();
-    legend.querySelector('.legend-title').textContent = regions.title;
-    legend.querySelector('.legend-ramp').style.background = `linear-gradient(to right, ${[0, 0.5, 1].map(t => d3.rgb(color(t)).formatHex()).join(', ')})`;
-    const [low, high] = legend.querySelectorAll('.legend-ends span');
-    low.textContent = shown(regions.min);
-    high.textContent = shown(regions.max);
-    const note = legend.querySelector('.legend-note');
-    note.textContent = regions.note;
-    note.hidden = !regions.note;
-  }
-  // The legend, as drawn into an exported image, at the bottom left
-  function paintLegend(c, h) {
-    if (!regions) return;
-    const color = ramp(), x = 10, w = 200, top = h - 64;
-    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    c.fillRect(x, top, w + 16, 56);
-    c.fillStyle = '#212529';
-    c.font = 'bold 13px sans-serif';
-    c.textAlign = 'left';
-    c.fillText(regions.title, x + 8, top + 17);
-    const gradient = c.createLinearGradient(x + 8, 0, x + 8 + w, 0);
-    [0, 0.5, 1].forEach(t => gradient.addColorStop(t, d3.rgb(color(t)).formatHex()));
-    c.fillStyle = gradient;
-    c.fillRect(x + 8, top + 24, w, 12);
-    c.fillStyle = '#212529';
-    c.font = '12px sans-serif';
-    c.fillText(shown(regions.min), x + 8, top + 50);
-    c.textAlign = 'right';
-    c.fillText(shown(regions.max), x + 8 + w, top + 50);
-  }
-
   // The projection. A flat one is fitted to the data (base), and zooming and
   // panning scale and move that fit (transform); the globe is fitted to the
   // view (baseScale), zooming scales it and dragging turns it.
@@ -472,7 +422,7 @@ export function mount(root, ctx) {
     { id: 'urban', data: () => tiles('urban'), fill: () => URBAN },
     { id: 'lakes', data: () => tiles('lakes'), fill: () => OCEAN },
     { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
-      each: () => { const color = ramp(); return i => regionColor(color, regions.list[i].value); } },
+      each: () => { const color = ramp(settings); return i => regionColor(color, regions.list[i].value); } },
     { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => OUTLINE, width: 0.5, flag: 'states' },
     { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => BORDER, width: 0.8, flag: 'borders' },
     { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => BORDER, width: 0.8, flag: 'borders' },
@@ -597,7 +547,7 @@ export function mount(root, ctx) {
     const cities = cityPoints(tiles('cities'), at, w, h);
     const spots = SPOTS.map(spec => ({ spec, points: cityPoints(tiles(spec.layer), at, w, h) }));
     const taken = [...cities, ...spots.flatMap(s => s.points)].map(({ p }) => [p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]);
-    if (named) frame.labels = drawLabels(c, at, w, h, taken);
+    if (named) frame.labels = drawLabels(c, at, w, h, taken, maps.labels, projection.scale(), settings);
     frame.named = drawCities(c, cities, w, h, named, taken);
     frame.spots = drawSpots(c, spots, named, taken);
 
@@ -704,131 +654,6 @@ export function mount(root, ctx) {
     };
     const seen = within([-projection.rotate()[0], -projection.rotate()[1]], Math.PI / 2);
     return point => seen(point) ? projection(point) : null;
-  }
-
-  // The cities of the detailed layers (#504) in view, greater first ({ city, p }: the feature and
-  // its point on screen). Natural Earth ranks them (rank: 0 for the greatest).
-  function cityPoints(list, screenAt, w, h) {
-    const cities = list.flatMap(tile => tile.features).sort((a, b) => a.properties.rank - b.properties.rank || b.properties.population - a.properties.population);
-    const out = [];
-    for (const city of cities) {
-      const p = screenAt(city.geometry.coordinates);
-      if (p && p[0] >= -50 && p[1] >= -20 && p[0] <= w + 50 && p[1] <= h + 20) out.push({ city, p });
-    }
-    return out;
-  }
-  const overlapsAny = (box, taken) => taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
-
-  // The names of the countries, states and provinces, and seas the settings show (#523), centred on
-  // their points, from the zoom Natural Earth says to show each up to the one it says to stop,
-  // countries first, then states, then seas, and within each the lower rank first; one that
-  // would overlap a name (or a city's dot) already placed is left out. `taken` gets the boxes of
-  // those drawn. Drawn as text on the canvas, never as markup. Returns the names drawn, by kind.
-  function drawLabels(c, screenAt, w, h, taken) {
-    /** @type {Record<string, string[]>} */
-    const drawn = {};
-    const data = maps.labels;
-    if (!data) return drawn;
-    // The web map zoom this is: a world 256 pixels wide at zoom 0
-    const zoom = Math.log2(2 * Math.PI * projection.scale() / 256);
-    c.save();
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    c.lineWidth = 3;
-    for (const style of LABELS) {
-      const rows = settings.get(style.setting) && Array.isArray(data[style.kind]) ? data[style.kind] : [];
-      const names = drawn[style.kind] = [];
-      c.font = style.font;
-      for (const row of rows) {
-        if (!Array.isArray(row) || !(zoom >= row[3] && zoom < row[4])) continue;
-        const p = screenAt([row[1], row[2]]), name = String(row[0]);
-        if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
-        const half = c.measureText(name).width / 2 + 2;
-        const box = [p[0] - half, p[1] - 8, p[0] + half, p[1] + 8];
-        if (box[0] < 0 || box[2] > w || overlapsAny(box, taken)) continue;
-        taken.push(box);
-        names.push(name);
-        c.strokeStyle = style.halo;
-        c.strokeText(name, p[0], p[1]);
-        c.fillStyle = style.color;
-        c.fillText(name, p[0], p[1]);
-      }
-    }
-    c.restore();
-    return drawn;
-  }
-
-  // Draws the airports and ports (SPOTS, #524), each layer's points as cityPoints gives them: a
-  // symbol each, and (with labels) its name to the right where that overlaps nothing in `taken`.
-  // Names are drawn as text on the canvas, never as markup. Returns, by layer, how many it drew
-  // and how many it named.
-  function drawSpots(c, spots, labels, taken) {
-    /** @type {Record<string, { drawn: number, named: number }>} */
-    const out = {};
-    c.save();
-    c.font = '10px sans-serif';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    for (const { spec, points } of spots) {
-      const counts = out[spec.layer] = { drawn: points.length, named: 0 };
-      for (const { city: spot, p } of points) {
-        c.beginPath();
-        if (spec.shape === 'cross') {
-          c.moveTo(p[0] - 3.5, p[1]); c.lineTo(p[0] + 3.5, p[1]);
-          c.moveTo(p[0], p[1] - 3.5); c.lineTo(p[0], p[1] + 3.5);
-        } else c.rect(p[0] - 2.5, p[1] - 2.5, 5, 5);
-        c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-        c.lineWidth = 4;
-        c.stroke();
-        c.strokeStyle = spec.color;
-        c.lineWidth = 1.8;
-        c.stroke();
-        const name = String(spec.label(spot.properties) || '');
-        if (!labels || !name) continue;
-        const box = [p[0] + 5, p[1] - 6, p[0] + 7 + c.measureText(name).width, p[1] + 6];
-        if (overlapsAny(box, taken)) continue;
-        taken.push(box);
-        counts.named++;
-        c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        c.lineWidth = 3;
-        c.strokeText(name, p[0] + 6, p[1]);
-        c.fillStyle = spec.color;
-        c.fillText(name, p[0] + 6, p[1]);
-      }
-    }
-    c.restore();
-    return out;
-  }
-
-  // Draws the cities (see cityPoints): a dot each, and (with labels) its name beside it where that
-  // overlaps no other name, nor a box in `taken`, which gets the names'. Names are drawn as text
-  // on the canvas, never as markup. Returns how many it named.
-  function drawCities(c, cities, w, h, labels, taken) {
-    if (!cities.length) return 0;
-    let named = 0;
-    c.save();
-    c.font = '11px sans-serif';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    for (const { city, p } of cities) {
-      c.beginPath();
-      c.arc(p[0], p[1], 2.5, 0, 2 * Math.PI);
-      c.fillStyle = CITY;
-      c.fill();
-      const name = city.properties.name || '';
-      if (!labels || !name) continue;
-      const box = [p[0] + 5, p[1] - 7, p[0] + 7 + c.measureText(name).width, p[1] + 7];
-      if (overlapsAny(box, taken)) continue;
-      taken.push(box);
-      named++;
-      c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      c.lineWidth = 3;
-      c.strokeText(name, p[0] + 6, p[1]);
-      c.fillText(name, p[0] + 6, p[1]);
-    }
-    c.restore();
-    return named;
   }
 
   // The screen's last picture of the geography (see render), and what it was drawn under
@@ -1234,7 +1059,7 @@ export function mount(root, ctx) {
     page.height = height;
     render(page.getContext('2d'), width, height);
     c.drawImage(page, 0, 0);
-    paintLegend(c, height);
+    paintLegend(c, height, regions, settings);
     copy.toBlob(blob => MT.saveImage(blob, filename + '.' + type), 'image/' + type);
   }
   MT.paneToggle($('.settings-toggle'), pane);
@@ -1264,7 +1089,7 @@ export function mount(root, ctx) {
     }),
     settings.subscribe('map-shade-measure', shade),
     settings.subscribe('map-shade', () => { fitShading = true; loadMaps(); shade(); }),
-    settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(); invalidate(); }),
+    settings.subscribe(['map-shade-color-low', 'map-shade-color-medium', 'map-shade-color-high'], () => { showLegend(legend, regions, settings); invalidate(); }),
     settings.subscribe(['map-countries-show', 'map-states-show', 'map-graticule-show', 'map-shade-transparency', ...DETAIL_SETTINGS, ...LABELS.map(l => l.setting)], redraw),
     // (These change only the nodes and links, drawn over the geography)
     settings.subscribe(['map-node-show', 'map-link-show', 'map-node-transparency', 'map-link-transparency', 'map-node-jitter-km', 'link-opacity'], schedule),
