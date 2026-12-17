@@ -14,7 +14,7 @@ import { MTAlignerScoring } from '../src/aligner.js';
 import { formatByName as formatDescriptor, detectFormat, guessByName, delimiterNames, loadRank, isComposite } from '../src/formats/index.js';
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines } from '../src/formats/shared.js';
+import { textProblem, isSheet, sheetChoices, pickSheet, previewRows, loadModule, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
 import { asFasta, asMatrixCsv } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
 import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
@@ -250,6 +250,9 @@ export function mount(root, app) {
         keepSource(file, rawfile, contents.head);
       } else file.contents = contents;
       if (guess) guesses.set(file, guess);
+      // A workbook that would inflate to too much is refused before SheetJS reads it (#596)
+      const problem = !text && isSheet(extension) ? workbookProblem(file.contents, rawfile.name) : null;
+      if (problem) { MT.toast.error(problem); return; }
     } catch (error) {
       MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
       return;
@@ -273,7 +276,7 @@ export function mount(root, app) {
     let workbook = null, sheets = null;
     if (isSheet(extension) && isBytes(file.contents)) {
       try {
-        workbook = XLSX.read(file.contents, { type: 'array' });
+        workbook = readWorkbook(file.contents, file.rawName || file.name);
         sheets = sheetChoices(workbook);
         if (typeof file.sheet !== 'string' || !workbook.SheetNames.includes(file.sheet)) {
           file.sheet = sheets.usable.length ? sheets.usable[0] : workbook.SheetNames[0];

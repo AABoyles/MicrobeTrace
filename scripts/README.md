@@ -73,7 +73,9 @@ _A directory for build scripts_
   `NOT_BACKGROUND` names it. `VIEWS` lists each view's files past the shell (`viewFiles()`: its markup and
   module, what it imports, its libraries' bundles and the scripts it loads), so that offline the
   worker can tell the page which views it can open, and the View menu marks the rest (#532).
-  The cache name hashes all of the app's files, so a changed view is a new version too.
+  The cache name hashes all of the app's files, so a changed view is a new version too. It hashes the
+  files as they are in the repository, which is what `npm start` serves. The published site is different
+  (below), so `build-site.js` renders its own `sw.js` from the published bytes (#607).
   The precache lists the bundles by their hashed names, and `BUNDLES` lists this version's bundles:
   on an update the new cache takes a bundle an older cache has, rather than fetching it again (#355).
   The install revalidates the shell (`cache: "no-cache"`) rather than fetching it again, and the page
@@ -103,13 +105,32 @@ _A directory for build scripts_
   `components/`, `workers/`) and `src/main.css` one file at a time as it copies them, keeping their
   names, imports and exports (#421); they were most of a first visit's download. Development serves
   them as written. `E2E_SITE=1 npm run test:e2e:browsers` tests this published build, as CI does.
+  It does not copy the `sw.js` that `npm run cache` writes: it renders the worker itself from
+  `sw.template.js` with the cache name hashed from the bytes it publishes (#607). Otherwise the name
+  would hash the unminified files, and a new minifier (or esbuild) would change what visitors get
+  without changing the name, so their browsers would keep the old cache. The published worker's
+  name therefore changes with the minified files and the published `index.html` and `package.json`
+  (which carry the build commit), so a deploy with a new commit is a new version. `npm run cache`
+  still writes the development worker, from the repository's files, for `npm start`. The Docker
+  image and the Pages and package workflows all publish through this script, so they all get the
+  published name.
 
 - [`fetch-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/fetch-geodata.js) -
   Puts `geodata/` in place from this version's release archive (`microbetrace-<version>.tar.gz`)
   instead of building it, so the data is made in one place only (the release workflow). The Docker
   image runs it. It checks the archive against the SHA-256 digest GitHub records for the asset and
-  writes only plain files under the archive's `geodata/`. With no release for the version, no digest
-  or no network, it leaves the placeholder manifest and the map uses its base layer.
+  writes only plain files under the archive's `geodata/`. With no release for the version (unreleased
+  code, as in CI), it leaves the placeholder manifest and the map uses its base layer. Where the release
+  exists, `--strict` (the Docker image's `GEODATA=release`, #608) makes any failure to fetch or verify
+  it an error: no digest, no archive, GitHub or the network unreachable, or a bad manifest. Without
+  `--strict` (a development build) those are warnings, and the placeholder is left. A digest that
+  doesn't match is always an error. The build-arg `GEODATA=none` skips the fetch, so a Docker build
+  with no network or a release that is still being packaged needs it. Once `package.yml` has
+  published a release, its archive is attached a few minutes later, so a Docker build started in
+  between fails under `--strict` until the archive is there; run it again. A `GITHUB_TOKEN` or
+  `GH_TOKEN` in the environment goes with the API call (not the download), so shared CI runners don't
+  hit the limit on anonymous calls; the Docker build takes it as the optional build secret
+  `github_token`, which CI passes.
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
   states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,

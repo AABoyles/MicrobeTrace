@@ -84,7 +84,9 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build the image
-        run: docker build --tag microbetrace-ci .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker build --secret id=github_token,env=GH_TOKEN --tag microbetrace-ci .
       - name: Run it
         run: docker run --detach --name microbetrace-ci --publish 5000:5000 microbetrace-ci
       - name: Wait for /health
@@ -104,6 +106,24 @@ jobs:
           encoding=$(curl --silent --fail --output /dev/null --dump-header - --header 'Accept-Encoding: br, gzip' "http://localhost:5000/dist/$bundle" | grep -i '^content-encoding:' | tr -d '\r')
           echo "$encoding"
           echo "$encoding" | grep --ignore-case --quiet -E 'content-encoding: (br|gzip)'
+      # The image is built with GEODATA=release (the Dockerfile's default), which fails the build when
+      # this version's release exists and its map data can't be fetched and verified (#608). So a
+      # placeholder manifest in the image means there is no release for the version yet, as on most
+      # pull requests, and the map uses its base layer. Where a release exists, the manifest served
+      # must be the real one (it has its version and layers, which the placeholder has as null).
+      - name: Check the map's detailed data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          curl --silent --fail http://localhost:5000/geodata/manifest.json > "$RUNNER_TEMP/manifest.json"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            node -e "const m=require(process.env.RUNNER_TEMP + '/manifest.json'); if (!m.version || !m.layers || !Object.keys(m.layers).length) { console.error('geodata/manifest.json is the placeholder, but v$version has a release'); process.exit(1); }"
+            echo "v$version has a release: the image serves its detailed map data"
+          else
+            echo "v$version has no release yet: the image serves the base layer only"
+          fi
       - name: Container log
         if: failure()
         run: docker logs microbetrace-ci

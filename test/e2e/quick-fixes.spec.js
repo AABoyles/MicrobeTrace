@@ -44,7 +44,7 @@ test.describe('after loading a network', () => {
     // The 404 is the failure this test makes on purpose (the toast above is what
     // the app does about it), so it's not an error to report
     errors.length = 0;
-    expect(await page.evaluate(() => 'heatmap' in temp.componentCache)).toBe(false);
+    expect(await page.evaluate(() => temp.componentCache.has('heatmap'))).toBe(false);
     await page.unroute('**/components/heatmap.html');
     await launchView(page, 'heatmap');
     expect(errors).toEqual([]);
@@ -56,7 +56,7 @@ test.describe('after loading a network', () => {
     await expect(page.locator('.toast', { hasText: 'Could not load the Graph view' })).toBeVisible();
     // The 404 is made on purpose, as above: the toast is what's checked
     errors.length = 0;
-    expect(await page.evaluate(() => 'graph' in temp.componentCache)).toBe(false);
+    expect(await page.evaluate(() => temp.componentCache.has('graph'))).toBe(false);
     await page.unroute('**/components/graph.js');
     await launchView(page, 'graph');
     expect(errors).toEqual([]);

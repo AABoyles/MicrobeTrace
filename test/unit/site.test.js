@@ -73,3 +73,16 @@ test("the published page names every bundle by its hashed name, and keeps its pr
   const site = path.join(root, "_site", "index.html");
   if (fs.existsSync(site)) checkPage(fs.readFileSync(site, "utf8"), "_site/index.html");
 });
+
+// The worker a build publishes names the bytes it serves, so a minifier's change is a new version (#607):
+// its cache name is the hash of the published files in _site, which the test reads back.
+test("the published worker's cache name hashes the published bytes, not the repository's (#607)", () => {
+  const site = path.join(root, "_site");
+  const worker = path.join(site, "sw.js");
+  if (!fs.existsSync(worker)) return;
+  const { cacheName, appFiles: list } = require("../../scripts/build-sw.js");
+  const name = fs.readFileSync(worker, "utf8").match(/const CACHE = "([^"]+)";/)[1];
+  assert.strictEqual(name, cacheName(list(), file => fs.readFileSync(path.join(site, file))));
+  assert.notStrictEqual(name, cacheName(list()), "the published scripts are minified, so the name must differ from the repository's");
+});
+

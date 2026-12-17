@@ -2,6 +2,7 @@
 import Papa from '../vendor/papaparse.mjs';
 import { debugTime, serve, textOf } from './serve.js';
 import { parseDistance } from '../src/distance-value.js';
+import { isMatrixHeader } from '../src/matrix-header.js';
 
 // (The distance reader is shared with the link lists, in src/distance-value.js (#422).)
 
@@ -37,6 +38,7 @@ export function parseCsvMatrix(text, chunkSize) {
  let nodeIDs = null;        // the IDs, in order
  let square = null;         // true: IDs across a header row; false: IDs down the first column only
  let rows = [];             // rows kept until the IDs are known (a matrix without a header row)
+ let pending = [];          // the first rows, held until the shape is decided (#594)
  let rowIDs = [];           // the ID of each row, in order
  let unparseable = 0, example = null;
  let failed = false;
@@ -49,6 +51,29 @@ export function parseCsvMatrix(text, chunkSize) {
   if (failed) return;
   failed = true;
   resolve({ error: message });
+ };
+
+ // A data row: against the IDs when the matrix has a header, else kept until the IDs are
+ // known from the first column
+ const consume = row => {
+  if (square) {
+   const id = clean(row[0]);
+   rowIDs.push(id);
+   addRow(id, row);
+  } else rows.push(row);
+ };
+
+ // The shape is read once, from the first row (#594): an empty corner, a label whose
+ // names match the rows, or mostly names rather than distances, mark the header (IDs
+ // across the top) of a square or triangular matrix. Otherwise there is no header and
+ // the IDs are the first column. The header rule is shared with format detection.
+ const decideShape = () => {
+  const [first, ...following] = pending;
+  pending = [];
+  square = isMatrixHeader(first, following, { decimalComma });
+  if (square) nodeIDs = first.slice(1).map(clean);
+  else rows.push(first);
+  for (const row of following) consume(row);
  };
 
  // One row against the IDs: its ID, and its cells, the first after the ID being
@@ -92,25 +117,20 @@ export function parseCsvMatrix(text, chunkSize) {
    for (const row of result.data) {
     if (blank(row)) continue;
     if (square === null) {
-     // The shape is read once, from the first row: with an empty first cell
-     // it is the header (IDs across the top) of a square or triangular matrix;
-     // otherwise there is no header and the IDs are the first column
-     square = clean(row[0]) === "";
-     if (square) {
-      nodeIDs = row.slice(1).map(clean);
-      continue;
-     }
+     // The shape is read once, from the first row and the two after it (#594)
+     pending.push(row);
+     if (pending.length === 3) decideShape();
+     continue;
     }
-    if (square) {
-     const id = clean(row[0]);
-     rowIDs.push(id);
-     addRow(id, row);
-    } else rows.push(row);
+    consume(row);
    }
   },
   complete: function() {
    if (failed) return;
-   if (square === null) return fail("it has no rows");
+   if (square === null) {
+    if (!pending.length) return fail("it has no rows");
+    decideShape();
+   }
    if (!square) {
     // Row i is node i; either triangle, or all of it, may be filled
     nodeIDs = rows.map(r => clean(r[0]));

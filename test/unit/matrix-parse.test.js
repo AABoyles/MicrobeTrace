@@ -43,6 +43,54 @@ test('a lower triangle, with and without the header row and diagonal', () => {
   assert.deepStrictEqual(asObject(p), FULL);
 });
 
+// A labelled corner (ID,A,B,C) is a header, read by the same rule as format detection
+// (#594). Each test is a matrix whose first row must be read as the header it is, or as data.
+test('a label in the corner is a header, not a data row (#594)', () => {
+  const p = parse('ID,A,B,C\nA,0,0.1,0.2\nB,0.1,0,0.3\nC,0.2,0.3,0\n');
+  assert.deepStrictEqual(p.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(p), { 'A|B': 0.1, 'A|C': 0.2, 'B|C': 0.3 });
+  assert.strictEqual(p.unparseable, 0);
+  assert.strictEqual(p.asymmetric, 0);
+});
+
+test('a labelled corner with a lower triangle, and header names out of the rows order', () => {
+  assert.deepStrictEqual(asObject(parse('ID,A,B,C\nA\nB,1\nC,5,2\n')), FULL);
+  const p = parse('ID,A,B,C\nB,1,0,2\nA,0,1,5\nC,5,2,0\n');
+  assert.deepStrictEqual(asObject(p), FULL);
+});
+
+test('a labelled corner with numeric names is a header when the names match the rows', () => {
+  const p = parse('ID,1,2,3\n1,0,0.1,0.2\n2,0.1,0,0.3\n3,0.2,0.3,0\n');
+  assert.deepStrictEqual(p.nodes, ['1', '2', '3']);
+  assert.deepStrictEqual(asObject(p), { '1|2': 0.1, '1|3': 0.2, '2|3': 0.3 });
+});
+
+test('an empty corner is a header', () => {
+  const p = parse(',A,B,C\nA,0,1,5\nB,1,0,2\nC,5,2,0\n');
+  assert.deepStrictEqual(p.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(p), FULL);
+});
+
+test('a headerless matrix, square or lower triangle, with a stray NA cell, is data', () => {
+  const square = parse('A,0,1,5\nB,1,0,2\nC,5,2,0\n');
+  assert.deepStrictEqual(square.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(square), FULL);
+  const lower = parse('A\nB,1\nC,5,2\n');
+  assert.deepStrictEqual(lower.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(lower), FULL);
+  // One NA among the first row's cells does not make the row a header
+  const na = parse('A,0,NA,5\nB,NA,0,2\nC,5,2,0\n');
+  assert.deepStrictEqual(na.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(na), { 'B|C': 2, 'A|C': 5 });
+  assert.strictEqual(na.unparseable, 2);
+});
+
+test('a headerless semicolon matrix with decimal commas is not read as a header', () => {
+  const p = parse('A;0;1,5;2,5\nB;1,5;0;3\nC;2,5;3;0\n');
+  assert.deepStrictEqual(p.nodes, ['A', 'B', 'C']);
+  assert.deepStrictEqual(asObject(p), { 'A|B': 1.5, 'A|C': 2.5, 'B|C': 3 });
+});
+
 test('empty cells are skipped, and never overwrite a real value', () => {
   // The lower half is empty, as in an upper triangle written as a square
   const p = parse(',A,B,C\nA,0,1,5\nB,,0,2\nC,,,0\n');

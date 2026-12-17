@@ -6,9 +6,10 @@
 //
 //   node scripts/build-site.js [outDir] [--no-compress]   (default: _site)
 //
-// Needs dist/, fonts/ and sw.js, so run `npm ci && npm run bundle && npm run cache`
-// first (#325). The app shell comes from the service worker's precache list, so the two
-// cannot drift apart. On top of that, the site needs the worker itself, the
+// Needs dist/ and fonts/, so run `npm ci && npm run bundle` first (#325). The app shell comes
+// from the service worker's precache list, so the two cannot drift apart. The worker
+// (sw.js) is rendered here from the bytes published, so its cache name is a hash of what the
+// browser is sent, minified scripts included (#607). On top of that, the site needs the
 // map boundary files it caches on first use, the demo session and its pieces (loaded by
 // #demo and the WebMCP demo tool), package.json (the version shown in the app is written into
 // index.html, #421, but a page served from the repository by another server reads it here) and robots.txt.
@@ -25,11 +26,12 @@ const zlib = require("zlib");
 const { promisify } = require("util");
 const { execFileSync } = require("child_process");
 const esbuild = require("esbuild");
-const { appFiles, importsOf, root } = require("./build-sw.js");
+const { appFiles, importsOf, render, sourceBytes, root, templatePath } = require("./build-sw.js");
 // The published index.html names each bundle by its hashed file name (#355), so a browser can cache
 // the bundle for good (withBundleNames, bundle-names.js). The committed one keeps the plain names.
 const { readBundles, withBundleNames } = require("./bundle-names.js");
 
+// sw.js is not copied: it is rendered from the published files (publishedSite, #607)
 const EXTRA_FILES = ["sw.js", "robots.txt", "package.json", "demo/Demo_outbreak_session.microbetrace",
   // the pieces the WebMCP load_demo tool can fetch one at a time
   "demo/Demo_outbreak_EdgeList.csv", "demo/Demo_outbreak_NodeList.csv", "demo/Demo_outbreak_Sequences.fas",
@@ -192,7 +194,31 @@ async function compressSite(dir, files) {
   return targets;
 }
 
-module.exports = { siteFiles, publishedPackageJson, compressSite, minifyFile, MINIFIED, startupModules, withModulePreloads, withViewPreload, withVersion, appVersion, publishedIndex };
+// The bytes a file is published as. Everything but the few files rewritten here is the file as it is.
+function publishedContent(file, manifest) {
+  if (file === "package.json") return Buffer.from(publishedPackageJson(path.join(root, file)));
+  if (file === "index.html") return Buffer.from(publishedIndex(fs.readFileSync(path.join(root, file), "utf8"), manifest));
+  if (MINIFIED.test(file)) return Buffer.from(minifyFile(fs.readFileSync(path.join(root, file), "utf8"), file));
+  return sourceBytes(file);
+}
+
+// The published bytes of each file, read once: the file written and the one the service worker's
+// cache name hashes are the same (#607). A file is minified at most once.
+function publishedReader(manifest) {
+  const cache = new Map();
+  return file => {
+    if (!cache.has(file)) cache.set(file, publishedContent(file, manifest));
+    return cache.get(file);
+  };
+}
+
+// The service worker as published: the template with the cache name of the published bytes (#607).
+// Its precache and background lists are the repository's, which name the same files.
+function publishedServiceWorker(read) {
+  return render(fs.readFileSync(templatePath, "utf8"), read);
+}
+
+module.exports = { siteFiles, publishedPackageJson, compressSite, minifyFile, MINIFIED, startupModules, withModulePreloads, withViewPreload, withVersion, appVersion, publishedIndex, publishedContent, publishedReader, publishedServiceWorker };
 
 async function main() {
   const args = process.argv.slice(2);
@@ -208,15 +234,15 @@ async function main() {
   }
   fs.rmSync(out, { recursive: true, force: true });
   const files = siteFiles();
-  const manifest = readBundles();
+  const read = publishedReader(readBundles());
   for (const file of files) {
+    // The worker is written after the files it names (below)
+    if (file === "sw.js") continue;
     const dest = path.join(out, file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (file === "package.json") fs.writeFileSync(dest, publishedPackageJson(path.join(root, file)));
-    else if (file === "index.html") fs.writeFileSync(dest, publishedIndex(fs.readFileSync(path.join(root, file), "utf8"), manifest));
-    else if (MINIFIED.test(file)) fs.writeFileSync(dest, minifyFile(fs.readFileSync(path.join(root, file), "utf8"), file));
-    else fs.copyFileSync(path.join(root, file), dest);
+    fs.writeFileSync(dest, read(file));
   }
+  fs.writeFileSync(path.join(out, "sw.js"), publishedServiceWorker(read));
   console.log("Copied " + files.length + " files to " + path.relative(root, out) + "/");
   if (args.includes("--no-compress")) return;
   const compressed = await compressSite(out, files);
