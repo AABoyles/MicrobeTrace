@@ -122,6 +122,41 @@ async function loadNetwork(page, options) {
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 
+// The fixture network as a saved session, made once per worker by really
+// loading the fixtures in a throwaway page and saving what File > Save would
+// write. Building it from the real load, in memory, means it can't go stale
+// when the session format or the defaults change (#177).
+let seedSession;
+function fixtureSession(browser) {
+  seedSession = seedSession || (async () => {
+    const context = await browser.newContext({
+      baseURL: `http://localhost:${process.env.E2E_PORT || 5057}`,
+      viewport: { width: 1400, height: 900 },
+      serviceWorkers: 'block'
+    });
+    try {
+      const page = await context.newPage();
+      await loadNetwork(page);
+      return await page.evaluate(() => MT.sessionText('microbetrace'));
+    } finally {
+      await context.close();
+    }
+  })();
+  return seedSession;
+}
+
+// Like loadNetwork, but opens the fixture network from a saved session (File >
+// Open) instead of going through the Files view and Launch, which saves about
+// two seconds a test (#177). For specs where loading isn't what is tested:
+// the loading log and the file table are not rebuilt by opening a session.
+async function loadNetworkFast(page, options) {
+  const text = await fixtureSession(page.context().browser());
+  await open(page, options);
+  await page.setInputFiles('#OpenTab', { name: 'fixture.microbetrace', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
+}
+
 const viewNames = page => page.evaluate(() => layout.contentItems.map(i => i.componentType));
 
 // Opens the search form, which is hidden until Edit > Find or Ctrl+F opens it.
@@ -198,4 +233,4 @@ const tablesIn = locator => locator.evaluateAll(async els => {
 // The same, for the first table a locator finds (null before it is drawn)
 const tableIn = async locator => (await tablesIn(locator.first()))[0] || null;
 
-module.exports = { tableIn, tablesIn, loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };
+module.exports = { tableIn, tablesIn, loadAxe, frames, viewsReady, confirmReplace, imageStats, fixtures, watchErrors, waitForModal, openExport, open, loadNetwork, loadNetworkFast, launchView, showSearch, viewNames, closeView, enableWebMCP, allowing, webmcp };

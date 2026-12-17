@@ -2,13 +2,13 @@
 // graph), the first field of dates (graph, Gantt) or a note saying
 // what to choose, and sizes that fit the view (bubbles, tree leaves).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, frames, tableIn } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, frames, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

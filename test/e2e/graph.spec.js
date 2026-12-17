@@ -3,13 +3,13 @@
 // histogram, the scatterplot and the epi curve were views of their own.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { imageStats, watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'graph');
 });
 test.afterAll(() => page.close());

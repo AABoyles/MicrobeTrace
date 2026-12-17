@@ -4,13 +4,13 @@
 // is offered as shapes too, once per variable, in a toast the user can take or
 // leave.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork } = require('./helpers');
+const { watchErrors, loadNetworkFast } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0);
 });
 test.afterAll(() => page.close());

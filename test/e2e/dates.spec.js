@@ -5,13 +5,13 @@
 // them, letters only where they fit, and four colors with a key.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { watchErrors, loadNetwork, launchView, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, openExport } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

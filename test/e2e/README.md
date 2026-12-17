@@ -6,6 +6,14 @@ and a nodes file) through the Files view, and drive it like a user would.
 
 The page's `MT`, `session`, `temp`, `layout` and `MTWebMCP` are globals a spec may read in `page.evaluate`. The app's other modules are not: take one with `await import('/src/db.js')` (or `/src/nodes.js`, `/src/binder.js`, ...) inside the evaluate, which gets the page's own instance (#358).
 
+Two helpers load that network (#177). `loadNetwork` really goes through the Files view and Launch: use it
+in any spec that is about loading, or that reads the loading log, the file table or where values came from
+(`files`, `loading`, `bad-files`, `provenance`, `words`, ...), or whose assertions depend on a freshly laid-out
+network (`framing`). `loadNetworkFast` opens the same network from a saved session, about a second quicker per
+test. Each worker makes that session once, by calling `loadNetwork` and saving it, so it follows the session
+format and the defaults without a committed file to keep up to date. The two end with the same nodes, links,
+clusters, fields, settings, statistics and open view.
+
 ```sh
 npx playwright install chromium   # once
 npm run test:e2e

@@ -1,13 +1,13 @@
 // The bubbles view: a bubble per node, grouping by variables, size, selection,
 // colors, redraws and export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'bubbles');
 });
 test.afterAll(() => page.close());

@@ -1,13 +1,13 @@
 // The Aggregation view (once the Crosstab): choosing its variables, either of them None,
 // pivoting, datasets, redraws, export, more than one copy, and old layouts' Crosstab.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, openExport, tableIn } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'aggregation');
 });
 test.afterAll(() => page.close());
