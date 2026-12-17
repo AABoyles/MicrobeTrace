@@ -3,13 +3,13 @@
 // links are built once for all the views and kept while they don't change, a
 // run of changes is applied once, and the dates are read once.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, frames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'table');
 });
 test.afterAll(() => page.close());

@@ -5,13 +5,13 @@
 // draw on the theme (unless a color is chosen), and Settings has a Light, Dark
 // or System choice (#427).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, waitForModal, viewsReady } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, waitForModal, viewsReady } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ colorScheme: 'dark' });
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

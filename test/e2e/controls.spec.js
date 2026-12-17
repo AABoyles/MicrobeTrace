@@ -2,13 +2,13 @@
 // tables' controls, color settings, panel tabs, settings labels and the
 // network statistics.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, waitForModal, openExport } = require('./helpers');
+const { watchErrors, loadNetworkFast, waitForModal, openExport } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

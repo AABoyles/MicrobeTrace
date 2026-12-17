@@ -4,13 +4,13 @@
 // from the keyboard, icon-only buttons are named and show their name on
 // focus, and search and selection changes are announced.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, viewsReady, showSearch } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, viewsReady, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(async () => {
   expect(errors).toEqual([]);

@@ -1,14 +1,13 @@
 // The heatmap view: its settings, what they draw, restoring them, and export.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
-const { untilStill } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport, untilStill } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'heatmap');
 });
 test.afterAll(() => page.close());

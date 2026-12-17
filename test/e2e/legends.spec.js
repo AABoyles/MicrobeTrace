@@ -5,13 +5,13 @@
 // aggregation names empty values, axes and order as the legends do.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, openExport, tableIn } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport, tableIn } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

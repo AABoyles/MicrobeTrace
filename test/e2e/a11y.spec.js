@@ -9,13 +9,13 @@
 // Sequence Settings and an export dialog from every view), a view with no data,
 // a toast with an action, and the narrow window with the menus open.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, loadNetwork, launchView, waitForModal, loadAxe } = require('./helpers');
+const { watchErrors, open, loadNetworkFast, launchView, waitForModal, loadAxe } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

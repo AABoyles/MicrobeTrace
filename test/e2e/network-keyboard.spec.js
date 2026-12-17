@@ -3,13 +3,13 @@
 // the status region says which node has the focus, as a ring on the canvas
 // shows.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, waitForModal, showSearch } = require('./helpers');
+const { watchErrors, loadNetworkFast, waitForModal, showSearch } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0);
 });
 test.afterAll(() => page.close());

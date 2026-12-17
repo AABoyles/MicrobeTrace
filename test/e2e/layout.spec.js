@@ -1,13 +1,13 @@
 // The golden-layout panel: tabs, splitting, resizing, saving and restoring the
 // layout, closing every view, and New Session.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, viewNames } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, viewNames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

@@ -1,13 +1,13 @@
 // With prefers-reduced-motion, the interface's transitions and looping
 // animations stop, and the bubbles settle at once instead of drifting (#191).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, frames } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, frames } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 

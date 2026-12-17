@@ -1,13 +1,13 @@
 // Opening more than one of a view (#365): numbered copies with their own
 // settings, IDs and radio groups, saved and reopened with the session.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, waitForModal, webmcp } = require('./helpers');
+const { watchErrors, loadNetworkFast, waitForModal, webmcp } = require('./helpers');
 
 let page, errors, call, fails;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page, { webmcp: true });
+  await loadNetworkFast(page, { webmcp: true });
   ({ call, fails } = webmcp(page));
 });
 test.afterAll(() => page.close());

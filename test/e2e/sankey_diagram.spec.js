@@ -1,13 +1,12 @@
 // The Sankey diagram view: its variables, datasets, redraws and export.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView, openExport } = require('./helpers');
-const { untilStill } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView, openExport, untilStill } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'sankey_diagram');
 });
 test.afterAll(() => page.close());

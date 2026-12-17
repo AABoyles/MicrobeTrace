@@ -5,8 +5,7 @@
 // and sessions from when the globe and the choropleth were views of their own.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
-const { imageStats, watchErrors, loadNetwork, launchView, closeView, openExport, frames } = require('./helpers');
-const { untilStill } = require('./helpers');
+const { imageStats, watchErrors, loadNetworkFast, launchView, closeView, openExport, frames, untilStill } = require('./helpers');
 
 let page, errors;
 const requests = [];
@@ -15,7 +14,7 @@ test.beforeAll(async ({ browser }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   errors = watchErrors(page);
   page.on('request', r => requests.push(r.url()));
-  await loadNetwork(page);
+  await loadNetworkFast(page);
   await launchView(page, 'geo_map');
 });
 test.afterAll(() => page.close());

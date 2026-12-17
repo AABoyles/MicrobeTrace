@@ -2,13 +2,13 @@
 // 1200 px, the settings pane never overflows the window, and nothing makes
 // the page scroll sideways at 1024 px or 320 px (400% zoom of 1280 px).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
+const { watchErrors, loadNetworkFast, launchView, closeView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   errors = watchErrors(page);
-  await loadNetwork(page);
+  await loadNetworkFast(page);
 });
 test.afterAll(() => page.close());
 
