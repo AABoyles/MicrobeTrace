@@ -383,7 +383,7 @@ export function mount(root, ctx) {
       // With nothing to build a tree from, the view's note says what to add, and there is
       // no computation to start (#606)
       else if (MT.viewNeeds.phylogenetic_tree()) return;
-      else return MT.computeTree({ scope, onProgress });
+      else return MT.computeTree({ scope, onProgress, holder: root });
     }
   }, () => {
     // No tree when there was nothing to build one from (#606)
@@ -408,6 +408,8 @@ export function mount(root, ctx) {
       window.removeEventListener('keydown', menuKeys, true);
       MT.tooltip(null);
       stopTree();
+      // The matrix goes with the last view that holds it (#619)
+      MT.releaseDM(root);
       if (ctx.temp.phylogeneticTree === handle) delete ctx.temp.phylogeneticTree;
     }
   };

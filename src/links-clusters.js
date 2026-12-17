@@ -593,8 +593,25 @@ MT.dmTooLargeMessage = (maxNodes = MT.DM_MAX_NODES) => {
 };
 
 // The distance matrix computed last, kept while the graph, the metric and the
-// nodes are as they were, so restyling a view doesn't compute it again.
+// nodes are as they were, so restyling a view doesn't compute it again. It is
+// kept only while a view holds it (see MT.getDM's holder), and let go when the
+// last holder closes or the data is replaced (#619): at 5,000 nodes it is 200 MB.
 let dmCache = null;
+// The views (each one's root element) that hold dmCache, and the generation of
+// dmCache, which changes when it is let go, so a computation in flight that
+// finishes after that doesn't keep its matrix.
+const dmHolders = new Set();
+let dmGeneration = 0;
+const dropDM = () => { dmCache = null; dmGeneration++; };
+// Lets go of the matrix a holder (a view's root) was keeping, and drops it when that
+// was the last holder (#619). A holder that holds nothing does nothing.
+MT.releaseDM = holder => {
+  if (dmHolders.delete(holder) && dmHolders.size === 0) dropDM();
+};
+// The data being replaced, or changed, makes the matrix stale; let it go now (#619)
+MT.events.on('session-data-change', what => {
+  if (what.includes('reset') || what.includes('nodes') || what.includes('links')) dropDM();
+});
 
 // The full distance matrix for the link sort variable, in the order of
 // MT.getDMLabels(): a Float64Array of n * n, row by row, NaN where there's no
@@ -602,9 +619,15 @@ let dmCache = null;
 // a worker). Rejects, saying why, when there are more than maxNodes nodes.
 // The matrix is filled in a worker (workers/expand-dm.js), so it can be
 // cancelled and reports its progress; options are as MT.runWorker's scope and
-// onProgress.
-/** @param {number} [maxNodes] @param {{ scope?: any, onProgress?: any, metric?: any }} [options] */
-MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {}) => {
+// onProgress, and holder, the root of the view that uses the matrix: it is kept
+// for as long as a holder is open, and MT.releaseDM(holder) lets it go when the view
+// closes (#619). A call with no holder keeps it until a holder releases it, or the
+// data changes.
+/** @param {number} [maxNodes] @param {{ scope?: any, onProgress?: any, metric?: any, holder?: any }} [options] */
+MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked, holder } = {}) => {
+  // The holder is recorded now, not when the work starts, so that a view which closes
+  // straight after asking releases the computation as well (#619)
+  if (holder !== undefined) dmHolders.add(holder);
   return Promise.resolve().then(() => {
     const tooLarge = MT.dmTooLargeMessage(maxNodes);
     if (tooLarge) throw new Error(tooLarge);
@@ -613,11 +636,14 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {
     const n = nodes.length, metric = asked || MT.settings.get('link-sort-variable');
     const c = dmCache;
     if (c && c.graph === g && c.version === g.version && c.metric === metric && c.nodes === nodes && c.n === n) return c.dm;
-    const start = Date.now(), version = g.version;
+    const start = Date.now(), version = g.version, generation = dmGeneration;
     const { tri } = MT.getCondensedDM(metric, MT.getDMLabels());
     return MT.runWorker("workers/expand-dm.js", { n, tri }, { transfer: [tri.buffer], name: "The distance matrix", scope, onProgress }).then(response => {
       const dm = response.dm;
-      dmCache = { graph: g, version, metric, nodes, n, dm };
+      // Kept only if it is still wanted: the holder didn't close meanwhile (#619)
+      if (generation === dmGeneration && (holder === undefined || dmHolders.has(holder))) {
+        dmCache = { graph: g, version, metric, nodes, n, dm };
+      }
       MT.time('DM Compute', start);
       return dm;
     });
@@ -630,16 +656,21 @@ MT.getDM = (maxNodes = MT.DM_MAX_NODES, { scope, onProgress, metric: asked } = {
 // caller (the tree view, directions, WebMCP) would otherwise use the tree without
 // saying, and kept with the tree for get_tree (MT.treeWarningFor). It's kept by the
 // tree, not on temp, so a tree loaded later (files.js sets temp.tree) has none.
-/** @param {{ scope?: any, onProgress?: any }} [options] */
-MT.computeTree = ({ scope, onProgress } = {}) => {
+/** @param {{ scope?: any, onProgress?: any, holder?: any }} [options] */
+MT.computeTree = ({ scope, onProgress, holder } = {}) => {
+  // Without a view to hold the matrix (the load builds the tree, #250), it is let go once
+  // the tree is built, rather than kept for the whole session (#619)
+  const user = holder === undefined ? {} : holder;
   // Every way out settles the promise, as MT.runHamsters waits on it
-  return MT.getDM(undefined, { scope, onProgress }).then(dm => {
-    const matrix = dm.slice(); // the worker takes this copy; the cached one stays
+  return MT.getDM(undefined, { scope, onProgress, holder: user }).then(dm => {
+    // The worker only reads the matrix, so the slice that made a copy to transfer is
+    // gone (#619). Posting it without a transfer list leaves the cache usable, at the
+    // cost of the browser's own copy for the worker.
     return MT.runWorker("workers/compute-tree.js", {
       labels: MT.getDMLabels(),
-      matrix,
+      matrix: dm,
       round: MT.settings.get("tree-round")
-    }, { transfer: [matrix.buffer], name: "The tree computation", scope });
+    }, { name: "The tree computation", scope });
   }).then(async response => {
     // patristic comes with the tree bundle, which the tree view loads too (#324)
     await MT.loadLibrary("tree");
@@ -651,6 +682,8 @@ MT.computeTree = ({ scope, onProgress } = {}) => {
       MT.toast.warning(warning, 15);
     }
     MT.time('Tree Transit', response.start);
+  }).finally(() => {
+    if (holder === undefined) MT.releaseDM(user);
   });
 };
 
