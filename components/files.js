@@ -15,10 +15,10 @@ import { formatByName as formatDescriptor, detectFormat, guessByName } from '../
 import { gunzipText } from '../src/formats/vcf.js';
 import { html } from '../src/trusted.js';
 import { textProblem, isSheet, sheetChoices, pickSheet, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
-import { asFasta } from '../src/formats/phylip.js';
 import { isBytes } from '../src/file-bytes.js';
-import { keepSource, sourceFor, readText, headOf, restoreTexts, SLICE_BYTES } from '../src/file-source.js';
+import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
 import { auditSequences, logAudit } from './files/audit.js';
+import { createPreview } from './files/preview.js';
 import { createLoadLog } from './files/load-log.js';
 import { createLoader } from './files/load.js';
 import { createParsers } from './files/parsers.js';
@@ -565,63 +565,15 @@ export function mount(root, app) {
   const preview = $('.alignment-preview');
   const referenceSelect = $('.reference-sequence');
 
-  async function readFastas() {
-    let data = [];
-    await restoreTexts(app.session.files); // (#502)
-    // (A PHYLIP alignment is read as FASTA too (#304))
-    for (const fasta of app.session.files.filter(f => f.extension.includes('fas') || f.format === 'fasta')) {
-      data = data.concat(await MT.parseFASTA(typeof fasta.contents === 'string' ? sourceFor(fasta, asFasta(fasta.contents)) : fasta.contents));
-    }
-    return data;
-  }
 
-  function previewFailed(error) {
-    console.error(error);
-    preview.replaceChildren();
-    MT.toast.error(`The sequences could not be previewed: ${(error && error.message) || '' + error}.`);
-  }
 
-  // The reference the preview aligns to. A consensus is kept for the same
-  // sequences and scores, so reopening the preview doesn't rebuild it; the
-  // load builds its own, from every sequence (not only the FASTA files').
-  let previewConsensus = { key: null, reference: '' };
-  async function previewReference(data) {
-    const source = referenceSource();
-    if (source === 'first') return data.length ? data[0].seq : '';
-    if (source === 'file') return app.session.data.reference;
-    const scoring = alignerScoring();
-    const key = JSON.stringify(scoring) + '|' + data.map(d => d.id + ':' + d.seq.length).join(',');
-    if (previewConsensus.key !== key) {
-      previewConsensus = { key, reference: await MT.consensusReference(data, scoring) };
-    }
-    return previewConsensus.reference;
-  }
-
-  async function updatePreview(data) {
-    preview.replaceChildren(html`<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>`);
-    if (get('align-sw')) {
-      const reference = await previewReference(data);
-      if (!reference) {
-        preview.textContent = referenceSource() === 'file' ? 'Load a reference from a FASTA file to preview the alignment.' : 'No reference could be made from these sequences.';
-        return;
-      }
-      data = await MT.align({
-        nodes: data,
-        reference,
-        ...alignerScoring()
-      });
-    }
-    await MT.loadLibrary('alignment');
-    // Drawn on the page: the library's own worker comes from a blob: URL, which the CSP forbids
-    const canvas = await alignmentViewer(data, { worker: false });
-    preview.replaceChildren(canvas);
-  }
 
   const referenceSource = () => ['file', 'first', 'consensus'].find(s => get('reference-source-' + s)) || 'consensus';
   function showAlignmentRows() {
     show($$('.align-config-row'), get('align-sw'));
     show($('.reference-file-row'), get('align-sw') && referenceSource() === 'file');
   }
+  const { readFastas, showPreview } = createPreview({ app, MT, settings, preview, referenceSource, alignerScoring });
 
   // The reference source is three settings, one per choice
   $$('input[name="reference-source"]').forEach(input => {
@@ -653,7 +605,6 @@ export function mount(root, app) {
   referenceSelect.addEventListener('change', () => { MT.session.setReference(referenceSelect.value); });
 
   // Opening the controls (or clicking the preview) previews the sequences
-  const showPreview = () => readFastas().then(updatePreview).catch(previewFailed);
   $('.sequence-controls-button').addEventListener('click', showPreview);
   preview.addEventListener('click', showPreview);
 
