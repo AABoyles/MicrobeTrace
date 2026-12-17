@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str } from '../schema.js';
 import { T, W, KINDS, legend, refreshTable } from './helpers.js';
@@ -16,7 +17,7 @@ export default {
   }, ['kind']),
   execute: async ({ kind, value, name, title }) => {
     T.requireData();
-    const cfg = KINDS[kind], style = self.session.style;
+    const cfg = KINDS[kind], style = ctx.session.style;
     if (value === undefined && title === undefined) fail('Give value (with name) and/or title');
     if (value !== undefined) {
       style[cfg.names] = style[cfg.names] || {};

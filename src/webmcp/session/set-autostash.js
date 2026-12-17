@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 
 export default {
@@ -10,7 +11,7 @@ export default {
   // Turning it off stores less, so only turning it on asks
   confirm: args => args.enabled ? 'Turn autostash on: every session loaded from now on would be saved in this browser each minute, until it is turned off.' : null,
   execute: async (args) => {
-    self.MT.setAutostash(args.enabled);
+    ctx.MT.setAutostash(args.enabled);
     return { autostash: !!args.enabled };
   }
 };

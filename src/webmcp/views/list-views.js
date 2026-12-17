@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { VIEWS, items, idOf, itemOf, rootOf, isShown, isActive } from './helpers.js';
 
 export default {
@@ -21,7 +22,7 @@ export default {
           height: r ? r.clientHeight : null
         });
       }),
-      dataLoaded: !!(self.session && self.session.data && self.session.data.nodes && self.session.data.nodes.length)
+      dataLoaded: !!(ctx.session && ctx.session.data && ctx.session.data.nodes && ctx.session.data.nodes.length)
     };
   }
 };

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { requireData } from '../core.js';
 import { obj, str } from '../schema.js';
 import { quote, stashOf } from './helpers.js';
@@ -13,10 +14,10 @@ export default {
   execute: async (args) => {
     requireData();
     const key = 'stash-' + Date.now() + '-' + (args.name || '');
-    if (self.MT.syncLayout) self.MT.syncLayout();
+    if (ctx.MT.syncLayout) ctx.MT.syncLayout();
     // (MT.sessionJSON says so when the session is too large to stash, #414. The sequences
     // are kept apart, once for all stashes, where the browser can, #469.)
-    await stashes.save(key, self.session, self.MT.sessionJSON);
+    await stashes.save(key, ctx.session, ctx.MT.sessionJSON);
     return stashOf(key);
   }
 };

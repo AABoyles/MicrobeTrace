@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { T, W, readOnly, legend } from './helpers.js';
 
@@ -23,12 +24,12 @@ export default {
       const sv = W()['node-symbol-variable'];
       out.shapeVariable = sv;
       out.defaultShape = W()['node-symbol'];
-      if (sv !== 'None' && self.session.style.nodeSymbolsTable[sv]) {
-        const keys = self.session.style.nodeSymbolsTableKeys[sv] || [], symbols = self.session.style.nodeSymbolsTable[sv];
+      if (sv !== 'None' && ctx.session.style.nodeSymbolsTable[sv]) {
+        const keys = ctx.session.style.nodeSymbolsTableKeys[sv] || [], symbols = ctx.session.style.nodeSymbolsTable[sv];
         out.shapes = keys.map((value, i) => ({ value: String(value), shape: symbols[i] }));
       }
     }
-    const o = self.session.style.overwrite || {};
+    const o = ctx.session.style.overwrite || {};
     if (o[kind + 'ColorHeaderVariable'] == l.variable) out.title = o[kind + 'ColorHeaderTitle']; // eslint-disable-line eqeqeq -- variable names may come from a saved session, where they may be stored as numbers
     return out;
   }

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, bool } from '../schema.js';
 import { counts, controls, allKeys, coerce, applyAll, rank } from './helpers.js';
@@ -28,6 +29,6 @@ export default {
     Object.keys(map).forEach(k => { map[k] = coerce(k, map[k], ctl).value; });
     const r = await applyAll(map);
     const unchanged = Object.keys(map).filter(k => !(k in r.changes));
-    return { applied: r.changes, unchanged, warnings: warnings.concat(r.warnings), counts: self.session.data.nodes.length ? counts() : null };
+    return { applied: r.changes, unchanged, warnings: warnings.concat(r.warnings), counts: ctx.session.data.nodes.length ? counts() : null };
   }
 };

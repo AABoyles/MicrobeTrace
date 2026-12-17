@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { FORMATS, filesView, fieldProps, fieldsFor, withoutUndefined, pending } from './helpers.js';
@@ -15,7 +16,7 @@ export default {
   }, fieldProps), ['name']),
   execute: async (args) => {
     const view = await filesView();
-    let file = view.list().find(f => f.name === self.MT.escape(args.name));
+    let file = view.list().find(f => f.name === ctx.MT.escape(args.name));
     if (!file) fail('No pending file is named ' + args.name + '. Pending: ' + JSON.stringify(view.list().map(f => f.name)));
     // Another sheet is another table, so its columns are known only once it is read (#307)
     if (args.sheet !== undefined && args.sheet !== file.sheet) {

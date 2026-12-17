@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { readOnly } from './helpers.js';
 
@@ -20,6 +21,6 @@ export default {
       return typeof s[0] === 'string' ? { name, colors: s.length, sample: s.slice(0, 6) } :
         { name, sizes: s.map((x, i) => x ? i : -1).filter(i => i >= 0), sample: (s[s.length - 1] || []).slice(0, 6) };
     }),
-    current: { nodeColors: self.session.style.nodeColors, linkColors: self.session.style.linkColors }
+    current: { nodeColors: ctx.session.style.nodeColors, linkColors: ctx.session.style.linkColors }
   })
 };

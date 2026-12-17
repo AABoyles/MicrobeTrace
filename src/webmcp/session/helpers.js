@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, waitFor, nextEvent } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { db } from '../../db.js';
@@ -14,7 +15,7 @@ export const timeoutSchema = def => ({ type: 'integer', minimum: 1000, descripti
 
 export const FORMATS = ['link', 'node', 'matrix', 'fasta', 'newick', 'microreact', 'genbank', 'auspice', 'nexus', 'vcf', 'graphml', 'gexf', 'gml', 'profile', 'mstree'];
 
-export const dataLoaded = () => !!(self.session && self.session.data && self.session.data.nodes.length);
+export const dataLoaded = () => !!(ctx.session && ctx.session.data && ctx.session.data.nodes.length);
 
 // An agent's text, quoted and short, for a confirmation message
 export const quote = text => JSON.stringify(String(text == null ? '' : text).slice(0, 100));
@@ -31,17 +32,17 @@ export function bytesOf(base64) {
 
 // The Files view, opened if it isn't
 export async function filesView() {
-  if (!self.MT.filesView) {
-    self.MT.launchView('files');
-    await waitFor(() => self.MT.filesView, { timeout: FILES_VIEW_WAIT_MS, message: 'The Files view did not open' });
+  if (!ctx.MT.filesView) {
+    ctx.MT.launchView('files');
+    await waitFor(() => ctx.MT.filesView, { timeout: FILES_VIEW_WAIT_MS, message: 'The Files view did not open' });
   }
-  return self.MT.filesView;
+  return ctx.MT.filesView;
 }
 
 // After a network loads: wait until the Files view has gone and the loading dialog has closed (the app does that a moment later)
 async function settle() {
   const modal = document.getElementById('loading-information-modal');
-  await waitFor(() => !self.layout.contentItems.some(i => i.componentType === 'files') && !(modal && modal.classList.contains('show')),
+  await waitFor(() => !ctx.layout.contentItems.some(i => i.componentType === 'files') && !(modal && modal.classList.contains('show')),
     { timeout: 6000, interval: 100 }).catch(() => {});
 }
 
@@ -51,7 +52,7 @@ async function settle() {
 export async function loading(start, timeout) {
   let offFailed = () => {};
   const failed = new Promise((resolve, reject) => {
-    offFailed = self.MT.events.on('session-load-failed', text => {
+    offFailed = ctx.MT.events.on('session-load-failed', text => {
       try { fail(String(text || 'The load failed')); } catch (error) { reject(error); }
     });
   });
@@ -70,7 +71,7 @@ export async function loading(start, timeout) {
 export const unique = list => Array.from(new Set(list));
 
 export function summary() {
-  const s = self.session, g = s.data.graph;
+  const s = ctx.session, g = s.data.graph;
   const metric = s.style.widgets['default-distance-metric'];
   return {
     loaded: dataLoaded(),
@@ -85,7 +86,7 @@ export function summary() {
     linkThreshold: s.style.widgets['link-threshold'],
     anySequences: !!s.meta.anySequences,
     loadTimeMs: s.meta.loadTime,
-    views: self.layout && self.layout.contentItems ? self.layout.contentItems.map(i => i.componentType) : [],
+    views: ctx.layout && ctx.layout.contentItems ? ctx.layout.contentItems.map(i => i.componentType) : [],
     messages: (s.messages || []).slice()
   };
 }
@@ -163,7 +164,7 @@ export function openJSON(text, extension) {
   }
   if (extension === 'microbetrace') checkSession(data);
   if (extension !== 'microbetrace' && !(data && (data.trace_results || data.samples))) fail('That JSON is not HIV-TRACE (trace_results) or GHOST (samples) output.');
-  self.MT.processJSON(text, extension);
+  ctx.MT.processJSON(text, extension);
 }
 
 // The session JSON in a gzip (File > Save's compressed file), as {text, extension}. The gzip
@@ -208,13 +209,13 @@ export const STRATEGIES = {
 
 export const viewNames = () => {
   const names = ['network', 'bubbles', 'table'];
-  return unique(names.concat(self.MT.views ? Object.keys(self.MT.views).filter(v => v !== 'files') : []));
+  return unique(names.concat(ctx.MT.views ? Object.keys(ctx.MT.views).filter(v => v !== 'files') : []));
 };
 
 export function readOptions() {
-  const w = self.session.style.widgets;
+  const w = ctx.session.style.widgets;
   const referenceSource = ['file', 'first', 'consensus'].find(s => w['reference-source-' + s]) || 'consensus';
-  const view = self.MT.filesView;
+  const view = ctx.MT.filesView;
   return {
     distanceMetric: w['default-distance-metric'],
     distanceMetricsAlso: w['distance-metrics-also'] || [],
@@ -227,13 +228,13 @@ export function readOptions() {
     alignment: w['align-sw'] ? 'smith-waterman' : 'none',
     referenceSource,
     aligner: view ? view.aligner() : '(open the Files view to read the alignment scores: add_file opens it)',
-    referenceSequenceLength: self.session.data.reference ? self.session.data.reference.length : 0
+    referenceSequenceLength: ctx.session.data.reference ? ctx.session.data.reference.length : 0
   };
 }
 
 // Resolves to the session's text (#502)
 export function sessionText(format) {
-  const MT = self.MT;
+  const MT = ctx.MT;
   if (!dataLoaded()) fail('No data is loaded, so there is nothing to save. Load data first.');
   return MT.sessionText(format);
 }
@@ -262,8 +263,8 @@ export const checksSchema = obj(Object.fromEntries(AUDITS.map(a => [a, bool('Loo
 
 // [{id, seq}] from the pending FASTA files and node files with a sequence column
 export async function pendingSequences() {
-  const MT = self.MT, data = [];
-  for (const file of self.session.files) {
+  const MT = ctx.MT, data = [];
+  for (const file of ctx.session.files) {
     if (file.format === 'fasta') {
       for (const d of await MT.parseFASTA(sourceFor(file))) data.push(d); // (no spread: it overflows the stack on large files)
     } else if (file.format === 'node' && file.field2 && file.field2 !== 'None') {
@@ -278,6 +279,6 @@ export async function pendingSequences() {
       rows.forEach(r => data.push({ id: String(r[file.field1]), seq: r[file.field2] == null ? '' : String(r[file.field2]) }));
     }
   }
-  if (!data.length && dataLoaded()) self.session.data.nodes.forEach(d => { if (d.seq != null) data.push({ id: d._id, seq: String(d.seq) }); });
+  if (!data.length && dataLoaded()) ctx.session.data.nodes.forEach(d => { if (d.seq != null) data.push({ id: d._id, seq: String(d.seq) }); });
   return data;
 }

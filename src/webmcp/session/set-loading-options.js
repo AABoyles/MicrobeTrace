@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, num, bool } from '../schema.js';
 import { dataLoaded, unique, STRATEGIES, viewNames, readOptions } from './helpers.js';
@@ -14,7 +15,7 @@ export default {
     'referenceSequence (a nucleotide string) sets the alignment reference used with referenceSource "file". ' +
     'Returns the options as set.',
   inputSchema: obj({
-    distanceMetric: { type: 'string', enum: Object.keys((self.MT && self.MT.distanceMetrics) || { tn93: 1, tn92: 1, k2p: 1, jc69: 1, snps: 1, hamming: 1, p_distance: 1, transitions: 1, transversions: 1, ts_tv_ratio: 1 }), description: 'The genetic distance metric' },
+    distanceMetric: { type: 'string', enum: Object.keys((ctx.MT && ctx.MT.distanceMetrics) || { tn93: 1, tn92: 1, k2p: 1, jc69: 1, snps: 1, hamming: 1, p_distance: 1, transitions: 1, transversions: 1, ts_tv_ratio: 1 }), description: 'The genetic distance metric' },
     distanceMetricsAlso: { type: 'array', items: { type: 'string' }, description: 'Other metric ids to compute as well (not the distance metric itself)' },
     linkThreshold: num('Largest distance considered a link', { minimum: 0 }),
     ambiguityStrategy: { type: 'string', enum: Object.keys(STRATEGIES), description: 'How ambiguous bases are handled' },
@@ -34,7 +35,7 @@ export default {
     })
   }),
   execute: async (args) => {
-    const MT = self.MT, settings = MT.settings, widgets = self.session.style.widgets;
+    const MT = ctx.MT, settings = MT.settings, widgets = ctx.session.style.widgets;
     const metrics = MT.distanceMetrics;
     // Own properties only: "constructor" is not a metric (#386)
     if (args.distanceMetric !== undefined && !Object.hasOwn(metrics, args.distanceMetric)) fail('Unknown distance metric ' + JSON.stringify(args.distanceMetric) + '. Use one of ' + Object.keys(metrics).join(', '));
@@ -66,7 +67,7 @@ export default {
       const v = MT.viewName(args.defaultView);
       settings.set('default-view', v);
       db.setItem('default-view', v);
-      if (idle && self.session.layout.content && self.session.layout.content[0]) self.session.layout.content[0].type = v;
+      if (idle && ctx.session.layout.content && ctx.session.layout.content[0]) ctx.session.layout.content[0].type = v;
     }
     if (args.inferDirectionality !== undefined) settings.set('infer-directionality-false', !args.inferDirectionality);
     if (args.alignment !== undefined) {
@@ -77,7 +78,7 @@ export default {
     if (args.referenceSequence !== undefined) {
       const seq = String(args.referenceSequence).replace(/\s+/g, '').toUpperCase();
       if (!/^[ACGTURYMKWSBDHVN-]+$/.test(seq)) fail('referenceSequence must be nucleotides (ACGT and ambiguity codes)');
-      self.MT.session.setReference(seq);
+      ctx.MT.session.setReference(seq);
     }
     if (args.distanceMetricsAlso !== undefined) {
       const also = unique(args.distanceMetricsAlso.filter(m => m !== metric));
