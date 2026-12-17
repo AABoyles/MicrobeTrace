@@ -19,8 +19,8 @@ const { inputsHash } = require('./inputs-hash');
 const { writeBundles } = require('./bundle-names');
 const { usedIconNames, RUNTIME_ICONS } = require('./icon-names');
 const { packageDir, packagesIn, noticeBlock } = require('./legal-notices');
-const { cosmosPlugin } = require('./patch-cosmos');
-const { tidyTreePlugin } = require('./patch-tidytree');
+const { cosmosPatch } = require('./patch-cosmos');
+const { tidyTreePatch } = require('./patch-tidytree');
 
 process.chdir(path.join(__dirname, '..'));
 
@@ -79,6 +79,30 @@ function concat(files, tmp, separator) {
     const file = f.startsWith('tmp:') ? path.join(tmp, f.slice(4)) : f;
     return [fs.readFileSync(file), Buffer.from(separator)];
   }));
+}
+
+// What bundle.js writes into vendor/ and fonts/. Those directories are not committed and nothing
+// else writes there, but a file an earlier build made and this one doesn't (a library dropped or
+// renamed, the old woff, #353) would stay and be served and precached, as build-sw.js and
+// build-site.js take every file in them (#610). So the build removes them: only files of the kinds
+// it writes (GENERATED_KINDS), never a directory or a file of another kind someone put there.
+const GENERATED_FILES = {
+  vendor: ['bioseq.mjs', 'patristic.mjs', 'papaparse.mjs', 'bx_distance_models.mjs', 'bx_distance_models_bg.wasm', 'cosmos.min.js'],
+  fonts: ['bootstrap-icons.woff2']
+};
+const GENERATED_KINDS = {
+  vendor: /\.(?:mjs|js|wasm)$/,
+  fonts: /\.(?:woff2?|ttf|otf|eot)$/
+};
+
+// Removes the files of `dir` that match `kind` and are not in `keep`; returns their names
+function removeStale(dir, keep, kind) {
+  if (!fs.existsSync(dir)) return [];
+  const stale = fs.readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && kind.test(entry.name) && !keep.includes(entry.name))
+    .map(entry => entry.name);
+  for (const name of stale) fs.rmSync(path.join(dir, name));
+  return stale;
 }
 
 // Copies an ES module library into vendor/ without its source map comment, as the map
@@ -203,13 +227,15 @@ async function build(tmp) {
   // start watching its canvas's size outside a ResizeObserver callback (#431)
   fs.writeFileSync('vendor/cosmos.min.js', await buildWithNotices({
     entryPoints: ['node_modules/@cosmos.gl/graph/dist/index.js'],
-    plugins: [cosmosPlugin],
+    plugins: [cosmosPatch.plugin],
     bundle: true, minify: true, format: 'iife', globalName: 'Cosmos', target: 'es2020', legalComments: 'eof',
     logLevel: 'warning'
   }, 'vendor/cosmos.min.js'));
-  // The woff is no longer shipped (#353), so an old copy left in fonts/ by an earlier build goes too
-  fs.rmSync(path.join('fonts', 'bootstrap-icons.woff'), { force: true });
   await writeIconFont(icons.glyphs);
+  // An earlier build's files that this one no longer makes (#610), such as the woff (#353)
+  for (const dir of Object.keys(GENERATED_FILES)) {
+    for (const name of removeStale(dir, GENERATED_FILES[dir], GENERATED_KINDS[dir])) console.log(`Removed ${dir}/${name}, which the build no longer makes`);
+  }
 
   console.log('Building Javascript Bundles...');
 
@@ -221,12 +247,16 @@ async function build(tmp) {
     const js = await buildWithNotices({
       entryPoints: [`scripts/entries/${b.name}.js`],
       // TidyTree's ruler is given CSS lengths where WebKit refuses its attributes (#177)
-      plugins: [tidyTreePlugin],
+      plugins: [tidyTreePatch.plugin],
       bundle: true, minify: true, format: 'iife', target: 'es2020', legalComments: 'eof',
       logLevel: 'warning'
     }, path.join('dist', `bundle.${b.name}.js`));
     built[b.name] = Object.assign(built[b.name] || {}, { js });
   }
+
+  // A patch whose file a dependency has moved would otherwise go unapplied without a word (#610)
+  cosmosPatch.assertApplied();
+  tidyTreePatch.assertApplied();
 
   // The files are named by a hash of their content, so a name never changes its bytes (#355)
   console.log('Writing Bundles...');
@@ -248,7 +278,8 @@ async function main() {
   console.log('Done.');
 }
 
-// Required (not run) by test/unit/icons.test.js, which checks the icon list against the built CSS (#353)
-module.exports = { usedIconNames, iconStylesheet, RUNTIME_ICONS, ICON_CSS, ICON_FONT };
+// Required (not run) by test/unit/icons.test.js, which checks the icon list against the built CSS (#353),
+// and by test/unit/bundle-clean.test.js (#610)
+module.exports = { usedIconNames, iconStylesheet, RUNTIME_ICONS, ICON_CSS, ICON_FONT, GENERATED_FILES, GENERATED_KINDS, removeStale };
 
 if (require.main === module) main().catch(error => { console.error(error); process.exit(1); });

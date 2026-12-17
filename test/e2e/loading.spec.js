@@ -141,6 +141,32 @@ test('a file is read from its contents: FASTA, Newick, nodes, links', async () =
   await expect(active('patients.csv')).toHaveText('Link');
 });
 
+test('a node list\'s columns named like the app\'s own fields are kept renamed, and a selected column selects nothing (#581)', async () => {
+  await open(page);
+  await page.setInputFiles('#data-files', fixture('own-names-nodes.csv'));
+  await expect(active('own-names-nodes.csv')).toHaveText('Node');
+  await page.click('#launch');
+  await page.waitForFunction(() => session.data.nodes.length === 4 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  const state = await page.evaluate(() => ({
+    selected: session.data.nodes.filter(d => d.selected).length,
+    clusters: session.data.nodes.map(d => d['cluster (file)']),
+    own: session.data.nodes.map(d => typeof d.cluster),
+    fields: session.data.nodeFields,
+    ids: session.data.nodes.map(d => d._id),
+    log: session.messages.join('\n')
+  }));
+  expect(state.selected).toBe(0);
+  expect(state.clusters).toEqual(['ClusterAlpha', 'ClusterAlpha', 'ClusterBeta', 'ClusterBeta']);
+  expect(state.own).toEqual(['number', 'number', 'number', 'number']);
+  // The file has _id and id: _id is chosen as the IDs (#634), and id is a field; seq is the sequences
+  expect(state.ids).toEqual(['x1', 'x2', 'x3', 'x4']);
+  expect(state.fields).toEqual(expect.arrayContaining(['id', 'cluster (file)', 'selected (file)', 'visible (file)', 'degree (file)', 'origin (file)', 'State']));
+  expect(state.log).toContain('own-names-nodes.csv: 8 columns were renamed, because MicrobeTrace uses their names for its own fields: index is now index (file)');
+  await expect(page.locator('.toast', { hasText: 'columns were renamed' }).first()).toBeVisible();
+  await expect(page.locator('#numberOfSelectedNodes')).toHaveText('0');
+  expect(errors).toEqual([]);
+});
+
 test('binary, empty and one-column files each say what is wrong (#430)', async () => {
   await open(page);
   const problem = name => row(name).locator('.file-problem');

@@ -76,7 +76,7 @@ test('a compressed save is a gzip that opens directly, without loading SheetJS, 
   await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
 });
 
-test('a gzip that inflates past the limit is refused with a plain message, quickly (#483)', async () => {
+test('a gzip that inflates past the limit is refused with a plain message, quickly (#483)', { tag: '@slow' }, async () => {
   const bomb = await page.evaluate(async () => {
     let sent = 0;
     const zeros = new ReadableStream({ pull(c) { if (sent++ >= 300) return c.close(); c.enqueue(new Uint8Array(1024 * 1024)); } });

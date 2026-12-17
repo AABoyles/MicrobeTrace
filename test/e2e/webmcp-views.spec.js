@@ -81,7 +81,7 @@ test('network control and layout', async () => {
   await call('network_control', { action: 'unpin_all' });
 });
 
-test('images of every view', async () => {
+test('images of every view', { tag: '@slow' }, async () => {
   const views = ['network', 'graph', 'heatmap', 'sankey_diagram', 'table', 'phylogenetic_tree', 'bubbles', 'waterfall', 'sequences', 'aggregation', 'geo_map'];
   for (const view of views) {
     await call('open_view', { view });

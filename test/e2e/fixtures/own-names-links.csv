@@ -1,0 +1,3 @@
+from,to,distance,source,target,index,visible,cluster,origin,nn,unmeasured,tn93
+N1,N2,0.01,lab A,lab B,7,no,C1,survey,yes,no,0.5
+N3,N4,0.02,lab B,lab C,8,no,C2,survey,yes,no,0.6

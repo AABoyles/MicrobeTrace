@@ -60,10 +60,17 @@ npx playwright test test/e2e/graph.spec.js:60
 ```
 
 Tests that take a long time and check performance or large inputs more than behaviour are
-tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
-runners (`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions
-tab, and on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull
-request skips E2E until it's marked ready.
+tagged `@slow`, and so are the slowest tests whose ground the fast tier covers in other ways
+(every view's image through WebMCP, a stash's round trip through WebMCP, #644). Pull requests and
+master run the other tests (the fast tier), split across six runners
+(`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions tab, and
+on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull request
+skips E2E until it's marked ready.
+
+A test that takes more than about 20 seconds on CI is a candidate for `@slow`: the CI log's
+list reporter prints each test's time. Rather than wait for the network's layout to settle
+(up to 30 seconds on CI, #415), a test that only needs the nodes to stay still can hold it with
+`temp.network.graph.pause()`; `network-idle.spec.js` is the test that the layout settles.
 
 ```sh
 npx playwright test --grep-invert @slow   # the fast tier, as on a pull request
@@ -75,7 +82,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | File | Covers |
 |---|---|
 | `smoke.spec.js` | The smoke tests, in Chromium, Firefox and WebKit (#177): the page loads, the fixture network draws with WebGL, every view opens without errors, the WebAssembly engine gives the golden TN93 distances, a stash is recalled, a saved session opens again, and the service worker takes control |
-| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, each exported from its view, loaded into a fresh page and compared value by value with what went out |
+| `export-roundtrip.spec.js` | Exports that go back in (#180): the node and link tables as CSV, the sequences as FASTA and the distance matrix as CSV, and a GML network's node table keeping its IDs (#634), each exported from its view, loaded into a fresh page and compared value by value with what went out |
 | `old-sessions.spec.js` | Sessions saved by earlier releases (#180), from `fixtures/sessions/` (format 0 from 2019, format 1 from v0.8.0, format 2): each opens with every node and value it holds, shows the network it showed then, opens every view, and saves and opens again in today's format |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, no original ID anywhere in the shared file and the reference sequence and timeline left out (#598), a .zip for several files |

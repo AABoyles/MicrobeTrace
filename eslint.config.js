@@ -26,7 +26,8 @@ const libGlobals = {
 };
 
 // Generated and vendored code is built, not written, so it isn't linted
-const ignores = ["dist/**", "vendor/**", "fonts/**", "sw.js", "_site/**", "coverage/**", "playwright-report/**", "test-results/**"];
+// Agents' worktrees live under .claude/worktrees, each a whole checkout linted on its own
+const ignores = ["dist/**", "vendor/**", "fonts/**", "sw.js", "_site/**", "coverage/**", "playwright-report/**", "test-results/**", ".claude/**"];
 
 // A parameter named _x is kept on purpose (a callback's signature, or Express's
 // four-argument error handler), so it isn't reported (#346)
@@ -105,6 +106,14 @@ module.exports = [
   {
     files: ["scripts/**/*.js", "server.js", "eslint.config.js", "playwright.config.js", "test/*.js", "test/unit/**/*.js", "test/golden/**/*.js"],
     languageOptions: { ...common, sourceType: "commonjs", globals: globals.node },
+    rules,
+  },
+  {
+    // The service worker's code (#194): build-sw.js writes it into sw.js, a classic worker script.
+    // It sees a service worker's globals, not Node's, so a slip such as `window`, `document` or
+    // `require` is reported (#610)
+    files: ["scripts/sw.template.js"],
+    languageOptions: { ...common, sourceType: "script", globals: globals.serviceworker },
     rules,
   },
   {

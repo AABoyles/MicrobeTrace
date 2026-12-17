@@ -95,7 +95,7 @@ test('exports a PNG', async () => {
 // their bubbles, starting in the middle, were caught inside it, held there by the bubbles round
 // them. Each group now has room for its size, bubbles pass through others on the way to their
 // own, and each header follows its group. Large bubbles, as in the report
-test('a big group neither covers nor traps its neighbours, and each header stays over its group', async ({ browser }) => {
+test('a big group neither covers nor traps its neighbours, and each header stays over its group', { tag: '@slow' }, async ({ browser }) => {
   const fresh = await browser.newPage();
   const freshErrors = watchErrors(fresh);
   await fresh.goto('/index.html');

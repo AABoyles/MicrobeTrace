@@ -5,10 +5,10 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+# Read-only for every job; only the deploy job is given what deploying needs (#610), so the
+# tests and the build, which run the repository's code and its dependencies, can't publish
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -29,6 +29,10 @@ jobs:
   # nothing from the tests, so it runs beside them.
   build:
     runs-on: ubuntu-latest
+    # configure-pages reads the repository's Pages settings
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -61,6 +65,10 @@ jobs:
     # Only a tested build is deployed
     needs: [test, build]
     runs-on: ubuntu-latest
+    # deploy-pages publishes (pages) and proves where the artifact came from with an OIDC token (id-token)
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
