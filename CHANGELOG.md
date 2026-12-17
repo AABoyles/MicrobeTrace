@@ -5,6 +5,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ## Unreleased
 
 - The Heatmap draws its cells straight onto a canvas, not as a PNG encoded on every repaint, so a repaint at 3,000 nodes takes about 33 ms, not 350 ms; its SVG and PNG exports are unchanged (Fixes #620)
+- The distances kept on disk for a higher link threshold may take half the browser's storage quota, up to 16 GB, rather than a fixed 2 GB, so a dataset of about 50,000 sequences can keep its distances when the browser has the room (Refs #621)
 
 ## 0.10.1 (2026-12-16)
 

@@ -45,9 +45,9 @@
 //
 // The files are a cache, never the only copy: the browser may clear them (Safari after
 // seven days without a visit), so every read handles a missing or short file by falling
-// back to what happened before #468 (the stored-range warning). They are kept to MAX_BYTES
-// in all, least recently used first, and only when the storage quota has room
-// (opfs-store.js hasRoom). Delete everything removes them with the rest of OPFS.
+// back to what happened before #468 (the stored-range warning). They are kept to the store
+// limit (storeLimit, #621) in all, least recently used first, and only when the storage quota
+// has room (opfs-store.js hasRoom). Delete everything removes them with the rest of OPFS.
 
 import { isSupported, isContentName, contentName, openStore, hasRoom } from './opfs-store.js';
 import { db } from './db.js';
@@ -55,9 +55,40 @@ import { shareSequences, shareProfile } from './shared-sequences.js';
 import { thresholdCut } from './threshold.js';
 
 export const SUBDIRECTORY = 'distances';
-// The most the cache keeps on disk, in all. 20,000 sequences make 200 million pairs, 800 MB a
-// metric. (A maintainer may want this to follow navigator.storage.estimate() instead.)
-export const MAX_BYTES = 2 * 1024 ** 3;
+// The least the cache may keep on disk, in all, whatever the storage quota (#621). 20,000
+// sequences make 200 million pairs, 800 MB a metric; this floor is what a small, unknown or
+// unreadable quota gets, as it always has.
+export const FLOOR_BYTES = 2 * 1024 ** 3;
+// The share of the origin's storage quota the cache may take (#621). Half: 50,000 sequences
+// make 1.25 billion pairs, about 5 GB a metric, which fits a quota of 10 GB or more.
+export const QUOTA_SHARE = 0.5;
+// The most the cache may keep, whatever the quota (#621). Chrome's quota can be 60% of the disk,
+// so half of it could take hundreds of GB on a large drive; 16 GB holds two metrics for 65,000
+// sequences or one for 92,000.
+export const CEILING_BYTES = 16 * 1024 ** 3;
+// The most the cache may keep, given the origin's storage quota (#621): QUOTA_SHARE of it, never
+// less than FLOOR_BYTES and never more than CEILING_BYTES. A quota that is missing, not a finite number, or below the
+// floor's share gets the floor, so the cache behaves as it did before the quota was read.
+/** @param {number | null | undefined} quota */
+export const storeLimit = quota => (typeof quota === 'number' && Number.isFinite(quota))
+  ? Math.min(CEILING_BYTES, Math.max(FLOOR_BYTES, Math.floor(quota * QUOTA_SHARE)))
+  : FLOOR_BYTES;
+
+// The origin's storage quota from navigator.storage.estimate(), or null where the browser has no
+// estimate (Firefox and WebKit in some versions), it throws (private browsing), or it is not a
+// number. The caller then uses the floor.
+/** @param {any} [env] */
+export async function storageQuota(env = globalThis) {
+  const storage = env.navigator && env.navigator.storage;
+  if (!storage || typeof storage.estimate !== 'function') return null;
+  try {
+    const { quota } = await storage.estimate();
+    return typeof quota === 'number' && Number.isFinite(quota) ? quota : null;
+  } catch {
+    return null;
+  }
+}
+
 const FORMAT = 'microbetrace-distances';
 // Raise when the distances computed for the same sequences change (a new bx-distance-models
 // whose values differ), so files written before are no longer found
@@ -476,6 +507,8 @@ export function createDistanceStore({ MT, env }) {
       const runs = splits.slice(1).map((rowEnd, w) => ({ rowStart: splits[w], rowEnd })).filter(r => r.rowEnd > r.rowStart);
       const files = await store();
       const bytes = 4 * pairs * metrics.length;
+      // Read once per write, as the quota can change (#621)
+      const limit = storeLimit(await storageQuota(env));
       const done = message => {
         if (writing === run) writing = null;
         if (message && current()) problem = { session: target, message };
@@ -488,8 +521,8 @@ export function createDistanceStore({ MT, env }) {
         }
       };
       try {
-        if (bytes > MAX_BYTES) return done(db.describeError(Object.assign(new Error('too large'), { tooLarge: true }), 'distances'));
-        await trimEntries(files, MAX_BYTES - bytes, entries);
+        if (bytes > limit) return done(db.describeError(Object.assign(new Error('too large'), { tooLarge: true }), 'distances'));
+        await trimEntries(files, limit - bytes, entries);
         if (!(await hasRoom(bytes, env))) return done(db.describeError(Object.assign(new Error('no room'), { name: 'QuotaExceededError' }), 'distances'));
         MT.events.emit('stored-distances-change');
         const job = kind.job(what);
