@@ -38,7 +38,7 @@ const securityHeaders = {
   // location, payment, device or fullscreen API is called. clipboard-write stays on for the
   // network view's "copy" menu item (navigator.clipboard.writeText in components/network.js).
   "Permissions-Policy":
-    "accelerometer=(), bluetooth=(), camera=(), display-capture=(), fullscreen=(), " +
+    "accelerometer=(), camera=(), display-capture=(), fullscreen=(), " +
     "geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
     "payment=(), serial=(), usb=(), clipboard-write=(self)",
   // No "preload": that asks browsers to hard-wire this host as HTTPS-only, which only the preload

@@ -71,6 +71,7 @@ npx playwright test --only-changed=master # only the spec files changed since ma
 | `old-sessions.spec.js` | Sessions saved by earlier releases (#180), from `fixtures/sessions/` (format 0 from 2019, format 1 from v0.8.0, format 2): each opens with every node and value it holds, shows the network it showed then, opens every view, and saves and opens again in today's format |
 | `container-width.spec.js` | A view fits its panel's width, not the window's (#489): in a narrow panel beside another in a wide window, toolbars wrap inside the panel, labels shorten, nothing runs past the edge |
 | `share.spec.js` | File > Share Without Identifiers: the not-anonymisation warning, a session with pseudonyms and a separate key file, a .zip for several files |
+| `empty-views.spec.js` | Every view opened on an empty session (no data loaded) logs no page error, console error or warning, and no failed request (#606) |
 | `views.spec.js` | The network statistics, and every view opening and drawing without errors |
 | `layout.spec.js` | Tabs, splitting a panel, resizing, saving and reloading the layout, New Session |
 | `multiview.spec.js` | Opening more than one of a view: numbered copies with their own settings, IDs and radio groups, saved and reopened; views that open once; agents addressing copies |

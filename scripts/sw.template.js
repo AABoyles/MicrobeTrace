@@ -216,7 +216,7 @@ const ADDED_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
   "Permissions-Policy":
-    "accelerometer=(), bluetooth=(), camera=(), display-capture=(), fullscreen=(), " +
+    "accelerometer=(), camera=(), display-capture=(), fullscreen=(), " +
     "geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
     "payment=(), serial=(), usb=(), clipboard-write=(self)",
 };
