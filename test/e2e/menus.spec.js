@@ -28,6 +28,16 @@ const openMenu = async name => {
 };
 const closeMenu = () => page.keyboard.press('Escape');
 const dropZone = () => page.locator('#file-table .drop-zone');
+
+// Settings opens a dialog rather than a menu, and its label says so with an ellipsis, as the
+// other items that open a dialog do (#605)
+test('the Settings button says it opens a dialog (#605)', async () => {
+  await expect(page.locator('#SettingsTab')).toHaveText('Settings\u2026');
+  await page.click('#SettingsTab');
+  await expect(page.locator('#global-settings-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#global-settings-modal')).toBeHidden();
+});
 const rows = () => page.locator('#file-table .file-table-row');
 // The tests after the loading dialog need data. Each one loads it if an
 // earlier test hasn't, so it passes run alone (#177).
@@ -94,7 +104,8 @@ test('troubleshooting caching is in the Help menu', async () => {
 // view renamed or removed in one place shows up here
 test('the views Help names are the views in the View menu', async () => {
   const helped = await page.locator('#help-views').locator('xpath=following-sibling::ul[1]//strong').allTextContents();
-  const viewMenu = await page.locator('.view-menu .viewbutton').allTextContents();
+  // (A view's own text, not the reason Conflicts shows when it is unavailable (#605))
+  const viewMenu = await page.locator('.view-menu .viewbutton').evaluateAll(buttons => buttons.map(b => [...b.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('')));
   expect(helped.length).toBeGreaterThan(10);
   for (const name of helped) expect(viewMenu.map(s => s.trim())).toContain(name.trim());
   for (const name of viewMenu) expect(helped.map(s => s.trim())).toContain(name.trim());

@@ -54,6 +54,16 @@ test('views with no data at all say so, and offer the demo', async () => {
   await expect(page.locator('.view-message')).toBeHidden();
 });
 
+// A map with nothing to draw is blank under its note, not a live world map that reads as content (#605)
+test('the map with no data is blank under its note (#605)', async () => {
+  await start(page);
+  await page.evaluate(() => MT.launchView('geo_map'));
+  const map = page.locator('.lm_content:has(.map-canvas)').first();
+  await expect(map.locator('.view-needs')).toContainText('No data yet');
+  await expect(map.locator('.map-canvas')).toHaveCSS('visibility', 'hidden');
+  await expect(map.locator('.map-marks')).toHaveCSS('visibility', 'hidden');
+});
+
 test('a view that lacks one kind of data says what it needs', async () => {
   await start(page);
   await page.evaluate(() => MT.launchView('files'));

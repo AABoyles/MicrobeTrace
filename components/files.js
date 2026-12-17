@@ -315,7 +315,9 @@ export function mount(root, app) {
       // (in a short file, that one row would otherwise be most of the sample)
       const rows = sample.slice(1);
       const body = rows.length > 1 && rows[rows.length - 1].length !== sample[0].length ? rows.slice(0, -1) : rows;
-      const tabular = sample.length > 1 && body.filter(r => r.length === sample[0].length).length >= 0.8 * body.length;
+      // A binary file's first line is no header (#605): its text is a problem, and its columns are none
+      const unreadable = textProblem(headOf(file));
+      const tabular = !unreadable && sample.length > 1 && body.filter(r => r.length === sample[0].length).length >= 0.8 * body.length;
       Papa.parse(firstLines(headOf(file), 20), {
         delimiter: file.delimiter,
         header: true,

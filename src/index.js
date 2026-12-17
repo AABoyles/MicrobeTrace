@@ -625,11 +625,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // changes, once for a bunch of writes.
   const conflictsButton = /** @type {HTMLElement | null} */ (document.querySelector('.viewbutton[data-href="conflicts"]'));
   let conflictsTimer;
+  // (Its reason shows in the menu as well as in the hover text, which keyboard and touch users
+  // don't get (#605))
   const markConflicts = () => {
     if (!conflictsButton) return;
     if (MT.nodeConflicts().size) delete conflictsButton.dataset.unavailable;
-    else conflictsButton.dataset.unavailable = "No disagreements about any nodes exist in the data.";
+    else conflictsButton.dataset.unavailable = "No conflicts in the loaded files: no node has a value that two files disagree about.";
     markUnavailable(conflictsButton);
+    const reason = /** @type {HTMLElement | null} */ (conflictsButton.querySelector(".unavailable-reason"));
+    if (reason) reason.hidden = !conflictsButton.dataset.unavailable;
   };
   events.on("session-data-change", () => {
     clearTimeout(conflictsTimer);

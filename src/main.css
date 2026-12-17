@@ -173,6 +173,11 @@ body {
 .view-needed .view-message {
   display: none;
 }
+/* A map with no places to draw is blank, not a live world map under its note (#605) */
+.view-needed .map-canvas,
+.view-needed .map-marks {
+  visibility: hidden;
+}
 /* The demo button under the Files view's drop zone */
 .drop-zone-demo {
   text-align: center;
