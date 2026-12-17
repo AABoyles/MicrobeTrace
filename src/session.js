@@ -18,18 +18,16 @@
 // loading itself ends with 'session-loaded'.
 import { cleanID } from './formats/shared.js';
 
-// Keys a loaded row must never give a node or link. Object.assign (and a plain
-// assignment) to "__proto__" sets the prototype of the object instead of a property, so
-// a row parsed from JSON with such a key would change the node's prototype (#599). The
-// other two are not dangerous in themselves, but they are not field names this app uses.
-const UNSAFE_FIELDS = new Set(['__proto__', 'constructor', 'prototype']);
-
-// The record itself when it has no such key (the usual case, so nothing is copied),
-// otherwise a copy of it without them. The caller's object is not changed.
+// Object.assign (and a plain assignment) to "__proto__" sets the prototype of the
+// object instead of a property, so a row parsed from JSON with that key would change
+// the node's prototype (#599). It is left out. "constructor" and "prototype" are only
+// own properties when assigned, so a column with either name is kept, as loaded.
+// Returns the record itself when it has no such key (the usual case, so nothing is
+// copied), otherwise a copy without it; the caller's object is not changed.
 function withoutUnsafeFields(record) {
-  if (!Object.keys(record).some(key => UNSAFE_FIELDS.has(key))) return record;
+  if (!Object.hasOwn(record, '__proto__')) return record;
   const copy = {};
-  for (const key of Object.keys(record)) if (!UNSAFE_FIELDS.has(key)) copy[key] = record[key];
+  for (const key of Object.keys(record)) if (key !== '__proto__') copy[key] = record[key];
   return copy;
 }
 

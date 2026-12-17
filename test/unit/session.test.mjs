@@ -205,7 +205,7 @@ test('restoreData keeps the saved distances when no sequence changed', () => {
 
 // A row parsed from JSON can have its own "__proto__" key (HIV-TRACE and Microreact files are
 // such). Assigning it to a node would set the node's prototype, so the keys are left out (#599).
-test('addNode and addLink leave out __proto__, constructor and prototype keys from a loaded row (#599)', () => {
+test('addNode and addLink leave out a loaded row\'s __proto__ key, and keep constructor and prototype columns (#599)', () => {
   const { root, S } = setup();
   const d = root.session.data;
   const row = JSON.parse('{"_id":"A","__proto__":{"polluted":true},"constructor":"x","prototype":"y","state":"Ohio"}');
@@ -214,7 +214,8 @@ test('addNode and addLink leave out __proto__, constructor and prototype keys fr
   assert.strictEqual(Object.getPrototypeOf(a), Object.prototype);
   assert.strictEqual(a.polluted, undefined);
   assert.strictEqual(a.state, 'Ohio');
-  assert.strictEqual(Object.hasOwn(a, 'constructor'), false);
+  assert.strictEqual(a.constructor, 'x');
+  assert.strictEqual(a.prototype, 'y');
   // With a source (a file being loaded), the same holds
   const top = S.addSource('top.json', 0);
   S.addNode(JSON.parse('{"_id":"B","__proto__":{"polluted":true},"state":"Texas"}'), true, top);
@@ -222,11 +223,11 @@ test('addNode and addLink leave out __proto__, constructor and prototype keys fr
   assert.strictEqual(Object.getPrototypeOf(b), Object.prototype);
   assert.strictEqual(b.state, 'Texas');
   assert.strictEqual(Object.getPrototypeOf(a), Object.prototype, 'the first node is unchanged');
-  // A link keeps its ordinary fields and takes no key as a column
+  // A link keeps its other fields, constructor included, and takes no __proto__ column
   S.addLink(JSON.parse('{"source":"A","target":"B","__proto__":{"polluted":true},"constructor":"x","weight":2}'));
   assert.strictEqual(d.graph.edgeCount, 1);
   assert.ok(d.graph.columns.has('weight'));
   assert.strictEqual(d.graph.columns.has('__proto__'), false);
-  assert.strictEqual(d.graph.columns.has('constructor'), false);
+  assert.ok(d.graph.columns.has('constructor'));
   assert.strictEqual(({}).polluted, undefined);
 });
