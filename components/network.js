@@ -9,6 +9,7 @@ import { plural } from '../src/format.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -552,23 +553,10 @@ function clickHandler(view, index, position, event) {
   view.events.emit('node-selected', 'network');
 }
 
-// The node menu: pin or unpin it, copy its ID or sequence, see its attributes
-function showContextMenu(view, index, position, event) {
-  if (event) event.preventDefault();
-  hideTooltip(view);
-  view.menuNode = view.points[index];
-  if (!view.menuNode) return;
-  view.menu.querySelector('.pin-node').textContent = view.menuNode.fixed ? 'Unpin Node' : 'Pin Node';
-  const box = view.root.getBoundingClientRect();
-  Object.assign(view.menu.style, { display: 'block', zIndex: 1000, opacity: 1, left: (event.clientX - box.left) + 'px', top: (event.clientY - box.top) + 'px' });
-}
-
-
-// (Opened from the keyboard, the focus goes back to the network)
-function hideContextMenu(view) {
-  view.menu.style.display = 'none';
-  if (view.menu.contains(document.activeElement)) view.container.focus();
-}
+// What the node menu needs of the view, given to it rather than imported (#614)
+const menuOps = () => ({ MT: app.MT, hideTooltip, togglePin });
+const showContextMenu = (view, index, position, event) => openContextMenu(view, index, position, event, menuOps());
+const bindContextMenu = view => bindMenu(view, menuOps());
 
 function togglePin(view, d) {
   if (d.fixed) {
@@ -585,34 +573,6 @@ function togglePin(view, d) {
     updatePins(view);
     refresh(view);
   }
-}
-
-function bindContextMenu(view) {
-  view.menu.querySelector('.pin-node').addEventListener('click', e => {
-    e.preventDefault();
-    const d = view.menuNode;
-    hideContextMenu(view);
-    if (d) togglePin(view, d);
-  });
-
-  view.menu.querySelector('.view-attributes').addEventListener('click', e => {
-    e.preventDefault();
-    const fromKeys = view.menu.contains(document.activeElement);
-    hideContextMenu(view);
-    if (!view.menuNode) return;
-    const node = app.MT.nodeById(view.menuNode._id) || view.menuNode;
-    const modal = view.$('.network-attribute-modal');
-    if (fromKeys) modal.addEventListener('dialog-hidden', () => view.container.focus(), { once: true });
-    // Its ID first (_id), then the attributes that aren't MicrobeTrace's own
-    modal.querySelector('tbody').replaceChildren(...['_id'].concat(Object.keys(node).filter(attribute => attribute[0] !== '_'))
-      .map(attribute => html`<tr><td><strong>${app.MT.titleize(attribute)}</strong></td><td>${node[attribute]}</td></tr>`));
-    app.MT.dialog(modal).show();
-  });
-  [['.copy-id', '_id'], ['.copy-sequence', 'seq']].forEach(([selector, key]) => view.menu.querySelector(selector).addEventListener('click', e => {
-    e.preventDefault();
-    if (!view.menuNode) return;
-    navigator.clipboard.writeText(String(view.menuNode[key] ?? '')).then(() => hideContextMenu(view), () => app.MT.toast.error("Couldn't copy to the clipboard"));
-  }));
 }
 
 function pinAll(view) {
