@@ -41,8 +41,9 @@ const securityHeaders = {
     "accelerometer=(), bluetooth=(), camera=(), display-capture=(), fullscreen=(), " +
     "geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), " +
     "payment=(), serial=(), usb=(), clipboard-write=(self)",
-  "Strict-Transport-Security":
-    "max-age=31536000; includeSubDomains; preload",
+  // No "preload": that asks browsers to hard-wire this host as HTTPS-only, which only the preload
+  // list's submission (a commitment to every subdomain, for a year at least) should do (#609)
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "Content-Security-Policy":
     "default-src 'self'; " +
     "script-src 'self' 'wasm-unsafe-eval'; " +
@@ -533,8 +534,12 @@ function createHandler(options = {}) {
         return sendBody(req, res, 301, "text/plain; charset=utf-8", MOVED, { Location: redirect.location });
       }
     }
-    // Only GET and HEAD read anything; the app has no other use of the server
-    if (req.method !== "GET" && req.method !== "HEAD") return notFound(req, res);
+    // Only GET and HEAD read anything; the app has no other use of the server. A 405 says the
+    // method is known to be wrong for this URL, which a 404 would not (#609), and Allow lists the
+    // ones that are right
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return sendBody(req, res, 405, "text/plain; charset=utf-8", "Method Not Allowed.", { Allow: "GET, HEAD" });
+    }
     const target = resolveRequestPath(req.url || "");
     if (!target) return notFound(req, res);
     // Health check, before the static files

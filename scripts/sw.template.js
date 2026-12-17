@@ -77,7 +77,7 @@ const warm = cache => caches.keys()
     const wanted = [...urls].filter(url => url.startsWith(sw.location.origin) && !backgroundUrls.has(url) &&
       !CARRIED.test(new URL(url).pathname) && !HASHED.test(new URL(url).pathname));
     return Promise.all(wanted.map(url => cache.match(url).then(hit => hit ||
-      fetch(new Request(url, { cache: "reload" })).then(response => response.ok && response.type === "basic" ? cache.put(url, response) : null))));
+      fetch(new Request(url, { cache: "reload" })).then(response => response.ok && response.type === "basic" ? keep(cache, url, response) : null))));
   })
   .catch(() => {});
 
@@ -194,7 +194,7 @@ sw.addEventListener("activate", event => {
       .then(old => caches.open(CACHE).then(cache =>
         Promise.all(old.map(name => caches.open(name).then(previous => previous.keys().then(requests =>
           Promise.all(requests.filter(r => CARRIED.test(new URL(r.url).pathname) || bundleUrls.has(r.url)).map(r =>
-            cache.match(r).then(hit => { if (!hit) return previous.match(r).then(response => response && cache.put(r, response)); })))))))
+            cache.match(r).then(hit => { if (!hit) return previous.match(r).then(response => response && keep(cache, r.url, response)); })))))))
         // Take over first, so the page reloads without waiting on the warm-up
         .then(() => sw.clients.claim())
         .then(() => warm(cache))
@@ -235,6 +235,13 @@ const withAddedHeaders = response => {
   return new Response(NULL_BODY.has(response.status) ? null : response.body, { status: response.status, statusText: response.statusText, headers });
 };
 
+// Stores a response in the cache, best effort (#609). Once the map's geodata and the rest of the
+// app fill the origin's storage, a put can fail with a quota error; that must not reject the fetch
+// that asked, or the failure is left as an unhandled rejection in the worker. The page still gets
+// the response, and the file is fetched again the next time it is asked for.
+/** @param {Cache} cache @param {string} url @param {Response} response */
+const keep = (cache, url, response) => cache.put(url, response).catch(() => {});
+
 // Navigations: app shell. The page comes from the current cache version, like
 // every asset it loads, so a reload never mixes a new index.html with old
 // scripts (#211). The root URL means index.html; the network is only asked for
@@ -263,7 +270,7 @@ sw.addEventListener("fetch", event => {
   // which the manifest names) without a new version of the app to fetch them with.
   if (GEODATA_MANIFEST.test(new URL(request.url).pathname)) {
     event.respondWith(caches.open(CACHE).then(cache => fetch(request).then(response => {
-      if (response.ok && response.type === "basic") cache.put(request.url.split("?")[0], response.clone());
+      if (response.ok && response.type === "basic") keep(cache, request.url.split("?")[0], response.clone());
       return response;
     }, () => cache.match(request, { ignoreSearch: true }).then(hit => hit || Response.error()))));
     return;
@@ -275,7 +282,7 @@ sw.addEventListener("fetch", event => {
     plain.search = "";
     event.respondWith(caches.open(CACHE).then(cache => fetch(request, { cache: "no-cache" }).then(response => {
       if (response.ok && response.type === "basic") {
-        cache.put(plain.href, response.clone());
+        keep(cache, plain.href, response.clone());
         return response;
       }
       return cache.match(plain.href).then(hit => hit || response);
@@ -294,7 +301,7 @@ sw.addEventListener("fetch", event => {
         if (response.ok && response.type === "basic") {
           const plain = new URL(request.url);
           plain.search = "";
-          cache.put(plain.href, response.clone());
+          keep(cache, plain.href, response.clone());
         }
         return response;
       })).then(response => isWorker ? withAddedHeaders(response) : response))
