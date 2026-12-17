@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj, str, bool } from '../schema.js';
 import { quote, sessionText, formatSchema } from './helpers.js';
 
@@ -21,7 +22,7 @@ export default {
     const data = await sessionText(format);
     const result = { format, characters: data.length };
     // The Save dialog's name unless given
-    if (args.download) result.downloaded = await self.MT.saveSession({ format, name: args.filename, compress: !!args.compress, data });
+    if (args.download) result.downloaded = await ctx.MT.saveSession({ format, name: args.filename, compress: !!args.compress, data });
     if (args.returnContents !== false) result.contents = data;
     return result;
   }

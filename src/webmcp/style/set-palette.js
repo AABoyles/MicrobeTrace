@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { T, strList, toHex, KINDS, legend, refreshTable } from './helpers.js';
@@ -31,7 +32,7 @@ export default {
     if (colors && colors.length) list = colors.map(toHex);
     else if (scheme) list = schemeColors(scheme, size);
     else fail('Give scheme or colors');
-    const cfg = KINDS[kind], style = self.session.style;
+    const cfg = KINDS[kind], style = ctx.session.style;
     style[cfg.palette] = list;
     if (apply) {
       style[cfg.table] = {};

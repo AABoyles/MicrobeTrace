@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, requireData } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { findStash, stashRef } from './helpers.js';
@@ -27,13 +28,13 @@ export default {
     const stash = await findStash(args);
     let saved;
     try { saved = JSON.parse(await stashes.text(await db.getItem(stash.key))); } catch (error) { fail('That stash could not be read: ' + error.message); }
-    const MT = self.MT;
+    const MT = ctx.MT;
     let result;
     // The view (if open) compares at the setting, so it shows the same comparison
     MT.settings.set('cluster-changes-threshold', args.threshold || 'saved');
     try {
       setEarlier({ earlier: readEarlierSession(saved, MT.defaultWidgets), name: stash.name, savedAt: stash.time });
-      result = compareWithEarlier(MT, self.session, args.threshold || 'saved');
+      result = compareWithEarlier(MT, ctx.session, args.threshold || 'saved');
     } catch (error) {
       fail(error.message);
     }

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { filesView, pending } from './helpers.js';
@@ -10,7 +11,7 @@ export default {
   inputSchema: obj({ order: { type: 'array', items: { type: 'string' }, description: 'File names, highest priority first' } }, ['order']),
   execute: async (args) => {
     const view = await filesView();
-    const names = args.order.map(n => self.MT.escape(n));
+    const names = args.order.map(n => ctx.MT.escape(n));
     const missing = names.filter(n => !view.list().some(f => f.name === n));
     if (missing.length) fail('No pending file is named ' + missing.join(', ') + '. Pending: ' + JSON.stringify(view.list().map(f => f.name)));
     view.reorder(names);

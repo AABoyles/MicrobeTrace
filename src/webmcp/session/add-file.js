@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { FORMATS, quote, replacing, bytesOf, filesView, loading, summary, fieldProps, fieldsFor, withoutUndefined, pending, openJSON, sessionInZip } from './helpers.js';
@@ -52,12 +53,12 @@ export default {
       if (binary) fail('Excel files must be given as contentsBase64');
       contents = args.contents;
     }
-    if (binary) await self.MT.loadLibrary('xlsx');
+    if (binary) await ctx.MT.loadLibrary('xlsx');
     const view = await filesView();
     // The view stores names escaped (view.add escapes the raw name it is given), so the
     // duplicate check compares escaped names. Pass the raw name to view.add, not safeName.
-    const safeName = self.MT.escape(name);
-    const existing = self.session.files.find(f => f.name === safeName);
+    const safeName = ctx.MT.escape(name);
+    const existing = ctx.session.files.find(f => f.name === safeName);
     if (existing) {
       if (!args.replace) fail('A file named ' + name + ' is already added. Use replace: true, or remove_pending_file first.');
       view.remove(safeName);

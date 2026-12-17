@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, waitFor } from '../core.js';
 
 // How long a tool waits for a view's network to start, and for a view it
@@ -30,7 +31,7 @@ export const viewSchema = { type: 'string', description: 'The view\'s id: ' + VI
 
 export const openSchema = { type: 'boolean', description: 'Open the view first if it is not open (default false: fails if the view is not open)' };
 
-const MT = () => self.MT;
+const MT = () => ctx.MT;
 
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r(undefined)));
 
@@ -48,9 +49,9 @@ const canon = view => {
 export const idOf = item => MT().viewId(item);
 
 
-export const hasLayout = () => self.layout && self.layout.rootItem;
+export const hasLayout = () => ctx.layout && ctx.layout.rootItem;
 
-export const items = () => hasLayout() ? self.layout.contentItems : [];
+export const items = () => hasLayout() ? ctx.layout.contentItems : [];
 
 export const itemOf = view => items().find(i => idOf(i) === view) ||
   // With only a second copy of a view open, the view's own name means it
@@ -65,7 +66,7 @@ export const nextId = view => {
 };
 
 // The settings a view reads and writes (see MTViewSettings)
-export const settingsFor = item => item.settings || self.MT.settings;
+export const settingsFor = item => item.settings || ctx.MT.settings;
 
 export const rootOf = item => item.container.element;
 
@@ -79,7 +80,7 @@ export const isActive = item => item.parent && activeOf(item.parent) === item;
 export async function mounted(item) {
   await waitFor(() => rootOf(item).children.length > 0, { timeout: 30000, message: 'The ' + item.componentType + ' view did not finish opening' });
   if (item.componentType === 'network') {
-    await waitFor(() => self.temp && self.temp.network && self.temp.network.graph, { timeout: GRAPH_WAIT_MS }).catch(() => {});
+    await waitFor(() => ctx.temp && ctx.temp.network && ctx.temp.network.graph, { timeout: GRAPH_WAIT_MS }).catch(() => {});
   }
   await settle(50);
 }
@@ -124,7 +125,7 @@ export async function need(view, { open = false, show = false } = {}) {
 }
 
 // The layout as MT.cacheLayout saves it, plus each stack's active view
-export function snapshot(item = self.layout.rootItem) {
+export function snapshot(item = ctx.layout.rootItem) {
   if (!item) return { type: 'stack', content: [] };
   if (item.isComponent) return { type: item.componentType, ...(item.instance > 1 ? { instance: item.instance } : {}) };
   const out = { type: item.type, content: item.contentItems.map(snapshot) };
@@ -133,7 +134,7 @@ export function snapshot(item = self.layout.rootItem) {
 }
 
 // The same, with sizes and titles, for reading
-function describe(item = self.layout.rootItem) {
+function describe(item = ctx.layout.rootItem) {
   if (!item) return { type: 'stack', content: [] };
   if (item.isComponent) {
     const r = rootOf(item);
@@ -261,7 +262,7 @@ export function settingsOf(item) {
   });
   return Array.from(records.values()).map(({ key, controls }) => {
     const el = controls[0];
-    const rec = Object.assign({ key, label: labelOf(el, root) || self.MT.titleize(key), description: descriptionOf(el) }, sectionOf(el, root));
+    const rec = Object.assign({ key, label: labelOf(el, root) || ctx.MT.titleize(key), description: descriptionOf(el) }, sectionOf(el, root));
     if (el.type === 'checkbox') rec.type = 'boolean';
     else if (el.type === 'radio') {
       const options = controls.map(c => {
@@ -431,7 +432,7 @@ export async function runExport(item, { format, filename, scale, quality, downlo
 }
 
 export const networkHandle = () => {
-  const h = self.temp && self.temp.network;
+  const h = ctx.temp && ctx.temp.network;
   if (!h || !h.graph) fail('The network view is not open (or its graph is still starting). Use open_view with view "network".');
   return h;
 };
@@ -441,7 +442,7 @@ export const networkState = h => {
   return {
     nodes: h.points.length,
     links: h.links.length,
-    allPinned: !!self.session.network.allPinned,
+    allPinned: !!ctx.session.network.allPinned,
     zoom: typeof g.getZoomLevel === 'function' ? g.getZoomLevel() : null,
     simulationRunning: typeof g.isSimulationRunning === 'boolean' ? g.isSimulationRunning : (g.isSimulationRunning === undefined ? null : !!g.isSimulationRunning)
   };

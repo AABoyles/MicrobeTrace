@@ -5,6 +5,7 @@
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
+import { paintBackground } from '../src/view-background.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -332,7 +333,7 @@ export function mount(root, ctx) {
     requestAnimationFrame(() => tree && !destroyed && tree.setAnimation(animation));
   };
 
-  const setBackground = () => { container.style.backgroundColor = settings.get('background-color'); };
+  const setBackground = () => { paintBackground(container, settings.get('background-color')); };
 
   MT.paneToggle($('.settings-toggle'), pane);
   MT.svgExport(root, () => container.querySelector('svg'), settings, {

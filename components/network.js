@@ -5,8 +5,10 @@
 
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
+import { plural } from '../src/format.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
+import { paintBackground } from '../src/view-background.js';
 let app;
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
@@ -1528,7 +1530,6 @@ function setHovered(view, index) {
 // described in the status region (its ID, cluster, label and tooltip
 // variables, and its visible links, closest first). Only the ring is drawn
 // per frame; the rest runs on a key press.
-const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
 const format = v => isNumber(v) ? intl.number(v, { maximumSignificantDigits: 3 }) : app.MT.valueLabel(v);
 const ringed = view => view.keyed && view.focused !== undefined && view.points[view.focused] &&
   (document.activeElement === view.container || view.menu.contains(document.activeElement));
@@ -1798,7 +1799,7 @@ function showRows(view) {
 }
 
 function setBackground(view) {
-  view.container.style.backgroundColor = view.get('background-color');
+  paintBackground(view.container, view.get('background-color'));
   drawOverlays(view);
 }
 
@@ -1830,7 +1831,6 @@ async function exportGraphML(view, name) {
   });
   const result = buildGraphML(prepared.nodes, prepared.links, prepared.nodeFields, prepared.linkFields, !!view.get('link-directed'));
   app.MT.exportBlob(result.text, 'application/xml', name + '.graphml');
-  const plural = (n, word) => intl.count(n) + ' ' + word + (n === 1 ? '' : 's');
   app.MT.toast.success('Saved ' + plural(result.nodes, 'node') + ' and ' + plural(result.links, 'link') + ' as GraphML.');
 }
 

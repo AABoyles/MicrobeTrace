@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { requireData } from '../core.js';
 import { RO, MT_ } from './helpers.js';
 
@@ -14,7 +15,7 @@ export default {
   annotations: RO,
   execute: async ({ compute = 'if-missing' }) => {
     requireData();
-    const t = self.temp;
+    const t = ctx.temp;
     let computed = false;
     if (compute === 'always' || (compute === 'if-missing' && !(t && t.tree))) {
       await MT_().computeTree();

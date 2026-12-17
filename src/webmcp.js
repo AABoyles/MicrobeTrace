@@ -40,6 +40,7 @@
 
 import TOOL_INDEX from './webmcp/tool-index.js';
 import { html } from './trusted.js';
+import { bindContext } from './webmcp/context.js';
 
 const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 const tools = new Map();
@@ -811,6 +812,10 @@ export const MTWebMCP = {
   schemas: { filter: filterSchema, match: matchSchema, sort: sortSchema, page: pageSchema },
   OPS, MAX_REGEX, MAX_REGEX_INPUT
 };
+
+// Give the tools their MT, session, temp and layout (read from self when used) and this
+// registry, before any tool loads (#613)
+bindContext(self, MTWebMCP);
 
 // What the switch's status line says
 function statusText() {

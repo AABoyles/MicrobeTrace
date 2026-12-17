@@ -10,7 +10,7 @@ const { replies } = require('../golden/harness.js');
 
 const dir = path.join(__dirname, '../../workers');
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
-const helpers = ['flat-tree.js', 'serve.js', 'cells.js'];
+const helpers = ['flat-tree.js', 'serve.js', 'cells.js', 'messages.js'];
 
 test('no worker is a classic script', () => {
   for (const file of files) {

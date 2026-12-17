@@ -13,6 +13,8 @@
 // names match those of the other files (a metadata table names "A_2019" as the tree does).
 // What the Files view knows of the format before it reads a file is in nexus-file.js, so that
 // this module loads only when a file is read or written (Refs #421)
+import { plural } from '../format.js';
+// The shared plural (#615). Its count is the browser's number format, as the toLocaleString() it replaces was.
 export { name, label, button, extensions, carries, matchName, detect } from './nexus-file.js';
 
 // More taxa than this are not read as a matrix, which would have their square in cells
@@ -22,7 +24,6 @@ const MAX_MATRIX_TAXA = 5000;
 const MAX_FIELDS = 64;
 // How much of a name goes in a message
 const shown = text => JSON.stringify(text.length > 60 ? text.slice(0, 57) + '...' : text);
-const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 // ---- reading commands ----
 

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, waitFor } from '../core.js';
 import { GRAPH_WAIT_MS, settle, need, networkHandle, networkState } from './helpers.js';
 
@@ -19,7 +20,7 @@ export default {
   execute: async ({ action, level, duration = 300 }) => {
     const item = await need('network', { open: true, show: true });
     void item;
-    await waitFor(() => self.temp && self.temp.network && self.temp.network.graph, { timeout: GRAPH_WAIT_MS, message: 'The network graph did not start' });
+    await waitFor(() => ctx.temp && ctx.temp.network && ctx.temp.network.graph, { timeout: GRAPH_WAIT_MS, message: 'The network graph did not start' });
     const h = networkHandle();
     const g = h.graph;
     switch (action) {
@@ -29,8 +30,8 @@ export default {
         if (typeof g.setZoomLevel !== 'function') fail('This network build cannot set a zoom level; use fit.');
         g.setZoomLevel(level, duration);
         break;
-      case 'pin_all': if (!self.session.network.allPinned) h.pinAll(); break;
-      case 'unpin_all': if (self.session.network.allPinned) h.pinAll(); break;
+      case 'pin_all': if (!ctx.session.network.allPinned) h.pinAll(); break;
+      case 'unpin_all': if (ctx.session.network.allPinned) h.pinAll(); break;
       case 'freeze': g.pause(); break;
       case 'resume': g.start(0.3); break;
       case 'reheat': g.start(1); break;

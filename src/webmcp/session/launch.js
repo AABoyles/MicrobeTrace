@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { timeoutSchema, dataLoaded, filesView, loading, summary } from './helpers.js';
@@ -13,7 +14,7 @@ export default {
   annotations: { consequentialHint: true },
   confirm: () => dataLoaded() ? 'Build a new network from the files waiting to load, replacing the network loaded now.' : null,
   execute: async (args) => {
-    if (!self.session.files.length) fail('There are no files to launch. Add some with add_file (or use load_demo / generate_sequences / open_session).');
+    if (!ctx.session.files.length) fail('There are no files to launch. Add some with add_file (or use load_demo / generate_sequences / open_session).');
     const view = await filesView();
     const problems = view.problems();
     if (problems.length) fail('Fix these files before launching: ' + problems.map(p => p.name + ': ' + p.problem).join(' | ') + '. Use update_pending_file to choose columns or a format.');

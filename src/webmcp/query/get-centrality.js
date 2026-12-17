@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, requireData, sort } from '../core.js';
 import { RO, round, scopeSchema, adjacency } from './helpers.js';
 
@@ -58,7 +59,7 @@ export default {
       if (measures.includes('closeness')) r.closeness = round(close[x], 6);
       return r;
     });
-    if (ids && ids.length) { ids.forEach(id => { if (!self.MT.nodeById(id)) fail('No node has the ID ' + JSON.stringify(id)); }); const want = new Set(ids.map(String)); rows = rows.filter(r => want.has('' + r.id)); }
+    if (ids && ids.length) { ids.forEach(id => { if (!ctx.MT.nodeById(id)) fail('No node has the ID ' + JSON.stringify(id)); }); const want = new Set(ids.map(String)); rows = rows.filter(r => want.has('' + r.id)); }
     else { if (!measures.includes(sortBy)) fail('sortBy ' + sortBy + ' is not among measures'); rows = sort(rows, [{ field: sortBy, descending: true }]).slice(0, top); }
     return { scope, connectedNodes: connected.length, items: rows };
   }

@@ -33,7 +33,7 @@ test("the list is closed under static imports, and every module is in the app sh
 
 test("no lazy module is preloaded: other views, WebMCP tools, lazy bundles, fonts and images stay out", () => {
   assert.ok(!tags.includes("src/webmcp/index.js"), "the WebMCP tool index is loaded only when WebMCP is on (#351)");
-  assert.ok(!tags.some(tag => tag.startsWith("src/webmcp/") && tag !== "src/webmcp/tool-index.js"), "a WebMCP tool is preloaded");
+  assert.ok(!tags.some(tag => tag.startsWith("src/webmcp/") && tag !== "src/webmcp/tool-index.js" && tag !== "src/webmcp/context.js"), "a WebMCP tool is preloaded (only the index and the small context module load at startup, #613)");
   assert.ok(!tags.some(tag => tag.startsWith("components/") && tag !== "components/files.js"), "a view other than the Files view is preloaded");
   assert.ok(!tags.some(tag => tag.startsWith("dist/") || tag.startsWith("vendor/") || tag.startsWith("fonts/") || tag.startsWith("img/")),
     "a bundle, vendor file, font or image is preloaded");

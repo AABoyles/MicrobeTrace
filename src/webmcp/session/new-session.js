@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, waitFor } from '../core.js';
 import { obj } from '../schema.js';
 import { FILES_VIEW_WAIT_MS } from './helpers.js';
@@ -16,8 +17,8 @@ export default {
   },
   execute: async (args) => {
     if (args.confirm !== true) fail('This discards all loaded data and settings. Pass confirm: true to proceed (stash_session or save_session first to keep it).');
-    self.MT.reset();
-    await waitFor(() => self.MT.filesView, { timeout: FILES_VIEW_WAIT_MS, message: 'The Files view did not open' });
+    ctx.MT.reset();
+    await waitFor(() => ctx.MT.filesView, { timeout: FILES_VIEW_WAIT_MS, message: 'The Files view did not open' });
     return { reset: true, hint: 'Add files with add_file, or load_demo / generate_sequences / open_session.' };
   }
 };

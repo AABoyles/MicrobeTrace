@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, bool } from '../schema.js';
 import { strList, nodes, applySelection, selectionSummary, modeSchema } from './helpers.js';
@@ -16,7 +17,7 @@ export default {
     mode: modeSchema
   }),
   execute: async ({ ids, depth = 1, includeSeeds = true, mode = 'replace' }) => {
-    const all = nodes(), g = self.session.data.graph;
+    const all = nodes(), g = ctx.session.data.graph;
     const byId = new Map(all.map(d => [String(d._id), d]));
     let seeds;
     if (ids && ids.length) {

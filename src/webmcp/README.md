@@ -12,8 +12,14 @@ index of the tools (names, titles, groups and flags). The tools themselves, `src
 and everything under it, are imported the first time WebMCP is turned on (or at startup, if it is
 already on), and each is registered with `MTWebMCP.define` as it loads (#351). So a page where the
 user never turns WebMCP on fetches none of the ~110 tool modules. The tools import what they use
-(`db`, `MTBind`, the core's helpers through `core.js`) and read only the page's `MT`, `session`,
-`temp` and `layout` from `self`.
+(`db`, `MTBind`, the core's helpers through `core.js`) and get the page's `MT`, `session`, `temp`
+and `layout` from the context, `ctx` in `src/webmcp/context.js` (#613): `ctx.MT.settings`,
+`ctx.session.data`, and so on. `src/webmcp.js` binds it once (`bindContext(self, MTWebMCP)`) before
+any tool loads. A tool never reads `self.MT` and nothing under `src/webmcp/` imports `src/webmcp.js`,
+so the tools and the core are not an import cycle (`test/unit/import-cycles.test.js` checks it).
+Read `ctx.session` and `ctx.temp` where you use them and don't keep them in a variable: loading a
+session replaces them. A unit test that loads tools sets `globalThis.self` first and then requires
+`src/webmcp.js`, which binds the context to that fake `self`.
 
 `self.MTWebMCP` is the one core object kept on the page on purpose, as a public API like `self.MT`:
 scripts and the E2E specs call `MTWebMCP.call`, `list` and `setEnabled` from outside the module
@@ -23,6 +29,7 @@ graph. Code in `src/` imports `MTWebMCP` from `src/webmcp.js` rather than readin
 src/webmcp/
   index.js        defines every tool, in the order MTWebMCP.list() gives; imported when WebMCP is turned on
   tool-index.js   the static index of the tools, which list() gives while WebMCP is off (generated, #351)
+  context.js      `ctx`: the page's MT, session, temp and layout, and the MTWebMCP registry (`ctx.W`) (#613)
   core.js         the MTWebMCP helpers the tools use (fail, requireData, filter, ...), as named exports
   schema.js       JSON Schema builders (obj, str, num, bool) and `same`
   <group>/        session, query, style and views
