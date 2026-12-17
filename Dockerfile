@@ -20,22 +20,37 @@
 # node_modules: server.js uses only Node's own modules (#566).
 FROM dhi.io/node:26-alpine-dev@sha256:f0d811ce1426cf48a31495a9ea7e09fbbe202c4d885cc367af572edd774b9dc6 AS build
 WORKDIR /build
+# Each step copies only what it reads, so that a source edit reuses the layers before it (#610).
+# An edit to the app no longer reinstalls the packages or refetches the map data, and one outside
+# index.html, src/ and components/ (which the bundles scan for icon names) doesn't rebuild the bundles.
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
-COPY . .
-RUN npm run bundle && npm run cache
+COPY scripts/ ./scripts/
 # The map's detailed data (geodata/, #504) is made only by the release workflow; the image takes it
 # from this version's release archive, checked against GitHub's SHA-256 digest. With no release for
 # this version (unreleased code, as in CI), the map uses its base layer. Where the release exists,
 # --strict makes any failure to fetch or verify it fail the build (#608): the image would otherwise
 # ship without counties, ZIP codes and districts. --build-arg GEODATA=none skips it. An optional
 # build secret, --secret id=github_token,env=GH_TOKEN, lets the GitHub API call past the limit shared
-# CI runners can reach; it is read in this step only and not kept in the image.
+# CI runners can reach; it is read in this step only and not kept in the image. It reads package.json
+# (the version), scripts/ and src/geodata.js (the layers' scheme, which build-geodata.js requires).
+COPY src/geodata.js ./src/geodata.js
 ARG GEODATA=release
 RUN --mount=type=secret,id=github_token,required=false \
   if [ "$GEODATA" = "release" ]; then \
     GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null)" node scripts/fetch-geodata.js --strict; \
   fi
+# The bundles read the lockfile's packages, scripts/, postcss.config.js, and the app's markup and
+# modules for the icons they draw (scripts/icon-names.js, #353)
+COPY postcss.config.js index.html ./
+COPY src/ ./src/
+COPY components/ ./components/
+RUN npm run bundle
+# The rest of the app. dist/, vendor/, fonts/ and sw.js are in .dockerignore, so this doesn't
+# overwrite the bundles. The service worker's cache name hashes every file of the app, so it is
+# built after this copy.
+COPY . .
+RUN npm run cache
 # Optional: docker build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) shows the commit in About
 ARG GIT_COMMIT=
 RUN GIT_COMMIT=$GIT_COMMIT node scripts/build-site.js _site
