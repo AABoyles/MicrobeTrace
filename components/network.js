@@ -7,6 +7,7 @@ import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
 import { dashStyles, linkColor, linkPattern, linkWidths, nodeAreas, nodeColor, nodeSymbol, redrawNodes, scaleLinkWidth, setLinkOpacity, updateArrows, updateLinkColor, updateNodeColors, updateSelection, useStyling } from './network/styling.js';
+import { initialPositions, SPACE } from './network/positions.js';
 import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
 import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
@@ -14,12 +15,13 @@ import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable,
 import { buildExportSVG as buildSVG, exportGraphML as buildGraphMLFile } from './network/export.js';
 import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
 let app;
+// (Re-exported for its unit test, #434.)
+export { initialPositions };
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
 // object, `view`, that the functions below take as their first parameter: its elements,
 // its settings and events, and the graph's state.
 
-const SPACE = 4096;
 // The stroke patterns a link can take, in the order a dash variable's values
 // get them. cosmos.gl draws each by its LinkStyle; the legend and the export
 // draw the same patterns with these attributes.
@@ -27,7 +29,6 @@ const DASH_ATTRIBUTES = {
   Dashed: { 'stroke-dasharray': '15, 15' },
   Dotted: { 'stroke-dasharray': '0, 15', 'stroke-linecap': 'round' }
 };
-const isNumber = a => typeof a === 'number';
 
 // The scripts that load cosmos.gl, once however many networks are opened
 function loadCosmos() {
@@ -396,121 +397,6 @@ function render(view) {
   updateTracking(view);
   refresh(view).then(() => view.graph && startLayout(view, 0.3));
   app.MT.time('Network render', start);
-}
-
-// Step 1 of initialPositions: preserve cached positions (from the previous
-// render, and pinned nodes)
-function keepKnownPositions(view, pos, placed) {
-  view.points.forEach((d, i) => {
-    const x = d.fixed && isNumber(d.fx) ? d.fx : d.x,
-          y = d.fixed && isNumber(d.fy) ? d.fy : d.y;
-    if (isNumber(x) && isNumber(y) && x === x && y === y) {
-      pos[2 * i] = x;
-      pos[2 * i + 1] = y;
-      placed[i] = 1;
-    }
-  });
-}
-
-// Step 2: foci-based hex layout. Group nodes by the foci variable (same logic
-// as updateGroups) and place same-foci nodes in a tight hex packing, then
-// arrange group centers on a coarser grid.
-function placeGroupsOnGrid(view, pos, placed, linkDist) {
-  const fociVar = view.get('polygons-foci');
-  const byKey = new Map();
-  view.points.forEach((d, i) => {
-    if (placed[i]) return;
-    const key = '' + d[fociVar];
-    if (!key || key === 'undefined' || key === 'null') return;
-    if (!byKey.has(key)) byKey.set(key, []);
-    byKey.get(key).push(i);
-  });
-
-  // Place each group on a staggered grid, nodes within each group in a
-  // golden-angle spiral (hex packing).
-  const spacing = 3 * linkDist;
-  const cols = Math.max(1, Math.ceil(Math.sqrt(byKey.size)));
-
-  let groupIdx = 0;
-  byKey.forEach(indices => {
-    if (indices.length < 3) return; // too small — let BFS handle it
-
-    const groupR = 3 * Math.sqrt(indices.length) + 10;
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
-    for (let j = 0; j < indices.length; j++) {
-      const i = indices[j];
-      const r = groupR * Math.sqrt(j / indices.length);
-      const a = j * goldenAngle;
-      pos[2 * i] = r * Math.cos(a);
-      pos[2 * i + 1] = r * Math.sin(a);
-    }
-
-    // Offset this group's positions by its grid position.
-    const col = groupIdx % cols;
-    const row = Math.floor(groupIdx / cols);
-    const ox = (row % 2 === 1) ? spacing * 0.5 : 0;
-    const cx = (col - cols / 2) * spacing + ox;
-    const cy = (row - Math.ceil(byKey.size / cols) / 2) * spacing;
-    const jitter = byKey.size > 3 ? spacing * 0.1 : 0;
-
-    for (let j = 0; j < indices.length; j++) {
-      const i = indices[j];
-      pos[2 * i] += cx + (Math.random() - 0.5) * jitter;
-      pos[2 * i + 1] += cy + (Math.random() - 0.5) * jitter;
-      placed[i] = 1;
-    }
-    groupIdx++;
-  });
-}
-
-// Step 3: BFS from placed nodes — each placed neighbor anchors its unplaced
-// links nearby.
-function placeBesideNeighbors(view, pos, placed) {
-  for (let i = 0; i < view.links.length; i++) {
-    const s = view.pointIndex.get(view.links[i].source),
-          t = view.pointIndex.get(view.links[i].target);
-    if (placed[s] && placed[t]) continue;
-    if (placed[s]) {
-      pos[2 * t] = pos[2 * s] + (Math.random() - 0.5) * 20;
-      pos[2 * t + 1] = pos[2 * s + 1] + (Math.random() - 0.5) * 20;
-      placed[t] = 1;
-    } else if (placed[t]) {
-      pos[2 * s] = pos[2 * t] + (Math.random() - 0.5) * 20;
-      pos[2 * s + 1] = pos[2 * t + 1] + (Math.random() - 0.5) * 20;
-      placed[s] = 1;
-    }
-  }
-}
-
-// Step 4: true orphans — random circle fallback.
-function placeOnCircle(pos, placed) {
-  const n = placed.length;
-  const spread = 10 * Math.sqrt(n) + 50;
-  for (let i = 0; i < n; i++) {
-    if (placed[i]) continue;
-    const r = spread * Math.sqrt(Math.random());
-    const a = 2 * Math.PI * Math.random();
-    pos[2 * i] = SPACE / 2 + r * Math.cos(a);
-    pos[2 * i + 1] = SPACE / 2 + r * Math.sin(a);
-  }
-}
-
-// Strategic initial positioning: known positions are kept, foci-based groups
-// are placed on tight hex grids, connected components use BFS from highest-
-// degree nodes, and true orphans fall back to a random circle. (Exported for
-// its unit test, #434.)
-export function initialPositions(view) {
-  const n = view.points.length;
-  const pos = new Float32Array(2 * n);
-  const placed = new Uint8Array(n);
-  const linkDist = 50 + 1.4 * parseFloat(view.get('link-length'));
-  keepKnownPositions(view, pos, placed);
-  const fociVar = view.get('polygons-foci');
-  if (view.get('polygons-show') && fociVar && fociVar !== 'None') placeGroupsOnGrid(view, pos, placed, linkDist);
-  placeBesideNeighbors(view, pos, placed);
-  placeOnCircle(pos, placed);
-  return pos;
 }
 
 // Fits the network to the view, leaving the docked tables at the right
