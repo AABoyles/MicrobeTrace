@@ -44,6 +44,21 @@ function randomName(random) {
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
+// A saved layout keeps only its shape (#598): each pane's view name and number, and the
+// containers around them. Nothing else in a pane is kept, so no ID can be carried in one.
+const LAYOUT_CONTAINERS = ['stack', 'row', 'column'];
+export function layoutShape(c) {
+  if (!c || typeof c !== 'object') return undefined;
+  const out = {};
+  if (typeof c.type === 'string') out.type = c.type;
+  if (Number.isInteger(c.instance)) out.instance = c.instance;
+  if (Number.isInteger(c.activeItemIndex)) out.activeItemIndex = c.activeItemIndex;
+  if (LAYOUT_CONTAINERS.includes(out.type)) {
+    out.content = Array.isArray(c.content) ? c.content.map(layoutShape).filter(Boolean) : [];
+  }
+  return out;
+}
+
 /**
  * @param {{ rename?: boolean, dates?: Record<string, 'month' | 'year'>, drop?: string[], random?: (bytes: Uint8Array) => Uint8Array }} options
  *   rename: replace IDs (default true); dates: field name to 'month' or 'year'; drop: field names to remove
@@ -136,8 +151,10 @@ export function createSharer(options = {}, { nodes = [], links = [] } = {}) {
     }
     return {
       ...saved,
-      sources: (saved.sources || []).map(source => ({
+      // A source is named by its file's name, which can identify (#598), so it is named by its place in the list
+      sources: (saved.sources || []).map((source, i) => ({
         ...source,
+        name: 'source ' + (i + 1),
         keys: (source.keys || []).map(mapId),
         columns: Object.fromEntries(Object.entries(source.columns || {}).filter(([field]) => !drop.has(field)).map(([field, column]) => [
           field,
@@ -166,9 +183,21 @@ export function createSharer(options = {}, { nodes = [], links = [] } = {}) {
     return out;
   };
 
+  // The network keeps copies of the nodes it places, which hold every field of a node, so they
+  // are mapped as nodes; nothing else in it is kept but its pin flags and the two lists
+  const networkShape = saved => ({
+    allPinned: saved.allPinned,
+    timelinePinned: saved.timelinePinned,
+    nodes: (saved.nodes || []).map(node),
+    timelineNodes: (saved.timelineNodes || []).map(node)
+  });
+
   // The whole saved session (what MT.sessionJSON gives, parsed). Only what is named here
   // is kept: the loaded files (their text holds every ID and value as it was), the loading
-  // messages and anything else are left out, so nothing new can slip through.
+  // messages and anything else are left out, so nothing new can slip through (#598).
+  // The reference sequence is left out: it is the user's own, often a case's, and the
+  // dialog says so. The timeline's position and the file's times are left out, as the
+  // position is a date from the data; the layout keeps only its views and their numbers.
   const session = saved => {
     const data = saved.data || {};
     const out = {
@@ -181,18 +210,12 @@ export function createSharer(options = {}, { nodes = [], links = [] } = {}) {
         linkFields: fields(data.linkFields),
         clusterFields: data.clusterFields,
         nodeExclusions: Array.isArray(data.nodeExclusions) ? data.nodeExclusions.map(mapId) : data.nodeExclusions,
-        reference: data.reference
+        reference: ''
       },
       files: [],
-      layout: saved.layout,
+      layout: layoutShape(saved.layout),
       messages: [],
-      meta: saved.meta,
-      network: saved.network && {
-        ...saved.network,
-        nodes: (saved.network.nodes || []).map(node),
-        timelineNodes: (saved.network.timelineNodes || []).map(node)
-      },
-      state: saved.state,
+      network: saved.network && networkShape(saved.network),
       style: style(saved.style),
       warnings: []
     };

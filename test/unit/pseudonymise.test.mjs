@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
-import { createSharer, keyRows } from '../../src/pseudonymise.js';
+import { createSharer, keyRows, layoutShape } from '../../src/pseudonymise.js';
 
 const require = createRequire(import.meta.url);
 const { loadApp } = require('../golden/harness.js');
@@ -114,4 +114,40 @@ test('with pseudonyms off, IDs stay and there is no key; the key rows have two c
   assert.strictEqual(s.node(nodes[0])._id, 'a');
   assert.deepStrictEqual(s.key(), []);
   assert.deepStrictEqual(keyRows([['a', 'P-x']]), [{ original_id: 'a', pseudonym: 'P-x' }]);
+});
+
+// #598: the reference sequence, the layout, the timeline, the times and the network's extras
+// can all hold an ID or a date, so none of them is copied as it was
+test('no original ID is left anywhere in the shared session, nor the reference, the timeline or the times (#598)', async () => {
+  const a = build();
+  a.session.data.reference = 'ACGTTGCA' + IDS[0] + 'ACGT';
+  a.session.layout = { type: 'stack', activeItemIndex: 0, content: [{ type: 'network', instance: 2, componentState: { selected: IDS[1] }, title: IDS[2] }, { type: 'row', content: [{ type: 'map' }, { type: 'nonsense', extra: IDS[3] }] }] };
+  a.session.state = { timeStart: '2019-01-01', timeEnd: '2020-03-14', timeTarget: '2020-03-14', selected: IDS[4] };
+  a.session.meta = { loadTime: 1, readyTime: 2, startTime: 3, anySequences: false, source: IDS[5] };
+  a.session.network.pinnedBy = IDS[0];
+  const source = a.session.data.sources.add('clinic-' + IDS[0] + '.csv');
+  source.add(IDS[1], { name: 'x' });
+  const { sharer, out } = await share(a, { drop: ['name'] });
+  const text = JSON.stringify(out);
+  for (const id of IDS) assert.ok(!text.includes(JSON.stringify(id)), 'leaked ' + id);
+  assert.ok(!text.includes('ACGTTGCA'), 'the reference sequence is kept');
+  assert.strictEqual(out.data.reference, '');
+  assert.deepStrictEqual(out.layout, { type: 'stack', activeItemIndex: 0, content: [
+    { type: 'network', instance: 2 },
+    { type: 'row', content: [{ type: 'map' }, { type: 'nonsense' }] }
+  ] });
+  assert.strictEqual(out.state, undefined);
+  assert.strictEqual(out.meta, undefined);
+  assert.deepStrictEqual(Object.keys(out.network).sort(), ['allPinned', 'nodes', 'timelineNodes', 'timelinePinned']);
+  assert.deepStrictEqual(out.data.nodeSources.sources.map(s => s.name), ['source 1', 'source 2']);
+  assert.ok(!text.includes('clinic'), 'a source keeps its file name');
+  assert.ok(!text.includes('timeEnd') && !text.includes('timeTarget') && !text.includes('timeStart'));
+  assert.strictEqual(sharer.key().length, IDS.length);
+});
+
+test('a layout with no panes, or none at all, stays a layout the app can open (#598)', () => {
+  assert.deepStrictEqual(layoutShape({ type: 'stack', content: [] }), { type: 'stack', content: [] });
+  assert.strictEqual(layoutShape(undefined), undefined);
+  // A container without its list of panes still gets one, as loadLayout expects
+  assert.deepStrictEqual(layoutShape({ type: 'row' }), { type: 'row', content: [] });
 });

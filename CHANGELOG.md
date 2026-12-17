@@ -8,6 +8,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The server answers 405 with `Allow: GET, HEAD` for other methods, HSTS no longer asks for `preload`, and the service worker's cache writes no longer fail unhandled when storage is full (Fixes #609)
 - Every view opens with no data and says what to add, instead of the phylogenetic tree throwing "parseMatrix needs at least one taxon" and the browser logging warnings (Fixes #606)
 - Loaded rows and exported cells are guarded further: SVG animation attributes can't take a value, a `__proto__` key in a loaded row is left out and no longer changes a node's prototype, a formula after leading spaces is escaped in exports, and an AI agent's change to the excluded sequences asks the user first (Fixes #599)
+- Share Without Identifiers leaves out the reference sequence and the timeline's position, keeps only the shape of the layout, and names a source by its place rather than its file, so no original ID is left in the shared file (Fixes #598)
 
 ## 0.10.0 (2026-12-16)
 
