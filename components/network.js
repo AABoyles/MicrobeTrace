@@ -3,32 +3,33 @@
 // stay globals. MT, the session and temp come from the ctx that mount is given; the
 // named pieces below are module-level functions, so mount keeps it in `app` for them.
 
-import { MTBind } from '../src/binder.js';
-import * as intl from '../src/format.js';
-import { plural } from '../src/format.js';
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
-import { html, scriptURL } from '../src/trusted.js';
+import { scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { dashStyles, linkColor, linkPattern, linkWidths, nodeAreas, nodeColor, nodeSymbol, redrawNodes, scaleLinkWidth, setLinkOpacity, updateArrows, updateLinkColor, updateNodeColors, updateSelection, useStyling } from './network/styling.js';
+import { bindBrush, bindHover, hideTooltip, showLinkTooltip, tooltipVariables, useInteraction } from './network/interaction.js';
+import { initialPositions, SPACE } from './network/positions.js';
+import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
+import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
 import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable, showSymbolTable as buildSymbolTable } from './network/legends.js';
 import { buildExportSVG as buildSVG, exportGraphML as buildGraphMLFile } from './network/export.js';
 import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
 let app;
+// (Re-exported for its unit test, #434.)
+export { initialPositions };
 
 // The network view, in named pieces (#240). Everything a view instance owns lives on one
 // object, `view`, that the functions below take as their first parameter: its elements,
 // its settings and events, and the graph's state.
 
-const SPACE = 4096;
 // The stroke patterns a link can take, in the order a dash variable's values
 // get them. cosmos.gl draws each by its LinkStyle; the legend and the export
 // draw the same patterns with these attributes.
-const LINK_PATTERNS = ['Solid', 'Dashed', 'Dotted'];
 const DASH_ATTRIBUTES = {
   Dashed: { 'stroke-dasharray': '15, 15' },
   Dotted: { 'stroke-dasharray': '0, 15', 'stroke-linecap': 'round' }
 };
-const isNumber = a => typeof a === 'number';
 
 // The scripts that load cosmos.gl, once however many networks are opened
 function loadCosmos() {
@@ -399,121 +400,6 @@ function render(view) {
   app.MT.time('Network render', start);
 }
 
-// Step 1 of initialPositions: preserve cached positions (from the previous
-// render, and pinned nodes)
-function keepKnownPositions(view, pos, placed) {
-  view.points.forEach((d, i) => {
-    const x = d.fixed && isNumber(d.fx) ? d.fx : d.x,
-          y = d.fixed && isNumber(d.fy) ? d.fy : d.y;
-    if (isNumber(x) && isNumber(y) && x === x && y === y) {
-      pos[2 * i] = x;
-      pos[2 * i + 1] = y;
-      placed[i] = 1;
-    }
-  });
-}
-
-// Step 2: foci-based hex layout. Group nodes by the foci variable (same logic
-// as updateGroups) and place same-foci nodes in a tight hex packing, then
-// arrange group centers on a coarser grid.
-function placeGroupsOnGrid(view, pos, placed, linkDist) {
-  const fociVar = view.get('polygons-foci');
-  const byKey = new Map();
-  view.points.forEach((d, i) => {
-    if (placed[i]) return;
-    const key = '' + d[fociVar];
-    if (!key || key === 'undefined' || key === 'null') return;
-    if (!byKey.has(key)) byKey.set(key, []);
-    byKey.get(key).push(i);
-  });
-
-  // Place each group on a staggered grid, nodes within each group in a
-  // golden-angle spiral (hex packing).
-  const spacing = 3 * linkDist;
-  const cols = Math.max(1, Math.ceil(Math.sqrt(byKey.size)));
-
-  let groupIdx = 0;
-  byKey.forEach(indices => {
-    if (indices.length < 3) return; // too small — let BFS handle it
-
-    const groupR = 3 * Math.sqrt(indices.length) + 10;
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-
-    for (let j = 0; j < indices.length; j++) {
-      const i = indices[j];
-      const r = groupR * Math.sqrt(j / indices.length);
-      const a = j * goldenAngle;
-      pos[2 * i] = r * Math.cos(a);
-      pos[2 * i + 1] = r * Math.sin(a);
-    }
-
-    // Offset this group's positions by its grid position.
-    const col = groupIdx % cols;
-    const row = Math.floor(groupIdx / cols);
-    const ox = (row % 2 === 1) ? spacing * 0.5 : 0;
-    const cx = (col - cols / 2) * spacing + ox;
-    const cy = (row - Math.ceil(byKey.size / cols) / 2) * spacing;
-    const jitter = byKey.size > 3 ? spacing * 0.1 : 0;
-
-    for (let j = 0; j < indices.length; j++) {
-      const i = indices[j];
-      pos[2 * i] += cx + (Math.random() - 0.5) * jitter;
-      pos[2 * i + 1] += cy + (Math.random() - 0.5) * jitter;
-      placed[i] = 1;
-    }
-    groupIdx++;
-  });
-}
-
-// Step 3: BFS from placed nodes — each placed neighbor anchors its unplaced
-// links nearby.
-function placeBesideNeighbors(view, pos, placed) {
-  for (let i = 0; i < view.links.length; i++) {
-    const s = view.pointIndex.get(view.links[i].source),
-          t = view.pointIndex.get(view.links[i].target);
-    if (placed[s] && placed[t]) continue;
-    if (placed[s]) {
-      pos[2 * t] = pos[2 * s] + (Math.random() - 0.5) * 20;
-      pos[2 * t + 1] = pos[2 * s + 1] + (Math.random() - 0.5) * 20;
-      placed[t] = 1;
-    } else if (placed[t]) {
-      pos[2 * s] = pos[2 * t] + (Math.random() - 0.5) * 20;
-      pos[2 * s + 1] = pos[2 * t + 1] + (Math.random() - 0.5) * 20;
-      placed[s] = 1;
-    }
-  }
-}
-
-// Step 4: true orphans — random circle fallback.
-function placeOnCircle(pos, placed) {
-  const n = placed.length;
-  const spread = 10 * Math.sqrt(n) + 50;
-  for (let i = 0; i < n; i++) {
-    if (placed[i]) continue;
-    const r = spread * Math.sqrt(Math.random());
-    const a = 2 * Math.PI * Math.random();
-    pos[2 * i] = SPACE / 2 + r * Math.cos(a);
-    pos[2 * i + 1] = SPACE / 2 + r * Math.sin(a);
-  }
-}
-
-// Strategic initial positioning: known positions are kept, foci-based groups
-// are placed on tight hex grids, connected components use BFS from highest-
-// degree nodes, and true orphans fall back to a random circle. (Exported for
-// its unit test, #434.)
-export function initialPositions(view) {
-  const n = view.points.length;
-  const pos = new Float32Array(2 * n);
-  const placed = new Uint8Array(n);
-  const linkDist = 50 + 1.4 * parseFloat(view.get('link-length'));
-  keepKnownPositions(view, pos, placed);
-  const fociVar = view.get('polygons-foci');
-  if (view.get('polygons-show') && fociVar && fociVar !== 'None') placeGroupsOnGrid(view, pos, placed, linkDist);
-  placeBesideNeighbors(view, pos, placed);
-  placeOnCircle(pos, placed);
-  return pos;
-}
-
 // Fits the network to the view, leaving the docked tables at the right
 // their room: a point as far right as they reach widens what's fitted
 // (fitSoon doesn't wait for the GPU to read the places, #415)
@@ -555,6 +441,15 @@ function clickHandler(view, index, position, event) {
   updateTracking(view);
   view.events.emit('node-selected', 'network');
 }
+
+// What the controls and the settings wiring need of the view, given to them rather than imported (#614)
+const controlOps = () => ({ app, tooltipVariables, showPinned, pinAll, fit, fitSoon, buildExportSVG, exportGraphML, redrawLabels, redrawNodes, showSymbolTable, reheat,
+  updateArrows, updateLinkColor, showDashTable, drawOverlays, setLinkOpacity, scaleLinkWidth, regroup, showPolygonTable, setBackground, updateNodeColors, updateSelection, renderSoon });
+const bindControls = view => bindIn(view, controlOps());
+const subscribeSettings = (view, floaters) => subscribeIn(view, floaters, controlOps());
+
+// What the keyboard needs of the view, given to it rather than imported (#614)
+const bindKeyboard = view => bindKeys(view, { app, clickHandler, togglePin, showContextMenu, hideContextMenu, updateTracking, drawOverlays, tooltipVariables });
 
 // What the overlays need of the view, given to them rather than imported (#614)
 const overlayOps = () => ({ app, zoomScale, ringed });
@@ -632,235 +527,11 @@ function updatePins(view) {
   view.graph.setPinnedPoints(pinned.length ? pinned : null);
 }
 
-// Ctrl + drag selects the nodes in a rectangle (toggling any already
-// selected), as the SVG view's brush did. Returns what removes its window listeners.
-function bindBrush(view) {
-  const brushPointer = e => { view.brushLayer.style.pointerEvents = e.ctrlKey ? 'all' : 'none'; };
-  window.addEventListener('keydown', brushPointer);
-  window.addEventListener('keyup', brushPointer);
-  const brushPoint = e => {
-    const box = view.container.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
-  };
-  view.brushLayer.addEventListener('mousedown', e => {
-    view.brushStart = brushPoint(e);
-    Object.assign(view.brushRect.style, { display: 'block', left: view.brushStart[0] + 'px', top: view.brushStart[1] + 'px', width: 0, height: 0 });
-  });
-  view.brushLayer.addEventListener('mousemove', e => {
-    if (!view.brushStart) return;
-    const [x, y] = brushPoint(e);
-    Object.assign(view.brushRect.style, {
-      left: Math.min(x, view.brushStart[0]) + 'px', top: Math.min(y, view.brushStart[1]) + 'px',
-      width: Math.abs(x - view.brushStart[0]) + 'px', height: Math.abs(y - view.brushStart[1]) + 'px'
-    });
-  });
-  const endBrush = e => {
-    if (!view.brushStart || !view.graph) return;
-    const [x, y] = brushPoint(e);
-    const rect = [[Math.min(x, view.brushStart[0]), Math.min(y, view.brushStart[1])], [Math.max(x, view.brushStart[0]), Math.max(y, view.brushStart[1])]];
-    view.brushStart = null;
-    view.brushRect.style.display = 'none';
-    if (rect[1][0] - rect[0][0] < 2 && rect[1][1] - rect[0][1] < 2) return;
-    const inside = new Set(view.graph.findPointsInRect(rect).map(i => view.points[i]._id));
-    app.session.data.nodes.forEach(d => {
-      if (inside.has(d._id)) d.selected = !d.selected;
-    });
-    view.events.emit('node-selected', 'network');
-  };
-  view.brushLayer.addEventListener('mouseup', endBrush);
-  view.brushLayer.addEventListener('mouseleave', endBrush);
-  return () => {
-    window.removeEventListener('keydown', brushPointer);
-    window.removeEventListener('keyup', brushPointer);
-  };
-}
-
-// Tooltips ----------------------------------------------------------------------
-
-// Tooltips: a node's tooltip variables (a table when there are several),
-// a link's tooltip variable
-function tooltipVariables(view) {
-  return [].concat(view.get('node-tooltip-variable')).filter(v => v && v !== 'None');
-}
-
-function showNodeTooltip(view, index, position, event) {
-  const d = view.points[index];
-  if (!d) return;
-  if (view.get('node-highlight')) highlightNeighbors(view, index);
-  // With no tooltip variable chosen, the tooltip gives the value the node
-  // is colored by, so a category is never told by its color alone
-  let variables = tooltipVariables(view);
-  if (!variables.length && view.get('node-color-variable') && view.get('node-color-variable') !== 'None') variables = [view.get('node-color-variable')];
-  if (!variables.length) return;
-  const content = variables.length === 1 ? String(d[variables[0]] ?? '') :
-    html`<table><tbody>${variables.map(v => html`<tr><td>${app.MT.titleize(v)}</td><td>${d[v] ?? ''}</td></tr>`)}</tbody></table>`;
-  app.MT.tooltip(content, event || view.mouse);
-}
-
-function highlightNeighbors(view, index) {
-  view.graph.setConfigPartial({
-    highlightedPointIndices: [index].concat(view.graph.getNeighboringPointIndices(index)),
-    highlightedLinkIndices: view.graph.getConnectedLinkIndices(index)
-  });
-}
-
-function showLinkTooltip(view, index) {
-  let v = view.get('link-tooltip-variable'); const d = view.links[index];
-  if ((!v || v === 'None') && view.get('link-color-variable') && view.get('link-color-variable') !== 'None') v = view.get('link-color-variable');
-  if (!v || v === 'None' || !d) return;
-  app.MT.tooltip(String(d[v] ?? ''), view.mouse);
-}
-
-function hideTooltip(view) {
-  if (view.graph && view.get('node-highlight')) {
-    view.graph.setConfigPartial({ highlightedPointIndices: undefined, highlightedLinkIndices: undefined });
-  }
-  app.MT.tooltip(null);
-}
-
-// Node and link styling -------------------------------------------------------------
-
-function nodeSymbol(view, d) {
-  const symbolVariable = view.get('node-symbol-variable');
-  return symbolVariable !== 'None' ? app.temp.style.nodeSymbolMap(d[symbolVariable]) : view.get('node-symbol');
-}
-
-// The d3 symbol area of each point, as the SVG view drew it
-function nodeAreas(view) {
-  const defaultSize = view.get('node-radius');
-  const sizeVariable = view.get('node-radius-variable');
-  if (sizeVariable === 'None') return view.points.map(() => defaultSize);
-  const nodes = view.get('node-timeline-variable') === 'None' ? view.points : app.session.network.timelineNodes;
-  let min = Number.MAX_VALUE, max = Number.MIN_VALUE;
-  nodes.forEach(d => {
-    const size = d[sizeVariable];
-    if (typeof size === 'undefined') return;
-    if (size < min) min = size;
-    if (size > max) max = size;
-  });
-  const med = (max - min) / 2;
-  const scale = d3.scaleLinear().domain([min, max]).range([view.get('node-radius-min'), view.get('node-radius-max')]);
-  return view.points.map(d => {
-    let size = d[sizeVariable];
-    if (!isNumber(size)) size = med;
-    return scale(size);
-  });
-}
-
-function redrawNodes(view) {
-  if (!view.graph) return;
-  const areas = nodeAreas(view);
-  view.diameters = Float32Array.from(areas, diameter);
-  view.maxDiameter = view.diameters.reduce((a, b) => Math.max(a, b), 0);
-  view.graph.setPointShapes(Float32Array.from(view.points, d => view.shapeOf(nodeSymbol(view, d))));
-  view.graph.setPointSizes(view.diameters);
-  refresh(view);
-}
+// Labels and polygon groups (the styling is in network/styling.js, #614) ----
 
 function redrawLabels(view) {
   updateTracking(view);
   drawOverlays(view);
-}
-
-function nodeColor(view, d) {
-  const variable = view.get('node-color-variable');
-  if (variable === 'None') return rgba(view.get('node-color'), 1);
-  return rgba(app.temp.style.nodeColorMap(d[variable]), app.temp.style.nodeAlphaMap(d[variable]));
-}
-
-function updateNodeColors(view) {
-  if (!view.graph) return;
-  const colors = new Float32Array(view.points.length * 4);
-  view.points.forEach((d, i) => colors.set(nodeColor(view, d), 4 * i));
-  view.graph.setPointColors(colors);
-  updateSelection(view);
-}
-
-function updateSelection(view) {
-  if (!view.graph) return;
-  const selected = new Set(app.session.data.nodes.filter(d => d.selected).map(d => d._id));
-  view.points.forEach(d => { d.selected = selected.has(d._id); });
-  const outlined = [];
-  view.points.forEach((d, i) => { if (d.selected) outlined.push(i); });
-  view.graph.setConfigPartial({ outlinedPointIndices: outlined.length ? outlined : undefined });
-  refresh(view);
-}
-
-function updateArrows(view) {
-  if (!view.graph) return;
-  view.graph.setLinkArrows(new Array(view.links.length).fill(!!view.get('link-directed')));
-  refresh(view);
-}
-
-// A link's color; links with several origins are dashed and colored by
-// their first origin.
-function linkColor(view, l) {
-  const variable = view.get('link-color-variable');
-  if (variable === 'None') return rgba(view.get('link-color'), 1);
-  const v = app.MT.linkColorValue(l, variable);
-  return rgba(app.temp.style.linkColorMap(v), app.temp.style.linkAlphaMap(v));
-}
-
-// The dash variable's values, in order, each with its pattern. The patterns
-// are handed out in turn, so past three values they repeat, and the colors
-// still tell those values apart.
-function dashStyles(view) {
-  const variable = view.get('link-dash-variable');
-  if (variable === 'None') return null;
-  const values = [...new Set(view.links.map(l => String(app.MT.linkColorValue(l, variable))))]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return { variable, values, patterns: new Map(values.map((v, i) => [v, LINK_PATTERNS[i % LINK_PATTERNS.length]])) };
-}
-
-// A link's pattern: by the dash variable when there is one, else dashed when
-// it has several origins and is colored by file (as it always was)
-function linkPattern(view, l, dash) {
-  if (dash) return dash.patterns.get(String(app.MT.linkColorValue(l, dash.variable)));
-  return view.get('link-color-variable') !== 'None' && l.origin.length > 1 ? 'Dashed' : 'Solid';
-}
-
-function updateLinkColor(view) {
-  if (view.graph) {
-    const colors = new Float32Array(view.links.length * 4), styles = new Float32Array(view.links.length);
-    const dash = dashStyles(view);
-    view.links.forEach((l, i) => {
-      colors.set(linkColor(view, l), 4 * i);
-      styles[i] = Cosmos.LinkStyle[linkPattern(view, l, dash)];
-    });
-    view.graph.setLinkColors(colors);
-    view.graph.setLinkStyles(styles);
-    refresh(view);
-  }
-  showDashTable(view);
-}
-
-function setLinkOpacity(view) {
-  if (view.graph) view.graph.setConfigPartial({ linkOpacity: 1 - view.get('link-opacity') });
-  refresh(view);
-}
-
-function linkWidths(view) {
-  const scalar = view.get('link-width');
-  const variable = view.get('link-width-variable');
-  if (variable === 'None') return view.links.map(() => scalar);
-  let max = -Infinity, min = Infinity;
-  for (const link of view.links) {
-    const l = link[variable];
-    if (!isNumber(l)) return null;
-    if (l > max) max = l;
-    if (l < min) min = l;
-  }
-  const mid = (max - min) / 2 + min;
-  const scale = d3.scaleLinear().domain([min, max]).range([view.get('link-width-min'), view.get('link-width-max')]);
-  return view.links.map(d => scale(isNumber(d[variable]) ? d[variable] : mid));
-}
-
-function scaleLinkWidth(view) {
-  if (!view.graph) return;
-  const widths = linkWidths(view);
-  if (!widths) return;
-  view.graph.setLinkWidths(Float32Array.from(widths));
-  refresh(view);
 }
 
 // Polygons group points by the foci variable (groups of 3 or more). The
@@ -899,12 +570,12 @@ function regroup(view) {
   drawOverlays(view);
 }
 
-// Export ------------------------------------------------------------------------
+// Zoom ------------------------------------------------------------------------
 
 // Screen pixels per unit of simulation space
 const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
 
-// Overlays ----------------------------------------------------------------------
+// Overlay tracking (the overlays are in network/overlays.js) --------------
 
 // Points whose positions the overlays need every frame (labels, polygons)
 function updateTracking(view) {
@@ -914,439 +585,11 @@ function updateTracking(view) {
   view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : view.focused !== undefined ? [view.focused] : []);
 }
 
-// Node hover is found here with cosmos.gl's synchronous point query: its own
-// hover detection reads the GPU back asynchronously, and that read can stall
-// once the layout stops moving.
-function bindHover(view) {
-  view.container.addEventListener('mousemove', e => {
-    view.mouse = { clientX: e.clientX, clientY: e.clientY, buttons: e.buttons };
-    if (view.hoverQueued) return;
-    view.hoverQueued = true;
-    requestAnimationFrame(() => {
-      view.hoverQueued = false;
-      detectHover(view);
-    });
-  });
-  view.container.addEventListener('mouseleave', () => setHovered(view, undefined));
-}
-
-function detectHover(view) {
-  if (!view.graph || !view.points.length || view.brushStart || view.mouse.buttons) return;
-  const box = view.container.getBoundingClientRect();
-  const k = zoomScale(view);
-  const x = view.mouse.clientX - box.left, y = view.mouse.clientY - box.top, r = Math.max(8, view.maxDiameter * k / 2);
-  const hits = view.graph.findPointsInRect([[x - r, y - r], [x + r, y + r]]);
-  let best, bestDistance = Infinity;
-  if (hits.length) {
-    const p = view.positions.get();
-    hits.forEach(i => {
-      const [sx, sy] = view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
-      const distance = Math.hypot(sx - x, sy - y);
-      if (distance <= Math.max(4, view.diameters[i] * k / 2 + 2) && distance < bestDistance) {
-        best = i;
-        bestDistance = distance;
-      }
-    });
-  }
-  setHovered(view, best);
-}
-
-function setHovered(view, index) {
-  if (index === view.hovered) return;
-  if (view.hovered !== undefined) hideTooltip(view);
-  view.hovered = index;
-  if (!view.graph) return;
-  view.graph.setConfigPartial({ focusedPointIndex: index });
-  view.cosmosDiv.style.cursor = index === undefined ? '' : 'pointer';
-  if (index !== undefined) showNodeTooltip(view, index, null, view.mouse);
-}
-
-// Keyboard and screen readers ----------------------------------------------
-
-// The graph has no element per node, so the view itself takes the keys. One
-// node at a time has the keyboard focus: it's ringed on the overlay and
-// described in the status region (its ID, cluster, label and tooltip
-// variables, and its visible links, closest first). Only the ring is drawn
-// per frame; the rest runs on a key press.
-const format = v => isNumber(v) ? intl.number(v, { maximumSignificantDigits: 3 }) : app.MT.valueLabel(v);
-const ringed = view => view.keyed && view.focused !== undefined && view.points[view.focused] &&
-  (document.activeElement === view.container || view.menu.contains(document.activeElement));
-
-// The view's name says what's in it
-function describeView(view) {
-  const clusters = new Set();
-  view.points.forEach(d => { if (d.cluster != null) clusters.add(d.cluster); });
-  view.container.setAttribute('aria-label', `Network of ${plural(view.points.length, 'node')} and ${plural(view.links.length, 'link')}` +
-    (clusters.size ? ` in ${plural(clusters.size, 'cluster')}` : ''));
-}
-
-function announce(view, text) {
-  // (The same words again are still spoken)
-  view.spoken = text === view.spoken.trim() ? text + ' ' : text;
-  view.live.textContent = view.spoken;
-}
-
-function neighbours(view, i) {
-  if (!view.adjacency) {
-    const key = view.get('link-sort-variable');
-    view.adjacency = view.points.map(() => []);
-    view.links.forEach(l => {
-      const s = view.pointIndex.get(l.source), t = view.pointIndex.get(l.target);
-      view.adjacency[s].push({ index: t, value: l[key] });
-      if (t !== s) view.adjacency[t].push({ index: s, value: l[key] });
-    });
-    const order = v => isNumber(v) ? v : Infinity;
-    view.adjacency.forEach(list => list.sort((a, b) => order(a.value) - order(b.value)));
-  }
-  return view.adjacency[i] || [];
-}
-
-// "Node S3, 4 of 300. Cluster 2, State Texas. Selected. 3 links: S1 0, S8 0.012, S9 0.015."
-function describe(view, i, where) {
-  const d = view.points[i];
-  const parts = ['Node ' + d._id + (where ? ', ' + where : '')];
-  const variables = [...new Set(['cluster', view.get('node-label-variable')].concat(tooltipVariables(view)))]
-    .filter(v => v && v !== 'None' && v !== '_id' && d[v] != null && d[v] !== '' && d[v] !== d._id);
-  if (variables.length) parts.push(variables.map(v => app.MT.titleize(v) + ' ' + format(d[v])).join(', '));
-  const state = [d.selected && 'Selected', d.fixed && 'Pinned'].filter(Boolean);
-  if (state.length) parts.push(state.join(', '));
-  const near = neighbours(view, i);
-  const listed = near.slice(0, 5).map(n => view.points[n.index]._id + (n.value == null ? '' : ' ' + format(n.value)));
-  if (near.length > 5) listed.push(`and ${near.length - 5} more`);
-  parts.push(near.length ? plural(near.length, 'link') + ': ' + listed.join(', ') : 'No links');
-  return parts.join('. ') + '.';
-}
-
-function screenOf(view, i) {
-  const p = view.positions.get();
-  return view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
-}
-
-function focusPoint(view, i, where, before) {
-  if (!view.points[i]) return;
-  view.focused = i;
-  view.focusId = view.points[i]._id;
-  view.ring = null;
-  view.keyed = true;
-  updateTracking(view);
-  // Off screen, the view pans to it (keeping its zoom)
-  const [x, y] = screenOf(view, i), margin = 30;
-  if (x < margin || y < margin || x > view.container.clientWidth - margin || y > view.container.clientHeight - margin) {
-    view.autoFit = false;
-    view.graph.zoomToPointByIndex(i, 400, view.graph.getZoomLevel(), true);
-  }
-  drawOverlays(view);
-  announce(view, (before ? before + ' ' : '') + describe(view, i, where));
-}
-
-// The nearest point on screen in a direction, preferring those within 45°
-// of it; with none focused, the one nearest the middle
-function nearest(view, dx, dy) {
-  const p = view.positions.get();
-  const screen = i => view.graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
-  let best, bestScore = Infinity, wide, wideScore = Infinity;
-  if (view.focused === undefined) {
-    const cx = view.container.clientWidth / 2, cy = view.container.clientHeight / 2;
-    view.points.forEach((d, i) => {
-      const [x, y] = screen(i), score = Math.hypot(x - cx, y - cy);
-      if (score < bestScore) [best, bestScore] = [i, score];
-    });
-    return best;
-  }
-  const [x0, y0] = screen(view.focused);
-  for (let i = 0; i < view.points.length; i++) {
-    if (i === view.focused) continue;
-    const [x, y] = screen(i);
-    const along = (x - x0) * dx + (y - y0) * dy, across = Math.abs((x - x0) * dy - (y - y0) * dx);
-    if (!(along > 0.5)) continue;
-    const score = along + 2 * across;
-    if (across <= along) {
-      if (score < bestScore) [best, bestScore] = [i, score];
-    } else if (score < wideScore) [wide, wideScore] = [i, score];
-  }
-  return best !== undefined ? best : wide;
-}
-
-// The points within r links of point i, i included: a breadth-first walk
-// along the links drawn
-function within(view, i, r) {
-  const seen = new Set([i]);
-  let frontier = [i];
-  for (let step = 0; step < r && frontier.length; step++) {
-    const next = [];
-    frontier.forEach(p => neighbours(view, p).forEach(({ index }) => {
-      if (!seen.has(index)) {
-        seen.add(index);
-        next.push(index);
-      }
-    }));
-    frontier = next;
-  }
-  return seen;
-}
-
-function selectGroup(view, ids, add) {
-  app.session.data.nodes.forEach(d => { d.selected = ids.has(d._id) || (add && !!d.selected); });
-  view.events.emit('node-selected', 'network');
-}
-
-const directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const noFocus = view => announce(view, 'No node is focused. Use the arrow keys or N to choose one.');
-
-function onKey(view, e) {
-  if (e.target !== view.container || !view.graph || e.altKey) return;
-  const ctrl = e.ctrlKey || e.metaKey, key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  const n = view.points.length;
-  const needsFocus = action => () => view.focused === undefined ? noFocus(view) : action(view.points[view.focused]);
-  let action;
-  if (directions[key] && !ctrl) action = () => {
-    const i = nearest(view, ...directions[key]);
-    if (i === undefined) announce(view, 'No node that way.');
-    else focusPoint(view, i);
-  };
-  else if (!ctrl && (key === 'n' || key === 'p' || key === 'Home' || key === 'End')) action = () => {
-    const i = key === 'Home' ? 0 : key === 'End' ? n - 1 : view.focused === undefined ? (key === 'n' ? 0 : n - 1) : (view.focused + (key === 'n' ? 1 : n - 1)) % n;
-    focusPoint(view, i, `${intl.count((i + 1))} of ${intl.count(n)}`);
-  };
-  else if (key === 'l' && !ctrl) action = needsFocus(() => {
-    if (!view.walk || view.walk.at !== view.focused) view.walk = { from: view.focused, k: e.shiftKey ? 0 : -1 };
-    const list = neighbours(view, view.walk.from), from = view.points[view.walk.from]._id;
-    if (!list.length) return announce(view, `Node ${from} has no links.`);
-    view.walk.k = (view.walk.k + (e.shiftKey ? list.length - 1 : 1)) % list.length;
-    const { index, value } = list[view.walk.k];
-    focusPoint(view, index, null, `Link ${view.walk.k + 1} of ${list.length} from ${from}` +
-      (value == null ? '.' : `, ${app.MT.titleize(view.get('link-sort-variable'))} ${format(value)}.`));
-    view.walk.at = index;
-  });
-  else if (key === 'Enter' || key === ' ') action = needsFocus(d => {
-    clickHandler(view, view.focused, null, { ctrlKey: ctrl });
-    const count = app.session.data.nodes.filter(node => node.selected).length;
-    announce(view, `${d._id} ${d.selected ? 'selected' : 'deselected'}. ${plural(count, 'node')} selected.`);
-  });
-  else if (key === 'f' && !ctrl) action = needsFocus(d => {
-    togglePin(view, d);
-    announce(view, `${d._id} ${d.fixed ? 'pinned' : 'unpinned'}.`);
-  });
-  else if ((key === 'm' && !ctrl) || key === 'ContextMenu' || (key === 'F10' && e.shiftKey)) action = needsFocus(() => {
-    const [x, y] = screenOf(view, view.focused), box = view.container.getBoundingClientRect();
-    showContextMenu(view, view.focused, null, new MouseEvent('contextmenu', { clientX: box.left + x, clientY: box.top + y }));
-    view.menu.querySelector('.dropdown-item').focus();
-  });
-  // A group around the focused node (#295): its neighbours, and each press
-  // after takes in the nodes one more link out. Shift adds them to the
-  // selection, as it does for a cluster.
-  else if (key === 'g' && !ctrl) action = needsFocus(d => {
-    if (!neighbours(view, view.focused).length) return announce(view, `Node ${d._id} has no links.`);
-    const again = !!view.ring && view.ring.from === view.focused;
-    const radius = again ? view.ring.radius + 1 : 1, members = within(view, view.focused, radius);
-    if (again && members.size === view.ring.size) return announce(view, `No more nodes within ${view.ring.radius} link${view.ring.radius === 1 ? '' : 's'} of ${d._id}.`);
-    view.ring = { from: view.focused, radius, size: members.size };
-    selectGroup(view, new Set(Array.from(members, i => view.points[i]._id)), e.shiftKey);
-    const selected = app.session.data.nodes.filter(node => node.selected).length;
-    announce(view, `${plural(members.size, 'node')} within ${radius} link${radius === 1 ? '' : 's'} of ${d._id} selected. ${plural(selected, 'node')} selected in all.`);
-  });
-  // A group of nodes without the mouse (#185): the focused node's cluster
-  // (Shift adds it to the selection), or every node drawn
-  else if (key === 'c' && !ctrl) action = needsFocus(d => {
-    const ids = new Set(view.points.filter(p => p.cluster === d.cluster).map(p => p._id));
-    selectGroup(view, ids, e.shiftKey);
-    announce(view, `Cluster ${d.cluster} selected, ${plural(ids.size, 'node')}. ${plural(app.session.data.nodes.filter(node => node.selected).length, 'node')} selected in all.`);
-  });
-  else if (key === 'a') action = () => {
-    selectGroup(view, new Set(view.points.map(p => p._id)), false);
-    announce(view, `All ${plural(view.points.length, 'node')} selected.`);
-  };
-  else if (key === 'i' && !ctrl) action = needsFocus(() => announce(view, describe(view, view.focused)));
-  else if (key === '?') action = () => toggleKeys(view);
-  if (!action) return;
-  e.preventDefault();
-  e.stopPropagation();
-  view.keyed = true;
-  if (!view.points.length) announce(view, 'The network has no nodes.');
-  else action();
-}
-
-// Escape clears the selection, then the focus; in the node menu, the
-// arrows move between its items, Space or Enter chooses one, and Escape or
-// Tab go back to the network. (These are taken before the page's own:
-// its Escape would close the settings pane.)
-function onKeyFirst(view, e) {
-  if (view.menu.contains(e.target)) {
-    const items = Array.from(view.menu.querySelectorAll('.dropdown-item')), at = items.indexOf(e.target);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-    else if (e.key === ' ') e.target.click();
-    else if (e.key === 'Escape' || e.key === 'Tab') hideContextMenu(view);
-    else return;
-  } else if (e.key !== 'Escape' || e.target !== view.container) return;
-  else if (!view.keysPanel.hidden) toggleKeys(view, false);
-  else if (app.session.data.nodes.some(d => d.selected)) {
-    app.session.data.nodes.forEach(d => { d.selected = false; });
-    view.events.emit('node-selected', 'network');
-    announce(view, 'Selection cleared.');
-  } else if (view.focused !== undefined) {
-    view.focused = view.focusId = undefined;
-    view.walk = null;
-    updateTracking(view);
-    drawOverlays(view);
-    announce(view, 'No node focused.');
-  } else return;
-  e.preventDefault();
-  e.stopPropagation();
-}
-
-function toggleKeys(view, show = view.keysPanel.hidden) {
-  view.keysPanel.hidden = !show;
-  view.keysButton.setAttribute('aria-expanded', String(show));
-  view.keysButton.classList.toggle('active', show);
-}
-
-function bindKeyboard(view) {
-  const { container, keysButton } = view;
-  container.addEventListener('keydown', e => onKey(view, e));
-  const keyFirst = e => onKeyFirst(view, e);
-  window.addEventListener('keydown', keyFirst, true);
-
-  // The ring shows while the view has the focus, from the keyboard
-  view.container.addEventListener('mousedown', () => {
-    if (!view.keyed) return;
-    view.keyed = false;
-    drawOverlays(view);
-  });
-  view.container.addEventListener('focus', () => drawOverlays(view));
-  view.container.addEventListener('blur', () => drawOverlays(view));
-  keysButton.addEventListener('click', () => toggleKeys(view));
-  return () => window.removeEventListener('keydown', keyFirst, true);
-}
-
 // Controls ----------------------------------------------------------------------
-
-// Rows that only apply with some settings
-function showRows(view) {
-  const rows = (selector, show) => view.root.querySelectorAll(selector).forEach(row => row.hidden = !show);
-  const none = key => !view.get(key) || view.get(key) === 'None';
-  rows('.node-label-row', !none('node-label-variable'));
-  rows('.node-symbol-table-row', !none('node-symbol-variable'));
-  rows('.node-symbol-row', none('node-symbol-variable'));
-  rows('.node-max-radius-row, .node-min-radius-row', !none('node-radius-variable'));
-  rows('.node-radius-row', none('node-radius-variable'));
-  rows('.link-max-width-row, .link-min-width-row', !none('link-width-variable'));
-  rows('.link-width-row', none('link-width-variable'));
-  rows('.polygons-settings-row', view.get('polygons-show'));
-  rows('.polygon-color-table-row', view.get('polygons-show') && view.get('polygons-color-show'));
-  rows('.polygon-color-value-row', view.get('polygons-show') && !view.get('polygons-color-show'));
-}
 
 function setBackground(view) {
   paintBackground(view.container, view.get('background-color'));
   drawOverlays(view);
-}
-
-// The tooltip variables menu, the buttons, the export and the floating tables.
-// Returns the floating tables (to be released with the settings' subscriptions)
-// and the tooltip list's subscription.
-function bindControls(view) {
-  // The tooltip variables menu: up to three node variables
-  const tooltipList = app.MT.checkList(view.$('.node-tooltip-variable'), {
-    name: 'node-tooltip-variable',
-    max: 3,
-    onChange: chosen => view.settings.set('node-tooltip-variable', chosen)
-  });
-  tooltipList.setOptions(app.session.data.nodeFields.map(field => ({ value: field, text: app.MT.titleize(field) })), tooltipVariables(view));
-  // A setting changed from elsewhere (a session, a WebMCP tool) shows in the boxes (#563)
-  const stopTooltip = view.settings.subscribe('node-tooltip-variable', () => tooltipList.setValues(tooltipVariables(view)));
-
-  showPinned(view);
-  view.$('.pin-button').addEventListener('click', () => pinAll(view));
-  view.$('.fit-button').addEventListener('click', () => fit(view));
-  app.MT.paneToggle(view.$('.settings-toggle'), view.pane);
-  // GraphML (#314) is the visible network as data, for other graph tools: the nodes' fields
-  // and the links' fields, without the index and visible flags, which only the view uses
-  const graphmlOptions = view.$('.export-graphml-options');
-  view.$('[name="export-filetype"]').addEventListener('change', e => { graphmlOptions.hidden = e.target.value !== 'graphml'; });
-  app.MT.svgExport(view.root, () => buildExportSVG(view), view.settings, {
-    graphml: name => exportGraphML(view, name)
-  }, () => {
-    view.exportExtras.forEach(element => element.remove());
-    view.exportExtras = [];
-  });
-
-  // The floating tables
-  const toggle = key => () => view.settings.set(key, !view.get(key));
-  const floaters = [
-    app.MT.floatingTable(view.symbolWrapper, view.$('.node-symbol-table-menu'), {
-      label: 'Node shape legend',
-      onHide: () => view.settings.set('node-symbol-table-show', false),
-      onCounts: toggle('node-symbol-table-counts'),
-      onFrequencies: toggle('node-symbol-table-frequencies'),
-      checked: action => !!view.get('node-symbol-table-' + action),
-      onTitle: title => { app.session.style.overwrite.nodeSymbolHeaderTitle = title; }
-    }),
-    app.MT.floatingTable(view.dashWrapper, view.$('.link-dash-table-menu'), {
-      label: 'Link line legend',
-      onHide: () => view.settings.set('link-dash-table-show', false)
-    }),
-    app.MT.floatingTable(view.polygonWrapper, view.$('.polygon-color-table-menu'), {
-      label: 'Polygon color legend',
-      onHide: () => view.settings.set('polygon-color-table-show', false),
-      onCounts: toggle('polygon-color-table-counts'),
-      onFrequencies: toggle('polygon-color-table-frequencies'),
-      checked: action => !!view.get('polygon-color-table-' + action),
-      onTitle: title => {
-        app.session.style.overwrite.polygonColorHeaderVariable = view.get('polygons-foci');
-        app.session.style.overwrite.polygonColorHeaderTitle = title;
-      }
-    })
-  ];
-
-  // The global timeline replays itself when the window changes size
-  // (once it stops: it's redrawn for every size it passes through otherwise)
-  view.onWindowResize = () => {
-    if (view.get('node-timeline-variable') === 'None') return;
-    clearTimeout(view.resizeTimer);
-    view.resizeTimer = setTimeout(() => {
-      if (view.get('node-timeline-variable') === 'None') return;
-      app.MT.showTimeline();
-      setTimeout(() => fitSoon(view), 0);
-    }, 150);
-  };
-  window.addEventListener('resize', view.onWindowResize);
-  return { floaters, stopTooltip };
-}
-
-// Every setting and event the view redraws from, in the order they were made.
-// Returns what undoes them.
-function subscribeSettings(view, floaters) {
-  const { pane, settings, events, symbolWrapper, polygonWrapper } = view;
-  return [
-    MTBind(pane, settings),
-    settings.subscribe(['node-label-variable', 'node-symbol-variable', 'node-radius-variable', 'link-width-variable',
-      'polygons-show', 'polygons-color-show'], () => showRows(view)),
-    settings.subscribe(['node-label-variable', 'node-label-size', 'node-label-orientation'], () => redrawLabels(view)),
-    settings.subscribe(['node-symbol', 'node-radius', 'node-radius-max', 'node-radius-min', 'node-radius-variable'], () => redrawNodes(view)),
-    settings.subscribe(['node-symbol-variable', 'node-symbol-table-counts', 'node-symbol-table-frequencies'], () => showSymbolTable(view)),
-    settings.subscribe('node-symbol-table-show', show => { symbolWrapper.hidden = !show || view.get('node-symbol-variable') === 'None'; }),
-    settings.subscribe(['node-charge', 'network-gravity', 'network-friction', 'network-link-strength', 'link-length'], () => reheat(view)),
-    settings.subscribe('link-directed', () => updateArrows(view)),
-    settings.subscribe('link-dash-variable', () => updateLinkColor(view)),
-    settings.subscribe('link-dash-table-show', () => showDashTable(view)),
-    settings.subscribe('link-label-variable', () => drawOverlays(view)),
-    settings.subscribe('link-opacity', () => setLinkOpacity(view)),
-    settings.subscribe(['link-width', 'link-width-max', 'link-width-min', 'link-width-variable'], () => scaleLinkWidth(view)),
-    settings.subscribe(['network-gridlines-show', 'polygon-color'], () => drawOverlays(view)),
-    settings.subscribe(['polygons-show', 'polygons-foci', 'polygons-gather-force'], () => regroup(view)),
-    settings.subscribe(['polygons-show', 'polygons-color-show', 'polygon-color-table-counts', 'polygon-color-table-frequencies'], () => showPolygonTable(view)),
-    settings.subscribe('polygon-color-table-show', show => { polygonWrapper.hidden = !show || !view.get('polygons-show') || !view.get('polygons-color-show'); }),
-    events.on('background-color-change', () => setBackground(view)),
-    events.on('node-color-change', () => updateNodeColors(view)),
-    events.on('link-color-change', () => updateLinkColor(view)),
-    events.on('node-selected', () => updateSelection(view)),
-    ...['node-visibility', 'link-visibility', 'cluster-visibility'].map(type => events.on(type, () => renderSoon(view))),
-    events.on('stop-force-simulation', () => {
-      if (!view.graph) return;
-      view.graph.pause();
-    }),
-    ...floaters
-  ];
 }
 
 // Creates the graph once cosmos.gl has loaded, and publishes the handle that
@@ -1370,6 +613,8 @@ function startGraph(view, handle) {
 
 export function mount(root, ctx) {
   app = ctx;
+  useInteraction({ app, zoomScale });
+  useStyling({ app, refresh, rgba, diameter, showDashTable });
   const { settings, events } = ctx;
   // The network is drawn and laid out on the GPU by cosmos.gl
   // (vendor/cosmos.min.js, loaded the first time this view opens). Point i of
