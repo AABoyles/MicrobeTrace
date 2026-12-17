@@ -87,7 +87,9 @@ test('N and P step through the nodes, and the focused node is described and ring
 
 test('the arrow keys move to the nearest node that way', async () => {
   // Positions are compared before and after each key, so the layout has to
-  // have stopped moving them (it stops once settled, #415)
+  // have stopped moving them. It stops once settled (#415), which took up to 25 s
+  // on CI; network-idle.spec.js tests that, so this holds it still at once (#644)
+  await page.evaluate(() => temp.network.graph.pause());
   await page.waitForFunction(() => !temp.network.graph.isSimulationRunning, null, { timeout: 60000 });
   await network().focus();
   await page.evaluate(() => temp.network.focus(Math.floor(temp.network.points.length / 2)));

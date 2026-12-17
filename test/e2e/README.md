@@ -60,10 +60,17 @@ npx playwright test test/e2e/graph.spec.js:60
 ```
 
 Tests that take a long time and check performance or large inputs more than behaviour are
-tagged `@slow`. Pull requests and master run the other tests (the fast tier), split across four
-runners (`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions
-tab, and on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull
-request skips E2E until it's marked ready.
+tagged `@slow`, and so are the slowest tests whose ground the fast tier covers in other ways
+(every view's image through WebMCP, a stash's round trip through WebMCP, #644). Pull requests and
+master run the other tests (the fast tier), split across six runners
+(`.github/workflows/e2e.yml`); the `@slow` ones run every night, by hand from the Actions tab, and
+on a pull request labelled `full-e2e` (`.github/workflows/e2e-full.yml`). A draft pull request
+skips E2E until it's marked ready.
+
+A test that takes more than about 20 seconds on CI is a candidate for `@slow`: the CI log's
+list reporter prints each test's time. Rather than wait for the network's layout to settle
+(up to 30 seconds on CI, #415), a test that only needs the nodes to stay still can hold it with
+`temp.network.graph.pause()`; `network-idle.spec.js` is the test that the layout settles.
 
 ```sh
 npx playwright test --grep-invert @slow   # the fast tier, as on a pull request
