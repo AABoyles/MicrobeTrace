@@ -295,7 +295,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `set_loading_options` | No | Changes those loading settings. |
 | `launch` | No (consequential) | Reads the pending files with the loading options, builds the network, and returns a summary. |
 | `load_demo` | No (consequential) | Loads the demo outbreak (about 100 nodes), replacing current data. `source` is `session` or `files`. |
-| `generate_sequences` | No (consequential) | Adds random, related sequences (1 to 250,000, as the Generate button), for trying the app without data; many go in several node files. |
+| `generate_sequences` | No (consequential) | Adds random, related sequences (1 to 250,000, as the Generate button), for trying the app without data; FASTA for the sequences (several files when there are many) and a CSV node list for their genealogy and made-up data. |
 | `open_session` | No (consequential) | Opens a saved `.microbetrace`, HIV-TRACE or GHOST session, replacing current data. |
 | `get_session_json` | Yes | Returns the session as the Save dialog would write it (`microbetrace` or `hivtrace`), without downloading. |
 | `save_session` | No (consequential) | Saves the session like the Save dialog. Can download the file and/or return its JSON text. |

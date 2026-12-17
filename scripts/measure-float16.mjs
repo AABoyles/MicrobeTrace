@@ -171,7 +171,7 @@ const TN93_T = [0.005, 0.01, 0.015, 0.02, 0.05];
 for (const rate of [0.0005, 0.002, 0.0045]) {
   const { files } = spawnSequences({ count: N, reference: randomRoot(2100, 7), rate, seed: 5 });
   const text = new TextDecoder().decode(files[0]);
-  const seqs = text.trim().split('\n').slice(1).map(r => r.split(',')[1]);
+  const seqs = text.trim().split('\n').filter((_, i) => i % 2 === 1); // (FASTA: every other line)
   const { n, tn, snp } = triangles(seqs);
   measure(`generated rate ${rate} TN93`, { n, values: tn, thresholds: TN93_T });
   // p-distance (SNPs / sites): a pair of 21 SNPs in 2,100 sites is exactly 0.01, 105 is exactly 0.05, so

@@ -70,7 +70,7 @@
  *   'workers/parse-links.js': { request: { text: TextOrFile, delimiter: string, field1?: string, field2?: string, [more: string]: any }, reply: { [more: string]: any } };
  *   'workers/parse-profiles.js': { request: { text: TextOrFile, delimiter: string, idColumn?: string }, reply: { [more: string]: any } };
  *   'workers/parse-vcf.js': { request: TextOrFile, reply: { [more: string]: any } };
- *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], data: Blob | null } };
+ *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], nodes: Blob } };
  *   'workers/threshold-sweep.js': { request: { [more: string]: any }, reply: { thresholds: Float64Array, links: Float64Array, clusters: Uint32Array, largest: Uint32Array, singletons: Uint32Array, nodes: number, unmeasured: number } };
  * }} WorkerProtocol
  */

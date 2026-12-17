@@ -94,6 +94,13 @@ test('a column of dates is found by its values too, and a day-first column is no
   assert.match(finding.text, /some dates are day first and some month first/);
 });
 
+test('a column named for something at birth is not a date column (#549)', () => {
+  const nodes = ['Male', 'Female', 'Male', 'Female', 'Male'].map((sex, i) => node('n' + i, { 'Sex at Birth': sex, Birthday: '2001-02-0' + (i + 1) }));
+  assert.deepStrictEqual(checkData([{ name: 'n.csv', nodes, fields: ['Sex at Birth', 'Birthday'] }], { now: NOW }), []);
+  const bad = [node('a', { Birthday: 'unknown' })];
+  assert.ok(find(checkData([{ name: 'n.csv', nodes: bad, fields: ['Birthday'] }], { now: NOW }), 'bad-dates:n.csv, column "Birthday"'));
+});
+
 test('a column of mostly numbers with a few that are not (#624)', () => {
   const ages = [30, 41, '52', 18, 'unknown', 67, 25, 33, 44, 29].map((age, i) => node('n' + i, { age, name: 'x' + i }));
   const findings = checkData([{ name: 'n.csv', nodes: ages, fields: ['age', 'name'] }], { now: NOW });

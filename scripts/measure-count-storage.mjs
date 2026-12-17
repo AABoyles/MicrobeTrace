@@ -21,7 +21,8 @@ await init({ module_or_path: readFileSync(new URL('../vendor/bx_distance_models_
 
 const { files } = spawnSequences({ count: N, reference: randomRoot(2100, 7), rate: RATE, seed: 5 });
 const seqs = [];
-for (const f of files) seqs.push(...new TextDecoder().decode(f).trim().split('\n').slice(1).map(r => r.split(',')[1]));
+// (FASTA: every other line is a sequence)
+for (const f of files) seqs.push(...new TextDecoder().decode(f).trim().split('\n').filter((_, i) => i % 2 === 1));
 const n = seqs.length, pairs = pairsIn(n, 0, n);
 const set = new SequenceSet(seqs, 'resolve');
 

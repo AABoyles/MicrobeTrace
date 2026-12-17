@@ -1,15 +1,18 @@
 // @ts-check
 import { debugTime, serve } from './serve.js';
 
-// Random sequences that evolve (#472): the Generate button's node files. Each new
+// Random sequences that evolve (#472): the Generate button's files. Each new
 // sequence descends from one that came before it, picked at random, with a Poisson
 // number of substitutions; the first is the root (the reference, or a random sequence).
 // The tree this makes is a random recursive tree, in which the number of generations
 // between two sequences picked at random is close to normal (with mean about 2 ln n),
 // so their distances are too, as they were when every sequence was a few changes from
-// one picked at random. Unlike then, the genealogy is real and is recorded: each row
+// one picked at random. Unlike then, the genealogy is real and is recorded: each node
 // names its parent and generation, so a tree or network inferred from the sequences can
 // be checked against the truth.
+//
+// The sequences are written as FASTA and the rest about each node (its parent and generation,
+// and any made-up data) as a CSV node list, as the files a person loads usually are (#549).
 //
 // It runs here, off the page, because 50,000 sequences took the page over a second
 // (#473). The rows are written as bytes straight into each file's buffer: a depth-first
@@ -80,11 +83,6 @@ export function spawnGenealogy(count, siteCount, rate, r01) {
 
 const encoder = new TextEncoder();
 
-// A CSV field as bytes, quoted when it has to be (a reference is loaded data, and may hold anything)
-function field(text) {
-  return encoder.encode(/[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text);
-}
-
 const digits = n => n < 10 ? 1 : Math.floor(Math.log10(n)) + 1;
 
 // Writes n's digits at offset; returns the next offset
@@ -94,35 +92,34 @@ function writeNumber(out, offset, n) {
   return end;
 }
 
-// The generated node files as bytes (CSV: id, seq, parent, generation), each of
-// perFile rows. options: { idPrefix, count, reference (the root's sequence), rate, seed,
-// perFile }. onProgress(done, total) is told now and then how far it has got.
+// The generated sequences as FASTA bytes (a `>id` line, then the sequence on one line), in
+// files of perFile sequences each. options: { idPrefix, count, reference (the root's
+// sequence), rate, seed, perFile }. onProgress(done, total) is told now and then how far it
+// has got. Returns the files and the genealogy, for spawnData to write the node list from.
 /**
  * @param {{ idPrefix?: string, count: number, reference: string, rate: number, seed?: number, perFile?: number }} options
  * @param {(done: number, total: number) => void} [onProgress]
  */
 export function spawnSequences({ idPrefix = 'gen-', count, reference, rate, seed = 1, perFile = Infinity }, onProgress = () => {}) {
   const r01 = random(seed);
-  const root = field(String(reference));
-  const prefix = field(String(idPrefix));
-  // (A quoted prefix would need the number inside the quotes)
-  if (prefix[0] === 34) throw new Error('The ID prefix cannot hold commas, quotes or line breaks');
+  // (A reference is loaded data, and may hold anything: a line break in it would end the
+  // sequence's line, so line breaks are dropped. A FASTA ID ends at the first space.)
+  const root = encoder.encode(String(reference).replace(/[\r\n]/g, ''));
+  if (/\s/.test(String(idPrefix))) throw new Error('The ID prefix cannot hold spaces or line breaks');
+  const prefix = encoder.encode(String(idPrefix));
   const sites = [];
   root.forEach((b, i) => { if (CODE[b] >= 0) sites.push(i); });
   const g = spawnGenealogy(count, sites.length, rate, r01);
 
-  // Each row's length, then each file's buffer and each row's place in it
-  const header = encoder.encode('id,seq,parent,generation\n');
-  const rowLength = i => prefix.length + digits(i) + 1 + root.length + 1 +
-    (i ? prefix.length + digits(g.parents[i]) : 0) + 1 + digits(g.generations[i]) + 1;
+  // Each record's length (>id, a line break, the sequence, a line break), then each file's
+  // buffer and each record's place in it
+  const rowLength = i => 1 + prefix.length + digits(i) + 1 + root.length + 1;
   perFile = Math.max(1, Math.min(count, Math.floor(perFile) || count));
   const files = Math.ceil(count / perFile), buffers = [], offsets = new Float64Array(count);
   for (let f = 0; f < files; f++) {
-    let size = header.length;
+    let size = 0;
     for (let i = f * perFile; i < Math.min(count, (f + 1) * perFile); i++) { offsets[i] = size; size += rowLength(i); }
-    const buffer = new Uint8Array(size);
-    buffer.set(header);
-    buffers.push(buffer);
+    buffers.push(new Uint8Array(size));
   }
 
   // The children of each node, for the walk
@@ -136,13 +133,10 @@ export function spawnSequences({ idPrefix = 'gen-', count, reference, rate, seed
   const writeRow = i => {
     const out = buffers[Math.floor(i / perFile)];
     let o = offsets[i];
+    out[o++] = 62;
     out.set(prefix, o); o = writeNumber(out, o + prefix.length, i);
-    out[o++] = 44;
+    out[o++] = 10;
     out.set(seq, o); o += seq.length;
-    out[o++] = 44;
-    if (i) { out.set(prefix, o); o = writeNumber(out, o + prefix.length, g.parents[i]); }
-    out[o++] = 44;
-    o = writeNumber(out, o, g.generations[i]);
     out[o] = 10;
   };
   // Depth first: a node is pushed as itself to enter it, and as ~itself to leave it
@@ -216,9 +210,10 @@ const pick = (choices, r01) => {
 const between = (lo, hi, r01) => lo + (hi - lo) * r01();
 const isoDay = ms => new Date(Math.round(ms / DAY) * DAY).toISOString().slice(0, 10);
 
-// The data file's text, in parts (a Blob takes them as they are): a row per case, its id as
-// spawnSequences writes it, and the columns of the kinds asked for ({ demographics, places,
-// dates }). parents is the genealogy (-1 for the first case), each case after its parent.
+// The node list's text, in parts (a Blob takes them as they are): a row per case, its id as
+// spawnSequences writes it, its parent's id (blank for the first) and generation, then the
+// made-up columns of the kinds asked for ({ demographics, places, dates }). parents is the
+// genealogy (-1 for the first case), each case after its parent.
 /**
  * @param {{ idPrefix?: string, parents: ArrayLike<number>, demographics?: boolean, places?: boolean, dates?: boolean, seed?: number }} options
  * @returns {string[]}
@@ -226,15 +221,17 @@ const isoDay = ms => new Date(Math.round(ms / DAY) * DAY).toISOString().slice(0,
 export function spawnData({ idPrefix = 'gen-', parents, demographics = false, places = false, dates = false, seed = 1 }) {
   const r01 = random(seed ^ 0x2545f491);
   const count = parents.length;
-  const columns = ['id', ...(demographics ? DATA_COLUMNS.demographics : []), ...(places ? DATA_COLUMNS.places : []), ...(dates ? DATA_COLUMNS.dates : [])];
+  const columns = ['id', 'parent', 'generation', ...(demographics ? DATA_COLUMNS.demographics : []), ...(places ? DATA_COLUMNS.places : []), ...(dates ? DATA_COLUMNS.dates : [])];
   const text = value => /[",\r\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
   const city = new Int32Array(count), region = new Array(count), exposure = new Float64Array(count);
+  const generation = new Int32Array(count);
   const allCities = Object.entries(CITIES).flatMap(([r, list]) => list.map(c => [r, c]));
   const parts = [columns.map(text).join(',') + '\n'];
   let rows = [];
   for (let i = 0; i < count; i++) {
     const p = parents[i];
-    const row = [text(idPrefix + i)];
+    if (p >= 0) generation[i] = generation[p] + 1;
+    const row = [text(idPrefix + i), p >= 0 ? text(idPrefix + p) : '', String(generation[i])];
     // Where: the city of the one who infected them, mostly; else one in a region drawn by its weight
     if (p >= 0 && r01() < SAME_CITY) city[i] = city[p];
     else {
@@ -290,18 +287,17 @@ export function randomRoot(length, seed) {
 
 // message: as spawnSequences, with length (for a random root) when there is no
 // reference, and data ({ demographics, places, dates }) for the made-up data to go with them.
-// Replies { files: [Blob], data: Blob or null }, after { progress } (0 to 1) as it goes.
+// Replies { files: [Blob] (FASTA), nodes: Blob (CSV) }, after { progress } (0 to 1) as it goes.
 export function handle(message, post) {
   const start = Date.now();
   const reference = message.reference || randomRoot(message.length, message.seed);
   const { files, parents } = spawnSequences({ ...message, reference }, (done, total) => post({ progress: done / total }));
   // Blobs go to the page by reference, not copied, and become files as they are
-  const blobs = files.map(bytes => new Blob([bytes], { type: 'text/csv' }));
+  const blobs = files.map(bytes => new Blob([bytes], { type: 'text/plain' }));
   const kinds = message.data || {};
-  const data = kinds.demographics || kinds.places || kinds.dates ?
-    new Blob(spawnData({ idPrefix: message.idPrefix, parents, ...kinds, seed: message.seed }), { type: 'text/csv' }) : null;
+  const nodes = new Blob(spawnData({ idPrefix: message.idPrefix, parents, demographics: !!kinds.demographics, places: !!kinds.places, dates: !!kinds.dates, seed: message.seed }), { type: 'text/csv' });
   debugTime('Sequence spawn', start);
-  post({ files: blobs, data });
+  post({ files: blobs, nodes });
 }
 
 serve(handle);

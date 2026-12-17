@@ -398,13 +398,15 @@ MT.generatedSeedLength = 2100;
 // sequence was up to 19 changes from another
 MT.generatedSubstitutionRate = 0.0045;
 
-// Resolves the generated node files, [{ name, blob }]: count sequences, the first
-// the reference (or a random sequence when there is none) and each of the others a
-// descendant of one before it. Each row names its parent and generation, the
-// true genealogy. The worker's seed is drawn from MT.r01, so seeding that fixes
-// the output. onProgress(fraction) hears how far it has got. data ({ demographics,
-// places, dates }) adds generatedData.csv, made-up data about each case that follows
-// the genealogy (#513).
+// Resolves the generated files, [{ name, blob }]: count sequences, the first the
+// reference (or a random sequence when there is none) and each of the others a
+// descendant of one before it. The sequences are FASTA, generatedSequences.fasta (or
+// generatedSequences-1.fasta, -2 and so on when there are too many for one file, #301),
+// and the rest about each node is a CSV node list, generatedNodes.csv: its parent and
+// generation, the true genealogy, and with data ({ demographics, places, dates }) made-up
+// data about each case that follows the genealogy (#513). So the files look like what a
+// person loads (#549). The worker's seed is drawn from MT.r01, so seeding that fixes the
+// output. onProgress(fraction) hears how far it has got.
 MT.generateSeqs = async (idPrefix, count, { onProgress, data } = /** @type {any} */ ({})) => {
   const start = Date.now();
   const reference = typeof env.session.data.reference === "string" ? env.session.data.reference : "";
@@ -416,10 +418,10 @@ MT.generateSeqs = async (idPrefix, count, { onProgress, data } = /** @type {any}
     seed: Math.floor(MT.r01() * 4294967296) | 0,
     data: data || null
   };
-  const { files, data: made } = await MT.runWorker("workers/spawn-sequences.js", message, { name: "The sequence generator", onProgress });
+  const { files, nodes } = await MT.runWorker("workers/spawn-sequences.js", message, { name: "The sequence generator", onProgress });
   MT.time('Sequence spawn', start);
-  const out = files.map((blob, i) => ({ name: files.length === 1 ? "generatedNodes.csv" : `generatedNodes-${i + 1}.csv`, blob }));
-  return made ? [...out, { name: "generatedData.csv", blob: made }] : out;
+  const out = files.map((blob, i) => ({ name: files.length === 1 ? "generatedSequences.fasta" : `generatedSequences-${i + 1}.fasta`, blob }));
+  return [...out, { name: "generatedNodes.csv", blob: nodes }];
 };
 
 // Puts aligned sequences (nodes with _seq and _padding) on the reference's

@@ -43,8 +43,9 @@ const MOSTLY = 0.8;
 const LENGTH_SPREAD = 0.2;
 // A sequence with fewer than this share of plain bases (A, C, G, T, U) is mostly ambiguous
 const MIN_PLAIN_BASES = 0.5;
-// Columns named like this hold dates, whatever their values look like
-const DATE_NAME = /date|onset|collect|birth|\bdob\b/i;
+// Columns named like this hold dates, whatever their values look like. ("Birth" alone is not
+// one: "Sex at Birth" holds no dates, and called every value a bad date (#549))
+const DATE_NAME = /date|onset|collect|birthday|\bdob\b/i;
 // A value written like a date: yyyy-mm-dd (perhaps with a time), or numbers with / - or .
 const DATE_LIKE = /^(\d{4}-\d{1,2}(-\d{1,2})?([T ]\d{1,2}:\d{2}.*)?|\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(\s+\d{1,2}:\d{2}(:\d{2})?)?)$/;
 

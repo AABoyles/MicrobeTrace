@@ -685,7 +685,7 @@ export function mount(root, app) {
       MT.toast.error('The sequences could not be generated: ' + (error && error.message || error));
       return;
     }
-    files.forEach(f => processFile(new File([f.blob], f.name, { type: 'text/csv' })));
+    files.forEach(f => processFile(new File([f.blob], f.name, { type: f.blob.type })));
     launchButton.focus();
   });
 
@@ -962,7 +962,7 @@ export function mount(root, app) {
       return true;
     },
     // Adds generated random sequences as the Generate button does (in several
-    // files if there are many), replacing those generated before; throws a
+    // FASTA files if there are many, and a CSV node list), replacing those generated before; throws a
     // count the button refuses. data ({ demographics, places, dates }) is what to
     // make up with them, as the button's checkboxes say when not given (#513).
     // Resolves the files' descriptions.
@@ -972,7 +972,8 @@ export function mount(root, app) {
       const files = await generatedFiles(count, data ? { ...generatedData(), ...data } : generatedData());
       const contents = await Promise.all(files.map(f => f.blob.text()));
       app.session.files.filter(f => isGenerated(f.rawName || f.name)).forEach(f => api.remove(f.name));
-      return files.map((f, i) => api.add({ name: f.name, extension: 'csv', contents: contents[i] }));
+      // (FASTA sequences and a CSV node list, #549)
+      return files.map((f, i) => api.add({ name: f.name, extension: f.name.slice(f.name.lastIndexOf('.') + 1), contents: contents[i] }));
     },
     // The audit's findings for [{id, seq}], given {empty, gaps, RNA, 'amino-acids', CIGAR, malformed} (each on unless false)
     auditSequences: (data, checks) => auditSequences(data, name => checks[name] !== false),

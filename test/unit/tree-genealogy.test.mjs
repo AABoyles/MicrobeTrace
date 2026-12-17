@@ -22,8 +22,9 @@ const decoder = new TextDecoder();
 async function generatedTree(n, seed) {
   await load(fs.readFileSync(path.join(root, 'vendor/bx_distance_models_bg.wasm')));
   const out = spawnSequences({ count: n, reference: randomRoot(2100, seed), rate: 0.0045, seed });
-  const rows = decoder.decode(out.files[0]).trim().split('\n').slice(1).map(line => line.split(','));
-  const ids = rows.map(r => r[0]), seqs = rows.map(r => r[1]);
+  // (FASTA: a >id line, then the sequence's line)
+  const lines = decoder.decode(out.files[0]).trim().split('\n');
+  const ids = lines.filter((_, i) => i % 2 === 0).map(l => l.slice(1)), seqs = lines.filter((_, i) => i % 2 === 1);
   const [{ distances }] = computeLinks({ seqs, metrics: ['tn93'], mode: 'skip', rowStart: 0, rowEnd: n });
   // The pairs come row by row, i < j (as MTGraph.pairIndex numbers them)
   const matrix = new Float64Array(n * n);

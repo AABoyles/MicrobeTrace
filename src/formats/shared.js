@@ -158,20 +158,22 @@ export function sheetText(contents, { dates = false, sheet: name = undefined } =
 // (arrays of cells, as text) when it is a table, or `lines` of text when it is not. Only the
 // start of the file is read, and long cells and lines are cut, so a huge file costs no more
 // than a small one. options: delimiter, table (whether to read it as a table), sheet (the
-// sheet's name, for a spreadsheet's bytes) and count (how many rows, 6 by default).
-export function previewRows(contents, { delimiter = ',', table = true, sheet = undefined, count = 6 } = {}) {
+// sheet's name, for a spreadsheet's bytes), count (how many rows, 6 by default) and columns (how
+// many columns, 12 by default; the Files view asks for more and scrolls them, #552).
+export function previewRows(contents, { delimiter = ',', table = true, sheet = undefined, count = 6, columns = 12 } = {}) {
   const cut = (value, n) => { const text = value == null ? '' : String(value); return text.length > n ? text.slice(0, n - 1) + '…' : text; };
-  const fit = rows => rows.slice(0, count).map(r => r.slice(0, 12).map(c => cut(c, 40)));
+  const fit = rows => rows.slice(0, count).map(r => r.slice(0, columns).map(c => cut(c, 40)));
   if (typeof contents !== 'string') {
     const workbook = readBook(contents);
     const chosen = pickSheet(workbook, sheet);
     if (!chosen || !chosen['!ref']) return { rows: [] };
     const range = XLSX.utils.decode_range(chosen['!ref']);
     range.e.r = Math.min(range.e.r, range.s.r + count - 1);
-    range.e.c = Math.min(range.e.c, range.s.c + 11);
+    range.e.c = Math.min(range.e.c, range.s.c + columns - 1);
     return { rows: fit(XLSX.utils.sheet_to_json(chosen, { header: 1, raw: false, range, defval: '', dateNF: 'yyyy-mm-dd' })) };
   }
-  const start = contents.replace(/^﻿/, '').slice(0, 20000);
+  // (Enough of the start for a hundred wide rows (#552); Papa stops reading at count rows)
+  const start = contents.replace(/^﻿/, '').slice(0, Math.max(20000, count * 4000));
   if (table) return { rows: fit(Papa.parse(start, { delimiter, preview: count, skipEmptyLines: 'greedy' }).data) };
   return { lines: start.split(/\r\n|\r|\n/).filter(l => l.trim() !== '').slice(0, count).map(l => cut(l, 120)) };
 }

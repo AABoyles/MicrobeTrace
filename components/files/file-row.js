@@ -38,9 +38,9 @@ export function fileRowMarkup(kind, group) {
     <p class="file-detected small text-body-secondary mb-0 mt-1" hidden></p>
     <p class="file-problem small text-danger mb-0 mt-1" hidden></p>
     <div class="row w-100">
-      ${[1, 2, 3].map(() => html`<div class="col-4 file-field">
-        <label></label>
-        <select class="form-select form-select-sm"></select>
+      ${[1, 2, 3].map(n => html`<div class="col-4 file-field">
+        <label for="${group}-field${n}"></label>
+        <select id="${group}-field${n}" class="form-select form-select-sm"></select>
       </div>`)}
     </div>
     <div class="file-sheet mt-1" hidden></div>
@@ -61,9 +61,17 @@ export function fileRowMarkup(kind, group) {
 // The file's first rows, shown when its preview is opened (#292), so that the kind, the
 // delimiter and the columns can be checked before Launch. A table is shown as a table (the
 // first row as its header), anything else as its first lines; cells are text, never markup.
+// A table shows up to a hundred rows and columns in a box of fixed size that scrolls both ways
+// under a header that stays put, striped, sorted by clicking a column's heading and filtered
+// by what its rows hold (#552).
+const PREVIEW_ROWS = 100;
+const PREVIEW_COLUMNS = 100;
+let previews = 0;
+
 export function fillPreview(row, file, kind, headers) {
   const body = row.querySelector('.file-preview-body');
   body.replaceChildren();
+  row.querySelector('.file-preview-controls')?.remove();
   body.setAttribute('aria-label', 'The first rows of ' + (file.rawName ?? file.name));
   let shown;
   try {
@@ -71,7 +79,7 @@ export function fillPreview(row, file, kind, headers) {
     if (sheet && !isBytes(file.contents)) shown = { rows: [] };
     else {
       const table = sheet || (!['fasta', 'newick'].includes(kind) && !isComposite(kind) && headers.length > 0);
-      shown = previewRows(headOf(file), { delimiter: file.delimiter, table, sheet: file.sheet });
+      shown = previewRows(headOf(file), { delimiter: file.delimiter, table, sheet: file.sheet, count: PREVIEW_ROWS + 1, columns: PREVIEW_COLUMNS });
     }
   } catch (error) {
     console.error(error);
@@ -83,21 +91,9 @@ export function fillPreview(row, file, kind, headers) {
     pre.textContent = shown.lines.join('\n');
     body.append(pre);
   } else if (shown.rows.length) {
-    const preview = document.createElement('table');
-    preview.className = 'table table-sm table-bordered small mb-1';
-    const width = Math.max(...shown.rows.map(r => r.length));
-    shown.rows.forEach((cells, i) => {
-      const tr = preview.insertRow();
-      for (let c = 0; c < width; c++) {
-        // (A blank heading, such as a matrix's corner, is a plain cell: a header names something)
-        const header = i === 0 && String(cells[c] ?? '').trim() !== '';
-        const cell = document.createElement(header ? 'th' : 'td');
-        if (header) cell.scope = 'col';
-        cell.textContent = cells[c] ?? '';
-        tr.append(cell);
-      }
-    });
-    body.append(preview);
+    const { controls, table } = previewTable(shown.rows);
+    body.before(controls);
+    body.append(table);
   }
   if (!body.childNodes.length) {
     const empty = document.createElement('p');
@@ -105,6 +101,103 @@ export function fillPreview(row, file, kind, headers) {
     empty.textContent = 'Nothing to preview.';
     body.append(empty);
   }
+}
+
+// Sorts numbers as numbers and text as text, numbers first and blanks last
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+function compareCells(a, b) {
+  if (a === '' || b === '') return Number(a === '') - Number(b === '');
+  const x = Number(a), y = Number(b);
+  const xn = Number.isFinite(x), yn = Number.isFinite(y);
+  if (xn && yn) return x - y;
+  if (xn !== yn) return xn ? -1 : 1;
+  return collator.compare(a, b);
+}
+
+// The preview's table and the filter above it. The rows are kept in file order, and each sort or
+// filter puts the matching ones back into the body in the chosen order.
+function previewTable(rows) {
+  const id = 'file-preview-' + (++previews);
+  const width = Math.max(...rows.map(r => r.length));
+  const [head, ...data] = rows.map(r => Array.from({ length: width }, (_, c) => String(r[c] ?? '')));
+
+  const table = document.createElement('table');
+  table.className = 'table table-sm table-bordered table-striped small mb-0';
+  const thead = table.createTHead();
+  const headRow = thead.insertRow();
+  const tbody = table.createTBody();
+  const trs = data.map(cells => {
+    const tr = document.createElement('tr');
+    for (const value of cells) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    }
+    return { tr, cells };
+  });
+
+  let sorted = { column: -1, descending: false };
+  const headings = head.map((name, c) => {
+    // (A blank heading, such as a matrix's corner, is a plain cell: a header names something)
+    if (name.trim() === '') {
+      const td = document.createElement('td');
+      headRow.append(td);
+      return null;
+    }
+    const th = document.createElement('th');
+    th.scope = 'col';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'file-preview-sort';
+    button.textContent = name;
+    button.title = 'Sort by this column';
+    button.addEventListener('click', () => {
+      sorted = { column: c, descending: sorted.column === c && !sorted.descending };
+      show();
+    });
+    th.append(button);
+    headRow.append(th);
+    return th;
+  });
+
+  const controls = html`
+    <div class="file-preview-controls d-flex flex-wrap align-items-center gap-2 small mb-1">
+      <label for="${id}-filter">Show rows containing</label>
+      <input type="search" id="${id}-filter" class="form-control form-control-sm file-preview-filter" autocomplete="off">
+      <label for="${id}-column">in</label>
+      <select id="${id}-column" class="form-select form-select-sm file-preview-column">
+        <option value="-1">any column</option>
+        ${head.map((name, c) => html`<option value="${c}">${name.trim() === '' ? 'column ' + (c + 1) : name}</option>`)}
+      </select>
+      <span class="file-preview-count text-body-secondary" aria-live="polite"></span>
+    </div>`.firstElementChild;
+  const filter = /** @type {HTMLInputElement} */ (controls.querySelector('.file-preview-filter'));
+  const column = /** @type {HTMLSelectElement} */ (controls.querySelector('.file-preview-column'));
+  const count = /** @type {HTMLElement} */ (controls.querySelector('.file-preview-count'));
+
+  function show() {
+    const text = filter.value.trim().toLowerCase();
+    const c = Number(column.value);
+    const matches = cells => !text || (c < 0 ? cells : [cells[c]]).some(value => value.toLowerCase().includes(text));
+    const shown = trs.filter(({ cells }) => matches(cells));
+    if (sorted.column >= 0) {
+      const { column: s, descending } = sorted;
+      // (Array.prototype.sort is stable, so equal cells keep the file's order)
+      shown.sort((a, b) => descending ? compareCells(b.cells[s], a.cells[s]) : compareCells(a.cells[s], b.cells[s]));
+    }
+    tbody.replaceChildren(...shown.map(({ tr }) => tr));
+    headings.forEach((th, i) => {
+      if (!th) return;
+      if (i === sorted.column) th.setAttribute('aria-sort', sorted.descending ? 'descending' : 'ascending');
+      else th.removeAttribute('aria-sort');
+    });
+    const all = data.length >= PREVIEW_ROWS ? `The first ${data.length} rows` : `${data.length} ${data.length === 1 ? 'row' : 'rows'}`;
+    count.textContent = text ? `${shown.length} of ${data.length} rows match.` : all + '.';
+  }
+  filter.addEventListener('input', show);
+  column.addEventListener('change', show);
+  show();
+  return { controls, table };
 }
 
 // Says how the kind was chosen, so it can be checked (and changed with the buttons)

@@ -24,7 +24,7 @@ test('50,000 sequences generate without blocking the page (#473)', async () => {
     document.querySelector('.generate-number').value = 50000;
     button.click();
   });
-  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1, { timeout: 60000 });
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(2, { timeout: 60000 });
   await expect(page.locator('.generate-sequences')).toHaveText('Sequences');
   await expect(page.locator('.generate-sequences')).toBeEnabled();
   // Let any task still running finish and be reported
@@ -32,7 +32,8 @@ test('50,000 sequences generate without blocking the page (#473)', async () => {
   const { longTasks, buttonTexts, file } = await page.evaluate(() => ({
     longTasks: self.longTasks,
     buttonTexts: self.buttonTexts,
-    file: { name: session.files[0].name, head: session.files[0].contents.slice(0, 29), rows: session.files[0].contents.split('\n').length - 2 }
+    // (The small node list may be added before the large FASTA file)
+    file: (f => ({ name: f.name, head: f.contents.slice(0, 5), records: (f.contents.split('\n').length - 1) / 2 }))(session.files.find(f => f.name.endsWith('.fasta')))
   }));
   // Made on the page, they held it for 1.3 seconds at once on a laptop (about 3.6 s on a CI
   // runner, which is some 2.8 times slower). In the worker, what was left was adding the
@@ -42,15 +43,17 @@ test('50,000 sequences generate without blocking the page (#473)', async () => {
   // CI room, and reading the file on the page as before fails here, as does generating there.
   expect(Math.max(0, ...longTasks), 'the longest main-thread task, ms: ' + longTasks.join(', ')).toBeLessThan(300);
   expect(buttonTexts).toContain('Generating (50%)');
-  expect(file).toEqual({ name: 'generatedNodes.csv', head: 'id,seq,parent,generation\ngen-', rows: 50000 });
-  await page.locator('#file-table .file-table-row a[title="Remove this file"]').click();
+  expect(file).toEqual({ name: 'generatedSequences.fasta', head: '>gen-', records: 50000 });
+  expect(await page.evaluate(() => session.files.find(f => f.name === 'generatedNodes.csv').contents.split('\n')[0])).toBe('id,parent,generation');
+  await page.locator('#file-table .file-table-row a[title="Remove this file"]').first().click();
+  await page.locator('#file-table .file-table-row a[title="Remove this file"]').first().click();
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test('generated sequences name their true parent and generation (#472)', async () => {
   await page.evaluate(() => { document.querySelector('.generate-number').value = 40; document.querySelector('.generate-sequences').click(); });
-  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(2);
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   const nodes = await page.evaluate(() => session.data.nodes.map(d => ({ id: d._id, parent: d.parent, generation: Number(d.generation), seq: d.seq })));
@@ -66,4 +69,26 @@ test('generated sequences name their true parent and generation (#472)', async (
     expect(d.seq).not.toBe(parent.seq);
   }
   expect(errors).toEqual([]);
+});
+
+// The generated files look like what a person loads (#549): the sequences as FASTA, the rest
+// about each case (its genealogy and made-up data) as a node list, joined by ID. The data check
+// (#582) then finds the two files agree about which nodes exist.
+test('generated sequences come as FASTA with a node list, which the data check accepts (#549)', async ({ browser }) => {
+  const fresh = await browser.newPage(), freshErrors = watchErrors(fresh);
+  await open(fresh);
+  await fresh.evaluate(() => {
+    ['demographics', 'places', 'dates'].forEach(k => MT.settings.set('generate-' + k, true));
+    document.querySelector('.generate-number').value = 200;
+    document.querySelector('.generate-sequences').click();
+  });
+  const rows = fresh.locator('#file-table .file-table-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'generatedSequences.fasta' }).locator('label:has(> input:checked)')).toHaveText('FASTA');
+  await expect(rows.filter({ hasText: 'generatedNodes.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
+  const findings = await fresh.evaluate(() => MT.filesView.dataCheck());
+  // (Made-up dates follow the genealogy from 2015, so a deep one can pass today, #656)
+  expect(findings.map(f => f.key).filter(key => !key.startsWith('future-dates:'))).toEqual([]);
+  expect(freshErrors).toEqual([]);
+  await fresh.close();
 });
