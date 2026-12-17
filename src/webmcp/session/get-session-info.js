@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { summary } from './helpers.js';
 import { db } from '../../db.js';
@@ -10,13 +11,13 @@ export default {
   inputSchema: obj({}),
   annotations: { readOnlyHint: true },
   execute: async () => {
-    const s = self.session;
+    const s = ctx.session;
     const autostash = await db.getItem('stash-auto');
     return Object.assign(summary(), {
-      version: self.MT.manifest ? self.MT.manifest.version : null,
+      version: ctx.MT.manifest ? ctx.MT.manifest.version : null,
       files: s.files.map(f => ({ name: f.name, extension: f.extension, format: f.format, field1: f.field1, field2: f.field2, field3: f.field3 })),
       nodeExclusions: s.data.nodeExclusions.slice(),
-      filesViewOpen: !!self.MT.filesView,
+      filesViewOpen: !!ctx.MT.filesView,
       autostash: autostash === 'true',
       startedAt: s.meta.readyTime ? new Date(s.meta.readyTime).toISOString() : null
     });

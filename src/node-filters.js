@@ -14,7 +14,7 @@
 import { MTDates } from './dates.js';
 
 export const OPERATORS = ['equals', 'one-of', 'range', 'before', 'after', 'contains'];
-export const MATCHES = ['all', 'any'];
+const MATCHES = ['all', 'any'];
 
 // Enough for any filter a person builds, and a bound on what a session file can ask for
 export const MAX_RULES = 50;

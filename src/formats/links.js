@@ -17,7 +17,7 @@ export const matchName = () => false;
 // as the link-list worker (workers/parse-links.js) reads it, which does the same off
 // the main thread. The two ID columns are kept as text: 007 and 1E3 are names (#219);
 // the others are typed as workers/cells.js says (#410).
-export function readRows(contents, { field1, field2, delimiter, sheet, sheetName }) {
+function readRows(contents, { field1, field2, delimiter, sheet, sheetName }) {
   if (sheet) return { rows: sheetRows(contents, sheetName), fields: [] };
   let result = { rows: [], fields: [] };
   Papa.parse(contents, {

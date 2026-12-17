@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj, bool } from '../schema.js';
 import { T, W, readOnly, legend, STYLE_KEYS } from './helpers.js';
 
@@ -13,8 +14,8 @@ export default {
     const w = W(), out = { settings: {} };
     Object.values(STYLE_KEYS).flat().forEach(k => { out.settings[k] = w[k]; });
     out.panels = { nodeColorTable: !!w['node-color-table-show'], linkColorTable: !!w['link-color-table-show'], nodeSymbolTable: !!w['node-symbol-table-show'], statistics: !!w['network-statistics-show'] };
-    out.palettes = { nodeColors: self.session.style.nodeColors, linkColors: self.session.style.linkColors };
-    out.shapes = self.session.style.nodeSymbols;
+    out.palettes = { nodeColors: ctx.session.style.nodeColors, linkColors: ctx.session.style.linkColors };
+    out.shapes = ctx.session.style.nodeSymbols;
     if (legends) {
       const compact = l => Object.assign({}, l, { values: l.values.slice(0, 50).map(v => ({ value: v.value, name: v.name, count: v.count, color: v.color, opacity: v.opacity })), truncated: l.values.length > 50 });
       out.nodeLegend = compact(legend('node'));

@@ -69,7 +69,7 @@ export async function readZip(source) {
  * @param {Uint8Array} bytes
  * @returns {{ entries: ZipEntry[] }}
  */
-export function zipEntries(bytes) {
+function zipEntries(bytes) {
   return {
     entries: zipDirectory(bytes).map(({ name, dir, size, compressedSize, flags, method, crc, dataStart, dataEnd }) => {
       const read = async () => {

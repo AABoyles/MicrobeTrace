@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { timeoutSchema, quote, replacing, loading, summary, checkSession, findStash, stashRef } from './helpers.js';
@@ -21,7 +22,7 @@ export default {
     // (With its sequences put back from where they are kept apart, #469)
     try { data = await stashes.parse(json); } catch (error) { fail('That stash could not be read: ' + error.message); }
     checkSession(data);
-    await loading(() => self.MT.applySession(data), args.timeoutMs || 300000);
+    await loading(() => ctx.MT.applySession(data), args.timeoutMs || 300000);
     return Object.assign({ recalled: stash }, summary());
   }
 };

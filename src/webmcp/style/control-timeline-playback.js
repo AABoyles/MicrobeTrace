@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj } from '../schema.js';
 import { W, timelineState } from './helpers.js';
@@ -10,8 +11,8 @@ export default {
   inputSchema: obj({ action: { type: 'string', enum: ['play', 'pause'] } }, ['action']),
   execute: async ({ action }) => {
     if (W()['node-timeline-variable'] === 'None') fail('The timeline is not on. Use set_timeline with a date field first');
-    if (typeof self.MT.setTimelinePlaying !== 'function') fail('The timeline is not drawn yet. Use set_timeline with a date field first');
-    self.MT.setTimelinePlaying(action === 'play');
+    if (typeof ctx.MT.setTimelinePlaying !== 'function') fail('The timeline is not drawn yet. Use set_timeline with a date field first');
+    ctx.MT.setTimelinePlaying(action === 'play');
     return timelineState();
   }
 };

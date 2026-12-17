@@ -114,7 +114,7 @@ test('a field can use another file\'s values, and picks can be cleared', async (
 
 test('the table view shows the values chosen', async () => {
   // The lab's values for the state, as the test before leaves them
-  await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
+  await page.evaluate(() => MT.session.preferSource('state', 'nodes-lab.csv'));
   await launchView(page, 'table');
   const table = page.locator('.lm_content:has(.table-grid)');
   await expect(table.locator('.mt-table tbody tr').first()).toBeVisible();
@@ -124,14 +124,14 @@ test('the table view shows the values chosen', async () => {
   };
   // (The table's columns may not show state, but its rows are the nodes)
   await expect.poll(shown).toBe('Ohio');
-  await page.evaluate(() => MT.preferSource('state', null));
+  await page.evaluate(() => MT.session.preferSource('state', null));
   await expect.poll(shown).toBe('Texas');
-  await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
+  await page.evaluate(() => MT.session.preferSource('state', 'nodes-lab.csv'));
 });
 
 test('a saved session keeps the choices', async () => {
-  await page.evaluate(() => MT.preferSource('state', 'nodes-lab.csv'));
-  await page.evaluate(() => MT.pickSource('S4', 'state', 'nodes-cases.csv'));
+  await page.evaluate(() => MT.session.preferSource('state', 'nodes-lab.csv'));
+  await page.evaluate(() => MT.session.pickSource('S4', 'state', 'nodes-cases.csv'));
   const json = await page.evaluate(() => JSON.stringify(session));
   const saved = JSON.parse(json).data.nodeSources;
   expect(saved.rules).toEqual({ state: 'nodes-lab.csv' });

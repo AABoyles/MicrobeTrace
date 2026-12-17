@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { T, S, W, nodes, checkVariable, timelineState, drawnRange, dateFields } from './helpers.js';
@@ -24,19 +25,19 @@ export default {
     let field;
     if (variable !== undefined) {
       field = checkVariable('node', variable, { allowNone: false });
-      const dated = nodes().filter(d => self.MT.parseDate(d[field])).length;
+      const dated = nodes().filter(d => ctx.MT.parseDate(d[field])).length;
       if (dated < 2) fail('Node field ' + field + ' has fewer than two dates. Date-like fields: ' + (dateFields().join(', ') || '(none found)'));
     }
     const on = field !== undefined || current !== 'None';
     let when = null;
     if (date !== undefined) {
       if (!on) fail('The timeline is not on. Pass variable (a date field) to start it');
-      when = self.MT.parseDate(date);
+      when = ctx.MT.parseDate(date);
       if (!when) fail('Not a date: ' + JSON.stringify(date));
     }
     if (position !== undefined && date === undefined) {
       // A position is a fraction of the drawn range, so it needs that range for the field the timeline shows now
-      const drawnNow = on && (field === undefined || field === current) && drawnRange() && typeof self.MT.scrubTimeline === 'function';
+      const drawnNow = on && (field === undefined || field === current) && drawnRange() && typeof ctx.MT.scrubTimeline === 'function';
       if (!drawnNow) {
         fail('The timeline is not drawn yet, so there is no range to put the handle on. Nothing was changed. ' +
           'Set variable (a date field) in one call, then position in a later call once the timeline is drawn');
@@ -44,12 +45,12 @@ export default {
     }
     if (field !== undefined && current !== field) S().set('node-timeline-variable', field);
     if (date !== undefined || position !== undefined) {
-      if (typeof self.MT.scrubTimeline !== 'function') fail('The timeline is not drawn yet. Set variable (a date field) first, then date once it is drawn');
+      if (typeof ctx.MT.scrubTimeline !== 'function') fail('The timeline is not drawn yet. Set variable (a date field) first, then date once it is drawn');
       if (date === undefined) {
         const range = drawnRange();
         when = new Date(range.start.getTime() + position * (range.end.getTime() - range.start.getTime()));
       }
-      self.MT.scrubTimeline(when);
+      ctx.MT.scrubTimeline(when);
     }
     return timelineState();
   }

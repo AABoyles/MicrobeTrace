@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail, image } from '../core.js';
 import { idOf, viewSchema, openSchema, settle, rootOf, need, blobToDataURL, finish, exporterOf, runExport } from './helpers.js';
 
@@ -9,7 +10,7 @@ async function rasterize(root, scale) {
   const w = root.clientWidth, h = root.clientHeight;
   if (!w || !h) fail('The view has no size (it is in a background tab); focus_view it first.');
   const box = root.getBoundingClientRect();
-  const background = (self.MT.settings && self.MT.settings.get('background-color')) || getComputedStyle(root).backgroundColor || '#ffffff';
+  const background = (ctx.MT.settings && ctx.MT.settings.get('background-color')) || getComputedStyle(root).backgroundColor || '#ffffff';
   const copy = root.cloneNode(true);
   const src = [root, ...root.querySelectorAll('*')], dst = [copy, ...copy.querySelectorAll('*')];
   src.forEach((s, i) => {
@@ -42,7 +43,7 @@ async function rasterize(root, scale) {
   fo.appendChild(copy);
   svg.appendChild(fo);
   void box;
-  const blob = await self.MT.svgImage(svg, { scale, backgroundColor: background, type: 'image/png' });
+  const blob = await ctx.MT.svgImage(svg, { scale, backgroundColor: background, type: 'image/png' });
   if (!blob) fail('The view could not be drawn.');
   return blobToDataURL(blob);
 }
@@ -86,7 +87,7 @@ export default {
       dataURL = await rasterize(root, scale);
       used = 'dom';
     }
-    const out = await finish(dataURL, { maxWidth, format, quality, background: self.MT.settings.get('background-color') });
+    const out = await finish(dataURL, { maxWidth, format, quality, background: ctx.MT.settings.get('background-color') });
     return image(out.dataURL, { view: idOf(item), width: out.width, height: out.height, format, method: used, viewSize: { width: root.clientWidth, height: root.clientHeight } });
   }
 };

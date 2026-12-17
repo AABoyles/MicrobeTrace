@@ -26,8 +26,6 @@ export function rewind(collection) {
 // The kinds of region the map can shade, and the location field each is counted by
 export const SHADE_FIELDS = { countries: 'country', states: 'state' };
 
-// What the shading can be measured by: nodes in each region, or nodes per 100,000 people (#525)
-export const SHADE_MEASURES = ['count', 'per100k'];
 // A region with fewer people than this is left unshaded in the per-person measure: one node in
 // a micro-state would outshine a real outbreak
 export const MIN_POPULATION = 100000;

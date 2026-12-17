@@ -71,10 +71,17 @@ test('draws the distance matrix', async () => {
 
 test('pointing at a cell gives its pair and distance', async () => {
   const names = await labels();
-  const box = await view().locator('.heatmap-svg .cells').boundingBox();
-  // The middle of the bottom left cell
-  await page.mouse.move(box.x + box.width / 620, box.y + box.height - box.height / 620);
-  await expect(page.locator('#tooltip')).toHaveText(`${names[0]} and ${names[0]}: 0`);
+  // The view may still be settling into its panel when this starts, and a pointer that lands
+  // before the cells are in place is never moved again: so measure and point again until the
+  // tooltip shows, stepping off first so each try is a fresh move
+  let box;
+  await expect.poll(async () => {
+    box = await view().locator('.heatmap-svg .cells').boundingBox();
+    await page.mouse.move(0, 0);
+    // The middle of the bottom left cell
+    await page.mouse.move(box.x + box.width / 620, box.y + box.height - box.height / 620);
+    return page.locator('#tooltip').textContent();
+  }).toBe(`${names[0]} and ${names[0]}: 0`);
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height - 2);
   await expect(page.locator('#tooltip')).toContainText(new RegExp(`^${names[0]} and `));
 });
@@ -161,7 +168,7 @@ test('opening it builds no object for every link', async () => {
   await launchView(page, 'heatmap');
   await expect.poll(async () => (await plot()).size[0]).toBeGreaterThan(0);
   // The summary still counts the visible links' nodes, and is written again as they change
-  await page.evaluate(() => MT.events.emit('link-visibility'));
+  await page.evaluate(() => MT.events.emit('link-visibility-change'));
   expect(await page.evaluate(() => window.allLinksBuilt)).toBe(0);
   await expect(view().locator('.view-summary')).toHaveText(/^Heatmap of the distances between [\d,]+ nodes\./);
 });

@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj, bool } from '../schema.js';
 import { dataLoaded, filesView, unique, checksSchema, pendingSequences } from './helpers.js';
 
@@ -29,17 +30,17 @@ export default {
       (args.fromAudit ? ', including every sequence the audit flags' : '') + '.';
   },
   execute: async (args) => {
-    const list = self.session.data.nodeExclusions;
+    const list = ctx.session.data.nodeExclusions;
     const mode = args.mode || 'add';
     let ids = (args.ids || []).map(String);
     if (args.fromAudit) {
       const view = await filesView();
       ids = unique(ids.concat(view.auditSequences(await pendingSequences(), args.checks || {}).map(f => f.id)));
     }
-    if (mode === 'add') self.MT.session.excludeNodes(ids);
-    else if (mode === 'remove') self.MT.session.includeNodes(ids);
-    else if (mode === 'set') self.MT.session.setExclusions(unique(ids));
-    else if (mode === 'clear') self.MT.session.setExclusions([]);
+    if (mode === 'add') ctx.MT.session.excludeNodes(ids);
+    else if (mode === 'remove') ctx.MT.session.includeNodes(ids);
+    else if (mode === 'set') ctx.MT.session.setExclusions(unique(ids));
+    else if (mode === 'clear') ctx.MT.session.setExclusions([]);
     return { excluded: list.slice(), count: list.length, note: dataLoaded() ? 'A network is loaded: exclusions only apply to nodes added by a later launch.' : undefined };
   }
 };

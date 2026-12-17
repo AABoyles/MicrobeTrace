@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj, bool } from '../schema.js';
 import { T, counts, applySetting, KINDS, refreshTable, STYLE_KEYS } from './helpers.js';
 
@@ -16,7 +17,7 @@ export default {
   execute: async ({ scope = 'all', clearValueColors = true }) => {
     T.requireData();
     const groups = scope === 'all' ? ['nodes', 'links', 'page'] : [scope];
-    const defaults = self.MT.defaultWidgets, style = self.session.style, fresh = self.MT.sessionSkeleton().style;
+    const defaults = ctx.MT.defaultWidgets, style = ctx.session.style, fresh = ctx.MT.sessionSkeleton().style;
     const keys = groups.flatMap(g => STYLE_KEYS[g]);
     const map = {};
     // Variables first, so the tables go before their colors are put back

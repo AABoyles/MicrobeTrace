@@ -11,7 +11,40 @@ import * as intl from './format.js';
 
 const WIDTH = 560, HEIGHT = 160, MARGIN = { top: 8, right: 8, bottom: 22, left: 44 };
 
-export function installThresholdSweepPanel(MT) {
+/**
+ * The swept threshold nearest a value (the first, when two are as near; the first row if none are)
+ * @param {{ threshold: number }[]} rows
+ * @param {number} at
+ */
+export function nearestRow(rows, at) {
+  let best = rows[0];
+  rows.forEach(r => { if (Math.abs(r.threshold - at) < Math.abs(best.threshold - at)) best = r; });
+  return best;
+}
+
+/**
+ * The chart's accessible name: where the curves start and end (#616, moved out for tests)
+ * @param {any[]} rows
+ * @param {(v: number) => string} fmt
+ */
+export function chartLabel(rows, fmt) {
+  const first = rows[0], end = rows[rows.length - 1];
+  return `Threshold sweep chart: from ${fmt(first.threshold)} to ${fmt(end.threshold)}, clusters go from ${fmt(first.clusters)} to ${fmt(end.clusters)}, the largest cluster from ${fmt(first.largest_cluster)} to ${fmt(end.largest_cluster)} nodes, and singletons from ${fmt(first.singletons)} to ${fmt(end.singletons)}.`;
+}
+
+/**
+ * The line under the table: what was swept, and what the counts leave out
+ * @param {any} result
+ * @param {(v: number) => string} fmt
+ */
+export function sweepNotes(result, fmt) {
+  const notes = [`${fmt(result.nodes)} nodes, filtered on ${result.field}${result.pruned ? ', pruned (' + (result.pruned === 'mst' ? 'MST' : 'nearest neighbor') + ')' : ''}.`];
+  if (result.unmeasured) notes.push(`${fmt(result.unmeasured)} link${result.unmeasured === 1 ? ' has' : 's have'} no distance and count at every threshold.`);
+  if (result.storedUpTo != null) notes.push(`Only links up to ${fmt(result.storedUpTo)} were kept, so the counts above it are too low.`);
+  return notes.join(' ');
+}
+
+export function installThresholdSweepPanel(MT, _env) {
   const settings = MT.settings, events = MT.events;
   const byId = id => document.getElementById(id);
   const box = /** @type {HTMLDetailsElement | null} */ (byId('threshold-sweep'));
@@ -64,12 +97,9 @@ export function installThresholdSweepPanel(MT) {
     // A click sets the threshold to the swept one nearest it
     svg.on('click', event => {
       const at = x.invert(d3.pointer(event, chart)[0]);
-      let best = rows[0];
-      rows.forEach(r => { if (Math.abs(r.threshold - at) < Math.abs(best.threshold - at)) best = r; });
-      setThreshold(best.threshold);
+      setThreshold(nearestRow(rows, at).threshold);
     });
-    const first = rows[0], end = rows[rows.length - 1];
-    chart.setAttribute('aria-label', `Threshold sweep chart: from ${fmt(first.threshold)} to ${fmt(end.threshold)}, clusters go from ${fmt(first.clusters)} to ${fmt(end.clusters)}, the largest cluster from ${fmt(first.largest_cluster)} to ${fmt(end.largest_cluster)} nodes, and singletons from ${fmt(first.singletons)} to ${fmt(end.singletons)}.`);
+    chart.setAttribute('aria-label', chartLabel(rows, fmt));
 
     // The table: built from elements, as the values are numbers but the habit holds
     body.replaceChildren(...rows.map(r => {
@@ -93,10 +123,7 @@ export function installThresholdSweepPanel(MT) {
     }));
     mark();
 
-    const notes = [`${fmt(result.nodes)} nodes, filtered on ${result.field}${result.pruned ? ', pruned (' + (result.pruned === 'mst' ? 'MST' : 'nearest neighbor') + ')' : ''}.`];
-    if (result.unmeasured) notes.push(`${fmt(result.unmeasured)} link${result.unmeasured === 1 ? ' has' : 's have'} no distance and count at every threshold.`);
-    if (result.storedUpTo != null) notes.push(`Only links up to ${fmt(result.storedUpTo)} were kept, so the counts above it are too low.`);
-    status.textContent = notes.join(' ');
+    status.textContent = sweepNotes(result, fmt);
   };
 
   const clear = text => {
@@ -133,7 +160,7 @@ export function installThresholdSweepPanel(MT) {
   settings.subscribe('link-threshold', () => { showPlaceholders(); mark(); });
   // Pruning flags and new data arrive with the network's next redraw (the sweep is kept
   // while the graph hasn't changed, so this costs nothing when it hasn't)
-  events.on('link-visibility', soon);
+  events.on('link-visibility-change', soon);
   events.on('session-loaded', soon);
 
   byId('threshold-sweep-export').addEventListener('click', () => {

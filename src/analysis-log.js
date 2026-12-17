@@ -21,7 +21,7 @@ const KINDS = new Set(['load', 'open', 'setting', 'exclude', 'note']);
 const MERGE_MS = 15000;
 
 // The settings that change what the network is, and what to call them
-export const TRACKED_SETTINGS = {
+const TRACKED_SETTINGS = {
   'default-distance-metric': 'Distance metric',
   'distance-metrics-also': 'Other metrics computed',
   'ambiguity-resolution-strategy': 'Ambiguity strategy',
@@ -44,7 +44,7 @@ const STRATEGIES = { AVERAGE: 'Average', RESOLVE: 'Resolve', SKIP: 'Skip', GAPMM
 export const aligns = value => value === true || value === 'true';
 
 // A setting's value in words
-export function describeValue(key, value) {
+function describeValue(key, value) {
   if (key === 'link-prune') return PRUNING[value] || String(value);
   if (key === 'ambiguity-resolution-strategy') return STRATEGIES[String(value).toUpperCase()] || String(value);
   if (key === 'allele-missing') return value === 'absolute' ? 'Count as differences' : 'Skip pairwise';

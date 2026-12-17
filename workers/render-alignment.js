@@ -9,7 +9,7 @@ import { serve } from './serve.js';
 // report its progress (by rows).
 // The image is null for no sequences (a browser won't make an image of no size).
 // onProgress is called with the fraction done, as rows are drawn.
-export function renderAlignment({ seqs, width: cw, height: ch, colors, showChar }, onProgress) {
+function renderAlignment({ seqs, width: cw, height: ch, colors, showChar }, onProgress) {
  const n = seqs.length;
  if (!n) return null;
  let longest = 0;

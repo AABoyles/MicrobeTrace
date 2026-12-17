@@ -117,7 +117,7 @@ test('a click on a toggle opens and shuts its section, and a link toggle is not 
   const section = doc.add('DIV', { id: 'more', class: 'collapse' });
   const link = doc.add('A', { 'data-bs-toggle': 'collapse', href: '#more' });
   const label = doc.add('SPAN', {}, link);
-  installCollapse(doc);
+  installCollapse(null, { document: doc });
   const click = doc.listeners.get('click');
   let prevented = 0;
   const event = target => ({ target, preventDefault() { prevented++; } });
@@ -134,7 +134,7 @@ test('a toggle naming no section, or "#", does nothing', () => {
   const doc = fakeDocument();
   globalThis.document = doc;
   const empty = doc.add('BUTTON', { 'data-bs-toggle': 'collapse', 'data-bs-target': '#' });
-  installCollapse(doc);
+  installCollapse(null, { document: doc });
   assert.doesNotThrow(() => doc.listeners.get('click')({ target: empty, preventDefault() {} }));
 });
 
@@ -144,7 +144,7 @@ test('a dismiss button removes the alert it is in, and a click elsewhere does no
   const alert = doc.add('DIV', { class: 'alert' });
   const close = doc.add('BUTTON', { 'data-bs-dismiss': 'alert' }, alert);
   const stray = doc.add('BUTTON', {});
-  installCollapse(doc);
+  installCollapse(null, { document: doc });
   const click = doc.listeners.get('click');
   click({ target: stray, preventDefault() {} });
   assert.strictEqual(alert.removed, false);
@@ -156,6 +156,6 @@ test('a bad selector in a target is not an error: the control simply has no sect
   const doc = fakeDocument();
   globalThis.document = doc;
   const bad = doc.add('BUTTON', { 'data-bs-toggle': 'collapse', 'data-bs-target': '[[[' });
-  installCollapse(doc);
+  installCollapse(null, { document: doc });
   assert.doesNotThrow(() => doc.listeners.get('click')({ target: bad, preventDefault() {} }));
 });

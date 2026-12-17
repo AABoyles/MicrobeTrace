@@ -114,6 +114,7 @@ const readBook = workbook => workbook instanceof ArrayBuffer || ArrayBuffer.isVi
 export function sheetChoices(workbook) {
   const book = readBook(workbook);
   const props = (book.Workbook && book.Workbook.Sheets) || [];
+  /** @type {{ usable: string[], hidden: string[], empty: string[] }} */
   const result = { usable: [], hidden: [], empty: [] };
   (book.SheetNames || []).forEach((name, i) => {
     const sheet = book.Sheets[name];

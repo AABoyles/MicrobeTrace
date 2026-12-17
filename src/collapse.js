@@ -58,8 +58,9 @@ export function setCollapse(target, open) {
   target.dispatchEvent(new CustomEvent(open ? 'collapse-show' : 'collapse-hide', { bubbles: true }));
 }
 
-/** Wires the collapse controls and the alerts' close buttons in a document (once, from index.js) */
-export function installCollapse(document) {
+/** Wires the collapse controls and the alerts' close buttons in env.document (once, from index.js); takes MT like every installer, though it needs none of it (#615) */
+export function installCollapse(MT, env) {
+  const document = env.document;
   document.addEventListener('click', e => {
     const origin = /** @type {Element} */ (e.target);
     if (!origin.closest) return;

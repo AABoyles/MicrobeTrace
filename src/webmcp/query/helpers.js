@@ -1,14 +1,14 @@
 // @ts-check
 import { fail, requireData, pick, filter, sort, schemas } from '../core.js';
-import { MTWebMCP } from '../../webmcp.js';
+import { ctx } from '../context.js';
 
-export const W = MTWebMCP;
+export const W = ctx.W;
 
 export const RO = { readOnlyHint: true };
 
-export const MT_ = () => self.MT;
+export const MT_ = () => ctx.MT;
 
-export const session_ = () => self.session;
+export const session_ = () => ctx.session;
 
 export const settings = () => (session_() && session_().style && session_().style.widgets) || {};
 

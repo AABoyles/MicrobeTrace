@@ -32,7 +32,7 @@ export async function parse(contents, { run = undefined } = {}) {
 
 // A gzipped file's text (.vcf.gz, and .vcf.bgz, which is gzip in blocks). Read as a stream so
 // that the size is checked as it grows: a few kilobytes can inflate to gigabytes.
-export const MAX_TEXT_BYTES = 400 * 1024 * 1024;
+const MAX_TEXT_BYTES = 400 * 1024 * 1024;
 export const isGzip = bytes => bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 // `buffer` is the file's bytes, or the File itself (#482).
 export async function gunzipText(buffer, maxBytes = MAX_TEXT_BYTES) {

@@ -67,7 +67,7 @@ test('the network keeps its layout while the timeline has a date field', async (
   const placed = () => page.evaluate(() => { MT.syncLayout(); return temp.network.points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)).length; });
   await expect.poll(placed).toBe(310);
   // A redraw, as when links are shown or hidden
-  await page.evaluate(() => { MT.setLinkVisibility(true); return MT.tagClusters().then(() => { MT.events.emit('link-visibility'); MT.events.emit('node-visibility'); }); });
+  await page.evaluate(() => { MT.setLinkVisibility(true); return MT.tagClusters().then(() => { MT.events.emit('link-visibility-change'); MT.events.emit('node-visibility-change'); }); });
   // The redraw runs in the next frames: let them pass before the layout is read
   await frames(page, 5);
   expect(await placed()).toBe(310);

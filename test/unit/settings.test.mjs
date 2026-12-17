@@ -73,9 +73,9 @@ test('reload calls only the subscribers that ask for it', () => {
 test('event details reach listeners', () => {
   const events = new MTEvents();
   const heard = [];
-  events.on('node-selected', detail => heard.push(detail));
-  events.emit('node-selected', 'heatmap');
-  events.emit('node-selected');
+  events.on('node-selection-change', detail => heard.push(detail));
+  events.emit('node-selection-change', 'heatmap');
+  events.emit('node-selection-change');
   assert.deepStrictEqual(heard, ['heatmap', undefined]);
 });
 

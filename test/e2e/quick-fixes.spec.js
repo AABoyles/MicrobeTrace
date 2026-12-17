@@ -32,7 +32,7 @@ test.describe('after loading a network', () => {
   test('node fields are listed once each', async () => {
     const fields = await page.evaluate(() => session.data.nodeFields);
     expect(fields.length).toBe(new Set(fields).size);
-    await page.evaluate(() => MT.addNodeField('_diff', '_diff', 'seq'));
+    await page.evaluate(() => MT.session.addNodeField('_diff', '_diff', 'seq'));
     const again = await page.evaluate(() => session.data.nodeFields);
     expect(again.length).toBe(new Set(again).size);
   });

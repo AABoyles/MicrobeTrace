@@ -103,25 +103,40 @@ export function showTab(tab) {
   return true;
 }
 
+/**
+ * The index among the usable tabs that a key moves to from the one at `at`, or -1 for a key that
+ * moves nowhere (#616, moved out of onKey so it can be tested). Left and Right step along a
+ * horizontal list, Up and Down along a vertical one, wrapping round; Home and End go to the ends.
+ * `at` is -1 when the focused tab is not usable (disabled or hidden), and a step then lands on
+ * the first tab (forward) or the one before the last (back).
+ * @param {string} key
+ * @param {boolean} vertical
+ * @param {number} count How many usable tabs there are
+ * @param {number} at
+ */
+export function tabKeyTarget(key, vertical, count, at) {
+  if (!count) return -1;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  const steps = {
+    ArrowLeft: vertical ? 0 : -1, ArrowRight: vertical ? 0 : 1,
+    ArrowUp: vertical ? -1 : 0, ArrowDown: vertical ? 1 : 0
+  };
+  // Own keys only, so an inherited name such as toString is not a step (#616)
+  const step = Object.hasOwn(steps, key) ? steps[/** @type {'ArrowLeft'} */ (key)] : 0;
+  return step ? (at + step + count) % count : -1;
+}
+
 /** @param {KeyboardEvent} event */
 function onKey(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const tab = event.target instanceof Element ? event.target.closest(TOGGLE) : null;
   if (!tab) return;
   const vertical = tab.closest(LIST)?.getAttribute('aria-orientation') === 'vertical';
-  const step = {
-    ArrowLeft: vertical ? 0 : -1, ArrowRight: vertical ? 0 : 1,
-    ArrowUp: vertical ? -1 : 0, ArrowDown: vertical ? 1 : 0
-  }[/** @type {'ArrowLeft'} */ (event.key)];
   const usable = siblingsOf(tab).filter(t => !isDisabled(t) && !isHidden(t));
-  if (!usable.length) return;
-  let next;
-  if (event.key === 'Home') next = usable[0];
-  else if (event.key === 'End') next = usable[usable.length - 1];
-  else if (step) {
-    const at = usable.indexOf(/** @type {HTMLElement} */ (tab));
-    next = usable[(at + step + usable.length) % usable.length];
-  } else return;
+  const to = tabKeyTarget(event.key, vertical, usable.length, usable.indexOf(/** @type {HTMLElement} */ (tab)));
+  if (to < 0) return;
+  const next = usable[to];
   event.preventDefault();
   next.focus();
   showTab(next);
@@ -143,8 +158,13 @@ export function prepareTabs(root) {
   }
 }
 
-/** @param {Document} document */
-export function installTabs(document) {
+/**
+ * Takes MT like every installer, though it needs none of it (#615).
+ * @param {any} MT
+ * @param {{ document: Document }} env
+ */
+export function installTabs(MT, env) {
+  const document = env.document;
   document.addEventListener('click', event => {
     const tab = event.target instanceof Element ? event.target.closest(TOGGLE) : null;
     if (!tab) return;

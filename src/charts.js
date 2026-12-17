@@ -44,7 +44,7 @@ export const periods = () => ({
   year: { interval: d3.timeYear, format: '%Y', name: d3.timeFormat('%Y') }
 });
 // The one chosen, or else the shortest that makes no more than about 60 bars
-export function periodOf(chosen, [first, last]) {
+function periodOf(chosen, [first, last]) {
   const all = periods();
   if (Object.hasOwn(all, chosen)) return all[chosen];
   return Object.values(all).find(p => p.interval.count(new Date(first), new Date(last)) < 60) || all.year;

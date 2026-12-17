@@ -149,7 +149,7 @@ export function makeSession(MT, root) {
     S.addNodeField(field);
     if (!MT.events) return;
     MT.events.emit('node-values-change', field);
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   };
 
   // Which nodes are left out of what is loaded next (by ID), as a list or by one ID
@@ -196,7 +196,7 @@ export function makeSession(MT, root) {
     });
     MT.events.emit('node-values-change', field);
     // (The views redraw, and the color table follows)
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   };
 
   // Which file's values a field uses where files disagree: a file's name, or

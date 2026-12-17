@@ -7,13 +7,13 @@
 import * as intl from './format.js';
 
 export const MAX_ZIP_ENTRY_BYTES = 256 * 1024 * 1024;
-export const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;
-export const MAX_ZIP_ENTRIES = 10000;
+const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 10000;
 
 const megabytes = n => Math.round(n / (1024 * 1024)) + ' MB';
 
 // The declared uncompressed size of an entry from src/zip.js
-export function declaredSize(entry) {
+function declaredSize(entry) {
   const size = entry && entry.size;
   return typeof size === 'number' && size >= 0 ? size : NaN;
 }

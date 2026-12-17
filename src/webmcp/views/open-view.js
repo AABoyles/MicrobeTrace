@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { idOf, viewSchema, hasLayout, items, itemOf, mounted, activate, launch, checkView, need, nextId, snapshot, layoutState, applyLayout } from './helpers.js';
 
@@ -66,9 +67,9 @@ export default {
     if (!hasLayout()) fail('MicrobeTrace has not finished starting.');
     if (another) {
       view = view.split('@')[0];
-      if (self.MT.singleViews.includes(view)) fail('The ' + view + ' view can be open only once');
+      if (ctx.MT.singleViews.includes(view)) fail('The ' + view + ' view can be open only once');
     }
-    if (view !== 'files' && !(self.session && self.session.data && self.session.data.nodes.length)) {
+    if (view !== 'files' && !(ctx.session && ctx.session.data && ctx.session.data.nodes.length)) {
       // Views can open, but they have nothing to draw
       console.warn('WebMCP: opening ' + view + ' with no data loaded');
     }

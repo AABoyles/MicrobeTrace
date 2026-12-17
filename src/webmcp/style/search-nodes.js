@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, bool } from '../schema.js';
 import { T, S, W, nodes, checkVariable, applySelection, selectionSummary, modeSchema } from './helpers.js';
@@ -28,12 +29,12 @@ export default {
     const mode = args.mode || 'replace';
     if (args.mirrorSearchBox) {
       if (mode !== 'replace') fail('mirrorSearchBox works in replace mode only');
-      if (!self.MT.search) fail('The search box is not ready');
+      if (!ctx.MT.search) fail('The search box is not ready');
       S().set('search-case-sensitive', caseSensitive);
       S().set('search-whole-word', wholeWord);
       S().set('search-field', field);
       // The page's search, as the user runs it from the box (#242, #437)
-      self.MT.search(args.query, { regex: !args.literal });
+      ctx.MT.search(args.query, { regex: !args.literal });
       return Object.assign({ field, query: args.query, via: 'search box' }, selectionSummary());
     }
     let text = args.query;

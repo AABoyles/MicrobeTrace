@@ -496,11 +496,9 @@ MT.uniq = uniq;
 MT.cleanID = cleanID;
 
 // The session's owner (src/session.js): every write to session.data goes through it (#338).
-// These are its older names, which loading code and the tests use.
+// The old MT.addNode, addLink, addNodeField, preferSource, pickSource and resetSession aliases
+// are gone: callers use MT.session.* directly (#615).
 MT.session = makeSession(MT, env);
-MT.addNodeField = MT.session.addNodeField;
-MT.addNode = MT.session.addNode;
-MT.addLink = MT.session.addLink;
 
 // The node with an ID, or undefined. IDs from files, links, views and agents may be numbers or
 // text, so they're matched as text (#437). MT.session keeps session.data.nodeIndex in step with
@@ -515,7 +513,7 @@ MT.nodeById = id => {
 
 // What a click on a node does to the selection, in every view that has one: the node alone is
 // selected, or with add (Ctrl or Cmd held) it is added or removed. A click on the one node already
-// selected deselects it. The caller emits node-selected, naming itself (#437).
+// selected deselects it. The caller emits node-selection-change, naming itself (#437).
 MT.clickSelect = (node, add) => {
   const was = node.selected;
   if (!add) env.session.data.nodes.forEach(d => { d.selected = false; });
@@ -527,9 +525,6 @@ MT.provenance = (id, field) => env.session.data.sources.provenance('' + id, fiel
 
 // Where files disagree: each field, with the IDs of the nodes they disagree on
 MT.nodeConflicts = () => env.session.data.sources.conflicts();
-
-MT.preferSource = MT.session.preferSource;
-MT.pickSource = MT.session.pickSource;
 
 // The link between two node IDs, or undefined.
 MT.getLink = (source, target) => {
@@ -644,7 +639,16 @@ MT.debug = (...args) => { if (MT.debugging) console.log(...args); };
 // start is the Date.now() value from when the work began
 MT.time = (label, start) => { if (MT.debugging) console.log(label + ' time: ', (Date.now() - start).toLocaleString(), 'ms'); };
 
-MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = /** @type {any} */ ({})) => {
+/**
+ * Runs one job in a new worker. The message and the answer are typed by the script
+ * (workers/messages.js, #612); a script it doesn't list takes and gives any.
+ * @template {string} S
+ * @param {S} script
+ * @param {import('../workers/messages.js').WorkerRequest<S>} message
+ * @param {{ transfer?: Transferable[], name?: string, worker?: Worker, onProgress?: (fraction: number) => void, scope?: any }} [options]
+ * @returns {Promise<import('../workers/messages.js').WorkerReply<S>>}
+ */
+MT.runWorker = (script, message, { transfer, name, worker, onProgress, scope } = {}) => {
   return new Promise((resolve, reject) => {
     if (scope ? scope.cancelled : cancelled) return reject(cancelError());
     const computer = worker || new Worker(scriptURL(script), { type: "module", ...(MT.debugging ? { name: "debug" } : {}) });
@@ -822,15 +826,12 @@ MT.viewComputing = (root, what) => {
   };
 };
 
-// The one place that replaces the session and temp globals is MT.session.reset (src/session.js)
-MT.resetSession = MT.session.reset;
-
 MT.reset = () => {
 
   // temp variables is affecting the recall file's link visibility when recalling the same file
   // reset temp causing register component error since file view has been registered and 2nd_network view via ansyc call also causing register error
   // reset temp but retain componentCache
-  MT.resetSession({ keepComponents: true });
+  MT.session.reset({ keepComponents: true });
   
   // The controls show the new session's settings (and the statistics hide,
   // having no network)
@@ -870,12 +871,12 @@ MT.events = new MTEvents();
 // MT.settings.set itself, so a setting any view adds is covered with no code of
 // its own. Only changes made while a person's input event (a click, a key, a
 // control's input or change) is being handled are steps: a load, a default or a timer
-// isn't. The selection is noted when node-selected is emitted, as the IDs selected
+// isn't. The selection is noted when node-selection-change is emitted, as the IDs selected
 // before and after.
 const selectedIds = () => (env.session.data.nodes || []).filter(d => d.selected).map(d => String(d._id));
 let knownSelection = [];
 // The person's input event being handled, if any. window.event can't say: while a handler emits
-// node-selected, that event is the current one. Set on the way down, cleared on the way back up.
+// node-selection-change, that event is the current one. Set on the way down, cleared on the way back up.
 let userEvent = null;
 const USER_EVENTS = ['click', 'dblclick', 'input', 'change', 'keydown', 'keyup', 'pointerdown', 'pointerup',
   'pointermove', 'mousedown', 'mouseup', 'mousemove', 'contextmenu', 'drop'];
@@ -896,14 +897,14 @@ MT.history = new MTHistory({
       const ids = new Set(value);
       env.session.data.nodes.forEach(d => { d.selected = ids.has(String(d._id)); });
       knownSelection = value;
-      MT.events.emit('node-selected');
+      MT.events.emit('node-selection-change');
     }
   },
   gesture: () => userEvent !== null,
   source: () => userEvent
 });
 MT.settings.history = MT.history;
-MT.events.on('node-selected', () => {
+MT.events.on('node-selection-change', () => {
   const now = selectedIds();
   const before = knownSelection;
   knownSelection = now;

@@ -86,7 +86,7 @@ export async function readText(blob, sliceBytes = SLICE_BYTES) {
 
 // Files whose text is larger than this are let go after a launch (#502); smaller ones are
 // read whole in one slice anyway, and keeping them costs little.
-export const RELEASE_CHARS = SLICE_BYTES;
+const RELEASE_CHARS = SLICE_BYTES;
 // Trees are read again, whole, by the Phylogenetic Tree view when it opens on a session
 const KEEP_FORMATS = new Set(['newick', 'nexus']);
 

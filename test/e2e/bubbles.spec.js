@@ -52,7 +52,7 @@ test('clicking a bubble selects its node', async () => {
   await bubbles().first().dispatchEvent('click');
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(1);
   await expect.poll(() => view().locator('svg circle[stroke="' + color + '"]').count()).toBe(1);
-  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selection-change'); });
   await expect.poll(() => view().locator('svg circle[stroke="' + color + '"]').count()).toBe(0);
 });
 
@@ -64,12 +64,12 @@ test('follows the node color', async () => {
 test('redraws when nodes are hidden', async () => {
   await page.evaluate(() => {
     session.data.nodes.forEach((d, i) => { if (i < 50) d.visible = false; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect(bubbles()).toHaveCount(await visible());
   await page.evaluate(() => {
     session.data.nodes.forEach(d => { d.visible = true; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect(bubbles()).toHaveCount(await visible());
 });

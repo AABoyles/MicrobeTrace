@@ -31,8 +31,13 @@ async function closeSettings() {
   await dialog().locator('.modal-header .btn-close').click();
   await expect(dialog()).toBeHidden();
 }
-// Lets the last change stand as a step of its own, not part of the next one
-const pause = () => page.waitForTimeout(800);
+// Lets the last change stand as a step of its own, not part of the next one: waits
+// until the history's own window (MT.history.window, 600 ms) has passed since it
+const pause = () => page.waitForFunction(() => {
+  const history = MT.history;
+  const last = history.undos.at(-1);
+  return !last || history.now() - last.time > history.window;
+});
 
 test('the Edit menu starts with Undo and Redo disabled, with names', async () => {
   await openEdit();

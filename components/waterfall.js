@@ -4,6 +4,7 @@
 
 import { html } from '../src/trusted.js';
 import * as intl from '../src/format.js';
+import { paintBackground } from '../src/view-background.js';
 
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
@@ -88,13 +89,12 @@ export function mount(root, ctx) {
   }
 
   const setBackground = () => {
-    $('.waterfall').style.backgroundColor = settings.get('background-color');
-    $('.waterfall').style.color = settings.get('background-color-contrast');
+    paintBackground($('.waterfall'), settings.get('background-color'), { textProperty: 'color', textColor: settings.get('background-color-contrast') });
   };
 
   const stop = [
     events.on('background-color-change', setBackground),
-    ...['link-visibility', 'node-visibility', 'cluster-visibility'].map(type => events.on(type, showClusters))
+    ...['link-visibility-change', 'node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, showClusters))
   ];
   showClusters();
   setBackground();

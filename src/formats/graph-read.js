@@ -39,7 +39,7 @@
 import { cleanID } from './shared.js';
 
 export const MAX_NODES = 500000;
-export const MAX_EDGES = 5000000;
+const MAX_EDGES = 5000000;
 const MAX_FIELDS = 2000;
 const MAX_DEPTH = 200;
 const MAX_ELEMENTS = 20000000;

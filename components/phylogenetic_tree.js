@@ -5,6 +5,7 @@
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
+import { paintBackground } from '../src/view-background.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -201,7 +202,7 @@ export function mount(root, ctx) {
     e.preventDefault();
     if (!node) return;
     MT.clickSelect(node, e.ctrlKey);
-    events.emit('node-selected', 'phylogenetic_tree');
+    events.emit('node-selection-change', 'phylogenetic_tree');
   }
 
   function showTooltip(args) {
@@ -332,7 +333,7 @@ export function mount(root, ctx) {
     requestAnimationFrame(() => tree && !destroyed && tree.setAnimation(animation));
   };
 
-  const setBackground = () => { container.style.backgroundColor = settings.get('background-color'); };
+  const setBackground = () => { paintBackground(container, settings.get('background-color')); };
 
   MT.paneToggle($('.settings-toggle'), pane);
   MT.svgExport(root, () => container.querySelector('svg'), settings, {
@@ -362,7 +363,7 @@ export function mount(root, ctx) {
     settings.subscribe('tree-leaf-node-show', change(v => tree.setLeafNodes(v))),
     settings.subscribe(['tree-round-true', 'tree-branch-distance-size', 'tree-leaf-label-size', 'tree-leaf-node-size',
       'tree-leaf-node-radius-variable', 'tree-leaf-label-variable', 'tree-leaf-tooltip-variable'], style),
-    ...['node-color-change', 'selected-color-change', 'node-selected'].map(type => events.on(type, style)),
+    ...['node-color-change', 'selected-color-change', 'node-selection-change'].map(type => events.on(type, style)),
     events.on('background-color-change', setBackground),
     // Laid out again when the docked table comes, goes or grows
     MT.onDockChange(root, draw)

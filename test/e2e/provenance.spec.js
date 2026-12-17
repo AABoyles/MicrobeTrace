@@ -77,8 +77,8 @@ test('merging many nodes is quick', async ({ page }) => {
   const ms = await page.evaluate(() => {
     const a = session.data.sources.add('a.csv', 0), b = session.data.sources.add('b.csv', 1);
     const start = performance.now();
-    for (let i = 0; i < 30000; i++) MT.addNode({ _id: 'N' + i, state: 'Texas', origin: ['a.csv'] }, true, a);
-    for (let i = 0; i < 30000; i++) MT.addNode({ _id: 'N' + i, state: 'Ohio', group: 'g' + (i % 4), origin: ['b.csv'] }, true, b);
+    for (let i = 0; i < 30000; i++) MT.session.addNode({ _id: 'N' + i, state: 'Texas', origin: ['a.csv'] }, true, a);
+    for (let i = 0; i < 30000; i++) MT.session.addNode({ _id: 'N' + i, state: 'Ohio', group: 'g' + (i % 4), origin: ['b.csv'] }, true, b);
     return performance.now() - start;
   });
   expect(await page.evaluate(() => [session.data.nodes.length, session.data.nodes[5].state, session.data.nodes[5].group])).toEqual([30000, 'Texas', 'g1']);
@@ -88,8 +88,8 @@ test('merging many nodes is quick', async ({ page }) => {
 test('nodes added without a source (sessions, imports) merge by ID, later values winning', async ({ page }) => {
   await open(page);
   const merged = await page.evaluate(() => {
-    MT.addNode({ _id: 'X1', state: 'Texas', origin: 'HIVTRACE Import' }, false);
-    MT.addNode({ _id: 'X1', state: 'Ohio', origin: ['Other'] }, false);
+    MT.session.addNode({ _id: 'X1', state: 'Texas', origin: 'HIVTRACE Import' }, false);
+    MT.session.addNode({ _id: 'X1', state: 'Ohio', origin: ['Other'] }, false);
     const nodes = session.data.nodes.filter(d => d._id === 'X1');
     return { count: nodes.length, state: nodes[0].state, origin: nodes[0].origin, provenance: MT.provenance('X1', 'state') };
   });

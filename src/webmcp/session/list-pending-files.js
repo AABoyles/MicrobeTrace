@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { pending } from './helpers.js';
 
@@ -9,11 +10,11 @@ export default {
   inputSchema: obj({}),
   annotations: { readOnlyHint: true },
   execute: async () => {
-    const view = self.MT.filesView;
+    const view = ctx.MT.filesView;
     if (view) return Object.assign({ filesViewOpen: true }, pending(view));
     return {
       filesViewOpen: false,
-      pendingFiles: (self.session ? self.session.files : []).map(f => ({ name: f.name, extension: f.extension, format: f.format, field1: f.field1, field2: f.field2, field3: f.field3 })),
+      pendingFiles: (ctx.session ? ctx.session.files : []).map(f => ({ name: f.name, extension: f.extension, format: f.format, field1: f.field1, field2: f.field2, field3: f.field3 })),
       note: 'The Files view is closed (a network is loaded), so headers and problems are not shown. add_file opens it.'
     };
   }

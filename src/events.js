@@ -2,7 +2,7 @@
 // MTEvents: the app-wide events views use to tell each other about changes.
 //
 //   const off = events.on('node-color-change', () => redraw());
-//   events.emit('node-selected');
+//   events.emit('node-selection-change');
 //
 // Each event is listed below with what it means.
 
@@ -11,11 +11,11 @@ const EVENTS = {
   'link-color-change': 'link colors changed',
   'background-color-change': 'the background color changed',
   'selected-color-change': 'the color of selected nodes changed',
-  'node-selected': 'the selected nodes changed (detail: the view that changed them, if one did)',
-  'node-visibility': 'which nodes are visible changed',
+  'node-selection-change': 'the selection changed, including being cleared (detail: the view that changed it, if one did)',
+  'node-visibility-change': 'the set of visible nodes changed',
   'node-values-change': 'nodes took other files\' values for a field (detail: the field)',
-  'link-visibility': 'which links are visible changed',
-  'cluster-visibility': 'which clusters are visible changed',
+  'link-visibility-change': 'the set of visible links changed',
+  'cluster-visibility-change': 'the set of visible clusters changed',
   'session-data-change': 'session.data was written through src/session.js (detail: a list of what changed: nodes, links, fields, exclusions, reference, consensus, clusters, sources or reset)',
   'session-loaded': 'a network finished loading and its clusters are tagged (files were launched or a session was opened)',
   'session-load-failed': 'launching the files failed (detail: the message the user was shown)',

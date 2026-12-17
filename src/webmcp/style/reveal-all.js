@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { T, counts } from './helpers.js';
 
@@ -9,7 +10,7 @@ export default {
   inputSchema: obj({}),
   execute: async () => {
     T.requireData();
-    self.MT.revealAll();
+    ctx.MT.revealAll();
     return { counts: counts() };
   }
 };

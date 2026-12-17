@@ -1,9 +1,10 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { STRATEGIES, viewNames, readOptions } from './helpers.js';
 
-const metricsInfo = () => Object.keys(self.MT.distanceMetrics).map(k => {
-  const m = self.MT.distanceMetrics[k];
+const metricsInfo = () => Object.keys(ctx.MT.distanceMetrics).map(k => {
+  const m = ctx.MT.distanceMetrics[k];
   return { id: k, label: m.label, defaultThreshold: m.threshold, countsSites: !!m.count };
 });
 

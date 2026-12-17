@@ -3,6 +3,7 @@
 // globals; MT, the session and temp come from ctx.
 
 import { MTBind } from '../src/binder.js';
+import { paintBackground } from '../src/view-background.js';
 
 // d3-force is a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['force'];
@@ -123,7 +124,7 @@ export function mount(root, ctx) {
         .attr('cy', b => b.y)
         .on('click', (event, b) => {
           b.node.selected = !b.node.selected;
-          events.emit('node-selected', 'bubbles');
+          events.emit('node-selection-change', 'bubbles');
         }));
     simulation.nodes(bubbles);
     resizeBubbles();
@@ -252,8 +253,7 @@ export function mount(root, ctx) {
   }
 
   function setBackground() {
-    svg.style('background-color', settings.get('background-color'));
-    svg.style('fill', settings.get('background-color-contrast'));
+    paintBackground(svg.node(), settings.get('background-color'), { textProperty: 'fill', textColor: settings.get('background-color-contrast') });
   }
 
   MT.paneToggle($('.settings-toggle'), pane, false, { beside: svg.node(), resize });
@@ -267,8 +267,8 @@ export function mount(root, ctx) {
       heat(0.3);
     }),
     events.on('background-color-change', setBackground),
-    ...['node-color-change', 'selected-color-change', 'node-selected'].map(type => events.on(type, setColors)),
-    ...['node-visibility', 'cluster-visibility'].map(type => events.on(type, update))
+    ...['node-color-change', 'selected-color-change', 'node-selection-change'].map(type => events.on(type, setColors)),
+    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, update))
   ];
   width = MT.viewWidth(root);
   height = root.clientHeight;

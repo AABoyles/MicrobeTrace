@@ -1,4 +1,5 @@
 // @ts-check
+import { ctx } from '../context.js';
 import { obj } from '../schema.js';
 import { db } from '../../db.js';
 
@@ -9,5 +10,5 @@ export default {
   inputSchema: obj({}),
   annotations: { readOnlyHint: true },
   untrusted: false,
-  execute: async () => ({ autostash: (await db.getItem('stash-auto')) === 'true', running: !!(self.temp && self.temp.autostash) })
+  execute: async () => ({ autostash: (await db.getItem('stash-auto')) === 'true', running: !!(ctx.temp && ctx.temp.autostash) })
 };

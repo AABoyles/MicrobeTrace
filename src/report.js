@@ -33,7 +33,7 @@ export function base64(text) {
 
 // A file's contents as MicrobeTrace keeps them (text, or the bytes of a spreadsheet) as bytes,
 // or null when they aren't there (a spreadsheet's bytes are lost when a session is saved)
-export function contentBytes(contents) {
+function contentBytes(contents) {
   if (typeof contents === 'string') return new TextEncoder().encode(contents);
   if (contents instanceof ArrayBuffer) return new Uint8Array(contents);
   if (ArrayBuffer.isView(contents)) return new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength);

@@ -219,7 +219,7 @@ MT.settings.subscribe(['link-prune', 'filtering-epsilon', 'link-sort-variable', 
   MT.tagClusters();
   MT.setClusterVisibility(true);
   MT.setNodeVisibility(true);
-  MT.events.emitTogether(['cluster-visibility', 'link-visibility', 'node-visibility']);
+  MT.events.emitTogether(['cluster-visibility-change', 'link-visibility-change', 'node-visibility-change']);
 });
 
 // ---------------------------------------------------------------------------------------------
