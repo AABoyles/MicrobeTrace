@@ -14,6 +14,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The injection tests cover the other file formats (GEXF, GML, Newick, Nexus, VCF, MEGA, GenBank, Auspice, Microreact, workbooks and a session in a zip), the add_file tool and the SVG and CSV exports, with hostile IDs, names, values and formulas (Refs #600)
 - The node and link color tables sort their values one way, as their headings show; a transparency set from a sorted table now goes to the value its row shows; and a distance within a threshold is judged in Float32 in every storage mode, so a link that rounds to the threshold shows in both (Fixes #623)
 - The test suite covers more of the UI's own modules (dialogs, toasts, collapsible sections, sortable lists, the file descriptors) and waits on what it checks rather than on fixed times, so it runs faster and flakes less (Refs #616)
+- On a phone, a view's settings pane has a text Close button in place of the icon-only X, clear of the toolbar, and the network summary along the bottom wraps its figures rather than cutting them off (Fixes #603)
 
 ## 0.10.0 (2026-12-16)
 

@@ -2168,6 +2168,14 @@ button.btn.btn-light,
     overflow-y: auto;
   }
 }
+/* The network summary along the bottom wraps its figures on a phone rather than
+   cutting them off ("0 s…", #603). Its groups keep their dots, and the menu can
+   still hide figures */
+@media (max-width: 575.98px) {
+  .network-summary {
+    white-space: normal;
+  }
+}
 @media (max-width: 640px) {
   #search {
     width: 100%;
@@ -2201,12 +2209,13 @@ button.btn.btn-light,
 }
 @container view (max-width: 30rem) {
   /* The toolbar wraps to a second row inside the view instead of running past
-     its edge, and its groups of buttons wrap with it */
+     its edge, and its groups of buttons wrap with it. It takes only the width
+     its buttons need (no right edge), so a pane's Close beside it isn't under
+     an empty toolbar (#603) */
   .view-controls {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    right: 10px;
   }
   .view-controls > .btn-group {
     flex-wrap: wrap;
