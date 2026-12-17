@@ -2,7 +2,7 @@
 // 1200 px, the settings pane never overflows the window, and nothing makes
 // the page scroll sideways at 1024 px or 320 px (400% zoom of 1280 px).
 const { test, expect } = require('@playwright/test');
-const { watchErrors, loadNetwork } = require('./helpers');
+const { watchErrors, loadNetwork, launchView, closeView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -16,7 +16,7 @@ const overflowX = () => page.evaluate(() => document.documentElement.scrollWidth
 
 test('at 1280 px the menus are shown and the toggler is not', async () => {
   await expect(page.locator('.navbar-toggler')).toBeHidden();
-  await expect(page.locator('#navbar-menus >> text=File')).toBeVisible();
+  await expect(page.locator('#navbar-menus >> text="File"')).toBeVisible();
 });
 
 for (const width of [1024, 320]) {
@@ -103,6 +103,24 @@ for (const width of [390, 320]) {
     for (const r of right) expect(r).toBeLessThanOrEqual(width + 1);
   });
 }
+
+// The Files view's footer buttons keep their labels on one line on a phone (#603): a button
+// that doesn't fit moves to a row of its own rather than breaking its label in two
+test('at 390 and 320 px the Files buttons keep their labels on one line', async () => {
+  await launchView(page, 'files');
+  const button = page.locator('.sequence-controls-button');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(button).toBeVisible();
+    await expect.poll(() => button.evaluate(el => getComputedStyle(el).whiteSpace)).toBe('nowrap');
+    // One line: the button is no taller than Add Files beside it, and its label isn't cut off
+    const [own, other] = await Promise.all([button.boundingBox(), page.locator('.file-footer label[for="data-files"]').boundingBox()]);
+    expect(own.height).toBeLessThanOrEqual(other.height + 1);
+    expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(own.x + own.width).toBeLessThanOrEqual(width + 1);
+  }
+  await closeView(page, 'files');
+});
 
 test('back at 1280 px the layout is as it was', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });

@@ -2208,6 +2208,11 @@ button.btn.btn-light,
   }
 }
 @container view (max-width: 30rem) {
+  /* A footer button keeps its label on one line, and moves to a row of its own when
+     there is no room beside the others ("Sequence Settings" in Files, #603) */
+  .file-footer .btn {
+    white-space: nowrap;
+  }
   /* The toolbar wraps to a second row inside the view instead of running past
      its edge, and its groups of buttons wrap with it. It takes only the width
      its buttons need (no right edge), so a pane's Close beside it isn't under
