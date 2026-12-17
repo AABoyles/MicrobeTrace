@@ -3,6 +3,7 @@ import { ctx } from '../context.js';
 import { fail } from '../core.js';
 import { obj, str, num } from '../schema.js';
 import { T, S, W, nodes, checkVariable, timelineState, drawnRange, dateFields } from './helpers.js';
+import { isTimelineField } from '../../timeline.js';
 
 export default {
   name: 'set_timeline',
@@ -26,7 +27,8 @@ export default {
     if (variable !== undefined) {
       field = checkVariable('node', variable, { allowNone: false });
       const dated = nodes().filter(d => ctx.MT.parseDate(d[field])).length;
-      if (dated < 2) fail('Node field ' + field + ' has fewer than two dates. Date-like fields: ' + (dateFields().join(', ') || '(none found)'));
+      // (Numbers that aren't years are not dates to the timeline, which refuses them, #551)
+      if (dated < 2 || !isTimelineField(nodes().map(d => d[field]))) fail('Node field ' + field + ' has fewer than two dates. Date-like fields: ' + (dateFields().join(', ') || '(none found)'));
     }
     const on = field !== undefined || current !== 'None';
     let when = null;

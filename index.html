@@ -250,9 +250,11 @@
        summary's one line (#529). The views end above them. -->
   <div id="page-bottom">
     <div id="global-timeline-wrapper">
-      <div id="global-timeline" align="center">
-        <div><button type="button" id="timeline-play-button" class="btn btn-light btn-sm">Play</button>
-        <span id="global-timeline-field" contenteditable></span></div>
+      <div id="global-timeline">
+        <div id="global-timeline-controls">
+          <button type="button" id="timeline-play-button" class="btn btn-light btn-sm"><span class="bi bi-play-fill me-1" aria-hidden="true"></span>Play</button>
+          <span id="global-timeline-field" contenteditable title="The timeline's title: click to rename it"></span>
+        </div>
       </div>
     </div>
     <!-- Its figures in three groups (nodes, links, clusters), with a comma before each figure and
@@ -397,7 +399,7 @@
                   <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
                 </div>
               </div>
-              <div class="form-group row" title="Which node date or number the timeline slider runs along. None turns the timeline off.">
+              <div class="form-group row" title="Which node date field the timeline slider runs along. None turns the timeline off.">
                 <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
                 <div class="col-8">
                   <select id="node-timeline-variable" class="form-select form-select-sm nodeVariables" data-setting="node-timeline-variable">

@@ -1269,28 +1269,41 @@ button.btn.btn-light,
   border-top: 1px solid var(--mt-rule);
 }
 
+/* The Play button and the field's name at the left, the slider across the rest (#551) */
+#global-timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0;
+}
+#global-timeline-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  flex: none;
+  max-width: 12rem;
+}
 #timeline-play-button {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: #c64141;
-  padding-right: 10px;
-  border-radius: 3px;
-  border: none;
-  color: white;
-  margin: 0;
-  padding: 0 12px;
-  width: 60px;
-  cursor: pointer;
-  height: 30px;
+  min-width: 5rem;
 }
 #global-timeline-field {
-  padding: 4px;
-  font-size: 1.25em;
+  color: var(--mt-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
-#timeline-play:hover {
-  background-color: #696969;
-}    
+/* The dates follow the interface's theme (#551) */
+#global-timeline svg text {
+  fill: var(--mt-text);
+  font-size: 0.75rem;
+}
+#global-timeline .label {
+  font-weight: 600;
+}
 .track,
 .track-inset,
 .track-overlay {
