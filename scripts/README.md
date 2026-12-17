@@ -50,6 +50,14 @@ _A directory for build scripts_
   observation made inside one as an error, #431); `components/network.js` adds a script element for it the first time a network
   view opens.
 
+  Each `patch-*.js` is an esbuild plugin made by
+  [`patch-plugin.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/patch-plugin.js). A
+  patch fails the build if its text is not where it expects, and `bundle.js` also fails it if the
+  patch matched no file at all, as when a dependency moves the file it patches (#610).
+  `GENERATED_FILES` in `bundle.js` lists what it writes into `vendor/` and `fonts/`; a file there of
+  the same kind that the build no longer makes (a library dropped or renamed) is removed, since
+  `build-sw.js` and `build-site.js` serve and precache every file in those directories (#610).
+
 - [`ensure-built.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/ensure-built.js) -
   Run by `npm start`, `npm test`, `npm run coverage` and the Playwright web server: runs `bundle.js`
   if the `inputsHash` in `dist/versions.json` differs from the current one (file times are not

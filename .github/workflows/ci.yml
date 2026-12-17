@@ -4,9 +4,9 @@ on:
   pull_request:
     # ready_for_review: a draft skips E2E, so run it when the draft is marked ready
     types: [opened, synchronize, reopened, ready_for_review]
-    # The app loads no Markdown (scripts/build-site.js leaves it out), so a change
-    # to the docs alone can't break it
-    paths-ignore: ['**/*.md']
+    # No paths-ignore (#610): a workflow that paths-ignore skips reports no checks at all, so a
+    # required check (#440) would wait forever on a docs-only pull request. The `changes` job
+    # below skips the work instead, and a job skipped by its `if` counts as passing.
   workflow_dispatch:
   # Called by pages.yml so a deploy only happens after these pass
   workflow_call:
@@ -19,8 +19,46 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether anything but Markdown changed. The app loads no Markdown (scripts/build-site.js leaves
+  # it out), so a pull request that changes only docs can't break it: the jobs below are then
+  # skipped, which GitHub reports as a passing check, the pattern its docs give for path filters
+  # on required checks (#610). A pull request's checkout is the merge commit, whose first parent
+  # is the base branch, so the two commits fetched here hold the whole change: it takes seconds.
+  # (Not the pull request's file list from the API: pages.yml calls this workflow, and a called
+  # workflow may not ask for the pull-requests permission its caller doesn't grant.) Anything that
+  # isn't a pull request (a push to master through pages.yml, a manual run) runs everything.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          echo "$files"
+          if echo "$files" | grep --quiet --invert-match '\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only Markdown changed: skipping the tests"
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   unit:
     name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,7 +79,8 @@ jobs:
       # tools against a real MT, and of colors.js, export.js and links-clusters.js, took it to
       # 81.6%, so the threshold is 80%.
       - run: npm run coverage
-      # ESLint (eslint.config.js): errors fail the build; warnings are counted, not fatal (#243)
+      # ESLint (eslint.config.js): errors fail the build, and so does any warning, as the count is
+      # kept at 0 (#243): the script passes --max-warnings 0, so a local run fails the same way (#610)
       - run: npm run lint
       # tsc over the modules that start with // @ts-check (tsconfig.json, #346)
       - run: npm run typecheck
@@ -51,7 +90,8 @@ jobs:
     # Wait for the unit tests, lint and typecheck: when those fail, the E2E run
     # would only spend runner time on a change that has to be redone anyway
     needs: unit
-    # A draft is still being written: run E2E when it's marked ready for review
+    # A draft is still being written: run E2E when it's marked ready for review. Skipped with
+    # the unit tests when only Markdown changed (#610).
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # The fast tier; the @slow tests run nightly and on request (e2e-full.yml)
     uses: ./.github/workflows/e2e.yml
@@ -62,9 +102,11 @@ jobs:
   # broken Dockerfile or a server that won't start in it would only show up for someone deploying
   # (#441). Build it, run it, wait for /health, and check that a bundle comes back compressed
   # (the site's .br/.gz copies, #350, are only in the image's _site). Needs no unit or E2E results,
-  # so it runs beside them.
+  # so it runs beside them; skipped, like them, when only Markdown changed (#610).
   docker:
     name: Docker image
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The base images are Docker Hardened Images on dhi.io, which takes Docker Hub credentials and

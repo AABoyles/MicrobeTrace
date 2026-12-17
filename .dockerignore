@@ -19,3 +19,7 @@ dist
 fonts
 sw.js
 vendor
+# The map's detailed data comes from this version's release, fetched in the image (#504, #608),
+# and is copied after that fetch, so a local build of it must not replace it (#610)
+geodata
+.cache

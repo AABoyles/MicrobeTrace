@@ -108,6 +108,14 @@ module.exports = [
     rules,
   },
   {
+    // The service worker's code (#194): build-sw.js writes it into sw.js, a classic worker script.
+    // It sees a service worker's globals, not Node's, so a slip such as `window`, `document` or
+    // `require` is reported (#610)
+    files: ["scripts/sw.template.js"],
+    languageOptions: { ...common, sourceType: "script", globals: globals.serviceworker },
+    rules,
+  },
+  {
     // The bundle entry modules import the libraries (#342); esbuild runs them in the browser
     files: ["scripts/entries/*.js"],
     languageOptions: { ...common, sourceType: "module", globals: globals.browser },
