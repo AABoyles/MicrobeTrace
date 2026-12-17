@@ -4,7 +4,7 @@
 // ({ title, note, min, max, perPerson }) and `settings` the view's own, as ctx gives it. The code
 // is as it was.
 
-import * as intl from './format.js';
+import * as intl from '../../src/format.js';
 
 export const ramp = settings => d3.scaleLinear().domain([0, 0.5, 1]).range(['low', 'medium', 'high'].map(level => settings.get('map-shade-color-' + level)));
 const shown = (regions, v) => regions.perPerson ? intl.number(v, { maximumFractionDigits: 1 }) : String(v);

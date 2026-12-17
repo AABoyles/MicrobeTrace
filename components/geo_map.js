@@ -13,8 +13,8 @@ import * as intl from '../src/format.js';
 import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText, midway, naturalCurve, within } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
-import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from '../src/map-labels.js';
-import { ramp, showLegend, paintLegend } from '../src/map-legend.js';
+import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from './geo_map/labels.js';
+import { ramp, showLegend, paintLegend } from './geo_map/legend.js';
 import { html } from '../src/trusted.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
