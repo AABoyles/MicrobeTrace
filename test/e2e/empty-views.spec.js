@@ -2,7 +2,7 @@
 // warning, and no failed request (#606). The views with nothing to show say so in their
 // own note rather than throwing or logging.
 const { test, expect } = require('@playwright/test');
-const { watchErrors, open, launchView, closeView, frames } = require('./helpers');
+const { watchErrors, open, launchView, closeView, frames, viewsReady } = require('./helpers');
 
 test('every view opens with no data and logs no errors or warnings', async ({ page }) => {
   test.setTimeout(120000);
@@ -19,7 +19,8 @@ test('every view opens with no data and logs no errors or warnings', async ({ pa
     const before = errors.length;
     await launchView(page, view);
     await frames(page, 3);
-    await page.waitForTimeout(200);
+    // Lets the view's own async setup finish, so its errors are caught before it closes
+    await viewsReady(page);
     await closeView(page, view);
     if (errors.length > before) failures[view] = errors.slice(before);
   }
