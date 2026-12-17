@@ -10,6 +10,7 @@
 // The calls and the missing-call codes are in allele-calls.js, which the Files view loads at once (Refs #421)
 export { MISSING_CALLS, alleleCall, isAlleleLike, isProfileMarker } from './allele-calls.js';
 import { alleleCall } from './allele-calls.js';
+import { thresholdCut, widenedCut, withinCut } from './threshold.js';
 
 // Profiles as small whole numbers, for the distance to compare quickly. `rows` are
 // [{ id, calls }], calls a list over the same `locusCount` loci (a short list is missing the
@@ -133,6 +134,9 @@ export function alleleDistances(profile, { rowStart = 0, rowEnd = profile.n, met
   const least = Math.max(1, Number(minShared) || 0);
   const fraction = metrics.map(m => m === 'allele_fraction');
   const limits = thresholds ? thresholds.map(t => parseFloat(t)) : null;
+  // The thresholds as Float32, the rule every distance is judged by (src/threshold.js, #623); the
+  // pruning below uses them widened, so no pair within one is given up
+  const cuts = limits ? limits.map(thresholdCut) : null;
   const end = Math.min(rowEnd, n);
   let pairs = 0;
   for (let i = rowStart; i < end; i++) pairs += n - 1 - i;
@@ -154,7 +158,7 @@ export function alleleDistances(profile, { rowStart = 0, rowEnd = profile.n, met
       if (limits) {
         allowed = -1;
         for (let m = 0; m < metrics.length; m++) {
-          const limit = fraction[m] ? limits[m] * shared : limits[m];
+          const limit = fraction[m] ? widenedCut(cuts[m]) * shared : widenedCut(cuts[m]);
           if (limit > allowed) allowed = limit;
         }
         if (!(allowed >= 0)) continue;
@@ -164,7 +168,7 @@ export function alleleDistances(profile, { rowStart = 0, rowEnd = profile.n, met
       for (let m = 0; m < metrics.length; m++) {
         const value = fraction[m] ? diff / shared : diff;
         if (dense) dense[m][p] = value;
-        else if (value <= limits[m]) {
+        else if (withinCut(value, cuts[m])) {
           const s = /** @type {any[]} */ (sparse)[m];
           s.source.push(i); s.target.push(j); s.distance.push(value);
         }

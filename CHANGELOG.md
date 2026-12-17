@@ -12,6 +12,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - The Map view with no places to draw is blank under its note instead of over a live world map; the Conflicts menu item says why it is unavailable in the menu as well as its hover text; a file that isn't text no longer shows its first line as a column name; and the Settings button's label ends in an ellipsis, as the items that open dialogs do (Fixes #605)
 - The Graph view's histogram ticks are 12 px, as the other views' labels are, and its legend sits above the plot in a narrow view instead of covering it (Fixes #604)
 - The injection tests cover the other file formats (GEXF, GML, Newick, Nexus, VCF, MEGA, GenBank, Auspice, Microreact, workbooks and a session in a zip), the add_file tool and the SVG and CSV exports, with hostile IDs, names, values and formulas (Refs #600)
+- Color tables sort their values one way everywhere (by name, then by count, the count deciding as the headings show): the polygon table now lists its groups by count by default, as the node and link tables do; a transparency set from a sorted table now goes to the value its row shows; and a distance within a threshold is judged in Float32 in every storage mode, so a link that rounds to the threshold shows in both (Fixes #623)
 
 ## 0.10.0 (2026-12-16)
 
