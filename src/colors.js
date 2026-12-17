@@ -36,12 +36,9 @@ MT.linkColorValue = (link, variable) => variable === 'origin' ? [].concat(link.o
 
 // How many distinct files the links come from. Links colored by origin only
 // tell the files apart when there is more than one (#545), so this decides
-// whether a session starts out colored by origin.
-MT.countLinkOrigins = links => {
-  const origins = new Set();
-  for (const link of links) for (const origin of [].concat(link.origin)) if (origin != null) origins.add(origin);
-  return origins.size;
-};
+// whether a session starts out colored by origin. It takes the session's graph,
+// not session.data.links, which makes an object for every link (#642).
+MT.countLinkOrigins = graph => graph.originCount();
 
 // A value as legends and tables show it: as it is in the data, or (Empty)
 MT.valueLabel = value => value === undefined || value === null || value === '' || value === 'null' || value === 'undefined' ? '(Empty)' : '' + value;

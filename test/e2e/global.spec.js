@@ -46,7 +46,7 @@ async function colorByGroup() {
 
 test('links start colored by origin only when they come from several files (#545)', async () => {
   // The fixture's links come from two files, so they are colored by origin when the network opens
-  expect(await page.evaluate(() => MT.countLinkOrigins(session.data.links))).toBe(2);
+  expect(await page.evaluate(() => MT.countLinkOrigins(session.data.graph))).toBe(2);
   // The network sets it when it opens, which can follow the load a moment later
   await expect.poll(() => get('link-color-variable')).toBe('origin');
 });
