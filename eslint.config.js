@@ -26,7 +26,8 @@ const libGlobals = {
 };
 
 // Generated and vendored code is built, not written, so it isn't linted
-const ignores = ["dist/**", "vendor/**", "fonts/**", "sw.js", "_site/**", "coverage/**", "playwright-report/**", "test-results/**"];
+// Agents' worktrees live under .claude/worktrees, each a whole checkout linted on its own
+const ignores = ["dist/**", "vendor/**", "fonts/**", "sw.js", "_site/**", "coverage/**", "playwright-report/**", "test-results/**", ".claude/**"];
 
 // A parameter named _x is kept on purpose (a callback's signature, or Express's
 // four-argument error handler), so it isn't reported (#346)
