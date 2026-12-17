@@ -831,3 +831,17 @@ test('exclude_sequences with fromAudit adds the sequences the audit flags, and n
   const again = ok(await call('exclude_sequences', { ids: ['a'] }));
   assert.match(again.note, /A network is loaded: exclusions only apply to nodes added by a later launch/);
 }));
+
+// Changing the exclusion list changes what the next launch loads, so the user allows it; listing it does not ask (#599)
+test('exclude_sequences asks before changing the list, and not to list it', withEnabled(async () => {
+  answer = 'deny';
+  await fails('exclude_sequences', { ids: ['a'] }, /The user did not allow exclude_sequences\./);
+  await fails('exclude_sequences', { mode: 'clear' }, /The user did not allow exclude_sequences\./);
+  assert.deepStrictEqual(ctx.session.data.nodeExclusions, [], 'nothing changed');
+  // Listing asks nothing, even when the user would deny
+  const listed = ok(await call('exclude_sequences', { mode: 'list' }));
+  assert.strictEqual(listed.count, 0);
+  answer = 'allow';
+  ok(await call('exclude_sequences', { ids: ['a', 'b'] }));
+  assert.deepStrictEqual(ctx.session.data.nodeExclusions, ['a', 'b']);
+}));

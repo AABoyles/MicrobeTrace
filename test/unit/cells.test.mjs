@@ -55,3 +55,11 @@ test('every value written by the CSV escape reads back the same (#180)', () => {
   const back = Papa.parse(csv).data[0].map(unescapeCell);
   assert.deepStrictEqual(back, values);
 });
+
+// The escape covers leading white space too (#599), so those values must read back the same
+test('every value escaped after leading white space reads back the same (#599)', () => {
+  const values = [' =1+1', '  -5', '\t@x', '\n=1', 'a =1'];
+  const csv = Papa.unparse([values], { escapeFormulae: /^(?:\s*[=+\-@]|[\t\r])/ });
+  assert.deepStrictEqual(Papa.parse(csv).data[0].map(unescapeCell), values);
+  assert.strictEqual(unescapeCell("' =1"), ' =1');
+});

@@ -30,7 +30,7 @@ export default [
   { name: 'get_autostash', title: 'Get autostash', group: 'session', readOnly: true, consequential: false, asksUser: false },
   { name: 'set_autostash', title: 'Set autostash', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'audit_sequences', title: 'Audit sequences', group: 'session', readOnly: true, consequential: false, asksUser: false },
-  { name: 'exclude_sequences', title: 'Exclude sequences from loading', group: 'session', readOnly: false, consequential: true, asksUser: false },
+  { name: 'exclude_sequences', title: 'Exclude sequences from loading', group: 'session', readOnly: false, consequential: true, asksUser: true },
   { name: 'get_status', title: 'Get status', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'get_statistics', title: 'Get network statistics', group: 'query', readOnly: true, consequential: false, asksUser: false },
   { name: 'list_fields', title: 'List fields', group: 'query', readOnly: true, consequential: false, asksUser: false },

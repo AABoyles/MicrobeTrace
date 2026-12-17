@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- Loaded rows and exported cells are guarded further: SVG animation attributes can't take a value, a key such as `__proto__` in a loaded row no longer changes a node's prototype, a formula after leading spaces is escaped in exports, and an AI agent's change to the excluded sequences asks the user first (Fixes #599)
+
 ## 0.10.0 (2026-12-16)
 
 - A distance matrix whose top-left cell has a label (such as `ID`) is read with its header row, as format detection already did, instead of giving every distance to the wrong pair (Fixes #594)

@@ -2,6 +2,9 @@
 import { obj, bool } from '../schema.js';
 import { dataLoaded, filesView, unique, checksSchema, pendingSequences } from './helpers.js';
 
+// What each mode does to the list, for the user to allow (#599)
+const CHANGES = { add: 'Add to', remove: 'Remove from', set: 'Replace', clear: 'Empty' };
+
 export default {
   name: 'exclude_sequences',
   title: 'Exclude sequences from loading',
@@ -15,6 +18,16 @@ export default {
     checks: checksSchema
   }),
   annotations: { consequentialHint: true },
+  // Changing the list changes which sequences the next launch uses, so the user allows it.
+  // Listing it changes nothing, so it asks nothing (#599).
+  confirm: args => {
+    const mode = args.mode || 'add';
+    if (mode === 'list') return null;
+    const count = (args.ids || []).length;
+    return (CHANGES[mode] || 'Change') + ' the list of sequences left out of the next launch' +
+      (count ? ' (' + count + ' ID' + (count === 1 ? '' : 's') + ')' : '') +
+      (args.fromAudit ? ', including every sequence the audit flags' : '') + '.';
+  },
   execute: async (args) => {
     const list = self.session.data.nodeExclusions;
     const mode = args.mode || 'add';
