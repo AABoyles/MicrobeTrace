@@ -23,7 +23,7 @@ function resolveNodes({ ids, filter, match, all, visibleOnly }) {
 export default {
   name: 'select_nodes',
   title: 'Select nodes',
-  description: 'Selects (highlights) nodes in every view by ID and/or by a condition on node fields, and emits node-selected. ' +
+  description: 'Selects (highlights) nodes in every view by ID and/or by a condition on node fields, and emits node-selection-change (which also fires when the selection is cleared). ' +
     'ids and filter combine as an intersection (listed IDs that also meet the filter); all: true selects every node (or, with filter, those meeting it). ' +
     'mode: replace (default; deselect everything else), add, remove, or toggle. visibleOnly limits to nodes currently visible. ' +
     'Filter: array of {field, op, value}, ops eq ne lt lte gt gte in nin contains startsWith endsWith regex empty notEmpty. ' +

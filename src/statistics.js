@@ -133,7 +133,7 @@ export function installStatistics(MT, env, { fitBottom }) {
   // them, so one message says both)
   let searchNote = "", announcedSelection = 0;
 
-  events.on("node-selected", () => {
+  events.on("node-selection-change", () => {
     const selected = env.session.data.nodes.filter(d => d.selected).length;
     byId("numberOfSelectedNodes").textContent = intl.count(selected);
     const parts = [searchNote];

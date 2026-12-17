@@ -106,9 +106,9 @@ test('the search is a combobox over its suggestions, driven by the arrow keys', 
 });
 
 test('selecting nodes elsewhere is announced', async () => {
-  await page.evaluate(() => { session.data.nodes.slice(0, 3).forEach(d => d.selected = true); MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes.slice(0, 3).forEach(d => d.selected = true); MT.events.emit('node-selection-change'); });
   await expect(status()).toHaveText('3 nodes selected', { timeout: 5000 });
-  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selection-change'); });
   await expect(status()).toHaveText('No nodes selected', { timeout: 5000 });
 });
 

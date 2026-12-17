@@ -394,7 +394,7 @@ MT.describeView = (element, name, summary, { role = 'region' } = {}) => {
     note.textContent = (text ? text + ' ' : '') + 'The Table view lists the same data.';
   };
   refresh();
-  const events = MT.events, names = ['node-visibility', 'link-visibility', 'session-loaded'];
+  const events = MT.events, names = ['node-visibility-change', 'link-visibility-change', 'session-loaded'];
   const offs = names.map(n => events.on(n, refresh));
   return () => { offs.forEach(off => typeof off === 'function' && off()); note.remove(); };
 };

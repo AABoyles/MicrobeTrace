@@ -161,7 +161,7 @@ test('opening it builds no object for every link', async () => {
   await launchView(page, 'heatmap');
   await expect.poll(async () => (await plot()).size[0]).toBeGreaterThan(0);
   // The summary still counts the visible links' nodes, and is written again as they change
-  await page.evaluate(() => MT.events.emit('link-visibility'));
+  await page.evaluate(() => MT.events.emit('link-visibility-change'));
   expect(await page.evaluate(() => window.allLinksBuilt)).toBe(0);
   await expect(view().locator('.view-summary')).toHaveText(/^Heatmap of the distances between [\d,]+ nodes\./);
 });

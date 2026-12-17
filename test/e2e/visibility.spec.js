@@ -16,7 +16,7 @@ test.afterAll(() => page.close());
 
 // The threshold changed and the network followed
 const settled = () => page.evaluate(() => new Promise(resolve => {
-  const off = MT.events.on('node-visibility', () => { off(); resolve(); });
+  const off = MT.events.on('node-visibility-change', () => { off(); resolve(); });
 }));
 const setThreshold = value => Promise.all([settled(), page.evaluate(value => MT.settings.set('link-threshold', value), value)]);
 
@@ -67,12 +67,12 @@ test('links that stay visible and in their cluster keep their objects, and the l
   expect(result).toEqual({ listed: true, reused: true, some: true, shrank: true, fresh: true, statistics: true });
 });
 
-// Resolves once no link-visibility event has come for longer than the threshold's
+// Resolves once no link-visibility-change event has come for longer than the threshold's
 // debounce (300 ms, #416), so an update still finishing from an earlier change
 // isn't counted, and one that would follow the first has had its chance to come
 const quiet = () => page.evaluate(() => new Promise(resolve => {
   let timer;
-  const off = MT.events.on('link-visibility', () => { clearTimeout(timer); timer = setTimeout(done, 400); });
+  const off = MT.events.on('link-visibility-change', () => { clearTimeout(timer); timer = setTimeout(done, 400); });
   const done = () => { off(); resolve(); };
   timer = setTimeout(done, 400);
 }));
@@ -81,7 +81,7 @@ test('a run of changes is applied once, with the last value', async () => {
   await quiet();
   const events = await page.evaluate(() => {
     window.updates = 0;
-    MT.events.on('link-visibility', () => updates++);
+    MT.events.on('link-visibility-change', () => updates++);
     [0.01, 0.02, 0.012, 0.03, 0.015].forEach(v => MT.settings.set('link-threshold', v));
     return updates;
   });
@@ -99,7 +99,7 @@ test('a view that listens to node and link visibility redraws once for a change'
   await page.evaluate(() => {
     window.drawn = 0;
     const redraw = () => drawn++;
-    const offs = ['node-visibility', 'link-visibility'].map(type => MT.events.on(type, redraw));
+    const offs = ['node-visibility-change', 'link-visibility-change'].map(type => MT.events.on(type, redraw));
     window.offRedraw = () => offs.forEach(off => off());
   });
   await setThreshold(0.01);

@@ -575,7 +575,7 @@ export function mount(root, ctx) {
     // A different variable, kind of graph or binning has a different range: start over
     settings.subscribe(['graph-type', 'graph-data', 'graph-x', 'graph-y', 'graph-bin', 'graph-log'], resetZoom),
     settings.subscribe(['graph-type', 'graph-data', 'graph-x', 'graph-y', 'graph-horizontal', 'graph-log', 'graph-bin', 'graph-cumulative', 'graph-stratify'], redraw),
-    ...['node-color-change', 'link-color-change', 'background-color-change', 'node-visibility', 'link-visibility', 'cluster-visibility']
+    ...['node-color-change', 'link-color-change', 'background-color-change', 'node-visibility-change', 'link-visibility-change', 'cluster-visibility-change']
       .map(name => events.on(name, redraw)),
     // Clear of the color table docked at the right
     MT.onDockChange(root, redraw)

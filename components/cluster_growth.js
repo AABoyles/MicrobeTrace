@@ -77,7 +77,7 @@ export function mount(root, ctx) {
       mine.forEach(n => { n.selected = !was; });
     }
     table.refresh();
-    events.emit('node-selected', 'cluster_growth');
+    events.emit('node-selection-change', 'cluster_growth');
   }
 
   function show() {
@@ -120,8 +120,8 @@ export function mount(root, ctx) {
       'cluster-growth-flag-window', 'cluster-growth-min-recent', 'cluster-growth-min-growth'], () => show()),
     // The timeline's field and the nodes shown can change what is measured
     settings.subscribe('timeline-date-field', () => { fillFields(); show(); }),
-    ...['node-visibility', 'cluster-visibility', 'node-values-change'].map(type => events.on(type, show)),
-    events.on('node-selected', view => { if (view !== 'cluster_growth') table.refresh(); }),
+    ...['node-visibility-change', 'cluster-visibility-change', 'node-values-change'].map(type => events.on(type, show)),
+    events.on('node-selection-change', view => { if (view !== 'cluster_growth') table.refresh(); }),
     events.on('selected-color-change', () => table.refresh())
   ];
   // Data written outside a load changes the rows and may bring new date columns (#435)

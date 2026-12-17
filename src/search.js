@@ -88,7 +88,7 @@ export function installSearch(MT, env, { note }) {
     search.value = v;
     hideResults();
     selectMatches(new RegExp(get("search-whole-word") ? "\\b" + escapeText(v) + "\\b" : escapeText(v), get("search-case-sensitive") ? "" : "i"), v);
-    events.emit("node-selected");
+    events.emit("node-selection-change");
   };
 
   search.addEventListener("blur", () => setTimeout(hideResults, 300));
@@ -161,7 +161,7 @@ export function installSearch(MT, env, { note }) {
       }
       note(count ? `${intl.count(count)} suggestion${count === 1 ? "" : "s"}` : "No matches");
     }
-    events.emit("node-selected");
+    events.emit("node-selection-change");
   }
   search.addEventListener("input", runSearch);
   settings.subscribe("search-field", runSearch);

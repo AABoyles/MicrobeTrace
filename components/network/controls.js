@@ -120,8 +120,8 @@ export function subscribeSettings(view, floaters, ops) {
     events.on('background-color-change', () => ops.setBackground(view)),
     events.on('node-color-change', () => ops.updateNodeColors(view)),
     events.on('link-color-change', () => ops.updateLinkColor(view)),
-    events.on('node-selected', () => ops.updateSelection(view)),
-    ...['node-visibility', 'link-visibility', 'cluster-visibility'].map(type => events.on(type, () => ops.renderSoon(view))),
+    events.on('node-selection-change', () => ops.updateSelection(view)),
+    ...['node-visibility-change', 'link-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, () => ops.renderSoon(view))),
     events.on('stop-force-simulation', () => {
       if (!view.graph) return;
       view.graph.pause();

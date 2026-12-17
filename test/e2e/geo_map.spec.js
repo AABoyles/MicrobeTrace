@@ -154,7 +154,7 @@ test('clicking a node selects it, and selections made elsewhere show', async () 
   expect((await node('S0')).x).toBeCloseTo(s0.x, 5);
   await page.evaluate(() => {
     session.data.nodes.forEach(d => d.selected = false);
-    MT.events.emit('node-selected');
+    MT.events.emit('node-selection-change');
   });
   await expect.poll(async () => (await node('S0')).stroke).toBe('#000000');
 });
@@ -418,12 +418,12 @@ test('shading follows the colors, and the nodes shown', async () => {
   await expect.poll(georgia).toBe('#0000ff');
   await page.evaluate(() => {
     session.data.nodes.forEach(d => { if (d.state === 'Georgia') d.visible = false; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect.poll(total).toBe(240);
   await page.evaluate(() => {
     session.data.nodes.forEach(d => { d.visible = true; });
-    MT.events.emit('node-visibility');
+    MT.events.emit('node-visibility-change');
   });
   await expect.poll(total).toBe(300);
 });

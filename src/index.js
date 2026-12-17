@@ -430,10 +430,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // The color tables follow what's visible
-  events.on("node-visibility", () => {
+  events.on("node-visibility-change", () => {
     if (get("node-color-variable") !== "None") MT.showColorTable("node");
   });
-  events.on("link-visibility", () => {
+  events.on("link-visibility-change", () => {
     if (get("link-color-variable") !== "None") MT.showColorTable("link");
     if (["cluster", "degree"].includes(get("node-color-variable"))) MT.showColorTable("node");
   });

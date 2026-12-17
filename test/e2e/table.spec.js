@@ -121,9 +121,9 @@ test('selections made elsewhere show', async () => {
     });
     return row && row.classList.contains('mt-table-outlined');
   });
-  await page.evaluate(() => { session.data.nodes[1].selected = true; MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes[1].selected = true; MT.events.emit('node-selection-change'); });
   await expect.poll(background).toBe(true);
-  await page.evaluate(() => { session.data.nodes[1].selected = false; MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes[1].selected = false; MT.events.emit('node-selection-change'); });
   await expect.poll(background).toBe(false);
 });
 

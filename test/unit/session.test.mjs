@@ -138,12 +138,12 @@ test('preferSource and pickSource re-resolve values and emit the view events', (
   S.addNode({ _id: 'A', state: 'Ohio' }, true, bottom);
   S.addNode({ _id: 'A', state: 'Texas' }, true, top);
   const heard = [];
-  ['node-values-change', 'node-visibility'].forEach(type => MT.events.on(type, detail => heard.push([type, detail])));
+  ['node-values-change', 'node-visibility-change'].forEach(type => MT.events.on(type, detail => heard.push([type, detail])));
   S.preferSource('state', 'bottom.csv');
   assert.strictEqual(root.session.data.nodes[0].state, 'Ohio');
   S.pickSource('A', 'state', 'top.csv');
   assert.strictEqual(root.session.data.nodes[0].state, 'Texas');
-  assert.deepStrictEqual(heard, [['node-values-change', 'state'], ['node-visibility', undefined], ['node-values-change', 'state'], ['node-visibility', undefined]]);
+  assert.deepStrictEqual(heard, [['node-values-change', 'state'], ['node-visibility-change', undefined], ['node-values-change', 'state'], ['node-visibility-change', undefined]]);
 });
 
 test('restoreData adds nodes and links, merges field lists and drops an ID field that repeats the ID', () => {

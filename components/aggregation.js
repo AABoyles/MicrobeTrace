@@ -207,7 +207,7 @@ export function mount(root, ctx) {
 
   update();
   // (The colors change with the variable items are colored by, and with the colors chosen)
-  const stop = ['link-visibility', 'node-visibility', 'node-color-change', 'link-color-change'].map(type => events.on(type, update));
+  const stop = ['link-visibility-change', 'node-visibility-change', 'node-color-change', 'link-color-change'].map(type => events.on(type, update));
   // Data written outside a load changes the counts, and a new field the variables on offer (#435).
   // Writes come in bunches, so redraw once.
   let dataTimer;

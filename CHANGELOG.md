@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- Breaking for scripts that listen on `MT.events`: four events are renamed to say they announce a change, `node-selected` is now `node-selection-change` (it also fires when the selection is cleared), `node-visibility` is now `node-visibility-change`, `link-visibility` is now `link-visibility-change` and `cluster-visibility` is now `cluster-visibility-change`; the old names throw "Unknown MicrobeTrace event" (Fixes #639)
+
 ## 0.10.2 (2026-12-17)
 
 - The distance matrix behind the Heatmap and the Phylogenetic Tree is let go when the last of those views closes, or the data is replaced, rather than kept for the session: about 70 MB less memory after closing the tree on 3,000 sequences (Fixes #619)

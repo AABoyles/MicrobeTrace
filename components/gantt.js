@@ -225,7 +225,7 @@ export function mount(root, ctx) {
   const stop = [
     settings.subscribe('gantt-dates', draw),
     events.on('background-color-change', setBackground),
-    ...['node-visibility', 'cluster-visibility'].map(type => events.on(type, draw))
+    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, draw))
   ];
   showDates();
   draw();

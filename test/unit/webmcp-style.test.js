@@ -116,7 +116,7 @@ MT.loadLibrary = async () => {};
 MT.views = {};
 
 // The settings a control changes take effect at once in the app: the link filter is recomputed
-// (and the views told), as index.js applyFilters does. Setting one fires 'node-visibility' at
+// (and the views told), as index.js applyFilters does. Setting one fires 'node-visibility-change' at
 // the end, which the tools wait for.
 const FILTER_KEYS = ['link-prune', 'filtering-epsilon', 'link-sort-variable', 'link-threshold', 'cluster-minimum-size'];
 MT.settings.subscribe(FILTER_KEYS, () => {
@@ -125,7 +125,7 @@ MT.settings.subscribe(FILTER_KEYS, () => {
   MT.setClusterVisibility(true);
   MT.setNodeVisibility(true);
   // The views hear this (index.js does the same, silently, then emits them together)
-  MT.events.emitTogether(['cluster-visibility', 'link-visibility', 'node-visibility']);
+  MT.events.emitTogether(['cluster-visibility-change', 'link-visibility-change', 'node-visibility-change']);
 });
 
 // ---------------------------------------------------------------------------------------------

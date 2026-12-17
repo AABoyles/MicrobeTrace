@@ -136,7 +136,7 @@ function within(view, i, r) {
 
 function selectGroup(view, ids, add) {
   host.app.session.data.nodes.forEach(d => { d.selected = ids.has(d._id) || (add && !!d.selected); });
-  view.events.emit('node-selected', 'network');
+  view.events.emit('node-selection-change', 'network');
 }
 
 const directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -230,7 +230,7 @@ function onKeyFirst(view, e) {
   else if (!view.keysPanel.hidden) toggleKeys(view, false);
   else if (host.app.session.data.nodes.some(d => d.selected)) {
     host.app.session.data.nodes.forEach(d => { d.selected = false; });
-    view.events.emit('node-selected', 'network');
+    view.events.emit('node-selection-change', 'network');
     announce(view, 'Selection cleared.');
   } else if (view.focused !== undefined) {
     view.focused = view.focusId = undefined;

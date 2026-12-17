@@ -128,7 +128,7 @@ test('clicking a leaf selects its node, and selections made elsewhere show', asy
   await leaves().first().dispatchEvent('click');
   await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(1);
   await expect.poll(() => leaves().first().evaluate(el => el.style.stroke)).toBe(css);
-  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selected'); });
+  await page.evaluate(() => { session.data.nodes.forEach(d => d.selected = false); MT.events.emit('node-selection-change'); });
   await expect.poll(() => leaves().first().evaluate(el => el.style.stroke)).not.toBe(css);
 });
 
