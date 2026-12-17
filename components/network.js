@@ -6,6 +6,7 @@
 import { createPositionCache, settled, whenGpuIdle } from '../src/positions.js';
 import { html, scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { dashStyles, linkColor, linkPattern, linkWidths, nodeAreas, nodeColor, nodeSymbol, redrawNodes, scaleLinkWidth, setLinkOpacity, updateArrows, updateLinkColor, updateNodeColors, updateSelection, useStyling } from './network/styling.js';
 import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
 import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
@@ -22,7 +23,6 @@ const SPACE = 4096;
 // The stroke patterns a link can take, in the order a dash variable's values
 // get them. cosmos.gl draws each by its LinkStyle; the legend and the export
 // draw the same patterns with these attributes.
-const LINK_PATTERNS = ['Solid', 'Dashed', 'Dotted'];
 const DASH_ATTRIBUTES = {
   Dashed: { 'stroke-dasharray': '15, 15' },
   Dotted: { 'stroke-dasharray': '0, 15', 'stroke-linecap': 'round' }
@@ -728,147 +728,9 @@ function hideTooltip(view) {
 
 // Node and link styling -------------------------------------------------------------
 
-function nodeSymbol(view, d) {
-  const symbolVariable = view.get('node-symbol-variable');
-  return symbolVariable !== 'None' ? app.temp.style.nodeSymbolMap(d[symbolVariable]) : view.get('node-symbol');
-}
-
-// The d3 symbol area of each point, as the SVG view drew it
-function nodeAreas(view) {
-  const defaultSize = view.get('node-radius');
-  const sizeVariable = view.get('node-radius-variable');
-  if (sizeVariable === 'None') return view.points.map(() => defaultSize);
-  const nodes = view.get('node-timeline-variable') === 'None' ? view.points : app.session.network.timelineNodes;
-  let min = Number.MAX_VALUE, max = Number.MIN_VALUE;
-  nodes.forEach(d => {
-    const size = d[sizeVariable];
-    if (typeof size === 'undefined') return;
-    if (size < min) min = size;
-    if (size > max) max = size;
-  });
-  const med = (max - min) / 2;
-  const scale = d3.scaleLinear().domain([min, max]).range([view.get('node-radius-min'), view.get('node-radius-max')]);
-  return view.points.map(d => {
-    let size = d[sizeVariable];
-    if (!isNumber(size)) size = med;
-    return scale(size);
-  });
-}
-
-function redrawNodes(view) {
-  if (!view.graph) return;
-  const areas = nodeAreas(view);
-  view.diameters = Float32Array.from(areas, diameter);
-  view.maxDiameter = view.diameters.reduce((a, b) => Math.max(a, b), 0);
-  view.graph.setPointShapes(Float32Array.from(view.points, d => view.shapeOf(nodeSymbol(view, d))));
-  view.graph.setPointSizes(view.diameters);
-  refresh(view);
-}
-
 function redrawLabels(view) {
   updateTracking(view);
   drawOverlays(view);
-}
-
-function nodeColor(view, d) {
-  const variable = view.get('node-color-variable');
-  if (variable === 'None') return rgba(view.get('node-color'), 1);
-  return rgba(app.temp.style.nodeColorMap(d[variable]), app.temp.style.nodeAlphaMap(d[variable]));
-}
-
-function updateNodeColors(view) {
-  if (!view.graph) return;
-  const colors = new Float32Array(view.points.length * 4);
-  view.points.forEach((d, i) => colors.set(nodeColor(view, d), 4 * i));
-  view.graph.setPointColors(colors);
-  updateSelection(view);
-}
-
-function updateSelection(view) {
-  if (!view.graph) return;
-  const selected = new Set(app.session.data.nodes.filter(d => d.selected).map(d => d._id));
-  view.points.forEach(d => { d.selected = selected.has(d._id); });
-  const outlined = [];
-  view.points.forEach((d, i) => { if (d.selected) outlined.push(i); });
-  view.graph.setConfigPartial({ outlinedPointIndices: outlined.length ? outlined : undefined });
-  refresh(view);
-}
-
-function updateArrows(view) {
-  if (!view.graph) return;
-  view.graph.setLinkArrows(new Array(view.links.length).fill(!!view.get('link-directed')));
-  refresh(view);
-}
-
-// A link's color; links with several origins are dashed and colored by
-// their first origin.
-function linkColor(view, l) {
-  const variable = view.get('link-color-variable');
-  if (variable === 'None') return rgba(view.get('link-color'), 1);
-  const v = app.MT.linkColorValue(l, variable);
-  return rgba(app.temp.style.linkColorMap(v), app.temp.style.linkAlphaMap(v));
-}
-
-// The dash variable's values, in order, each with its pattern. The patterns
-// are handed out in turn, so past three values they repeat, and the colors
-// still tell those values apart.
-function dashStyles(view) {
-  const variable = view.get('link-dash-variable');
-  if (variable === 'None') return null;
-  const values = [...new Set(view.links.map(l => String(app.MT.linkColorValue(l, variable))))]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return { variable, values, patterns: new Map(values.map((v, i) => [v, LINK_PATTERNS[i % LINK_PATTERNS.length]])) };
-}
-
-// A link's pattern: by the dash variable when there is one, else dashed when
-// it has several origins and is colored by file (as it always was)
-function linkPattern(view, l, dash) {
-  if (dash) return dash.patterns.get(String(app.MT.linkColorValue(l, dash.variable)));
-  return view.get('link-color-variable') !== 'None' && l.origin.length > 1 ? 'Dashed' : 'Solid';
-}
-
-function updateLinkColor(view) {
-  if (view.graph) {
-    const colors = new Float32Array(view.links.length * 4), styles = new Float32Array(view.links.length);
-    const dash = dashStyles(view);
-    view.links.forEach((l, i) => {
-      colors.set(linkColor(view, l), 4 * i);
-      styles[i] = Cosmos.LinkStyle[linkPattern(view, l, dash)];
-    });
-    view.graph.setLinkColors(colors);
-    view.graph.setLinkStyles(styles);
-    refresh(view);
-  }
-  showDashTable(view);
-}
-
-function setLinkOpacity(view) {
-  if (view.graph) view.graph.setConfigPartial({ linkOpacity: 1 - view.get('link-opacity') });
-  refresh(view);
-}
-
-function linkWidths(view) {
-  const scalar = view.get('link-width');
-  const variable = view.get('link-width-variable');
-  if (variable === 'None') return view.links.map(() => scalar);
-  let max = -Infinity, min = Infinity;
-  for (const link of view.links) {
-    const l = link[variable];
-    if (!isNumber(l)) return null;
-    if (l > max) max = l;
-    if (l < min) min = l;
-  }
-  const mid = (max - min) / 2 + min;
-  const scale = d3.scaleLinear().domain([min, max]).range([view.get('link-width-min'), view.get('link-width-max')]);
-  return view.links.map(d => scale(isNumber(d[variable]) ? d[variable] : mid));
-}
-
-function scaleLinkWidth(view) {
-  if (!view.graph) return;
-  const widths = linkWidths(view);
-  if (!widths) return;
-  view.graph.setLinkWidths(Float32Array.from(widths));
-  refresh(view);
 }
 
 // Polygons group points by the foci variable (groups of 3 or more). The
@@ -997,6 +859,7 @@ function startGraph(view, handle) {
 
 export function mount(root, ctx) {
   app = ctx;
+  useStyling({ app, refresh, rgba, diameter, showDashTable });
   const { settings, events } = ctx;
   // The network is drawn and laid out on the GPU by cosmos.gl
   // (vendor/cosmos.min.js, loaded the first time this view opens). Point i of
