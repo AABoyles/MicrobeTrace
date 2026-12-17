@@ -7,7 +7,7 @@
 // the same length is valid in every browser and still follows the tree's size. Each branch
 // clears the style the other one sets, so switching the tree's layout leaves no stale length
 // over the plain 25px attribute.
-const fs = require('fs');
+const { patchPlugin } = require('./patch-plugin');
 
 const FILE = /[\\/]tidytree[\\/]src[\\/]main\.ts$/;
 const PATCHES = [
@@ -30,11 +30,7 @@ function patchTidyTree(source) {
   return source;
 }
 
-const tidyTreePlugin = {
-  name: 'patch-tidytree',
-  setup(build) {
-    build.onLoad({ filter: FILE }, args => ({ contents: patchTidyTree(fs.readFileSync(args.path, 'utf8')), loader: 'ts' }));
-  }
-};
+// Fails the build, through assertApplied(), if no file matches FILE (#610)
+const tidyTreePatch = patchPlugin('patch-tidytree', FILE, 'ts', patchTidyTree);
 
-module.exports = { patchTidyTree, tidyTreePlugin };
+module.exports = { patchTidyTree, tidyTreePatch };
