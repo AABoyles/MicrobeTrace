@@ -243,8 +243,11 @@ MT.defaultWidgets = {
   "node-color-table-counts": true,
   "node-color-table-frequencies": false,
   "node-color-variable": "None",
-  // Rules on node values that hide the nodes failing them (#456; see src/node-filters.js)
-  "node-filters": { match: "all", rules: [] },
+  // Rules on node values and the network's structure that hide the nodes failing them, or select
+  // those passing (#456, #588; see src/node-filters.js)
+  "node-filters": { match: "all", rules: [], action: "filter" },
+  // Node filters saved under a name, with the session: [{ name, filters }] (#588)
+  "node-filter-presets": [],
   "node-highlight": false,
   "node-label-size": 16,
   "node-label-variable": "None",

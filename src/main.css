@@ -2488,6 +2488,11 @@ a[data-mt-name].icon-action {
 .node-filter-chip .btn-close {
   font-size: 0.6rem;
 }
+/* "and" or "or" before each chip after the first, so the list reads as the combination (#588) */
+.node-filter-chip-join {
+  color: var(--mt-muted-strong);
+  font-style: italic;
+}
 
 /* Layout and spacing the markup used to carry as style="" attributes, which the CSP
    forbids (#488). Each class is the one declaration it is named for. */

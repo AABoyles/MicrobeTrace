@@ -1,6 +1,7 @@
 // @ts-check
 import { fail, requireData, pick, filter, sort, schemas } from '../core.js';
 import { ctx } from '../context.js';
+import { buildNetwork } from '../../network-algorithms.js';
 
 export const W = ctx.W;
 
@@ -144,18 +145,11 @@ export function linkOut(e, fields, vis) {
   return fields && fields.length ? pick(link, fields) : link;
 }
 
-// Adjacency over links: arrays of neighbors and edges per node index
+// Adjacency over links: arrays of neighbors and edges per node index (src/network-algorithms.js)
 export function adjacency(scope) {
   const g = graph();
-  const edges = edgeList(scope === 'all' ? 'all' : 'visible');
-  const nbr = new Array(g.nodeCount), eds = new Array(g.nodeCount);
-  for (let i = 0; i < g.nodeCount; i++) { nbr[i] = []; eds[i] = []; }
-  edges.forEach(e => {
-    const s = g.source(e), t = g.target(e);
-    nbr[s].push(t); eds[s].push(e);
-    nbr[t].push(s); eds[t].push(e);
-  });
-  return { nbr, eds, count: edges.length, g };
+  const net = buildNetwork(g.nodeCount, edgeList(scope === 'all' ? 'all' : 'visible'), e => g.source(e), e => g.target(e));
+  return { nbr: net.nbr, eds: net.eds, count: net.count, g };
 }
 
 class Stop {}

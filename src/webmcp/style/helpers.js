@@ -2,7 +2,7 @@
 import { fail } from '../core.js';
 import { same } from '../schema.js';
 import { ctx } from '../context.js';
-import { normalizeFilters, describeRule } from '../../node-filters.js';
+import { normalizeFilters, normalizePresets, describeRule, describeFilters } from '../../node-filters.js';
 
 export const T = ctx.W;
 
@@ -267,7 +267,9 @@ export function filterState(bins) {
 }
 
 // The node filters (#456) with what each does now: the nodes it fails (with
-// match all, the nodes it removes) and matches, and the nodes kept
+// match all, the nodes it removes) and matches, and the nodes kept (or, when
+// they select, the nodes that pass); with the combination in words and the
+// saved combinations (#588)
 export function nodeFilterState() {
   const filters = normalizeFilters(W()['node-filters']);
   const result = ctx.temp && ctx.temp.nodeFilter;
@@ -275,10 +277,13 @@ export function nodeFilterState() {
   return {
     filters: {
       match: filters.match,
+      action: filters.action,
+      description: describeFilters(filters),
       rules: filters.rules.map((rule, i) => Object.assign({}, rule, { description: describeRule(rule) },
         counted ? { fails: counted.counts[i].fails, matches: counted.counts[i].matches } : {})),
       kept: counted ? counted.kept : ctx.session.data.nodes.length
     },
+    saved: normalizePresets(W()['node-filter-presets']).map(p => ({ name: p.name, description: describeFilters(p.filters) })),
     counts: counts()
   };
 }

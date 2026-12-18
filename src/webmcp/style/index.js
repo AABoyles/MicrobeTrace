@@ -12,6 +12,8 @@ import setClusterMinimumSize from './set-cluster-minimum-size.js';
 import revealAll from './reveal-all.js';
 import setNodeFilters from './set-node-filters.js';
 import clearNodeFilters from './clear-node-filters.js';
+import saveNodeFilters from './save-node-filters.js';
+import useNodeFilters from './use-node-filters.js';
 import setTimeline from './set-timeline.js';
 import clearTimeline from './clear-timeline.js';
 import getTimeline from './get-timeline.js';
@@ -54,6 +56,8 @@ export default [
   revealAll,
   setNodeFilters,
   clearNodeFilters,
+  saveNodeFilters,
+  useNodeFilters,
   setTimeline,
   clearTimeline,
   getTimeline,

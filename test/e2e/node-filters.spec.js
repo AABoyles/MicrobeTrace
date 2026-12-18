@@ -1,6 +1,8 @@
 // Settings > Node Filtering > Filter Nodes (#456): rules on node values hide the
 // nodes that fail them in the Network, the Table and its export, as chips
 // with counts, and compose with the timeline and the minimum cluster size.
+// Rules on the network's structure, filters that select, and saved
+// combinations (#588) are at the end.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { watchErrors, loadNetwork, launchView, openExport, waitForModal, webmcp, tableIn } = require('./helpers');
@@ -65,7 +67,7 @@ test('a rule added in Settings hides the nodes that fail it in the Network and t
   await tools.call('focus_view', { view: 'table' });
   // The data is unchanged: the filter is a setting
   expect(await where(() => true)).toBe(total);
-  expect(await page.evaluate(() => MT.settings.get('node-filters'))).toEqual({ match: 'all', rules: [{ field: 'state', op: 'equals', value: 'Georgia' }] });
+  expect(await page.evaluate(() => MT.settings.get('node-filters'))).toEqual({ match: 'all', rules: [{ field: 'state', op: 'equals', value: 'Georgia' }], action: 'filter' });
   // Links to hidden nodes are hidden with them
   const stray = await page.evaluate(() => {
     const kept = new Set(session.data.nodes.filter(d => d.state === 'Georgia').map(d => '' + d._id));
@@ -178,6 +180,124 @@ test('WebMCP sets, adds to and clears the filters, with counts, and refuses brok
   r = await call('clear_node_filters');
   expect(r.filters.rules).toEqual([]);
   expect(r.counts.nodes.visible).toBe(await where(() => true));
+});
+
+// The visible network, counted here: each node's cluster size and links among the shown clusters
+const structure = () => page.evaluate(() => {
+  const nodes = session.data.nodes;
+  const sizes = new Map();
+  nodes.forEach(d => sizes.set(d.cluster, (sizes.get(d.cluster) || 0) + 1));
+  const largest = Array.from(sizes).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  const degree = new Map();
+  MT.getVisibleLinks().forEach(l => {
+    degree.set('' + l.source, (degree.get('' + l.source) || 0) + 1);
+    degree.set('' + l.target, (degree.get('' + l.target) || 0) + 1);
+  });
+  return nodes.map(d => ({ id: '' + d._id, cluster: d.cluster, size: sizes.get(d.cluster), giant: d.cluster === largest, degree: degree.get('' + d._id) || 0 }));
+});
+const shown = () => page.evaluate(() => session.data.nodes.filter(d => d.visible).map(d => '' + d._id).sort());
+
+test('rules on the structure: the largest cluster and a number of links, read as one combination (#588)', async () => {
+  await tools.call('clear_node_filters');
+  const nodes = await structure();
+  await openFiltering();
+  await page.locator('#node-filter-op').selectOption('giant-component');
+  await expect(page.locator('#node-filter-field')).toBeHidden();
+  await page.getByRole('button', { name: 'Add Filter' }).click();
+  const giant = nodes.filter(d => d.giant).map(d => d.id).sort();
+  await expect(chips().first()).toContainText('in the largest cluster');
+  await expect.poll(shown).toEqual(giant);
+  await page.locator('#node-filter-op').selectOption('degree');
+  await page.locator('#node-filter-min').fill('2');
+  await page.locator('#node-filter-max').fill('');
+  await page.getByRole('button', { name: 'Add Filter' }).click();
+  await expect(chips().nth(1)).toContainText('and');
+  await expect(chips().nth(1)).toContainText('has at least 2 links');
+  await expect.poll(shown).toEqual(nodes.filter(d => d.giant && d.degree >= 2).map(d => d.id).sort());
+  await page.getByRole('button', { name: 'Clear Filters' }).click();
+  await page.keyboard.press('Escape');
+});
+
+test('a rule on nearness starts from the selected nodes, and lasts when the selection changes (#588)', async () => {
+  await tools.call('clear_node_filters');
+  const nodes = await structure();
+  const hub = nodes.filter(d => d.degree > 0).sort((a, b) => b.degree - a.degree)[0];
+  await tools.call('select_nodes', { ids: [hub.id] });
+  const near = (await tools.call('get_neighbors', { ids: [hub.id], depth: 1, limit: 1000 })).nodes[0].neighbors.map(n => n.id);
+  await openFiltering();
+  await page.locator('#node-filter-op').selectOption('ego');
+  await page.getByLabel('Within links').fill('1');
+  await page.getByRole('button', { name: 'Add Filter' }).click();
+  await expect(chips().first()).toContainText(`within 1 link of "${hub.id}"`);
+  const expected = [hub.id].concat(near).sort();
+  await expect.poll(shown).toEqual(expected);
+  await tools.call('clear_selection');
+  await expect.poll(shown).toEqual(expected);
+  await page.getByRole('button', { name: 'Clear Filters' }).click();
+  // With nothing selected, it says what is missing
+  await page.getByRole('button', { name: 'Add Filter' }).click();
+  await expect(page.locator('#node-filter-error')).toHaveText('Select the nodes to start from first.');
+  await page.keyboard.press('Escape');
+});
+
+test('filters can select the nodes that pass instead of hiding the rest (#588)', async () => {
+  await tools.call('clear_selection');
+  const nodes = await structure();
+  const giant = nodes.filter(d => d.giant).map(d => d.id).sort();
+  await tools.call('set_node_filters', { rules: [{ op: 'giant-component' }] });
+  await openFiltering();
+  await page.locator('label:has(#node-filter-action-select)').click();
+  await expect(page.locator('#node-filter-summary')).toHaveText(`The filters select ${giant.length.toLocaleString()} of ${nodes.length.toLocaleString()} nodes.`);
+  await expect.poll(shown).toHaveLength(nodes.length);
+  await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).map(d => '' + d._id).sort())).toEqual(giant);
+  await page.locator('label:has(#node-filter-action-filter)').click();
+  await expect.poll(shown).toEqual(giant);
+  await page.keyboard.press('Escape');
+  await tools.call('clear_node_filters');
+  await tools.call('clear_selection');
+});
+
+test('a combination is saved under a name with the session, and used again (#588)', async () => {
+  await georgiaOnly();
+  const georgia = await where(d => d.state === 'Georgia');
+  await openFiltering();
+  await page.getByLabel('Save these filters as').fill('Georgia only');
+  await page.getByRole('button', { name: 'Save Filters' }).click();
+  await expect(page.getByLabel('Saved filters')).toHaveValue('Georgia only');
+  expect(await page.evaluate(() => MT.settings.get('node-filter-presets'))).toEqual([
+    { name: 'Georgia only', filters: { match: 'all', rules: [{ field: 'state', op: 'equals', value: 'Georgia' }], action: 'filter' } }
+  ]);
+  await page.getByRole('button', { name: 'Clear Filters' }).click();
+  await expect.poll(counts).toMatchObject({ visible: await where(() => true) });
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect.poll(counts).toMatchObject({ visible: georgia });
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByLabel('Saved filters')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await tools.call('clear_node_filters');
+});
+
+test('WebMCP filters by structure, selects, and saves and uses combinations (#588)', async () => {
+  const { call, fails } = tools;
+  const nodes = await structure();
+  let r = await call('set_node_filters', { rules: [{ op: 'cluster-size', min: 3 }, { op: 'degree', max: 0 }], match: 'any' });
+  expect(r.filters.description).toBe('Show nodes: in a cluster of at least 3 nodes or has at most 0 links');
+  expect(r.filters.kept).toBe(nodes.filter(d => d.size >= 3 || d.degree === 0).length);
+  r = await call('save_node_filters', { name: 'big or alone' });
+  expect(r.saved).toEqual([{ name: 'big or alone', description: 'Show nodes: in a cluster of at least 3 nodes or has at most 0 links' }]);
+  await call('set_node_filters', { rules: [{ op: 'k-core', k: 2 }], action: 'select', match: 'all' });
+  expect(await page.evaluate(() => session.data.nodes.every(d => d.visible))).toBe(true);
+  const selected = await page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
+  expect(selected).toBe((await call('get_filter_state', { bins: 0 })).nodeFilters.kept);
+  r = await call('use_node_filters', { name: 'big or alone' });
+  expect(r.filters.action).toBe('filter');
+  expect(r.counts.nodes.visible).toBe(nodes.filter(d => d.size >= 3 || d.degree === 0).length);
+  expect(await fails('use_node_filters', { name: 'nothing' })).toMatch(/No node filters are saved as "nothing"/);
+  expect(await fails('set_node_filters', { rules: [{ op: 'ego', ids: [] }] })).toMatch(/not a complete rule/);
+  r = await call('save_node_filters', { name: 'big or alone', remove: true });
+  expect(r.saved).toEqual([]);
+  await call('clear_node_filters');
+  await call('clear_selection');
 });
 
 test('a value is shown in its chip as text', async () => {

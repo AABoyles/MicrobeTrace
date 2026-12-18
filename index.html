@@ -346,19 +346,36 @@
                 <div class="col-8">
                   <div class="row g-1 align-items-end">
                     <div class="col-6">
+                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
+                      <select id="node-filter-op" class="form-select form-select-sm">
+                        <optgroup label="A field's value">
+                          <option value="equals">is</option>
+                          <option value="one-of">is one of</option>
+                          <option value="range">is a number from, to</option>
+                          <option value="before">is a date on or before</option>
+                          <option value="after">is a date on or after</option>
+                          <option value="contains">contains</option>
+                        </optgroup>
+                        <optgroup label="The network">
+                          <option value="ego">is near the selected nodes</option>
+                          <option value="degree">has a number of links</option>
+                          <option value="k-core">is in the k-core</option>
+                          <option value="giant-component">is in the largest cluster</option>
+                          <option value="cluster-size">is in a cluster of a size</option>
+                        </optgroup>
+                      </select>
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="equals one-of range before after contains">
                       <label for="node-filter-field" class="form-label small mb-0">Field</label>
                       <select id="node-filter-field" class="form-select form-select-sm"></select>
                     </div>
-                    <div class="col-6">
-                      <label for="node-filter-op" class="form-label small mb-0">Rule</label>
-                      <select id="node-filter-op" class="form-select form-select-sm">
-                        <option value="equals">is</option>
-                        <option value="one-of">is one of</option>
-                        <option value="range">is a number from, to</option>
-                        <option value="before">is a date on or before</option>
-                        <option value="after">is a date on or after</option>
-                        <option value="contains">contains</option>
-                      </select>
+                    <div class="col-6 node-filter-input" data-ops="ego" hidden>
+                      <label for="node-filter-depth" class="form-label small mb-0">Within links</label>
+                      <input id="node-filter-depth" type="number" class="form-control form-control-sm" min="0" max="100" step="1" value="1">
+                    </div>
+                    <div class="col-6 node-filter-input" data-ops="k-core" hidden>
+                      <label for="node-filter-k" class="form-label small mb-0">Links among them, k</label>
+                      <input id="node-filter-k" type="number" class="form-control form-control-sm" min="1" step="1" value="2">
                     </div>
                     <div class="col-12 node-filter-input" data-ops="equals contains before after">
                       <label for="node-filter-value" class="form-label small mb-0">Value</label>
@@ -369,11 +386,11 @@
                       <label for="node-filter-values" class="form-label small mb-0">Values, one per line</label>
                       <textarea id="node-filter-values" class="form-control form-control-sm" rows="3"></textarea>
                     </div>
-                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                    <div class="col-6 node-filter-input" data-ops="range degree cluster-size" hidden>
                       <label for="node-filter-min" class="form-label small mb-0">From</label>
                       <input id="node-filter-min" type="number" class="form-control form-control-sm" step="any">
                     </div>
-                    <div class="col-6 node-filter-input" data-ops="range" hidden>
+                    <div class="col-6 node-filter-input" data-ops="range degree cluster-size" hidden>
                       <label for="node-filter-max" class="form-label small mb-0">To</label>
                       <input id="node-filter-max" type="number" class="form-control form-control-sm" step="any">
                     </div>
@@ -390,9 +407,37 @@
                       <input type="radio" name="node-filter-match" id="node-filter-match-any" value="any" autocomplete="off"> Pass Any
                     </label>
                   </div>
+                  <div class="btn-group btn-group-toggle btn-group-sm w-100 mt-1" role="group" aria-label="What to do with the nodes that pass">
+                    <label class="btn btn-light col" title="Hide the nodes that fail the filters">
+                      <input type="radio" name="node-filter-action" id="node-filter-action-filter" value="filter" autocomplete="off" checked> Hide the Rest
+                    </label>
+                    <label class="btn btn-light col" title="Hide nothing, and select the nodes that pass the filters">
+                      <input type="radio" name="node-filter-action" id="node-filter-action-select" value="select" autocomplete="off"> Select Them
+                    </label>
+                  </div>
                   <ul id="node-filter-chips" class="node-filter-chips list-unstyled mt-2 mb-1" aria-labelledby="node-filters-heading"></ul>
                   <div id="node-filter-summary" class="form-text small" role="status"></div>
                   <button id="node-filter-clear" type="button" class="btn btn-light btn-sm w-100 mt-1" hidden>Clear Filters</button>
+                  <div class="row g-1 align-items-end mt-1" title="Saved filters are kept with the session">
+                    <div class="col-8">
+                      <label for="node-filter-preset-name" class="form-label small mb-0">Save these filters as</label>
+                      <input id="node-filter-preset-name" type="text" class="form-control form-control-sm" maxlength="100" autocomplete="off">
+                    </div>
+                    <div class="col-4">
+                      <button id="node-filter-preset-save" type="button" class="btn btn-light btn-sm w-100">Save Filters</button>
+                    </div>
+                    <div class="col-8 node-filter-presets-row" hidden>
+                      <label for="node-filter-preset" class="form-label small mb-0">Saved filters</label>
+                      <select id="node-filter-preset" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-2 node-filter-presets-row" hidden>
+                      <button id="node-filter-preset-apply" type="button" class="btn btn-light btn-sm w-100">Use</button>
+                    </div>
+                    <div class="col-2 node-filter-presets-row" hidden>
+                      <button id="node-filter-preset-delete" type="button" class="btn btn-light btn-sm w-100">Delete</button>
+                    </div>
+                    <div id="node-filter-preset-error" class="col-12 form-text small text-danger" role="alert" hidden></div>
+                  </div>
                 </div>
               </div>
               <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
