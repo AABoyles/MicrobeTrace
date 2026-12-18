@@ -921,10 +921,15 @@ test('the dark theme draws the map, the globe, its notes and its image export da
     await frames(page, 2);
   };
   // The base palette is measured unshaded: the shading ramp is the user's, and earlier tests in
-  // this file change its colours, so it would make the brightness depend on the order they run in
+  // this file change its colours, so it would make the brightness depend on the order they run in.
+  // (Switching from the globe the test before leaves animates, unless motion is reduced: read
+  // mid-way, the black space round the globe made the light map measure dark)
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await set('map-projection', 'mercator');
   await set('map-shade', 'none');
   await page.evaluate(() => temp.geoMap.fit());
+  await expect.poll(async () => { const f = await frame(); return [f.globe, f.transition]; }).toEqual([false, 0]);
+  await untilStill(page, () => page.evaluate(() => { const { k, x, y } = temp.geoMap.transform; return [k, x, y]; }));
 
   await theme('light');
   const light = await brightness();
