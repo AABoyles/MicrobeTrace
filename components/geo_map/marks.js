@@ -9,6 +9,12 @@ import { midway, naturalCurve } from '../../src/geo.js';
 // A node's radius in pixels
 export const RADIUS = 5;
 
+// The most links the flat map strokes in a frame while it is dragged or zoomed (#661). Where
+// there is no GPU the CPU strokes them, 70,000 taking over half a second a frame; the ones left
+// out are still in the frame's list (they are there to point at), and the frame after the map
+// stops strokes them all.
+export const MOVING_LINKS = 6000;
+
 // A link's stroke: its color at the alpha it's drawn with. There are few colors and many links,
 // so each stroke is parsed once. Returns the function that looks one up, with its own cache.
 export function strokeCache() {
@@ -33,7 +39,7 @@ export function strokeCache() {
  * @param {number} w
  * @param {any} frame what render reports; frame.globe says the globe is drawn (not a blend)
  * @param {{ MT: any, temp: any, settings: any, positions: Map<any, any>, lonLat: (id: any) => number[],
- *   screenAt: (place: number[]) => [number, number] | null, projection: any, blending: boolean,
+ *   screenAt: (place: number[]) => [number, number] | null, projection: any, blending: boolean, moving?: boolean,
  *   world: number, palette: any, strokeOf: (color: string, alpha: number) => string, matchId: string | null }} m
  *   projection is the one drawn under (the blend's, while blending); world the flat map's width
  *   in pixels; matchId the search's match to ring, or null for none
@@ -123,10 +129,14 @@ export function drawMarks(c, w, frame, m) {
       // color, whose edges cross each row of pixels thousands of times, as to draw them one
       // by one; the GPU draws either about as fast (#528).
       const shifts = [0, -world, world];
+      // While the map moves, every step-th link (#661)
+      const step = m.moving ? Math.max(1, Math.ceil(frame.links.length / MOVING_LINKS)) : 1;
+      let index = 0;
       c.lineWidth = 1.5;
       groups.forEach((links, color) => {
         c.strokeStyle = color;
         links.forEach(({ points: [a, b] }) => {
+          if (index++ % step) return;
           for (const shift of shifts) {
             if (Math.max(a[0], b[0]) + shift < 0 || Math.min(a[0], b[0]) + shift > w) continue;
             c.beginPath();

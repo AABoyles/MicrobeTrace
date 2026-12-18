@@ -83,8 +83,11 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
   shown.sort((a, b) => a - b);
   // Measured so, with SwiftShader on a laptop's CPU, a move showed in 80 to 165 ms, but one move in
   // each run (the eighth or ninth) took 14 to 22 s, the software GPU stalling (#658). The median is
-  // what's checked, as before, and a CI runner is about 3 times slower; the stall is #661.
+  // what's checked, as before, and a CI runner is about 3 times slower; the stall (#661) was
+  // the software GPU, so the marks are drawn by the CPU where there is none, and the slowest move
+  // is checked too (a stall is seconds; a CI runner is about 3 times slower than 150 ms).
   expect(shown[Math.floor(shown.length / 2)], 'ms for each move to show: ' + shown.join(', ')).toBeLessThan(1000);
+  expect(shown[shown.length - 1], 'ms for the slowest move to show: ' + shown.join(', ')).toBeLessThan(5000);
   expect(errors).toEqual([]);
   // Leave the browser idle for the next spec in this worker (#650). When the test counted the
   // page's draws rather than the frames shown, the software GPU went on drawing for half a minute
