@@ -786,7 +786,9 @@ test('a session saved with the retired United States projection, shading countie
 });
 
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
-const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
+// (Until the view has mounted, temp.geoMap is missing: polled alone after beforeAll, a test can
+// get here first, so that reads as not yet settled rather than an error, #685)
+const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap ? temp.geoMap.transition : undefined)).toBeNull();
 // The map's canvas, and where the nodes and links went on the canvas over it (#528). (Not that
 // canvas's pixels: reading them moves it from the GPU to the CPU, whose edges differ by a shade.)
 const picture = () => page.evaluate(() => {
