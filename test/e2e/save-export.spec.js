@@ -136,7 +136,7 @@ test('image export has no watermark control, explains Scale and Resolution, and 
 // .mt693-b, inside a div of class mt693-host; exports it both ways, and gives the SVG file's
 // markup and the colour of each square in the PNG. Then takes the rules and the SVG out (#693).
 const exportBothWays = (page, rules) => page.evaluate(async rules => {
-  const sheet = Array.from(document.styleSheets).find(s => s.href && s.href.endsWith('/main.css'));
+  const sheet = Array.from(document.styleSheets).find(s => s.href && s.href.endsWith('/src/css/utilities.css'));
   const ns = 'http://www.w3.org/2000/svg';
   const host = document.createElement('div');
   host.className = 'mt693-host';

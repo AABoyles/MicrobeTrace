@@ -1,0 +1,4 @@
+/* The phylogenetic tree view (components/phylogenetic_tree.html). */
+.tidytree-link path {
+  stroke: rgba(0, 0, 0, 0.6);
+}

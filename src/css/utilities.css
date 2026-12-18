@@ -1,0 +1,12 @@
+/* Utilities (#699), last so they win: single-purpose classes for what Bootstrap's utilities don't
+   cover (#488, #697), and the short form of a label in a narrow view. */
+.mt-muted-strong { color: var(--mt-muted-strong); }
+.mt-w-6em { width: 6em; }
+.mt-w-0 { width: 0%; }
+@container view (max-width: 40rem) {
+  /* The short form of a label, for when there is no room for the long one:
+     the part of the name that stays still names the control */
+  .label-wide {
+    display: none;
+  }
+}

@@ -1,0 +1,9 @@
+/* Elements (#699): bare HTML elements, styled by tag alone. */
+td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Sliders fill their column, as the menus and boxes beside them do */
+input[type="range"] {
+  width: 100%;
+}

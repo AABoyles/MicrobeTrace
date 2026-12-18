@@ -1,0 +1,84 @@
+/* Golden Layout's panels, tabs and splitters, in the app's colors, light and dark. */
+.lm_header.lm_selectable {
+  z-index: 1001 !important;
+}
+.lm_controls .lm_popout {
+  display: none;
+}
+/* A panel's buttons (maximize, close) sit on the menu bar's color, the full height of the tab
+   strip and out to its edge, so they read as part of the bar above them */
+.lm_header .lm_controls {
+  top: 0;
+  right: 0;
+  height: 100%;
+  align-items: center;
+  padding: 0 3px;
+  background-color: var(--bs-tertiary-bg);
+}
+.lm_goldenlayout {
+  background: var(--mt-page) !important;
+}
+/* A view's frame is the drawing background, so the active panel tab joins it (#543). Its border
+   is the panel's, so a panel's tabs and its frame are outlined as one shape, and it is the size
+   container for the views' layouts (#489, see the rules at the end). */
+.lm_content {
+  container: view / inline-size;
+  background: var(--mt-view-bg, var(--mt-surface));
+  border-color: var(--mt-panel-border);
+}
+/* The bars between views side by side, or one above another, are the page's color, the menu bar's
+   and the network summary's, so each view stands apart, framed by them (Golden Layout's theme
+   leaves them almost transparent). Dragging one, or pointing at it, still shows it. */
+.lm_splitter {
+  background: var(--bs-tertiary-bg);
+  opacity: 1;
+}
+/* The tab strip is the menu bar's color, so the two read as one bar over the views */
+.lm_header,
+.lm_selected .lm_header {
+  background: var(--bs-tertiary-bg) !important;
+}
+.lm_header .lm_tab .lm_title {
+  padding-top: 0;
+}
+.lm_header .lm_tab .lm_close_tab {
+  top: 7px;
+}
+/* Inactive tabs are a neutral gray in both themes. The active tab takes the drawing background
+   and its contrast color (--mt-view-bg and --mt-view-ink, set in src/index.js), so it joins the
+   view under it (#543). Golden Layout's own sheet gives .lm_header .lm_tab a grey, so this is as
+   specific as that */
+/* Panel tabs, in text close to the menus' size */
+.lm_header .lm_tab {
+  font-family: inherit;
+  font-size: 13px;
+  height: 20px;
+  line-height: 20px;
+  padding-bottom: 3px;
+  color: var(--mt-tab-text) !important;
+  background-color: var(--mt-tab-inactive);
+  border-color: var(--mt-panel-border);
+  border-top-left-radius: 0.25rem;
+  border-top-right-radius: 0.25rem;
+}
+.lm_header .lm_tab:not(.lm_active):hover {
+  background-color: var(--mt-tab-inactive-hover);
+}
+.lm_header .lm_tab.lm_active {
+  color: var(--mt-view-ink, var(--mt-strong)) !important;
+  background-color: var(--mt-view-bg, var(--mt-page));
+  box-shadow: none !important;
+}
+[data-bs-theme="dark"] .lm_splitter:hover,
+[data-bs-theme="dark"] .lm_splitter.lm_dragging {
+  background: #6c757d;
+}
+/* (Golden Layout's buttons are black images) */
+[data-bs-theme="dark"] .lm_header .lm_tab .lm_close_tab,
+[data-bs-theme="dark"] .lm_header .lm_controls > * {
+  filter: invert(1);
+}
+/* The active tab's close button is drawn in its contrast color, so it is inverted only for white */
+.lm_header .lm_tab.lm_active .lm_close_tab {
+  filter: var(--mt-view-ink-filter, none);
+}

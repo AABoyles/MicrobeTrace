@@ -1,0 +1,31 @@
+/* The heatmap view (components/heatmap.html). */
+.heatmap-plot {
+  position: relative;
+  height: 100%;
+}
+.heatmap-svg {
+  display: block;
+}
+.heatmap-note {
+  position: absolute;
+  top: 40%;
+  left: 0;
+  right: 0;
+  padding: 0 2rem;
+  text-align: center;
+}
+/* The heatmap's three colors, low to high, each captioned */
+.heatmap-colors {
+  display: flex;
+  gap: 0.75rem;
+}
+.heatmap-colors label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+.heatmap-colors .color-value {
+  display: none;
+}

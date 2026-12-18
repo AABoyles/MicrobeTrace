@@ -1,0 +1,24 @@
+/* The sankey diagram view (components/sankey_diagram.html). */
+.sankey-variables {
+  padding-left: 0;
+}
+/* A Sankey diagram's variable: remove, its menu, and a grip to reorder, in one line */
+.sankey-items {
+  list-style-type: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.sankey-selector {
+  flex: 1;
+  min-width: 0;
+}
+.sankey-items .bi-grip-vertical {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sankey-svg {
+  display: block;
+}

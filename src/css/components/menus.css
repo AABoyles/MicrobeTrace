@@ -1,0 +1,54 @@
+/* Menus: popovers under their buttons, shortcuts, on-and-off items, and items a view can't use
+   now. */
+/* The View menu, in two columns of groups */
+.view-menu.show {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+}
+/* The network, the main view, above both columns, and the network summary's
+   switch below them */
+.view-menu .view-menu-top,
+.view-menu .view-menu-bottom {
+  grid-column: 1 / -1;
+}
+/* Menus open as popovers, in the top layer, under their buttons (src/dialogs.js): by
+   CSS anchor positioning where the browser has it, by script where not */
+.dropdown-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+@supports (position-area: block-end) {
+  .dropdown-menu[popover] {
+    position-anchor: --mt-menu;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block;
+    margin-top: var(--bs-dropdown-spacer);
+  }
+}
+/* A menu item's keyboard shortcut */
+.dropdown-item .shortcut {
+  float: right;
+  margin-left: 2rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+}
+/* The menus' on-and-off items show a check when they're on */
+.dropdown-item[aria-pressed="false"] > .bi-check2,
+.dropdown-item[aria-checked="false"] > .bi-check2 {
+  visibility: hidden;
+}
+/* A view that can't open offline (#532): dimmed like a disabled item, but it keeps its hover text,
+   which says why (Bootstrap's .disabled would turn off the pointer, and the hover text with it) */
+/* (So is a view with nothing to show, such as Conflicts when no files disagree, saying why) */
+.dropdown-item.unavailable-offline,
+.dropdown-item.unavailable {
+  color: var(--bs-dropdown-link-disabled-color);
+  background-color: transparent;
+  cursor: not-allowed;
+}
+/* Its reason, on a line of its own. (Not Bootstrap's d-block, whose !important beat [hidden] and
+   showed the reason when there was none, #694) */
+.unavailable-reason {
+  display: block;
+}

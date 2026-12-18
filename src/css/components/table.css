@@ -1,0 +1,212 @@
+/* Tables (src/table.js), in every view and dialog that has one, and rows being dragged
+   (src/sortable.js). */
+/* Tables (src/table.js). A table draws on the view's background, so its active tab joins it
+   (#543). Cells keep to one line, so every row is as tall as the next (a long table draws only
+   the rows in sight, and stands in for the rest by their height); what doesn't fit is cut off
+   with an ellipsis. Every table takes the type of the color legends (.legend-card, .legend-table),
+   as the Table and Aggregation views' do, and so do the Cluster Growth, Cluster Changes and
+   Conflicts views' and Recall's (#553): small values, smaller medium-weight headings in the muted
+   color, and numbers in even-width figures so a column of them lines up. */
+.mt-table {
+  overflow: auto;
+  color: var(--mt-view-ink, var(--bs-body-color));
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+  font-size: 0.8125rem;
+}
+.mt-table-scrolls {
+  scrollbar-gutter: stable;
+}
+.mt-table > table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.mt-table th {
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+  border-bottom: 1px solid var(--mt-rule);
+  position: relative;
+  vertical-align: bottom;
+  border-bottom-color: var(--mt-border);
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--mt-muted);
+}
+.mt-table td {
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mt-table .mt-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* The header, and the few rows pinned under it, stay in sight as the rest scroll */
+.mt-table thead {
+  position: sticky;
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+  top: 0;
+  z-index: 2;
+}
+.mt-table .mt-table-pinned {
+  position: sticky;
+  z-index: 1;
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.mt-table th.mt-table-group {
+  text-align: center;
+}
+.mt-table .mt-table-pinned tr:last-child > td {
+  border-bottom-color: var(--mt-border);
+}
+/* Footer rows (a total) stay in sight at the bottom as the rest scroll, set off by a rule */
+.mt-table tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background-color: var(--mt-view-bg, var(--bs-body-bg));
+}
+.mt-table tfoot tr:first-child > td {
+  border-top: 1px solid var(--mt-border);
+}
+/* A sortable column's title is a button; its arrow follows the title, and shows on columns not
+   sorted only on hover */
+.mt-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.mt-table-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mt-table-arrow {
+  flex: none;
+  border-inline: 5px solid transparent;
+  border-bottom: 6px solid currentColor;
+  visibility: hidden;
+  opacity: 0.5;
+}
+.mt-table-sort:hover .mt-table-arrow {
+  visibility: visible;
+}
+.mt-table th[aria-sort] .mt-table-arrow {
+  visibility: visible;
+  opacity: 1;
+}
+.mt-table th[aria-sort="descending"] .mt-table-arrow {
+  transform: rotate(180deg);
+}
+/* Dragged, a column's right edge sets its width */
+.mt-table-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* A header that can be dragged along the row to move its column: the column being moved is
+   faded, and a bar in the primary color marks where it will go */
+.mt-table th.mt-table-move {
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.mt-table th.mt-table-dragging {
+  cursor: grabbing;
+  opacity: 0.5;
+}
+.mt-table th.mt-table-drop-before {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+.mt-table th.mt-table-drop-after {
+  box-shadow: inset -3px 0 0 var(--bs-primary);
+}
+/* A list item or table row being dragged to a new place (src/sortable.js, #562): it moves among
+   the others as it goes, outlined in the primary color, and nothing is selected on the way */
+.mt-sorting {
+  user-select: none;
+  cursor: grabbing;
+}
+.mt-sort-dragging {
+  outline: 2px dashed var(--bs-primary);
+  outline-offset: -2px;
+  opacity: 0.7;
+}
+/* Every other row striped, and the row under the pointer marked, over any color a view gives it;
+   a row a view outlines (the Table view's selected nodes, #553) has an edge of its color. Both
+   are inset shadows on the cells, which paint over the row's background. */
+.mt-table tbody tr > td {
+  box-shadow: var(--mt-table-edge, 0 0 transparent), inset 0 0 0 100vmax var(--mt-table-tint, transparent);
+}
+.mt-table tbody tr.mt-odd {
+  --mt-table-tint: color-mix(in srgb, currentColor 4%, transparent);
+}
+.mt-table [role="grid"] tbody tr {
+  cursor: pointer;
+}
+.mt-table [role="grid"] tbody tr:hover {
+  --mt-table-tint: color-mix(in srgb, currentColor 9%, transparent);
+}
+.mt-table-tinted [role="grid"] tbody tr[aria-selected="true"] {
+  --mt-table-tint: color-mix(in srgb, var(--bs-primary) 25%, transparent);
+}
+.mt-table tbody tr.mt-table-outlined > td {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:first-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset 3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:last-child {
+  --mt-table-edge: inset 0 3px var(--mt-table-outline), inset 0 -3px var(--mt-table-outline), inset -3px 0 var(--mt-table-outline);
+}
+.mt-table tbody tr.mt-table-outlined > td:only-child {
+  --mt-table-edge: inset 0 0 0 3px var(--mt-table-outline);
+}
+/* The node the search has moved to (#654): bold, and edged in the page's strongest text color */
+.mt-table tbody tr.mt-table-current {
+  font-weight: bold;
+  outline: 3px solid var(--bs-emphasis-color);
+  outline-offset: -3px;
+}
+.mt-table [role="grid"] tbody tr:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.mt-table .mt-table-spacer > td {
+  padding: 0;
+  border: 0;
+}
+/* What a table says when it has no rows, as the views' notes */
+.mt-table-placeholder {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--mt-muted);
+}
+/* The aggregation's table is framed, as are those of the Cluster Growth, Cluster Changes and
+   Conflicts views and Recall's list of stashes, which are alone in their views: the frame ends
+   under the last row (or at the foot of the view, where the table scrolls) rather than at the
+   foot of the view (#553) */
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table {
+  border: 1px solid var(--mt-border-control);
+  border-radius: 0.25rem;
+}
+/* (The frame is the last row's rule, whether the last row is a total or not) */
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table tfoot > tr:last-child > td {
+  border-bottom: 0;
+}

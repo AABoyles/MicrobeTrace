@@ -1,0 +1,89 @@
+/* The network view (components/network.html). */
+.network-view {
+  width: 100%;
+  height: 100%;
+}
+/* Keyboard focus on the network (its node's ring is drawn on the canvas) */
+.network-view:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.network-keys {
+  position: absolute;
+  top: 48px;
+  left: 10px;
+  z-index: 1001;
+  max-width: 22rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--mt-text);
+  background-color: var(--mt-panel);
+  border: 1px solid var(--mt-border);
+  border-radius: 0.25rem;
+}
+.network-keys dt {
+  font-weight: 600;
+}
+.network-keys dd {
+  margin: 0 0 0.25rem;
+}
+/* The network's path tools' note (#589): what is shown, the legend of links away, and Clear */
+.network-analysis {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1000;
+  max-width: min(24rem, calc(100% - 10px));
+  padding: 0.5rem 0.75rem;
+  color: var(--mt-text);
+  background-color: var(--mt-panel);
+  border: 1px solid var(--mt-border);
+  border-radius: 0.25rem;
+}
+.network-analysis-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.network-analysis-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--mt-border);
+  border-radius: 50%;
+}
+.network-analysis-legend li.network-analysis-ramp {
+  flex-direction: column;
+  align-items: stretch;
+  width: 12rem;
+}
+.network-analysis-gradient {
+  display: block;
+  height: 0.75rem;
+  border: 1px solid var(--mt-border);
+}
+.network-analysis-ticks {
+  position: relative;
+  display: block;
+  height: 1.2rem;
+}
+.network-analysis-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.nodes path {
+  cursor: grab;
+}
+.nodes path.selected {
+  stroke: #ff8300;
+  stroke-width: 4px;
+}
+.brush .extent {
+  fill-opacity: 0.1;
+  stroke: #ffffff;
+  shape-rendering: crispEdges;
+}
+/* interaction.js turns the brush's pointer events on while Ctrl is down */
+.network-brush { pointer-events: none; cursor: crosshair; }
+/* interaction.js shows the rectangle (hidden) while dragging */
+.network-brush-rect { border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
+.network-no-links { top: 0.75rem; max-width: 90%; z-index: 5; }

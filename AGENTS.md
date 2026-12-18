@@ -33,6 +33,16 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   `MT.*`). `index.js` wires the page, `settings.js` is the settings store, `events.js` the event
   bus, `session.js` the owner of `session.data`, `graph.js` the network store, `nodes.js` per-file
   node values and provenance, and `formats/` the file formats, one module each.
+- `src/css/` - the app's stylesheets, in ITCSS order, generic first and specific last (#699). Each
+  file has its own `<link>` in `index.html`, in that order: no `@import` (the SVG exports and the
+  service worker's shell list read the links) and no `@layer` (Bootstrap is unlayered, so a layered
+  rule would lose to it). `settings.css` holds the `--mt-*` tokens, `generic.css` the resets,
+  `elements.css` bare tags, `objects.css` layout with no look (panes, the panel dock, toolbars),
+  `components/` one file per shared piece of UI (menus, dialogs, legends, tables, ...), `views/NAME.css`
+  one per view, and `utilities.css` single-purpose classes, last. A new rule goes in the file of what
+  it styles, beside that selector's other rules: each selector has one rule, plus its
+  `[data-bs-theme="dark"]` and `@container` variants in the same file. A new file needs its
+  `<link>`, placed by its layer.
 - `components/` - one view per `NAME.html` + `NAME.js` pair; the `.js` is an ES module that
   `views.js` loads with `import()`. See `components/AGENTS.md`.
 - `workers/` - Web Workers for parsing and heavy computation. See `workers/AGENTS.md`.

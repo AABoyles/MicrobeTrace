@@ -10,7 +10,7 @@ const { minifyFile, MINIFIED } = require("../../scripts/build-site.js");
 const root = path.join(__dirname, "..", "..");
 
 test("the app's scripts and stylesheet are minified, and the built libraries and the service worker are not", () => {
-  for (const file of ["src/index.js", "src/formats/fasta.js", "src/main.css", "components/files.js", "workers/cells.js"]) {
+  for (const file of ["src/index.js", "src/formats/fasta.js", "src/css/components/legends.css", "components/files.js", "workers/cells.js"]) {
     assert.ok(MINIFIED.test(file), file);
   }
   for (const file of ["sw.js", "dist/bundle.primary.js", "vendor/tn93.mjs", "index.html", "components/files.html", "src/README.md"]) {
@@ -59,11 +59,11 @@ test("the app's own modules all minify, and keep their exports", async () => {
 
 test("the stylesheet loses its comments and keeps its rules", () => {
   const css = "/* The page */\n:root {\n  --mt-page: #f8f9fa;\n}\n@container view (max-width: 30rem) {\n  .view-controls { flex-wrap: wrap; }\n}\n";
-  const out = minifyFile(css, "src/main.css");
+  const out = minifyFile(css, "src/css/objects.css");
   assert.doesNotMatch(out, /The page/);
   assert.match(out, /--mt-page:\s*#f8f9fa/);
   assert.match(out, /@container view \(max-width:\s*30rem\)/);
-  // The published copy of main.css is at least as small, once built
-  const site = path.join(root, "_site", "src", "main.css");
-  if (fs.existsSync(site)) assert.ok(fs.statSync(site).size < fs.statSync(path.join(root, "src", "main.css")).size);
+  // The published copy of a stylesheet is smaller, once built
+  const site = path.join(root, "_site", "src", "css", "components", "legends.css");
+  if (fs.existsSync(site)) assert.ok(fs.statSync(site).size < fs.statSync(path.join(root, "src", "css", "components", "legends.css")).size);
 });

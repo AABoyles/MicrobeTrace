@@ -1,0 +1,45 @@
+/* What goes in a view's settings pane: variable menus, check lists, tabs and sections that fold. */
+.node-variables,
+.link-variables {
+  width: 100%;
+}
+/* Checkbox lists to choose several values from (MT.checkList, #563): one column, scrolling when
+   long, as the Table view's column list is (above) in two */
+/* Its Find box, for long lists only: a flex row that [hidden] can still hide (#694) */
+.check-list-find {
+  display: flex;
+}
+.check-list-boxes {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.check-list-boxes .form-check {
+  overflow-wrap: anywhere;
+}
+.tab-pane {
+  border: 2px solid var(--mt-surface);
+  border-top: none;
+  border-bottom-left-radius: 0.25rem;
+  border-bottom-right-radius: 0.25rem;
+  padding: 15px;
+}
+/* A pane's sections open and close: an arrow says which. Colors isn't one
+   (it opens Settings), so it looks like the button it is. */
+.left-pane .card-header button[data-bs-toggle="collapse"]::after {
+  content: "\F282"; /* bi-chevron-down */
+  font-family: bootstrap-icons;
+  font-size: 0.75em;
+  margin-left: 0.5rem;
+  display: inline-block;
+  transition: transform 0.2s;
+}
+.left-pane .card-header button[data-bs-toggle="collapse"].collapsed::after {
+  transform: rotate(-90deg);
+}
+/* The darker link color: the lighter one is too faint on the header's gray */
+.left-pane .card-header .launch-color-options {
+  color: var(--bs-link-hover-color) !important;
+}
+.left-pane .card-header .launch-color-options:hover {
+  text-decoration: underline;
+}

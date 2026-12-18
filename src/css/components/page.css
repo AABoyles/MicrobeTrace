@@ -1,0 +1,28 @@
+/* The page's own notices: the unsupported-browser message and the skip link. */
+.unsupported-browser {
+  display: none;
+}
+.unsupported-browser.shown {
+  display: block;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background-color: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #212529);
+  padding: 2rem;
+  text-align: center;
+  z-index: 1000000;
+}
+/* A skip link, shown (over the menu bar) only while it has focus (#187); the
+   main region is focused by it, and needs no ring */
+.skip-link:focus {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border: 2px solid var(--bs-primary);
+  border-radius: 0.25rem;
+}

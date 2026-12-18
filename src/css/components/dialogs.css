@@ -1,0 +1,58 @@
+/* Dialogs: the <dialog> dressed as Bootstrap's modal, and what the global dialogs (Help, Share,
+   loading) need. */
+/* Dialogs are the browser's <dialog> (src/dialogs.js, #490), dressed as Bootstrap's
+   modals: the element fills the window, like .modal, with the box centred in it.
+   The browser's own frame, padding and size limits are undone. */
+dialog.modal {
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+dialog.modal[open] {
+  display: block;
+}
+/* The page dims behind an action dialog, fading with it */
+dialog.modal::backdrop {
+  background-color: #000;
+  opacity: 0;
+  transition: opacity 0.15s linear;
+}
+dialog.modal.show::backdrop {
+  opacity: 0.5;
+}
+/* The Help dialog's sections */
+.help-modal .modal-body h6 {
+  margin-top: 1.25rem;
+}
+.help-modal .modal-body kbd {
+  white-space: nowrap;
+}
+/* The Help dialog's list of topics: links at least 24 px tall (WCAG 2.5.8) */
+.help-modal ul.small a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+.loading-information {
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 10px;
+  white-space: pre-line;
+}
+.filename {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: auto;
+}
+/* The share dialog's column list and the help's shortcuts are grids, so their cells keep the cell
+   borders that every table had until the cell rule was scoped to the tooltip */
+.share-fields td,
+.shortcuts-table td {
+  border: 1px solid var(--mt-border);
+}

@@ -3,7 +3,7 @@
 // class or attribute, never by ID (#696): a second copy of a view gets a suffix on every ID
 // (src/views.js), so an ID rule for a view's markup would silently miss it. Golden Layout's own
 // classes (lm_*) are the library's and keep its spelling. Every stylesheet under src/ is read, so
-// the check still holds once main.css is split.
+// the check covers every file of src/css/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -72,7 +72,7 @@ const markup = [
 ];
 
 test('the stylesheets and the markup are found', () => {
-  assert.ok(stylesheets.includes('src/main.css'));
+  assert.ok(stylesheets.includes('src/css/settings.css') && stylesheets.length > 30, `only ${stylesheets.length} stylesheets found`);
   assert.ok(markup.length > 20, `only ${markup.length} HTML files found`);
 });
 

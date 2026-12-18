@@ -1,0 +1,149 @@
+/* Controls used everywhere: icon actions, toolbar buttons, toggle groups, color inputs, light
+   buttons and their dark-theme colors, and the size of icon-only buttons. */
+/* Links look like links (Bootstrap's); icon-only actions, like removing a
+   file, are plain icons that darken on hover */
+.icon-action {
+  color: var(--mt-muted);
+  text-decoration: none;
+}
+.icon-action:hover,
+.icon-action:focus-visible {
+  color: var(--mt-strong);
+}
+.icon-action.bi-x-circle:hover {
+  color: var(--bs-danger);
+}
+/* Remove, where it's a row's destructive action */
+.icon-action.icon-remove {
+  color: var(--bs-danger);
+}
+.icon-action.icon-remove:hover,
+.icon-action.icon-remove:focus-visible {
+  color: #b02a37;
+}
+.view-controls button {
+  border: 1px solid var(--mt-border);
+}
+/* Keyboard focus on a toolbar button shows as a ring, not a pressed button */
+.view-controls .btn:focus-visible {
+  background-color: var(--bs-btn-bg);
+  border-color: var(--bs-btn-border-color);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.35);
+}
+/* A toolbar button that can't be used now stays solid over the view */
+.view-controls .btn:disabled {
+  opacity: 1;
+  color: var(--bs-secondary-color);
+  background-color: var(--mt-panel);
+}
+/* The chosen option in a toggle group (grey read as disabled). Each option is
+   a label.btn holding its input, so the browser checks it and :has() styles it
+   with no script (#326). */
+.btn-group-toggle > .btn:has(> input:checked) {
+  position: relative;
+  z-index: 1;
+  background-color: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary);
+  color: var(--bs-primary-text-emphasis);
+  font-weight: 500;
+}
+/* Toggle-button groups: the inputs are hidden and the labels are the buttons.
+   The inputs still take focus and arrow keys, so the label shows the focus. */
+.btn-group-toggle > .btn input[type="radio"],
+.btn-group-toggle > .btn input[type="checkbox"] {
+  position: absolute;
+  clip: rect(0, 0, 0, 0);
+  pointer-events: none;
+}
+.btn-group-toggle > .btn:has(> input:focus-visible) {
+  z-index: 2;
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.35);
+}
+/* A toggle group in a pane or dialog fits its column: its options take
+   their text's width and share what's left, shrinking (rather than spilling
+   out) only when they must. Each is divided from the next. */
+:is(.left-pane, .modal) .btn-group-toggle > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-group-toggle > .btn + .btn {
+  border-left: 1px solid var(--mt-border-control);
+}
+/* Color settings: a swatch, with its value beside it (see src/binder.js) */
+input[type="color"].form-control {
+  display: inline-block;
+  vertical-align: middle;
+  width: 3rem;
+  height: calc(1.5em + 0.5rem + 2px);
+  padding: 0.125rem;
+}
+.color-value {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+  font-size: 0.8125rem;
+  color: var(--mt-muted-strong);
+}
+/* Light buttons (and groups of them) get a border; other kinds have their own */
+a.btn.btn-light,
+button.btn.btn-light,
+.btn-group {
+  border: 1px solid var(--mt-border-control);
+  border-radius: 0.25rem;
+}
+/* Bootstrap 4's tab links were gray; Bootstrap 5 colors them as links */
+.nav-tabs .nav-link {
+  color: var(--mt-muted-strong);
+}
+/* Icon-only buttons are at least 24 by 24 px (WCAG 2.5.8) */
+button[data-mt-name], a[data-mt-name] {
+  min-width: 24px;
+  min-height: 24px;
+}
+a[data-mt-name].icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+/* (Bootstrap's primary and danger are too dark to read as text on dark) */
+[data-bs-theme="dark"] .btn-outline-primary {
+  --bs-btn-color: #6ea8fe;
+  --bs-btn-border-color: #6ea8fe;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #6ea8fe;
+  --bs-btn-hover-border-color: #6ea8fe;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #8bb9fe;
+  --bs-btn-active-border-color: #8bb9fe;
+}
+[data-bs-theme="dark"] .btn-outline-danger {
+  --bs-btn-color: #ea868f;
+  --bs-btn-border-color: #ea868f;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #ea868f;
+  --bs-btn-hover-border-color: #ea868f;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #f1aeb5;
+  --bs-btn-active-border-color: #f1aeb5;
+}
+[data-bs-theme="dark"] .link-primary {
+  color: #6ea8fe !important;
+}
+[data-bs-theme="dark"] .btn-light {
+  --bs-btn-color: #dee2e6;
+  --bs-btn-bg: #343a40;
+  --bs-btn-border-color: #495057;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #3d434a;
+  --bs-btn-hover-border-color: #5c636a;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #495057;
+  --bs-btn-active-border-color: #6c757d;
+  --bs-btn-disabled-color: #adb5bd;
+  --bs-btn-disabled-bg: #2b3035;
+  --bs-btn-disabled-border-color: #495057;
+}

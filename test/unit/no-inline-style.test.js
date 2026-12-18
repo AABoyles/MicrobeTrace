@@ -1,6 +1,6 @@
 // The page's own markup carries no style="" attribute, so style-src can drop
 // 'unsafe-inline' (#488): a style attribute parsed from markup is what that
-// policy blocks. Spacing and layout live in classes in src/main.css.
+// policy blocks. Spacing and layout live in classes in src/css/.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

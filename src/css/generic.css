@@ -1,0 +1,51 @@
+/* Generic (#699): the page's box and the resets that apply to every element: text selection,
+   reduced motion, the view transition. */
+html {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  /* Room for the menu bar, which wraps onto a second row in narrow windows
+     (src/index.js measures it) */
+  padding-top: var(--navbar-height, 38px);
+  background-color: var(--mt-page);
+  -webkit-touch-callout: none; /* iOS Safari */
+  -webkit-user-select: none; /* WebKit's name, kept for Safari */
+  user-select: none;
+}
+.selectable,
+[type="text"] {
+  -webkit-touch-callout: auto; /* iOS Safari */
+  -webkit-user-select: auto; /* WebKit's name, kept for Safari */
+  user-select: auto;
+}
+/* Less motion for those who ask for it (#191): no transitions, and any animation holds still
+   (the views check MT.reducedMotion for their own continuous motion) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* A view transition (src/view-transition.js, #491) crossfades the whole page
+   in a short moment, so a change such as the theme doesn't flash */
+::view-transition-group(root) {
+  animation-duration: 0.25s;
+}

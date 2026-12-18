@@ -1,0 +1,84 @@
+/* The waterfall view (components/waterfall.html). */
+/* (The view draws on its own background, the theme's unless one is set, and its
+   text takes the contrast color the view sets, #427.) Its three lists look like the
+   Table and Aggregation views' tables (#553): each framed, headed in the color legends'
+   small muted type, its items in their type with a rule between, every other one
+   striped, the one under the pointer marked, and the chosen one tinted. */
+.waterfall {
+  color: var(--bs-body-color);
+  padding: 10px;
+  min-height: 100%;
+  font-size: 0.8125rem;
+}
+.waterfall-list {
+  border: 1px solid var(--mt-border-control);
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+.waterfall-heading {
+  display: flex;
+  margin: 0;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: var(--mt-muted);
+  border-bottom: 1px solid var(--mt-border);
+}
+/* What to choose in an empty column, and what isn't listed, as a table's placeholder */
+.waterfall-note {
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--mt-muted);
+}
+.waterfall .list-group {
+  border-radius: 0;
+}
+.waterfall .list-group-item {
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--mt-rule);
+  border-radius: 0;
+}
+.waterfall .list-group-item:last-child {
+  border-bottom: 0;
+}
+.waterfall .list-group-item:nth-child(even) {
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+.waterfall .list-group-item:hover {
+  color: inherit;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+.waterfall .list-group-item.active {
+  color: inherit;
+  background-color: color-mix(in srgb, var(--bs-primary) 25%, transparent);
+  border-color: var(--mt-rule);
+}
+.waterfall .list-group-item:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+/* Numbers line up, as a table's counts do */
+.waterfall .list-group-item small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.hide-if-not-active {
+  display: none;
+}
+.active .hide-if-not-active {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ellipsis-to-fit {
+  text-overflow: ellipsis;
+  display: inline;
+  overflow: hidden;
+  white-space: nowrap;
+}

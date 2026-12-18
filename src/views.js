@@ -202,7 +202,7 @@ const openView = contentItem => {
 MT.views = Object.fromEntries(VIEW_NAMES.map(view => [view, null]));
 
 // A settings pane (.left-pane) is this many pixels wide, and slides in from
-// this far off the left edge when closed (the -400px in main.css)
+// this far off the left edge when closed (the -400px in src/css/objects.css)
 const PANE_WIDTH = 400;
 
 // Slides a view's settings pane (.left-pane) in or out

@@ -1,0 +1,138 @@
+/* Search (Edit > Find): the form in the menu bar, its suggestions, and the halo on the node it
+   finds. */
+/* Search: the box, match case (Aa) and whole words (ab), and the field */
+.search-form {
+  gap: 0.25rem;
+}
+/* (Bootstrap's d-flex would show it hidden) */
+.search-form[hidden] {
+  display: none !important;
+}
+.search-close {
+  flex: none;
+  margin-left: 0.25rem;
+}
+.search-input {
+  width: 13rem;
+}
+/* (A fixed width: the toolbar doesn't jump when the fields arrive) */
+.search-field {
+  width: 7rem;
+}
+.search-option {
+  min-width: 2rem;
+  font-weight: 500;
+}
+/* Which match the network shows, and the buttons that step through them (#575) */
+.search-count {
+  min-width: 3.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.search-step {
+  min-width: 1.75rem;
+}
+.search-option .whole-word {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* The form's controls are as tall as a menu (1.5rem), so opening it doesn't
+   make the menu bar taller and push the views down. Bootstrap's small controls
+   and close button are 2rem. */
+.search-form .form-control,
+.search-form .form-select,
+.search-form .btn {
+  height: 1.5rem;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+}
+.search-form .btn-close {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background-size: 0.75rem;
+}
+.search-form .search-option.active {
+  background-color: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary);
+  color: var(--bs-primary-text-emphasis);
+}
+.autocomplete-wrapper {
+  position: relative;
+}
+.autocomplete-wrapper .search-results {
+  position: absolute;
+  z-index: 1100;
+  top: 100%;
+  left: 0;
+  right: 0;
+  border: solid 1px var(--mt-border);
+  min-height: 50px;
+  max-height: 200px;
+  overflow: scroll;
+  list-style: none;
+  padding: 2px;
+  background: var(--mt-surface);
+}
+.autocomplete-wrapper .search-results li {
+  padding: 5px;
+  margin: 0;
+  font-size: 13px;
+}
+.autocomplete-wrapper .search-results li:hover {
+  background: var(--mt-hover);
+  cursor: pointer;
+}
+.autocomplete-wrapper .search-results li.active {
+  background: var(--mt-hover);
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+.autocomplete-wrapper .search-results li.no-matches {
+  color: var(--bs-danger-text-emphasis);
+  cursor: default;
+}
+.autocomplete-wrapper .search-results li.no-matches:hover {
+  background: inherit;
+}
+@media (max-width: 1199.98px) {
+  .search-form {
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+  }
+}
+@media (max-width: 640px) {
+  .search-input {
+    width: 100%;
+    max-width: 13rem;
+  }
+}
+/* The ring around the node the search has moved to, in the views other than the network (#654,
+   src/view-search.js): dark inside light, so it shows whatever the node's and the background's
+   colours. It pulses three times, which reduced motion stills (#191). */
+.search-halo {
+  pointer-events: none;
+}
+.search-halo circle {
+  fill: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: search-halo-pulse 1.2s ease-in-out 3;
+}
+.search-halo .search-halo-outer {
+  stroke: #ffffff;
+  stroke-width: 5;
+}
+.search-halo .search-halo-inner {
+  stroke: #000000;
+  stroke-width: 2;
+}
+@keyframes search-halo-pulse {
+  50% {
+    transform: scale(1.5);
+  }
+}

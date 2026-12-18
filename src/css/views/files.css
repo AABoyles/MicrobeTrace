@@ -1,0 +1,166 @@
+/* The Files view (components/files.html): the drop zone, file rows, previews, the data check and
+   the sequence controls. */
+.file-table {
+  height: calc(100% - 50px);
+}
+/* The empty Files view: where to drop files, or click to add them */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+  padding: 4rem 1rem;
+  border: 2px dashed var(--mt-faint);
+  border-radius: 0.5rem;
+  color: var(--mt-muted);
+  text-align: center;
+  cursor: pointer;
+}
+.drop-zone .bi {
+  font-size: 3rem;
+  line-height: 1;
+}
+.drop-zone-title {
+  font-size: 1.125rem;
+  color: var(--mt-strong);
+}
+.drop-zone-hint {
+  font-size: 0.875rem;
+}
+.drop-zone:hover,
+.file-panel.dragging .drop-zone {
+  border-color: var(--bs-primary);
+  background-color: var(--bs-primary-bg-subtle);
+}
+/* A file's row: its grip, name and kind, then resave and remove */
+.file-grip {
+  cursor: grab;
+  color: var(--mt-faint);
+  margin-right: 0.25rem;
+  touch-action: none;
+}
+.file-grip:hover {
+  color: var(--mt-muted-strong);
+}
+.file-order-hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--mt-muted);
+}
+.file-table-row .file-name {
+  display: flex;
+  align-items: center;
+}
+.file-table-row .file-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-table-row {
+  border: 1px solid var(--mt-rule);
+  border-radius: 0.25rem;
+  margin: 10px 0;
+  background: var(--mt-panel) !important;
+  padding: 15px;
+}
+.file-table-row .btn:not(.active) {
+  background-color: var(--mt-surface);
+}
+/* A file's preview (#552): a box of fixed size that scrolls both ways, its header row kept in
+   view, the rows striped, and each heading a button that sorts by its column */
+.file-preview-body {
+  max-height: 20rem;
+  overflow: auto;
+}
+.file-preview-body table {
+  width: max-content;
+  min-width: 100%;
+}
+.file-preview-body td,
+.file-preview-body th {
+  white-space: nowrap;
+}
+.file-preview-body .table > thead > tr > * {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--mt-surface);
+  box-shadow: inset 0 -1px 0 var(--mt-rule);
+}
+.file-preview-sort {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-align: start;
+}
+.file-preview-sort::after {
+  content: " \2195";
+  color: var(--mt-faint);
+}
+th[aria-sort="ascending"] .file-preview-sort::after {
+  content: " \2191";
+  color: inherit;
+}
+th[aria-sort="descending"] .file-preview-sort::after {
+  content: " \2193";
+  color: inherit;
+}
+.file-preview-controls .form-control,
+.file-preview-controls .form-select {
+  width: auto;
+}
+/* The Files view's data check (#582, #624): each finding opens to its full list */
+.data-check {
+  margin-bottom: 1rem;
+}
+.data-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.data-check-item {
+  border: 1px solid var(--mt-rule);
+  border-left: 4px solid var(--bs-warning);
+  border-radius: 0.25rem;
+  background: var(--mt-panel);
+  padding: 6px 10px;
+  margin: 6px 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.data-check-all {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 6px 0;
+}
+/* The demo button under the Files view's drop zone */
+.drop-zone-demo {
+  text-align: center;
+  color: var(--mt-muted);
+}
+/* What a pane pushes aside (MT.paneToggle) */
+.file-panel,
+.file-footer {
+  transition: padding-left 0.4s ease-in-out;
+}
+/* The sequence controls' preview scrolls inside the dialog */
+.alignment-preview {
+  max-width: 100%;
+  padding: 0;
+  min-height: 115px;
+  max-height: 300px;
+  overflow: auto;
+}
+@container view (max-width: 30rem) {
+  /* A footer button keeps its label on one line, and moves to a row of its own when
+     there is no room beside the others ("Sequence Settings" in Files, #603) */
+  .file-footer .btn {
+    white-space: nowrap;
+  }
+}

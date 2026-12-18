@@ -1,0 +1,37 @@
+/* The tooltip over the views, and the name an icon-only button shows on keyboard focus. */
+.mt-tooltip {
+  position: fixed;
+  color: var(--mt-text);
+  background-color: var(--mt-panel) !important;
+  border: 1px solid var(--mt-border);
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+  opacity: 0;
+  display: block;
+  max-width: 20%;
+  max-height: 20%;
+  overflow-wrap: break-word;
+  overflow-y: auto;
+  z-index: 10000;
+  /* It only shows, and follows the mouse. Hidden (transparent), it still sat
+     in the middle of the page, where the body's flex centring put it, and
+     caught the clicks and wheel turns meant for the view under it. */
+  pointer-events: none;
+}
+.mt-tooltip table, .mt-tooltip td {
+  border:1px solid var(--mt-border);
+  border-radius:.25rem;
+}
+/* A name on keyboard focus for icon-only buttons (#192), as the title shows
+   on hover; Escape dismisses it */
+.mt-focus-tip {
+  position: fixed;
+  z-index: 10000;
+  max-width: 20rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--bs-emphasis-color);
+  color: var(--bs-body-bg);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
