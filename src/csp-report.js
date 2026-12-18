@@ -41,7 +41,7 @@ export function blockedSourceKind(blockedURI) {
  * @returns {string}
  */
 export function cspViolationText({ violatedDirective, blockedURI }) {
-  return `Blocked by the content security policy: ${violatedDirective || 'an unnamed directive'} for ${blockedSourceKind(blockedURI)}. The page is unchanged; this is a report, not a request.`;
+  return `Blocked by the content security policy: ${violatedDirective || 'an unnamed directive'} for ${blockedSourceKind(blockedURI)}.`;
 }
 
 /**
