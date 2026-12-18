@@ -146,9 +146,11 @@ test('while a path is picked, a click on a node ends it there rather than select
   await page.mouse.move(x, y);
   // (cosmos.gl finds the point under the pointer on its next frames)
   await expect.poll(() => page.evaluate(() => temp.network.graph.store.hoveredPoint !== undefined)).toBe(true);
-  const hovered = await page.evaluate(() => temp.network.points[temp.network.graph.store.hoveredPoint.index]._id);
   await page.mouse.click(x, y);
   await expect.poll(async () => (await analysis()).kind).toBe('path');
+  // The node under the pointer when it clicked, read after the click: where nodes overlap, cosmos.gl
+  // can settle on another of them between a read before the click and the click itself (#660)
+  const hovered = await page.evaluate(() => temp.network.points[temp.network.graph.store.hoveredPoint.index]._id);
   expect((await analysis()).to).toBe(hovered);
   expect(await page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBe(0);
   expect(errors).toEqual([]);
