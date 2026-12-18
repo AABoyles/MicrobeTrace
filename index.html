@@ -98,7 +98,7 @@
             <button type="button" class="dropdown-item viewbutton" data-href="aggregation">Aggregation</button>
             <button type="button" class="dropdown-item viewbutton" data-href="waterfall">Waterfall</button>
             <button type="button" class="dropdown-item viewbutton" data-href="cluster_growth">Cluster Growth</button>
-            <button type="button" class="dropdown-item viewbutton" data-href="conflicts">Conflicts<span class="unavailable-reason small d-block" aria-hidden="true" hidden>No conflicts in the loaded files</span></button>
+            <button type="button" class="dropdown-item viewbutton" data-href="conflicts">Conflicts<span class="unavailable-reason small" aria-hidden="true" hidden>No conflicts in the loaded files</span></button>
             <button type="button" class="dropdown-item viewbutton" data-href="cluster_changes">Cluster Changes</button>
             <button type="button" class="dropdown-item viewbutton" data-href="network_statistics">Network Statistics</button>
             <h6 class="dropdown-header">Maps</h6>
@@ -114,11 +114,11 @@
         <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Help</button>
         <div class="dropdown-menu">
           <button type="button" id="help-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#help-modal">Help</button>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="wiki-tab" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener">Online Help (wiki)</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener">Report Bug</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="wiki-tab" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Online Help (wiki)</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Troubleshoot Caching</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Report Bug</a>
           <button type="button" id="shortcuts-tab" class="dropdown-item" data-help="help-shortcuts">Keyboard and Mouse Tips</button>
-          <div class="dropdown-divider if-online"></div>
+          <div class="dropdown-divider if-online" hidden></div>
           <button type="button" id="about-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#about-modal">About</button>
         </div>
       </li>
@@ -132,7 +132,7 @@
       <div class="autocomplete-wrapper">
         <input type="search" id="search" class="form-control form-control-sm search-input" placeholder="Search nodes by ID" autocomplete="off" disabled
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-activedescendant="">
-        <ul id="search-results" class="search-results" role="listbox" aria-label="Matching values"></ul>
+        <ul id="search-results" class="search-results" role="listbox" hidden aria-label="Matching values"></ul>
       </div>
       <!-- Step through the matches, which the network brings into view (#575) -->
       <span id="search-count" class="search-count" role="status"></span>
@@ -254,7 +254,7 @@
   <!-- Along the bottom of the page, under every view: the timeline's bar, and the network
        summary's one line (#529). The views end above them. -->
   <div id="page-bottom" class="page-bottom">
-    <div id="global-timeline-wrapper" class="global-timeline-wrapper">
+    <div id="global-timeline-wrapper" class="global-timeline-wrapper" hidden>
       <div id="global-timeline" class="global-timeline">
         <div id="global-timeline-controls" class="global-timeline-controls">
           <button type="button" id="timeline-play-button" class="btn btn-light btn-sm timeline-play-button"><span class="bi bi-play-fill me-1" aria-hidden="true"></span>Play</button>
@@ -747,22 +747,22 @@
             patients (nodes). MicrobeTrace Classic can be deployed on laptops to locations without any Internet access, thereby
             reducing both the startup cost and analysis time and effort.
           </p>
-          <p class="if-online">
+          <p class="if-online" hidden>
             <a href="https://github.com/aaboyles/MicrobeTrace/wiki" target="_blank" rel="noreferrer noopener">Read the MicrobeTrace wiki</a>
           </p>
           <p>
             MicrobeTrace was originally built by the Molecular Epidemiology and Bioinformatics Team at the US Centers
             for Disease Control and Prevention (CDC) in Atlanta. This copy is maintained independently at
-            <a href="https://aaboyles.github.io/MicrobeTrace/" target="_blank" rel="noreferrer noopener" class="if-online">aaboyles.github.io/MicrobeTrace</a>;
+            <a href="https://aaboyles.github.io/MicrobeTrace/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>aaboyles.github.io/MicrobeTrace</a>;
             CDC does not operate or endorse it. Report problems at
-            <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="if-online">GitHub Issues</a>.
+            <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="if-online" hidden>GitHub Issues</a>.
           </p>
           <p>
             To cite MicrobeTrace, cite its paper in PLOS Computational Biology (2021) by DOI:
-            <a href="https://doi.org/10.1371/journal.pcbi.1009300" target="_blank" rel="noreferrer noopener" class="if-online">10.1371/journal.pcbi.1009300</a>.
+            <a href="https://doi.org/10.1371/journal.pcbi.1009300" target="_blank" rel="noreferrer noopener" class="if-online" hidden>10.1371/journal.pcbi.1009300</a>.
             This copy and CDC's MicrobeTrace share an origin, so cite the DOI for either.
           </p>
-          <p>Map data: made with Natural Earth. Free vector and raster map data @ <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="if-online">naturalearthdata.com</a>. Cities and postcodes from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="if-online">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer noopener" class="if-online">CC BY 4.0</a>. District boundaries from <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer noopener" class="if-online">geoBoundaries</a> (Runfola et al., 2020), under each country's own licence, which is listed with its source in <code>data/districts.json</code>.</p>
+          <p>Map data: made with Natural Earth. Free vector and raster map data @ <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>naturalearthdata.com</a>. Cities and postcodes from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>CC BY 4.0</a>. District boundaries from <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>geoBoundaries</a> (Runfola et al., 2020), under each country's own licence, which is listed with its source in <code>data/districts.json</code>.</p>
           <h4 id="privacy-heading" class="h5">Privacy</h4>
           <ul id="privacy-statement" aria-labelledby="privacy-heading">
             <li><strong>Your data stays in this browser.</strong> Files you load are processed on this computer and are never uploaded.</li>

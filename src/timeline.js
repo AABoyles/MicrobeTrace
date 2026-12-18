@@ -129,7 +129,7 @@ export function installTimeline(MT, env, { fitBottom }) {
 
   // The timeline's bar sits below the views, which shrink to make room for it
   function showTimelineBar(open) {
-    byId("global-timeline-wrapper").style.display = open ? "block" : "none";
+    byId("global-timeline-wrapper").hidden = !open;
     fitBottom();
   }
 

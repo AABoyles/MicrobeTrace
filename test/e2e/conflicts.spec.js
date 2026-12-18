@@ -211,6 +211,8 @@ test('with files that agree, or none, the Conflicts button is unavailable and sa
   await expect(button).not.toHaveAttribute('aria-disabled');
   await expect(button).not.toHaveAttribute('title');
   await expect(button.locator('.unavailable-reason')).toHaveJSProperty('hidden', true);
+  // and hidden is hidden: no display utility overrides it (#694)
+  expect(await button.locator('.unavailable-reason').evaluate(el => getComputedStyle(el).display)).toBe('none');
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });

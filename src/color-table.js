@@ -108,7 +108,7 @@ export function installColorTables(MT, env) {
     const widget = name => kind + "-color-table-" + name;
     if (variable === "None") {
       table.replaceChildren();
-      wrapper.style.display = "none";
+      wrapper.hidden = true;
       events.emit(kind + "-color-change");
       return;
     }
@@ -124,7 +124,7 @@ export function installColorTables(MT, env) {
     if (ramp) {
       table.replaceChildren(rampLegend(ramp, aggregates, { total, counts, frequencies }));
       MT.legendHead(wrapper, colorTableTitle(kind, variable), Object.keys(aggregates).length);
-      wrapper.style.display = get(widget("show")) ? "" : "none";
+      wrapper.hidden = !get(widget("show"));
       events.emit(kind + "-color-change");
       return;
     }
@@ -138,7 +138,7 @@ export function installColorTables(MT, env) {
     MT.legendHead(wrapper, colorTableTitle(kind, variable), values.length);
 
     MT.sortableLegend(body);
-    wrapper.style.display = get(widget("show")) ? "" : "none";
+    wrapper.hidden = !get(widget("show"));
     events.emit(kind + "-color-change");
   }
 
@@ -245,7 +245,7 @@ export function installColorTables(MT, env) {
     });
     settings.subscribe(kind + "-color-variable", () => showColorTable(kind));
     const showWrapper = () => {
-      wrapper.style.display = get(kind + "-color-table-show") && get(kind + "-color-variable") !== "None" ? "" : "none";
+      wrapper.hidden = !get(kind + "-color-table-show") || get(kind + "-color-variable") === "None";
     };
     settings.subscribe(kind + "-color-table-show", showWrapper, { reload: true });
     // And at startup: until then a table with no color variable showed as an empty sliver with

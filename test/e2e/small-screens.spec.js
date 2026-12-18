@@ -69,9 +69,11 @@ for (const width of [390, 320]) {
       const close = pane.locator('.pane-close');
       await expect(close).toHaveText('Close');
       await expect(close).toBeVisible();
+      // (Measured once the pane has slid in: mid-slide its Close can still be over a button)
+      await pane.evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
       const boxes = await page.evaluate(() => {
         const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; };
-        const pane = document.querySelector('.left-pane:not([style*="none"])');
+        const pane = document.querySelector('.left-pane:not([hidden])');
         const toolbar = Array.from(pane.closest('.lm_content, .network-view').querySelectorAll('.view-controls .btn')).filter(b => b.offsetParent);
         return { close: box(pane.querySelector('.pane-close')), toolbar: toolbar.map(box) };
       });

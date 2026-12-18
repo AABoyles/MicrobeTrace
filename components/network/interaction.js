@@ -25,7 +25,8 @@ export function bindBrush(view) {
   };
   view.brushLayer.addEventListener('mousedown', e => {
     view.brushStart = brushPoint(e);
-    Object.assign(view.brushRect.style, { display: 'block', left: view.brushStart[0] + 'px', top: view.brushStart[1] + 'px', width: 0, height: 0 });
+    view.brushRect.hidden = false;
+    Object.assign(view.brushRect.style, { left: view.brushStart[0] + 'px', top: view.brushStart[1] + 'px', width: 0, height: 0 });
   });
   view.brushLayer.addEventListener('mousemove', e => {
     if (!view.brushStart) return;
@@ -40,7 +41,7 @@ export function bindBrush(view) {
     const [x, y] = brushPoint(e);
     const rect = [[Math.min(x, view.brushStart[0]), Math.min(y, view.brushStart[1])], [Math.max(x, view.brushStart[0]), Math.max(y, view.brushStart[1])]];
     view.brushStart = null;
-    view.brushRect.style.display = 'none';
+    view.brushRect.hidden = true;
     if (rect[1][0] - rect[0][0] < 2 && rect[1][1] - rect[0][1] < 2) return;
     const inside = new Set(view.graph.findPointsInRect(rect).map(i => view.points[i]._id));
     host.app.session.data.nodes.forEach(d => {

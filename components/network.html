@@ -6,7 +6,7 @@
   <div class="network-cosmos position-absolute top-0 start-0 w-100 h-100"></div>
   <canvas class="network-overlay position-absolute top-0 start-0 pe-none"></canvas>
   <div class="network-brush position-absolute top-0 start-0 w-100 h-100">
-    <div class="network-brush-rect position-absolute"></div>
+    <div class="network-brush-rect position-absolute" hidden></div>
   </div>
   <div class="network-no-links position-absolute start-50 translate-middle-x alert alert-warning small py-2 px-3 mb-0" role="status" hidden>
     <span class="network-no-links-text"></span>
@@ -60,7 +60,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <a class="nav-link active" id="nodes-tab" data-bs-toggle="tab" href="#network-node-settings" role="tab" aria-controls="network-node-settings" aria-selected="true">Nodes</a>
@@ -270,7 +270,7 @@
                 <div class="col-4"><label for="link-length">Length</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-length" data-setting="link-length" min="0" max="200" value="0" aria-describedby="link-length-help"><div id="link-length-help" class="form-text small">How far apart linked nodes settle.</div></div>
               </div>
-              <div class="row hide-for-hiv-trace mb-3 align-items-baseline" title="Should links show arrowheads pointing to their targets?">
+              <div class="row mb-3 align-items-baseline" title="Should links show arrowheads pointing to their targets?">
                 <div class="col-4">Arrows</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
