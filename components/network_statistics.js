@@ -10,12 +10,14 @@
 //
 // Each per-node measure can be written to the nodes as a field (setting network-statistics-fields,
 // saved with the session) through MT.session.setNodeValues, so Color By, Size By, the node filters
-// and the Table can use it; it is written again with each new result while the view is open.
+// and the Table can use it; it is written again with each new result while the view is open, and
+// by src/network-statistics-fields.js while it is closed (#662).
 // Library globals (XLSX) stay globals; MT and the session come from ctx.
 import * as intl from '../src/format.js';
 import { plural } from '../src/format.js';
 import { createTable } from '../src/table.js';
 import { networkFromGraph, networkOfNodes } from '../src/network-algorithms.js';
+import { visibleNetwork as visibleNetworkOf } from '../src/network-statistics-fields.js';
 import { toCSR, quickStatistics, clusterDiameters } from '../workers/network-statistics.js';
 
 // Above this many connected nodes, an estimate from SAMPLE_SOURCES of them is shown first
@@ -283,22 +285,14 @@ export function mount(root, ctx) {
     if (fraction !== null) progress.value = Math.round(100 * fraction);
   };
 
-  // The visible network, and a key that changes when it does
-  function visibleNetwork() {
-    const g = ctx.session.data.graph;
-    const shown = ctx.session.data.nodes.filter(d => d.visible !== false);
-    let hash = 0;
-    shown.forEach(d => { hash = (Math.imul(hash, 31) + (g.index.get('' + d._id) ?? -1)) | 0; });
-    const visibleKey = [g.edgeCount, g.visibleVersion, g.visibleCount, shown.length, hash].join(':');
-    return { g, shown, visibleKey };
-  }
+  const visibleNetwork = () => visibleNetworkOf(ctx.session);
 
   // Works everything out again, if the visible network has changed (or always, with force)
   let graphSeen = null;
   function compute(force = false) {
     if (MT.viewWidth(root) <= 0) { stale = true; return; }
     stale = false;
-    const { g, shown, visibleKey } = visibleNetwork();
+    const { g, shown, key: visibleKey } = visibleNetwork();
     if (!force && g === graphSeen && visibleKey === key) return;
     graphSeen = g;
     key = visibleKey;
