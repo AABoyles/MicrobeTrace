@@ -575,7 +575,6 @@ svg.threshold-sweep-chart line.threshold-mark {
   position: absolute;
   top: 0px;
   left: -400px;
-  display: none;
   width: min(400px, 100%);
   max-width: 100%;
   padding: 10px;
@@ -610,6 +609,10 @@ svg.threshold-sweep-chart line.threshold-mark {
 }
 /* Checkbox lists to choose several values from (MT.checkList, #563): one column, scrolling when
    long, as the Table view's column list is (above) in two */
+/* Its Find box, for long lists only: a flex row that [hidden] can still hide (#694) */
+.check-list-find {
+  display: flex;
+}
 .check-list-boxes {
   max-height: 12rem;
   overflow-y: auto;
@@ -634,9 +637,6 @@ svg.threshold-sweep-chart line.threshold-mark {
 }
 .left-pane .tab-content {
   background: var(--mt-surface);
-}
-.if-online {
-  display: none;
 }
 .mt-tooltip {
   position: fixed;
@@ -1135,6 +1135,11 @@ button.navbar-toggler {
   background-color: transparent;
   cursor: not-allowed;
 }
+/* Its reason, on a line of its own. (Not Bootstrap's d-block, whose !important beat [hidden] and
+   showed the reason when there was none, #694) */
+.unavailable-reason {
+  display: block;
+}
 label[for="open-tab"] {
   cursor: pointer;
 }
@@ -1440,7 +1445,6 @@ button.btn.btn-light,
   z-index: 1001;
 }
 .global-timeline-wrapper {
-  display: none; /* showTimelineBar sets it from script, which the CSP allows (#488) */
   position: relative;
   background: var(--mt-page);
   border-top: 1px solid var(--mt-rule);
@@ -2041,7 +2045,6 @@ button.btn.btn-light,
   position: relative;
 }
 .autocomplete-wrapper .search-results {
-  display: none;
   position: absolute;
   z-index: 1100;
   top: 100%;
@@ -2664,7 +2667,7 @@ a[data-mt-name].icon-action {
 .network-layer-passive { position: absolute; top: 0; left: 0; pointer-events: none; }
 .network-layer-fill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .network-brush-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair; }
-.network-brush-box { position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
+.network-brush-box { position: absolute; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
 .network-no-links-pos { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5; }
 
 /* A view transition (src/view-transition.js, #491) crossfades the whole page

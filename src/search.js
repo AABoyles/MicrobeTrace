@@ -72,12 +72,12 @@ export function installSearch(MT, env, { note }) {
   };
   const hideResults = () => {
     results.replaceChildren();
-    results.style.display = "none";
+    results.hidden = true;
     search.setAttribute("aria-expanded", "false");
     search.removeAttribute("aria-activedescendant");
   };
   const showResults = () => {
-    results.style.display = "block";
+    results.hidden = false;
     search.setAttribute("aria-expanded", "true");
   };
 
@@ -134,7 +134,7 @@ export function installSearch(MT, env, { note }) {
   // (A click on a suggestion shouldn't take focus from the box)
   results.addEventListener("mousedown", e => e.preventDefault());
   search.addEventListener("keydown", e => {
-    const open = results.style.display === "block";
+    const open = !results.hidden;
     const items = options().filter(li => !li.classList.contains("no-matches"));
     const at = items.findIndex(li => li.classList.contains("active"));
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

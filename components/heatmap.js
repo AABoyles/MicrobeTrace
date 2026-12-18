@@ -21,7 +21,7 @@ export function mount(root, ctx) {
   const $ = selector => root.querySelector(selector);
   const plot = $('.heatmap-plot');
   const pane = $('.left-pane');
-  const svg = d3.select(plot).append('svg').attr('class', 'heatmap-svg').attr('font-family', 'sans-serif').style('display', 'none');
+  const svg = d3.select(plot).append('svg').attr('class', 'heatmap-svg').attr('font-family', 'sans-serif').attr('hidden', '');
   const note = document.createElement('p');
   note.className = 'heatmap-note';
   note.hidden = true;
@@ -88,7 +88,7 @@ export function mount(root, ctx) {
       computing.stop();
       labels = [];
       matrix = new Float64Array(0);
-      svg.style('display', 'none');
+      svg.attr('hidden', '');
       note.textContent = tooLarge;
       note.hidden = false;
       return;
@@ -170,7 +170,7 @@ export function mount(root, ctx) {
     };
     const { left, top } = area;
     svg.selectAll('*').remove();
-    svg.attr('width', width).attr('height', height).style('display', null).style('color', settings.get('background-color-contrast'));
+    svg.attr('width', width).attr('height', height).attr('hidden', null).style('color', settings.get('background-color-contrast'));
     plot.style.background = settings.get('background-color');
 
     svg.append('rect').attr('x', left).attr('y', top).attr('width', area.width).attr('height', area.height).attr('fill', MISSING);
@@ -182,6 +182,8 @@ export function mount(root, ctx) {
     // The canvas is drawn from its first row down, and the first row is at the bottom, unless
     // inverted: so the flips are CSS transforms about the middle of the canvas
     Object.assign(cellCanvas.style, {
+      // (Layout, not visibility: a block canvas leaves no line-height gap below it, #694)
+      // eslint-disable-next-line no-restricted-syntax
       display: 'block', width: '100%', height: '100%', pointerEvents: 'none',
       transform: `scale(${area.invertX ? -1 : 1}, ${area.invertY ? 1 : -1})`,
       // Cells larger than a pixel keep their edges

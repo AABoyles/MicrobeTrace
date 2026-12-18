@@ -140,3 +140,19 @@ test('Sequence Settings covers the menu bar', async ({ browser }) => {
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });
+
+// The other way round (#694): an element marked hidden is not drawn. Bootstrap's [hidden] rule is
+// !important, and so are its display utilities (d-flex, d-block), so one of those on a hidden
+// element showed it anyway.
+test('nothing marked hidden is displayed, on the page or in the network’s settings pane', async () => {
+  const view = page.locator('.lm_content:has(.network-view)');
+  if (!(await view.locator('.left-pane').isVisible())) await view.locator('.settings-toggle').click();
+  await expect(view.locator('.left-pane')).toBeVisible();
+  const shown = await page.evaluate(() => Array.from(document.querySelectorAll('[hidden]'))
+    .filter(el => getComputedStyle(el).display !== 'none')
+    .map(el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.getAttribute('class') ? '.' + el.getAttribute('class').trim().split(/\s+/).join('.') : '')));
+  expect(shown).toEqual([]);
+  await view.locator('.left-pane .pane-close').click();
+  await expect(view.locator('.left-pane')).toBeHidden();
+  expect(errors).toEqual([]);
+});

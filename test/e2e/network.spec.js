@@ -480,3 +480,23 @@ test('GraphML options change what is written', async () => {
   expect(xml).toMatch(/attr\.name="seq" attr\.type="string"/);
   expect(errors).toEqual([]);
 });
+
+// Ctrl + drag draws a box while it drags and selects what it covers; the box is hidden before and
+// after, with the hidden attribute (#694)
+test('Ctrl + drag shows its box while dragging and selects the nodes inside', async () => {
+  await page.evaluate(() => { session.data.nodes.forEach(d => { d.selected = false; }); MT.events.emit('node-selection-change'); });
+  const box = view().locator('.network-brush-rect');
+  await expect(box).toBeHidden();
+  const [x, y] = await at(0);
+  await page.keyboard.down('Control');
+  await page.mouse.move(x - 30, y - 30);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y + 30, { steps: 4 });
+  await expect(box).toBeVisible();
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect(box).toBeHidden();
+  await expect.poll(() => page.evaluate(() => session.data.nodes.filter(d => d.selected).length)).toBeGreaterThan(0);
+  await page.evaluate(() => { session.data.nodes.forEach(d => { d.selected = false; }); MT.events.emit('node-selection-change'); });
+  expect(errors).toEqual([]);
+});

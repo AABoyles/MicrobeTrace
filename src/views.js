@@ -208,14 +208,14 @@ const PANE_WIDTH = 400;
 // Slides a view's settings pane (.left-pane) in or out
 MT.slidePane = (pane, open) => {
   if (pane.slide) pane.slide.cancel();
-  const from = getComputedStyle(pane).display === 'none' ? `-${PANE_WIDTH}px` : getComputedStyle(pane).left;
+  const from = pane.hidden ? `-${PANE_WIDTH}px` : getComputedStyle(pane).left;
   const to = open ? '0px' : `-${PANE_WIDTH}px`;
-  pane.style.display = 'block';
+  pane.hidden = false;
   pane.style.left = to;
   pane.slide = pane.animate([{ left: from }, { left: to }], { duration: 400, easing: 'ease-in-out' });
   pane.slide.onfinish = () => {
     pane.slide = null;
-    if (!open) pane.style.display = 'none';
+    if (!open) pane.hidden = true;
   };
 };
 

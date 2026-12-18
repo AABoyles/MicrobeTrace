@@ -77,12 +77,14 @@ export function installStatistics(MT, env, { fitBottom }) {
   // open, to choose several.
   const menuItems = () => /** @type {HTMLElement[]} */ (Array.from(summaryMenu.querySelectorAll(".dropdown-item:not(:disabled)")));
   const closeSummaryMenu = (refocus = false) => {
-    if (summaryMenu.style.display !== "block") return;
-    summaryMenu.style.display = "none";
+    if (!summaryMenu.classList.contains("show")) return;
+    summaryMenu.classList.remove("show");
     if (refocus && !statistics.hidden) statistics.focus();
   };
   const openSummaryMenu = (x, y, focus) => {
-    Object.assign(summaryMenu.style, { display: "block", position: "fixed", left: "0px", top: "0px", zIndex: "1060" });
+    // Bootstrap's .show is what shows a .dropdown-menu (#694)
+    summaryMenu.classList.add("show");
+    Object.assign(summaryMenu.style, { position: "fixed", left: "0px", top: "0px", zIndex: "1060" });
     // At the point, or above it where it wouldn't fit below (the summary is at the
     // bottom of the page), and inside the window
     const box = summaryMenu.getBoundingClientRect();

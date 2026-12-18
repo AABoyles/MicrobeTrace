@@ -5,6 +5,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ## Unreleased
 
 - The page's class names and element IDs are all lower case with hyphens, so scripts that find its elements need the new names: `#OpenTab` is now `#open-tab`, `#numberOfNodes` `#number-of-nodes`, `.ifOnline` `.if-online`, and so on for the 40 IDs and 11 classes that had capitals. The stylesheet styles by class rather than by ID, which nothing on screen shows (Fixes #695, #696)
+- Everything the page shows and hides now does it with the `hidden` attribute (or Bootstrap's `.show` for its menus), so a script can tell what is showing from `el.hidden` rather than `style.display`: the settings panes, the search's suggestions, the timeline bar, the color tables, the online-only links and the network's brush box start out `hidden`. With it, the Conflicts entry no longer says there are no conflicts when there are, the Find box no longer shows on short lists, and the About dialog's online links stay in their sentences rather than each on a line of its own (Fixes #694)
 
 ## 0.11.0 (2026-12-18)
 

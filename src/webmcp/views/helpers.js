@@ -200,7 +200,7 @@ const text = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 const isOff = (el, root) => {
   for (let e = el; e && e !== root; e = e.parentElement) {
     if (e.matches('.left-pane, .tab-pane, .collapse, .modal')) continue;
-    if (e.hidden || e.style.display === 'none' || e.classList.contains('d-none') || getComputedStyle(e).display === 'none') return true;
+    if (e.hidden || getComputedStyle(e).display === 'none') return true;
   }
   return false;
 };

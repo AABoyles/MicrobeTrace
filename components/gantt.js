@@ -73,7 +73,7 @@ export function mount(root, ctx) {
     showKey(all);
     // Without dates, a note saying what to choose instead of an empty chart
     $('.view-message').hidden = all.length > 0;
-    svg.style('display', all.length ? null : 'none');
+    svg.attr('hidden', all.length ? null : '');
     // Room for the longest label
     const context = document.createElement('canvas').getContext('2d');
     context.font = '12px ' + getComputedStyle(document.body).fontFamily;

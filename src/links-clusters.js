@@ -564,7 +564,6 @@ MT.finishUp = async (oldSession) => {
     };
     state.interval = setInterval(state.tick, 60000);
   });
-  document.querySelectorAll(".hide-for-hiv-trace").forEach(el => /** @type {HTMLElement} */ (el).style.display = "flex");
   setTimeout(() => {
     let files = env.layout.contentItems.find(item => item.componentType === "files");
     if (files) files.remove();
