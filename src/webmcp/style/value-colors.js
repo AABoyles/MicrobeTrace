@@ -38,6 +38,8 @@ function valueColorTool(kind) {
         style[cfg.alphas] = [1];
       }
       cfg.create();
+      // A numeric field colored with a ramp has no rows to recolor (#571)
+      if (kind === 'node' && ctx.temp.style.nodeColorRamp) fail('The nodes are colored by ' + JSON.stringify(current) + ' with a color ramp, which has no per-value colors. Use color_nodes with numbers "categories" to give each value its own color, or with scheme to change the ramp');
       const keys = style[cfg.keys][current], colors = style[cfg.table][current];
       const errors = [];
       const edits = values.map(({ value, color, opacity }) => {
