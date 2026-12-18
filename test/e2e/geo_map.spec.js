@@ -535,6 +535,50 @@ test('the globe turns quickly with every country shaded, and draws the same once
   await set('map-shade', 'none');
 });
 
+// d3-zoom loses a gesture's end when gestures overlap: a wheel's end comes 150 ms after its last
+// turn; a click (or drag) in that time ends d3's record of the gesture under way, so a zoom
+// button's transition then starts a record of its own, and the wheel's end clears that one, whose
+// own end is never sent. The map counted starts and ends, so it stayed "moving" and drew the globe
+// at low detail from then on (#657).
+test('a click and a zoom button while the wheel is still turning leave the globe drawn in full once still (#657)', async () => {
+  await set('map-projection', 'globe');
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  // (Dispatched in the page, to be sure of the timing: the button 100 ms after the wheel, so its
+  // 250 ms transition is under way when the wheel ends)
+  await page.evaluate(() => new Promise(resolve => {
+    const c = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas.map-canvas')), box = c.getBoundingClientRect();
+    const at = { clientX: box.x + 300, clientY: box.y + 300, bubbles: true, cancelable: true, view: window };
+    c.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: -100 }));
+    c.dispatchEvent(new MouseEvent('mousedown', { ...at, button: 0 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { ...at, button: 0 }));
+    setTimeout(() => {
+      /** @type {HTMLElement} */ (document.querySelector('.lm_content button[title="Zoom In"]')).click();
+      resolve(undefined);
+    }, 100);
+  }));
+  // The wheel's end, then the transition's (250 ms), then a still frame
+  await expect.poll(async () => (await frame()).lod).toBe(0);
+  // And a drag after it is simplified while it moves, and drawn in full once it ends
+  await page.evaluate(() => {
+    self.mapLods = [];
+    let last = temp.geoMap.drawn;
+    const watch = () => {
+      if (temp.geoMap.drawn !== last) self.mapLods.push((last = temp.geoMap.drawn).lod);
+      self.mapLodWatch = requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const [x, y] = await onPage(600, 450);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x - i * 4, y);
+  await page.mouse.up();
+  await expect.poll(async () => (await frame()).lod).toBe(0);
+  const seen = await page.evaluate(() => { cancelAnimationFrame(self.mapLodWatch); return self.mapLods; });
+  expect(seen.some(lod => lod > 0)).toBe(true);
+  await view().locator('button[title="Fit to the Nodes"]').click();
+});
+
 test('GeoJSON files can be added as layers, and removed', async () => {
   const square = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]] } }] };
   await view().locator('.settings-toggle').click();
