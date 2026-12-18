@@ -336,6 +336,16 @@ Note that this may cause slow performance on larger networks.">
           </div>
           <div id="network-controls-physics" class="collapse" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
+              <div class="form-group row" title="How should the network be arranged?">
+                <div class="col-4"><label for="network-layout">Layout</label></div>
+                <div class="col-8">
+                  <select id="network-layout" data-setting="network-layout" class="form-select form-select-sm" aria-describedby="network-layout-help">
+                    <option value="force" selected>Force</option>
+                    <option value="components">Clusters by size</option>
+                  </select>
+                  <div id="network-layout-help" class="form-text small">Clusters by size lays out each cluster on its own, largest first, with clusters of the same size together and single nodes at the bottom.</div>
+                </div>
+              </div>
               <div class="form-group row" title="How strongly are the nodes repulsed by each other?">
                 <div class="col-4"><label for="node-charge">Charge</label></div>
                 <div class="col-8">

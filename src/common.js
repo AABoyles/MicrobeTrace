@@ -235,6 +235,7 @@ MT.defaultWidgets = {
   "map-states-show": true, // the US states, and zoomed in where geodata/ is installed, every country's provinces
   "network-friction": 0.4,
   "network-gravity": 0.05,
+  "network-layout": "force", // or "components": the clusters arranged by size, singletons at the bottom (#574)
   "network-link-strength": 0.125,
   "node-charge": 200,
   "node-color": "#1f77b4",
