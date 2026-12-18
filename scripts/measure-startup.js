@@ -9,7 +9,10 @@
 // (over the wire) until the page was ready (#421). The medians of the runs are printed last.
 //
 //   node server.js                                   (or: SITE_DIR=_site node server.js, for the published site)
-//   node scripts/measure-startup.js <baseUrl> [runs] [label]
+//   node scripts/measure-startup.js <baseUrl> [runs] [label] [budgetFile]
+//
+// With a budget file (test/startup-budget.json, #664) it exits 1 when the median ready time or
+// largest contentful paint is above the file's readyMs or lcpMs.
 //
 // e.g. node scripts/measure-startup.js http://localhost:5057 15 published
 // Needs Chromium: npx playwright install chromium, or PLAYWRIGHT_CHROMIUM_EXECUTABLE.
@@ -67,8 +70,8 @@ async function measureOnce(browser, url) {
 }
 
 (async () => {
-  const [url, runsArg = "15", label = ""] = process.argv.slice(2);
-  if (!url) throw new Error("usage: node scripts/measure-startup.js <baseUrl> [runs] [label]");
+  const [url, runsArg = "15", label = "", budgetFile = ""] = process.argv.slice(2);
+  if (!url) throw new Error("usage: node scripts/measure-startup.js <baseUrl> [runs] [label] [budgetFile]");
   const runs = Number(runsArg);
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
@@ -86,6 +89,13 @@ async function measureOnce(browser, url) {
   }
   const medians = Object.fromEntries(["ready", "fcp", "lcp", "dcl", "load", "requests", "kb"].map(key => [key, Math.round(median(results.map(r => r[key])))]));
   console.log(`${label} median of ${runs} runs (ms): ${JSON.stringify(medians)}`);
+  if (budgetFile) {
+    const budget = JSON.parse(require("fs").readFileSync(budgetFile, "utf8"));
+    const over = [["ready", budget.readyMs], ["lcp", budget.lcpMs]].filter(([key, limit]) => !(medians[key] <= limit));
+    for (const [key, limit] of over) console.error(`${label} median ${key} ${medians[key]} ms is over the budget of ${limit} ms (${budgetFile})`);
+    if (over.length) process.exit(1);
+    console.log(`${label} within the budget (${budgetFile}): ready <= ${budget.readyMs} ms, lcp <= ${budget.lcpMs} ms`);
+  }
 })().catch(error => {
   console.error(error);
   process.exit(1);
