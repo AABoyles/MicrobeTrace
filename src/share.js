@@ -133,10 +133,10 @@ export function installShare(MT, env, { byId, on, modal }) {
   };
 
   whenDialog('share-modal', dialog => {
-    dialog.addEventListener('dialog-show', () => {
-      fillFields();
-      MT.defaultFilename(byId('share-file-name'));
-    });
+    // The suggested name is wired once, here, as the Save dialog's is (src/index.js): MT.defaultFilename
+    // adds its own dialog-show listener, which would miss the event it was added during (#683).
+    MT.defaultFilename(byId('share-file-name'));
+    dialog.addEventListener('dialog-show', fillFields);
     on('share-data', 'click', shareFromDialog);
     ['share-session', 'share-nodes', 'share-links'].forEach(id => byId(id).addEventListener('change', () => { byId('share-nothing').hidden = true; }));
   });

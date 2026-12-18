@@ -114,3 +114,17 @@ test('several files go in one .zip, with the key beside it', async () => {
   expect(JSON.parse(await entries.find(e => e.name.endsWith('.microbetrace')).text()).data.nodes.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+// #683: the suggested name is there the first time the dialog opens, not only from the second
+test('the file name is suggested the first time the dialog opens', async ({ browser }) => {
+  const fresh = await browser.newPage();
+  const errors = watchErrors(fresh);
+  await open(fresh);
+  await fresh.click('.nav-link:has-text("File")');
+  await fresh.click('#ShareDataTab');
+  await waitForModal(fresh, '#share-modal');
+  const today = await fresh.evaluate(() => MT.today());
+  await expect(fresh.locator('#share-file-name')).toHaveValue(`microbetrace-${today}`);
+  expect(errors).toEqual([]);
+  await fresh.close();
+});

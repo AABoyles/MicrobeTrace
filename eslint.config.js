@@ -44,7 +44,14 @@ const rules = {
 // scripts/eslint-rules/no-direct-data.js catches assignments into session.data, delete, ++, --
 // and mutating calls on what is in it, also through simple aliases (#432). Only src/session.js
 // is exempt (see the last block).
-const dataPlugin = { rules: { "no-direct-data": require("./scripts/eslint-rules/no-direct-data.js") } };
+const dataPlugin = {
+  rules: {
+    "no-direct-data": require("./scripts/eslint-rules/no-direct-data.js"),
+    // HTML sinks stay in src/trusted.js, and workers have no DOM (#666)
+    "no-html-sinks": require("./scripts/eslint-rules/no-html-sinks.js"),
+    "no-dom-in-workers": require("./scripts/eslint-rules/no-dom-in-workers.js"),
+  },
+};
 
 // Settings are written through MT.settings.set, so that subscribers hear about them (#327).
 // The selectors catch X.widgets[k] =, X.widgets.k = and widgets[k] = in the app code.
@@ -59,7 +66,7 @@ const widgetSelectors = [
     message: "Write settings through MT.settings.set (src/settings.js), not a widgets object directly (#327)",
   },
 ];
-const noDirectWidgets = { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "error" };
+const noDirectWidgets = { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "error", "mt/no-html-sinks": "error" };
 
 const common = { ecmaVersion: "latest" };
 
@@ -99,9 +106,15 @@ module.exports = [
     rules: { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "off" },
   },
   {
+    // The one home of the HTML sinks (#666)
+    files: ["src/trusted.js"],
+    rules: { "mt/no-html-sinks": "off" },
+  },
+  {
     files: ["workers/*.js"],
     languageOptions: { ...common, sourceType: "module", globals: globals.worker },
-    rules,
+    plugins: { mt: dataPlugin },
+    rules: { ...rules, "mt/no-dom-in-workers": "error", "mt/no-html-sinks": "error" },
   },
   {
     files: ["scripts/**/*.js", "server.js", "eslint.config.js", "playwright.config.js", "test/*.js", "test/unit/**/*.js", "test/golden/**/*.js"],

@@ -312,7 +312,7 @@ export function mount(root, app) {
   const log = createLoadLog(app, MT, checkLaunch);
   const parsers = createParsers({ app, MT, settings, log });
   const { load } = createLoader({ app, MT, settings, log, parsers, referenceSource, alignerScoring });
-  bindLaunch({ app, MT, launchButton, load, loadFailed: log.loadFailed, checkLaunch });
+  const launchBinding = bindLaunch({ app, MT, launchButton, load, loadFailed: log.loadFailed, checkLaunch });
 
   const loadSettings = createLoadSettings({ app, MT, settings, $, $$, show, pane, modal: sequences.modal,
     showAlignmentRows: sequences.showAlignmentRows, alignChanged: sequences.alignChanged });
@@ -321,7 +321,7 @@ export function mount(root, app) {
   // Closing the view lets go of its observer (#418). The "still working" note
   // belongs to a load, which ends before Files closes; one left set would
   // otherwise pop up after the view is gone.
-  stop.push(() => order.destroy(),
+  stop.push(() => order.destroy(), () => launchBinding.destroy(),
     () => clearTimeout(app.temp.messageTimeout), () => { closed = true; if (dataCheck) dataCheck.destroy(); });
 
   const api = createFilesApi({

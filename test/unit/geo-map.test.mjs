@@ -117,6 +117,20 @@ test('a blend runs from where the old projection puts a place to where the new o
   assert.strictEqual(both.angle, Math.PI);
 });
 
+test('a blend draws each place where the end projections do, in absolute positions (#684)', () => {
+  const flat = projection.newProjection('mercator').scale(100).translate([300, 200]);
+  const globe = projection.newProjection('globe').scale(150).translate([300, 200]).rotate([-20, -10, 0]);
+  const blend = projection.makeBlend(projection.endOf(flat, false), projection.endOf(globe, true));
+  for (const place of [[25, 12], [-20, 10], [5, -8], [0, 0]]) {
+    blend.set(0);
+    const a = blend.projection(place), f = flat(place);
+    assert.ok(near(a[0], f[0], 1e-3) && near(a[1], f[1], 1e-3), 'at 0 ' + place + ': ' + a + ' vs ' + f);
+    blend.set(1);
+    const b = blend.projection(place), g = globe(place);
+    if (g) assert.ok(near(b[0], g[0], 1e-3) && near(b[1], g[1], 1e-3), 'at 1 ' + place + ': ' + b + ' vs ' + g);
+  }
+});
+
 test('the blend eases in and out', () => {
   assert.strictEqual(projection.ease(0), 0);
   assert.strictEqual(projection.ease(0.5), 0.5);
@@ -206,6 +220,21 @@ function marksSetup({ globe = false, selected = false } = {}) {
   };
   return { m, frame: { globe, nodes: [], links: [] } };
 }
+
+test('the flat map strokes fewer links while it moves, and all once it stops (#661)', () => {
+  const count = moving => {
+    const c = fakeContext(), { m, frame } = marksSetup();
+    const link = m.MT.getVisibleLinks()[0];
+    m.MT.getVisibleLinks = () => Array.from({ length: 20000 }, () => link);
+    m.moving = moving;
+    drawMarks(/** @type {any} */ (c), 400, frame, /** @type {any} */ (m));
+    return { drawn: c.calls.filter(x => x[0] === 'lineTo').length, frame: frame.links.length };
+  };
+  const still = count(false), moving = count(true);
+  assert.strictEqual(moving.frame, 20000, 'the frame still lists every link');
+  assert.strictEqual(still.drawn, 20000);
+  assert.ok(moving.drawn > 0 && moving.drawn <= 6000, 'drawn ' + moving.drawn);
+});
 
 test('the flat map draws each placed link straight and each node in sight as a dot', () => {
   const c = fakeContext(), { m, frame } = marksSetup();

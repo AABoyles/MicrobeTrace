@@ -2,7 +2,7 @@
 // settings, generating sequences, the sequence controls (alignment and audit)
 // and launching.
 const { test, expect } = require('@playwright/test');
-const { fixtures, watchErrors, open, waitForModal } = require('./helpers');
+const { fixtures, watchErrors, open, waitForModal, closeView, launchView } = require('./helpers');
 
 let page, errors;
 test.beforeAll(async ({ browser }) => {
@@ -216,4 +216,28 @@ test('generated sequences can come with made-up demographics, places and dates',
   expect(found).toMatchObject({ lat: 'latitude', lon: 'longitude', state: 'State' });
   expect(freshErrors).toEqual([]);
   await fresh.close();
+});
+
+// #681: each mount of the view used to add another Cancel handler to the page's loading dialog,
+// so one Cancel repeated the work and the toast. Reopening the view must leave one.
+test('reopening Files twice, then cancelling a load, says so once', async ({ page }) => {
+  const errors = watchErrors(page);
+  // Workers that never reply, so the load is still waiting when Cancel is pressed
+  await page.addInitScript(() => {
+    window.Worker = class { postMessage() {} terminate() {} };
+  });
+  await open(page);
+  await page.setInputFiles('#data-files', fixtures);
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(3);
+  for (let i = 0; i < 2; i++) {
+    await closeView(page, 'files');
+    await launchView(page, 'files');
+  }
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(3);
+  await page.click('#launch');
+  await expect(page.locator('#loading-information-modal')).toHaveClass(/show/);
+  await page.click('#loading-cancel');
+  await expect(page.locator('#loading-information-modal')).not.toHaveClass(/show/);
+  await expect(page.locator('.toast', { hasText: 'Loading was cancelled' })).toHaveCount(1);
+  expect(errors).toEqual([]);
 });

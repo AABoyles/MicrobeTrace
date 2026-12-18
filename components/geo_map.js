@@ -43,6 +43,22 @@ const MOVING_DETAIL = 0.75;
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'map-';
 
+// Whether the page has a hardware GPU: a WebGL renderer that names a software one (SwiftShader,
+// llvmpipe, a basic renderer) or none says no. Read once.
+let gpu = null;
+function hasGPU() {
+  if (gpu === null) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl');
+      const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      gpu = !!gl && !/swiftshader|llvmpipe|software|softpipe|basic render/i.test(name);
+      if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch { gpu = false; }
+  }
+  return gpu;
+}
+
 export function mount(root, ctx) {
   const { MT, settings, events } = ctx;
 
@@ -54,7 +70,9 @@ export function mount(root, ctx) {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   // The nodes and links, drawn by the GPU over the map (#528; see render)
   const marks = /** @type {HTMLCanvasElement} */ ($('.map-marks'));
-  const marksContext = /** @type {CanvasRenderingContext2D} */ (marks.getContext('2d'));
+  // (Not by the GPU where there is none: Chromium's software GPU stalled a drag for 14 to 22
+  // seconds on about the eighth move of a map of 10,000 nodes and 70,000 links, #661)
+  const marksContext = /** @type {CanvasRenderingContext2D} */ (marks.getContext('2d', { willReadFrequently: !hasGPU() }));
   let width = 0, height = 0, destroyed = false;
   // The colors of the theme the page shows (#558): land, sea, lines, names. Space behind the
   // globe is black in either (#507). Read afresh each frame, so a frame drawn after the theme
@@ -486,7 +504,7 @@ export function mount(root, ctx) {
     }
     // The search's current match is ringed on the screen (not in an exported image)
     drawMarks(c, w, frame, { MT, temp: ctx.temp, settings, positions, lonLat, screenAt: screenOf(), projection: blend ? blend.projection : projection,
-      blending: !!blend, world: worldWidth(), palette, strokeOf, matchId: screen ? matchId : null });
+      blending: !!blend, moving: screen && moving(), world: worldWidth(), palette, strokeOf, matchId: screen ? matchId : null });
     return frame;
   }
 

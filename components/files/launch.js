@@ -63,7 +63,10 @@ export function bindLaunch({ app, MT, launchButton, load, loadFailed, checkLaunc
   // Cancel stops the work (the workers are terminated), drops what the load
   // had read so far and goes back to the files, which stay listed. The dialog
   // has no Close: the work never goes on without it.
-  document.getElementById('loading-cancel').addEventListener('click', () => {
+  // The button is the page's, not the view's, so the listener is kept and removed in destroy:
+  // each mount would otherwise add another, and a cancel would run them all (#681).
+  const cancelButton = document.getElementById('loading-cancel');
+  const onCancel = () => {
     MT.cancelWork();
     clearTimeout(app.temp.messageTimeout);
     MT.session.discardData();
@@ -73,5 +76,7 @@ export function bindLaunch({ app, MT, launchButton, load, loadFailed, checkLaunc
     MT.hideModal('loading-information-modal');
     checkLaunch();
     MT.toast.info('Loading was cancelled. Your files are still listed.', 8);
-  });
+  };
+  cancelButton.addEventListener('click', onCancel);
+  return { destroy: () => cancelButton.removeEventListener('click', onCancel) };
 }

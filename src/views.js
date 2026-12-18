@@ -103,6 +103,7 @@ const viewFailed = error => MT.toast.error(error.message);
 const renderView = contentItem => {
   const template = document.createElement("template");
   // (TrustedHTML, from fetchViewHTML, #486)
+  // eslint-disable-next-line mt/no-html-sinks -- TrustedHTML from fetchViewHTML (#666)
   template.innerHTML = env.temp.componentCache.get(contentItem.componentType);
   // (Before it joins the page, where its radio buttons would join the first copy's groups)
   if (contentItem.instance > 1) renumber(template.content, "-" + contentItem.instance);

@@ -20,6 +20,7 @@ import { installThresholdHistogram } from './threshold-histogram.js';
 import { installSearch } from './search.js';
 import { installTimeline } from './timeline.js';
 import { installStatistics } from './statistics.js';
+import { installNetworkStatisticsFields } from './network-statistics-fields.js';
 import { installColorTables } from './color-table.js';
 import { installSessionSave } from './session-save.js';
 import { canPickSave, fileOf } from './file-access.js';
@@ -31,6 +32,10 @@ import { dialogById, installDialogs, openDialog, whenDialog } from './dialogs.js
 import { installTabs } from './tabs.js';
 import { installCollapse } from './collapse.js';
 import { installHelix } from './dna.js';
+import { installCspReport } from './csp-report.js';
+
+// Policy violations go to the loading log, which reads the session when one happens (#670)
+installCspReport(line => session.messages.push(line));
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
@@ -354,6 +359,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // says what a search found too, so the search is given the way to tell it.
   const { note: noteSearch } = installStatistics(MT, self, { fitBottom });
   installColorTables(MT, self);
+  // Keeps the Network Statistics fields current while that view is closed (#662)
+  installNetworkStatisticsFields(MT, self);
 
   // The drawing colors, the view colors and the interface theme: src/theme-colors.js (#614)
   installThemeColors(MT, self);

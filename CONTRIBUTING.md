@@ -60,6 +60,10 @@ and listens for `dialog-show`, `dialog-shown`, `dialog-hide` and `dialog-hidden`
 Closing a dialog gives the focus back to what opened it. Menus are `data-bs-toggle="dropdown"`
 buttons with a `.dropdown-menu` beside them, which `src/dialogs.js` opens as popovers.
 
+Bootstrap's JavaScript is gone (#490): the `data-bs-*` attributes above are not Bootstrap's code
+reading them, they are the app's own dialogs and menus (`src/dialogs.js`) reading the attribute
+names Bootstrap used, so the markup and the views keep the same vocabulary.
+
 ## License
 This project is licensed under the [Apache License, Version 2.0](LICENSE).
 Unless you explicitly state otherwise, any contribution you intentionally submit

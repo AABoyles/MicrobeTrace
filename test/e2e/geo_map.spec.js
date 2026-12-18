@@ -786,7 +786,9 @@ test('a session saved with the retired United States projection, shading countie
 });
 
 // Switching projections (#506) and the globe's space (#507). Each starts from a flat map.
-const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap.transition)).toBeNull();
+// (Until the view has mounted, temp.geoMap is missing: polled alone after beforeAll, a test can
+// get here first, so that reads as not yet settled rather than an error, #685)
+const settled = () => expect.poll(() => page.evaluate(() => temp.geoMap ? temp.geoMap.transition : undefined)).toBeNull();
 // The map's canvas, and where the nodes and links went on the canvas over it (#528). (Not that
 // canvas's pixels: reading them moves it from the GPU to the CPU, whose edges differ by a shade.)
 const picture = () => page.evaluate(() => {
@@ -845,6 +847,26 @@ test('switching to the globe animates in several frames, and ends where an insta
   await expect.poll(async () => (await frame()).globe).toBe(true);
   await tilesLoaded();
   expect(await picture()).toBe(animated);
+});
+
+test('a node is drawn where it was on the transition\'s first frame, not shifted by half the view (#684)', async () => {
+  await flatAgain();
+  const moved = await page.evaluate(() => new Promise(resolve => {
+    const before = temp.geoMap.drawn.nodes.map(n => [n.d._id, n.x, n.y]);
+    MT.settings.set('map-projection', 'globe');
+    const tick = () => {
+      if (temp.geoMap.transition === null) return requestAnimationFrame(tick);
+      const now = new Map(temp.geoMap.drawn.nodes.map(n => [n.d._id, n]));
+      const far = before.map(([id, x, y]) => now.has(id) ? Math.hypot(now.get(id).x - x, now.get(id).y - y) : 0);
+      resolve({ e: temp.geoMap.transition, far: Math.max(...far), count: before.length });
+    };
+    requestAnimationFrame(tick);
+  }));
+  expect(moved.count).toBeGreaterThan(0);
+  // (The animation's first frame is only a few milliseconds in, and eased in slowly)
+  expect(moved.e).toBeLessThan(0.1);
+  expect(moved.far).toBeLessThan(10);
+  await settled();
 });
 
 test('projections animate to the globe and back (#506)', async () => {

@@ -193,7 +193,9 @@ _A directory for build scripts_
   Measures startup (#352) with Chromium on Chrome DevTools' "Fast 3G" preset: the time until the Files
   view's drop zone is visible, first paint, the largest contentful paint, DOMContentLoaded and load,
   and the requests and kilobytes until ready (#421), medianed over runs. Point it at a running
-  server: `node scripts/measure-startup.js http://localhost:5057 15 label`. Serve the published build with
+  server: `node scripts/measure-startup.js http://localhost:5057 15 label`. A fifth argument, a budget file
+  such as `test/startup-budget.json`, makes it exit 1 when the median ready time or LCP is over the
+  file's `readyMs` or `lcpMs`; the CI job "Startup time" does that (#664). Serve the published build with
   `SITE_DIR=_site node server.js` to measure what GitHub Pages serves.
 
 - [`measure-float16.mjs`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/measure-float16.mjs) -

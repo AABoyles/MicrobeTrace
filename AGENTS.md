@@ -70,9 +70,10 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   `MT` per test call `createMT` with a fake `env` and set the globals they fake on `globalThis` (see
   `test/golden/harness.js`).
   The page script `src/index.js` and the WebMCP core `src/webmcp.js` are modules as well, and read only
-  `MT`, `session` and `temp` from `self`. Views (`components/`) and the WebMCP tools (`src/webmcp/`)
-  are modules too (#339, #340), and a view takes `MT`, `session` and `temp` from its `ctx` (see
-  `components/AGENTS.md`). The globals that remain are the page's `MT`, `session`, `temp` and `layout`;
+  `MT`, `session` and `temp` from `self`. Views (`components/`) are modules too (#339, #340), and a view takes `MT`,
+  `session` and `temp` from its `ctx` (see `components/AGENTS.md`). The WebMCP tools (`src/webmcp/`)
+  take them from the context in `src/webmcp/context.js` (#613); the shared helpers in
+  `src/webmcp/core/` still read `self.MT` in five places. The globals that remain are the page's `MT`, `session`, `temp` and `layout`;
   `self.MTWebMCP`, kept on purpose as a public scripting API (see `src/webmcp/README.md`); and the
   libraries from the bundles. Still a classic script: `src/theme.js` (it runs in the head, before
   anything else).
@@ -126,8 +127,9 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   add a file to its `include` once it passes.
 - Behaviour changes need tests: unit tests for logic that runs in Node, an E2E spec for UI.
   Add a row to `test/e2e/README.md` for a new spec.
-- Known numerical discrepancies in the golden tests are `todo` tests, and known console errors live
-  in `KNOWN_ERRORS` in `test/e2e/helpers.js`. Remove the entry when you fix the bug; don't add
+- Known numerical discrepancies in the golden tests are listed under "Discrepancies found" in
+  `test/golden/README.md` (none is open now); a test for one would be marked `todo`. Known
+  console errors live in `KNOWN_ERRORS` in `test/e2e/helpers.js`. Remove the entry when you fix the bug; don't add
   entries to make a test pass.
 
 ## Commits and PRs

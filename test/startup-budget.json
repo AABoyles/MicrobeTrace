@@ -1,0 +1,5 @@
+{
+  "comment": "Startup budget on Chrome's Fast 3G preset, in ms, for scripts/measure-startup.js (#664). The CI job 'Startup time' runs it (3 runs, Chromium, the served app) with this file and fails when the median ready time (the Files drop zone visible) or the median largest contentful paint is above the figure. Measured on 2026-12-18 on a developer machine, 3 sessions of 5 runs each: ready 10817, 10844, 10837 ms; LCP 9019, 9015, 9014 ms (155 requests, 1871 KB). The network is emulated (150 ms latency, 1.6 Mbps), so the time is mostly transfer and barely changes between runs; only CPU time (parsing, layout) varies with the machine, and a CI runner is slower. The budget is the measured value plus about 20%: enough for a slower runner, small enough that adding a bundle of a few hundred KB (about 1.5 s on this connection) fails. Lower it when a change makes startup faster; raise it only on purpose, so the PR that slows startup shows it here.",
+  "readyMs": 13000,
+  "lcpMs": 11000
+}
