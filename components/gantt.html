@@ -17,9 +17,9 @@
     </li>
   </ul>
   <div class="tab-content">
-    <div class="gantt-config-pane tab-pane fade show active" id="gantt-configurations" role="tabpanel" aria-labelledby="gantt-tab">
+    <div class="gantt-config-pane overflow-y-auto tab-pane fade show active" id="gantt-configurations" role="tabpanel" aria-labelledby="gantt-tab">
       <div class="gantt-dates"></div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col"><button type="button" class="btn btn-light w-100 add-date">Add Date</button></div>
       </div>
       <div class="form-check">
@@ -55,7 +55,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>
@@ -68,14 +68,14 @@
             </select>
           </div>
         </div>
-        <div class="form-group row mb-0">
+        <div class="row mb-0">
           <div class="col-3 offset-9">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#gantt-export-advanced" aria-expanded="false" aria-controls="gantt-export-advanced">Advanced</button>
           </div>
         </div>
-        <div class="mt-top-gap collapse" id="gantt-export-advanced">
+        <div class="collapse mt-2" id="gantt-export-advanced">
           <div class="card card-body">
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">
                 <label for="gantt-export-scale">Scale</label>
               </div>
@@ -84,7 +84,7 @@
                 <div class="form-text">Multiplies the size of the picture as shown. 1 = as shown; 2 = twice as wide and tall.</div>
               </div>
             </div>
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">Resolution</div>
               <div class="col-9 text-end"><span class="export-dimensions"></span><div class="form-text">Size of the image in pixels (width x height).</div></div>
             </div>

@@ -20,7 +20,7 @@
   </ul>
   <div class="tab-content">
     <div id="aggregation-settings" class="tab-pane fade show active" role="tabpanel" aria-labelledby="aggregation-tab">
-      <div class="form-group row" title="What data fields would you like to aggregate on?">
+      <div class="row mb-3 align-items-baseline" title="What data fields would you like to aggregate on?">
         <div class="col-3">Dataset</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -36,19 +36,19 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Which variable's values should the columns count?">
+      <div class="row mb-3 align-items-baseline" title="Which variable's values should the columns count?">
         <div class="col-3"><label for="aggregation-field-x">Column Variable</label></div>
         <div class="col-9">
           <select id="aggregation-field-x" class="form-select form-select-sm aggregation-x" data-setting="aggregation-column-variable"></select>
         </div>
       </div>
-      <div class="form-group row" title="Which variable's values should the rows count?">
+      <div class="row mb-3 align-items-baseline" title="Which variable's values should the rows count?">
         <div class="col-3"><label for="aggregation-field-y">Row Variable</label></div>
         <div class="col-9">
           <select id="aggregation-field-y" class="form-select form-select-sm aggregation-y" data-setting="aggregation-row-variable"></select>
         </div>
       </div>
-      <div class="form-group row" title="What should each cell show?">
+      <div class="row mb-3 align-items-baseline" title="What should each cell show?">
         <div class="col-3"><label for="aggregation-show">Show</label></div>
         <div class="col-9">
           <select id="aggregation-show" class="form-select form-select-sm aggregation-show" data-setting="aggregation-show" aria-describedby="aggregation-show-help">
@@ -60,7 +60,7 @@
           <div id="aggregation-show-help" class="form-text small">Percentages are of everything counted in the table.</div>
         </div>
       </div>
-      <fieldset class="form-group row aggregation-totals" title="Should the table add up its rows and columns?">
+      <fieldset class="row aggregation-totals mb-3 align-items-baseline" title="Should the table add up its rows and columns?">
         <legend class="col-3 col-form-label pt-0">Totals</legend>
         <div class="col-9">
           <div class="form-check aggregation-total-column-check">
@@ -85,7 +85,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>

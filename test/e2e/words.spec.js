@@ -121,7 +121,7 @@ test('hover text reads right', async () => {
     expect([typo, all.includes(typo)]).toEqual([typo, false]);
   }
   await opened('network');
-  const row = label => page.locator('.lm_content:has(.network-view) .left-pane .form-group.row', { has: page.locator('.col-4', { hasText: new RegExp('^' + label + '$') }) }).first().getAttribute('title');
+  const row = label => page.locator('.lm_content:has(.network-view) .left-pane .row', { has: page.locator('.col-4', { hasText: new RegExp('^' + label + '$') }) }).first().getAttribute('title');
   expect(await row('Gridlines')).toMatch(/gridlines/i);
   expect(await row('Polygons')).toMatch(/shape|polygon/i);
 });

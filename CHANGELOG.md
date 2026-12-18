@@ -5,6 +5,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 ## Unreleased
 
 - The page's class names and element IDs are all lower case with hyphens, so scripts that find its elements need the new names: `#OpenTab` is now `#open-tab`, `#numberOfNodes` `#number-of-nodes`, `.ifOnline` `.if-online`, and so on for the 40 IDs and 11 classes that had capitals. The stylesheet styles by class rather than by ID, which nothing on screen shows (Fixes #695, #696)
+- Settings rows no longer carry Bootstrap 4's `form-group` class, and the one-declaration helper classes (`mt-top-gap`, `mt-pad-15`, `mt-overflow-auto` and the like) are gone: the markup uses Bootstrap 5's spacing and layout utilities instead (`mb-3`, `p-3`, `overflow-auto`), so scripts that found settings by `.form-group` should look for `.row`. Some gaps move by a pixel or two. The interface colors that were copies of Bootstrap's are now Bootstrap's variables, so they follow it (Fixes #697, #698)
 
 ## 0.11.0 (2026-12-18)
 

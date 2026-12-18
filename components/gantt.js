@@ -277,7 +277,7 @@ export function mount(root, ctx) {
     list.replaceChildren();
     dates().forEach((date, i) => {
       const row = document.createElement('div');
-      row.className = 'form-group gantt-date';
+      row.className = 'mb-3 gantt-date';
       row.append(html`
         <div class="d-flex justify-content-between align-items-center mb-1">
           <strong>Date ${i + 1}</strong>

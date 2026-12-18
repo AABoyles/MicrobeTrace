@@ -340,7 +340,7 @@
           </ul>
           <div class="tab-content">
             <div class="tab-pane fade show active" id="node-filtering-config" role="tabpanel" aria-labelledby="node-filtering-tab">
-              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
+              <div id="node-filters" class="row mb-3 align-items-baseline" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
                 <div class="col-4">
                   <span id="node-filters-heading">Filter Nodes</span>
                 </div>
@@ -441,7 +441,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
+              <div class="row mb-3 align-items-baseline" title="What's the minimum number of nodes a cluster must have in order to be visible?">
                 <div class="col-4">
                   <label for="cluster-minimum-size">Minimum Cluster Size</label>
                 </div>
@@ -449,7 +449,7 @@
                   <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
                 </div>
               </div>
-              <div class="form-group row" title="Which node date field the timeline slider runs along. None turns the timeline off.">
+              <div class="row mb-3 align-items-baseline" title="Which node date field the timeline slider runs along. None turns the timeline off.">
                 <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
                 <div class="col-8">
                   <select id="node-timeline-variable" class="form-select form-select-sm node-variables" data-setting="node-timeline-variable">
@@ -459,7 +459,7 @@
               </div>
             </div>
             <div class="tab-pane fade" id="link-filtering-config" role="tabpanel" aria-labelledby="link-filtering-tab">
-              <div class="form-group row" title="By what variable would you like to prune links from the network?">
+              <div class="row mb-3 align-items-baseline" title="By what variable would you like to prune links from the network?">
                 <div class="col-4"><label for="link-sort-variable">Filter Links on</label></div>
                 <div class="col-8">
                   <select id="link-sort-variable" data-setting="link-sort-variable" class="form-select form-select-sm link-variables">
@@ -467,7 +467,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
+              <div class="row mb-3 align-items-baseline" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
                 <div class="col-4"><label for="link-threshold">Link Threshold</label></div>
                 <div class="col-8">
                   <svg id="link-threshold-sparkline" class="link-threshold-sparkline" title="Click or drag to set the threshold"></svg>
@@ -515,7 +515,7 @@
                 </div>
                 <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
               </details>
-              <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
+              <div class="row mb-3 align-items-baseline" title="By what algorithm would you like to prune links from the network?">
                 <div class="col-4">Prune With</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -531,7 +531,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row filtering-epsilon-row" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
+              <div class="row filtering-epsilon-row mb-3 align-items-baseline" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
                 <div class="col-4"><label for="filtering-epsilon">Tie Tolerance</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
@@ -562,7 +562,7 @@
               </details>
             </div>
             <div class="tab-pane fade" id="style-config" role="tabpanel" aria-labelledby="style-tab">
-              <div class="form-group row" title="Which variable should color the nodes?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should color the nodes?">
                 <div class="col-4"><label for="node-color-variable">Color Nodes By</label></div>
                 <div class="col-8">
                   <select id="node-color-variable" class="form-select form-select-sm node-variables" data-setting="node-color-variable">
@@ -570,7 +570,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-numeric-row" title="Color a numeric field with a ramp, or give each number a color of its own, as for codes" hidden>
+              <div class="row node-color-numeric-row mb-3 align-items-baseline" title="Color a numeric field with a ramp, or give each number a color of its own, as for codes" hidden>
                 <div class="col-4"><label for="node-color-numeric">Numbers As</label></div>
                 <div class="col-8">
                   <select id="node-color-numeric" class="form-select form-select-sm" data-setting="node-color-numeric">
@@ -579,7 +579,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="Which colors should the ramp run through?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="Which colors should the ramp run through?" hidden>
                 <div class="col-4"><label for="node-color-scheme">Color Ramp</label></div>
                 <div class="col-8">
                   <select id="node-color-scheme" class="form-select form-select-sm" data-setting="node-color-scheme">
@@ -591,7 +591,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="How are values placed on the ramp?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="How are values placed on the ramp?" hidden>
                 <div class="col-4"><label for="node-color-ramp-scale">Ramp Scale</label></div>
                 <div class="col-8">
                   <select id="node-color-ramp-scale" class="form-select form-select-sm" data-setting="node-color-ramp-scale" aria-describedby="node-color-ramp-scale-help">
@@ -602,31 +602,31 @@
                   <div id="node-color-ramp-scale-help" class="form-text small">By rank spreads skewed values evenly; log suits values spanning several orders of magnitude.</div>
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-low">Lowest</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-low" data-setting="node-color-low" class="form-control form-control-sm" value="#313695">
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-medium">Middle</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-medium" data-setting="node-color-medium" class="form-control form-control-sm" value="#ffffbf">
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-high">Highest</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-high" data-setting="node-color-high" class="form-control form-control-sm" value="#a50026">
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="What color should nodes with no value be?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="What color should nodes with no value be?" hidden>
                 <div class="col-4"><label for="node-color-missing">No Value</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-missing" data-setting="node-color-missing" class="form-control form-control-sm" value="#bdbdbd">
                 </div>
               </div>
-              <div class="form-group row node-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
+              <div class="row node-color-table-row mb-3 align-items-baseline" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Node Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -641,13 +641,13 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row node-color-value-row" title="What color should the nodes be?">
+              <div class="row node-color-value-row mb-3 align-items-baseline" title="What color should the nodes be?">
                 <div class="col-4"><label for="node-color">Nodes</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color" data-setting="node-color" class="form-control form-control-sm" value="#1f77b4">
                 </div>
               </div>
-              <div class="form-group row" title="By what variable should links be colored?">
+              <div class="row mb-3 align-items-baseline" title="By what variable should links be colored?">
                 <div class="col-4"><label for="link-color-variable">Color Links By</label></div>
                 <div class="col-8">
                   <select id="link-color-variable" class="form-select form-select-sm link-variables" data-setting="link-color-variable">
@@ -655,7 +655,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row link-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
+              <div class="row link-color-table-row mb-3 align-items-baseline" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Link Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -670,23 +670,23 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row link-color-value-row" title="What color should the links be?">
+              <div class="row link-color-value-row mb-3 align-items-baseline" title="What color should the links be?">
                 <div class="col-4"><label for="link-color">Links</label></div>
                 <div class="col-8">
                   <input type="color" id="link-color" data-setting="link-color" class="form-control form-control-sm" value="#8c8c8c">
                 </div>
               </div>
-              <div class="form-group row link-opacity-value-row" title="How transparent should the links be when they are all one color?">
+              <div class="row link-opacity-value-row mb-3 align-items-baseline" title="How transparent should the links be when they are all one color?">
                 <div class="col-4"><label for="link-opacity-style">Link Transparency</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-opacity-style" data-setting="link-opacity" min="0" max="1" value="0" step="0.01"></div>
               </div>
-              <div class="form-group row" title="What color should denote selection?">
+              <div class="row mb-3 align-items-baseline" title="What color should denote selection?">
                 <div class="col-4"><label for="selected-color">Selected</label></div>
                 <div class="col-8">
                   <input type="color" id="selected-color" data-setting="selected-color" class="form-control form-control-sm" value="#ff8300">
                 </div>
               </div>
-              <div class="form-group row" title="What color should the background be?">
+              <div class="row mb-3 align-items-baseline" title="What color should the background be?">
                 <div class="col-4"><label for="background-color">Background</label></div>
                 <div class="col-8">
                   <input type="color" id="background-color" data-setting="background-color" class="form-control form-control-sm" value="#ffffff">
@@ -696,7 +696,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="Should MicrobeTrace Classic look light or dark? System follows your device. This is kept in this browser, not in sessions.">
+              <div class="row mb-3 align-items-baseline" title="Should MicrobeTrace Classic look light or dark? System follows your device. This is kept in this browser, not in sessions.">
                 <div class="col-4"><label for="theme-choice">Theme</label></div>
                 <div class="col-8">
                   <select id="theme-choice" class="form-select form-select-sm">

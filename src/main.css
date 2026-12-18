@@ -4,22 +4,26 @@
   /* The page, behind and between the views, is the menu bar's and the network summary's color,
      so the views sit on one color from top to bottom, whatever shows between them */
   --mt-page: var(--bs-tertiary-bg);
-  --mt-panel: #f8f9fa;
-  --mt-surface: #ffffff;
+  /* These five are Bootstrap's colors under the names of what they are for here, so they follow
+     Bootstrap's theme and its upgrades (#698) */
+  --mt-panel: var(--bs-tertiary-bg);
+  --mt-surface: var(--bs-body-bg);
+  --mt-hover: var(--bs-secondary-bg);
+  --mt-tab-inactive: var(--bs-secondary-bg);
+  --mt-border-soft: var(--bs-border-color);
+  /* The settings pane, a shade darker than --mt-panel in light so it stands off a white view
+     (in dark it is --mt-panel's color); the muted text on it keeps AA contrast (#188) */
   --mt-pane: #f1f3f5;
-  --mt-secondary: #e9ecef;
-  --mt-hover: #eeeeee;
   --mt-text: #303030;
+  /* Strong text: not --bs-emphasis-color, which is pure black and pure white and glares in dark */
   --mt-strong: #212529;
   --mt-muted: #5c636a;
   --mt-muted-strong: #495057;
   --mt-faint: #7a828a;
   --mt-border: #8c8c8c;
-  --mt-border-soft: #dee2e6;
   --mt-border-control: #80888f;
   --mt-rule: rgba(0, 0, 0, 0.1);
   --mt-tab-text: #343a40;
-  --mt-tab-inactive: #e9ecef;
   --mt-panel-border: #cccccc; /* a panel's frame and its tabs, one line round both */
   --mt-tab-inactive-hover: #dee2e6;
   --mt-ink: #000000;
@@ -31,22 +35,16 @@
      so they stand off the views' black (#543); the drawing background reads --mt-drawing instead,
      pure black for OLED screens */
   --mt-drawing: #000000;
-  --mt-panel: #2b3035;
-  --mt-surface: #212529;
   --mt-pane: #2b3035;
-  --mt-secondary: #343a40;
-  --mt-hover: #343a40;
   --mt-text: #dee2e6;
   --mt-strong: #f8f9fa;
   --mt-muted: #adb5bd;
   --mt-muted-strong: #ced4da;
   --mt-faint: #8f979e;
   --mt-border: #7f878e;
-  --mt-border-soft: #495057;
   --mt-border-control: #7f878e;
   --mt-rule: rgba(255, 255, 255, 0.12);
   --mt-tab-text: #adb5bd;
-  --mt-tab-inactive: #343a40;
   --mt-panel-border: #495057;
   --mt-tab-inactive-hover: #3d434a;
   --mt-ink: #ced4da;
@@ -484,11 +482,6 @@ input[type="color"].form-control {
   vertical-align: middle;
   font-size: 0.8125rem;
   color: var(--mt-muted-strong);
-}
-/* Labels sit on their controls' text */
-.left-pane .form-group.row,
-.global-settings-modal .form-group.row {
-  align-items: baseline;
 }
 /* The Settings dialog is a little wider than Bootstrap's default, so its four tabs
    share one row (the last, AI Agents, would wrap onto a second line) */
@@ -1313,10 +1306,6 @@ td {
 .nav-tabs .nav-link {
   color: var(--mt-muted-strong);
 }
-/* Bootstrap 4 classes MicrobeTrace still uses (removed in Bootstrap 5) */
-.form-group {
-  margin-bottom: 1rem;
-}
 /* Toggle-button groups: the inputs are hidden and the labels are the buttons.
    The inputs still take focus and arrow keys, so the label shows the focus. */
 .btn-group-toggle > .btn input[type="radio"],
@@ -1650,9 +1639,6 @@ button.btn.btn-light,
 }
 
 /* Graph */
-.graph-plot {
-  height: 100%;
-}
 .graph-svg {
   display: block;
 }
@@ -1676,9 +1662,6 @@ button.btn.btn-light,
 }
 
 /* Sankey diagram */
-.sankey-plot {
-  height: 100%;
-}
 .sankey-variables {
   padding-left: 0;
 }
@@ -1794,10 +1777,6 @@ button.btn.btn-light,
 }
 
 /* Phylogenetic tree */
-.tree {
-  height: 100%;
-  width: 100%;
-}
 
 .tidytree-link path {
   stroke: rgba(0, 0, 0, 0.6);
@@ -2647,25 +2626,18 @@ a[data-mt-name].icon-action {
 }
 
 /* Layout and spacing the markup used to carry as style="" attributes, which the CSP
-   forbids (#488). Each class is the one declaration it is named for. */
+   forbids (#488). The markup uses Bootstrap's utilities where it has one (#697); these are the
+   declarations it has none for. */
 .mt-muted-strong { color: var(--mt-muted-strong); }
-.mt-top-gap { margin-top: 10px; }
 .mt-w-6em { width: 6em; }
 .mt-w-0 { width: 0%; }
-.mt-overflow-auto { overflow: auto; }
-.mt-overflow-hidden { overflow: hidden; }
-.mt-overflow-visible { overflow: visible; }
-.mt-pad-15 { padding: 15px; }
-.mt-pad-right-21 { padding-right: 21px; }
-.cluster-growth-root { display: flex; flex-direction: column; height: 100%; padding: 8px; }
-.cluster-growth-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.gantt-config-pane { max-height: 900px; overflow-y: auto; }
-.network-view-box { position: relative; overflow: hidden; }
-.network-layer-passive { position: absolute; top: 0; left: 0; pointer-events: none; }
-.network-layer-fill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-.network-brush-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; cursor: crosshair; }
-.network-brush-box { position: absolute; display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
-.network-no-links-pos { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); max-width: 90%; z-index: 5; }
+.cluster-growth-grid { min-height: 0; }
+.gantt-config-pane { max-height: 900px; }
+/* interaction.js turns the brush's pointer events on while Ctrl is down */
+.network-brush { pointer-events: none; cursor: crosshair; }
+/* interaction.js shows the rectangle while dragging */
+.network-brush-rect { display: none; border: 1px solid #808080; background: rgba(128, 128, 128, 0.1); }
+.network-no-links { top: 0.75rem; max-width: 90%; z-index: 5; }
 
 /* A view transition (src/view-transition.js, #491) crossfades the whole page
    in a short moment, so a change such as the theme doesn't flash */
