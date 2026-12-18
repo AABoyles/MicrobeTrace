@@ -25,7 +25,12 @@ export function isTimelineDate(value, order) {
   const text = value.trim();
   if (/^\d+$/.test(text)) return MTDates.isDateNumber(+text) || MTDates.isDayNumber(text);
   if (text !== '' && !isNaN(+text)) return false;
-  return !!MTDates.parseDate(text, order);
+  const date = MTDates.parseDate(text, order);
+  if (!date) return false;
+  // Date reads loose text such as "Site 1" or "1-2" as a day in 2001, so text the date
+  // reader accepts as numeric parts (3/4/20) or with a four-digit year is a date, and
+  // nothing else is
+  return /^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2}(\d{2})?\b/.test(text) || /\d{4}/.test(text);
 }
 
 // Whether a field's values are dates to run the timeline along: at least half of those
