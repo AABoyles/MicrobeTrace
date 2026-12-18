@@ -1486,6 +1486,50 @@ button.btn.btn-light,
 .network-keys dd {
   margin: 0 0 0.25rem;
 }
+/* The network's path tools' note (#589): what is shown, the legend of links away, and Clear */
+.network-analysis {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1000;
+  max-width: min(24rem, calc(100% - 10px));
+  padding: 0.5rem 0.75rem;
+  color: var(--mt-text);
+  background-color: var(--mt-panel);
+  border: 1px solid var(--mt-border);
+  border-radius: 0.25rem;
+}
+.network-analysis-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.network-analysis-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--mt-border);
+  border-radius: 50%;
+}
+.network-analysis-legend li.network-analysis-ramp {
+  flex-direction: column;
+  align-items: stretch;
+  width: 12rem;
+}
+.network-analysis-gradient {
+  display: block;
+  height: 0.75rem;
+  border: 1px solid var(--mt-border);
+}
+.network-analysis-ticks {
+  position: relative;
+  display: block;
+  height: 1.2rem;
+}
+.network-analysis-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
 .nodes path {
   cursor: grab;
 }

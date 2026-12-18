@@ -13,8 +13,15 @@
     <button type="button" class="btn btn-light btn-sm ms-2 network-no-links-tree" hidden>Open the Phylogenetic Tree view</button>
   </div>
 </div>
+<!-- The path tools' note (#589): what is shown, the legend of links away, and Clear. The live
+     region below says the same, so the note itself is not announced. -->
+<div class="network-analysis" hidden>
+  <p class="network-analysis-text small mb-1"></p>
+  <div class="network-analysis-legend-box small"></div>
+  <button type="button" class="btn btn-light btn-sm network-analysis-clear">Clear</button>
+</div>
 <div class="network-live visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-<p id="network-keys-summary" class="visually-hidden">Arrow keys move to the nearest node in that direction, N and P step through every node, L follows the focused node's links, Enter selects, G selects the node's neighbours (again: nodes further out), C selects the node's cluster, A selects every node, F pins, M opens the node menu, Escape clears the selection, and question mark lists the keys. The Table view lists the same nodes.</p>
+<p id="network-keys-summary" class="visually-hidden">Arrow keys move to the nearest node in that direction, N and P step through every node, L follows the focused node's links, Enter selects, G selects the node's neighbours (again: nodes further out), C selects the node's cluster, A selects every node, F pins, S on one node and then another shows the shortest path between them, H colours the nodes by how many links away they are, M opens the node menu, Escape clears the path or colouring, then the selection, and question mark lists the keys. The Table view lists the same nodes.</p>
 <div id="network-keys" class="network-keys" hidden>
   <h2 class="h6">Network keys</h2>
   <p class="small mb-1">Click the network or Tab to it, then:</p>
@@ -27,9 +34,11 @@
     <dt>G / Shift+G</dt><dd>Select the node's neighbours; each further press adds the nodes one more link out (Shift: add them to the selection)</dd>
     <dt>A</dt><dd>Select every node</dd>
     <dt>F</dt><dd>Pin or unpin the node</dd>
+    <dt>S, then S on another node</dt><dd>Shortest path between the two (S on the same node cancels)</dd>
+    <dt>H</dt><dd>Colour the nodes by how many links away from this one they are (again: clear)</dd>
     <dt>M, Shift+F10</dt><dd>Node menu (copy ID, attributes…)</dd>
     <dt>I</dt><dd>Describe the node again</dd>
-    <dt>Escape</dt><dd>Clear the selection, then the focus</dd>
+    <dt>Escape</dt><dd>Clear the shortest path or links away, then the selection, then the focus</dd>
   </dl>
 </div>
 
@@ -294,7 +303,7 @@
           </div>
           <div id="network-controls-labels" class="collapse show" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
-              <p class="small text-body-secondary network-gesture-hint">Tip: Ctrl + drag on the network selects the nodes in a rectangle, and Ctrl + click adds a node to the selection. Right-click a node for its menu. From the keyboard, focus the network and press ? for the keys.</p>
+              <p class="small text-body-secondary network-gesture-hint">Tip: Ctrl + drag on the network selects the nodes in a rectangle, and Ctrl + click adds a node to the selection. Right-click a node for its menu, which also finds the shortest path to another node or shows how many links away the others are. From the keyboard, focus the network and press ? for the keys.</p>
               <div class="form-group row" title="Should MicrobeTrace Classic highlight a node's neighbors when you hover over it?">
                 <div class="col-4">Neighbors</div>
                 <div class="col-8">
@@ -506,6 +515,8 @@ Note that this may cause slow performance on larger networks.">
   <a href="#" class="dropdown-item copy-id" role="menuitem">Copy ID</a>
   <a href="#" class="dropdown-item copy-sequence" role="menuitem">Copy Sequence</a>
   <a href="#" class="dropdown-item view-attributes" role="menuitem">View Attributes</a>
+  <a href="#" class="dropdown-item shortest-path" role="menuitem">Shortest Path from Here</a>
+  <a href="#" class="dropdown-item links-away" role="menuitem">Show Links Away</a>
 </div>
 
 <dialog class="modal fade selectable network-attribute-modal" aria-labelledby="network-attribute-modal-title">

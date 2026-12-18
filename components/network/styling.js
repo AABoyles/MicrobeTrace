@@ -1,9 +1,12 @@
 // @ts-check
 // The network view's node and link styling: the shape, size, color, dash pattern and width of each
 // point and link, and the cosmos.gl calls that apply them. Split out of components/network.js
-// (#614). The view imports this; this never imports the view. What it needs of the view comes in
+// (#614). The colours drawn give way to the path tools' while one is on (network/analysis.js, #589),
+// without changing the colour settings. The view imports this; this never imports the view. What it needs of the view comes in
 // as `ops` to useStyling (app, refresh, rgba, diameter, showDashTable), kept in `host` as the
 // view's own `app` is, because the view runs from one mount at a time.
+
+import { analysisLinkColor, analysisPointColor } from './analysis.js';
 
 const isNumber = a => typeof a === 'number';
 // The stroke patterns a link can take, in the order a dash variable's values
@@ -63,7 +66,7 @@ export function nodeColor(view, d) {
 export function updateNodeColors(view) {
   if (!view.graph) return;
   const colors = new Float32Array(view.points.length * 4);
-  view.points.forEach((d, i) => colors.set(nodeColor(view, d), 4 * i));
+  view.points.forEach((d, i) => colors.set(analysisPointColor(view, i, nodeColor(view, d)), 4 * i));
   view.graph.setPointColors(colors);
   updateSelection(view);
 }
@@ -116,7 +119,7 @@ export function updateLinkColor(view) {
     const colors = new Float32Array(view.links.length * 4), styles = new Float32Array(view.links.length);
     const dash = dashStyles(view);
     view.links.forEach((l, i) => {
-      colors.set(linkColor(view, l), 4 * i);
+      colors.set(analysisLinkColor(view, i, linkColor(view, l)), 4 * i);
       styles[i] = Cosmos.LinkStyle[linkPattern(view, l, dash)];
     });
     view.graph.setLinkColors(colors);

@@ -181,9 +181,10 @@ test('M opens the node menu, whose items take the arrows, and Escape returns to 
   await expect(menu.locator('.pin-node')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.locator('.copy-id')).toBeFocused();
+  // (Up from the first goes round to the last)
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await expect(menu.locator('.view-attributes')).toBeFocused();
+  await expect(menu.locator('.links-away')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(network()).toBeFocused();

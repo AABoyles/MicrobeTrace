@@ -1,9 +1,19 @@
 // @ts-check
-// The network view's node menu: pin or unpin a node, copy its ID or sequence, see its attributes.
+// The network view's node menu: pin or unpin a node, copy its ID or sequence, see its attributes,
+// and the path tools (#589).
 // Split out of components/network.js (#614). The view imports this; this never imports the view,
 // so what it needs of the view comes in as `ops`: { MT, hideTooltip, togglePin }.
 
 import { html } from '../../src/trusted.js';
+import { finishPath, showLinksAway, startPath } from './analysis.js';
+
+// The path tools' items say what choosing them will do (#589)
+function pathLabels(view) {
+  const id = view.menuNode._id, a = view.analysis;
+  view.menu.querySelector('.shortest-path').textContent = view.pathFrom == null ? 'Shortest Path from Here'
+    : view.pathFrom === id ? 'Cancel Shortest Path' : 'Shortest Path to Here';
+  view.menu.querySelector('.links-away').textContent = a && a.kind === 'away' && a.from === id ? 'Clear Links Away' : 'Show Links Away';
+}
 
 // The node menu: pin or unpin it, copy its ID or sequence, see its attributes
 export function showContextMenu(view, index, position, event, ops) {
@@ -12,6 +22,7 @@ export function showContextMenu(view, index, position, event, ops) {
   view.menuNode = view.points[index];
   if (!view.menuNode) return;
   view.menu.querySelector('.pin-node').textContent = view.menuNode.fixed ? 'Unpin Node' : 'Pin Node';
+  pathLabels(view);
   const box = view.root.getBoundingClientRect();
   Object.assign(view.menu.style, { display: 'block', zIndex: 1000, opacity: 1, left: (event.clientX - box.left) + 'px', top: (event.clientY - box.top) + 'px' });
 }
@@ -29,6 +40,23 @@ export function bindContextMenu(view, ops) {
     const d = view.menuNode;
     hideContextMenu(view);
     if (d) ops.togglePin(view, d);
+  });
+
+  // (By ID: the menu's node may have moved in the points since it opened)
+  const menuIndex = () => view.menuNode ? view.pointIndex.get(view.menuNode._id) : undefined;
+  view.menu.querySelector('.shortest-path').addEventListener('click', e => {
+    e.preventDefault();
+    const i = menuIndex();
+    hideContextMenu(view);
+    if (i === undefined) return;
+    if (view.pathFrom == null) startPath(view, i);
+    else finishPath(view, i);
+  });
+  view.menu.querySelector('.links-away').addEventListener('click', e => {
+    e.preventDefault();
+    const i = menuIndex();
+    hideContextMenu(view);
+    if (i !== undefined) showLinksAway(view, i);
   });
 
   view.menu.querySelector('.view-attributes').addEventListener('click', e => {

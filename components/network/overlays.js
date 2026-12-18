@@ -4,6 +4,8 @@
 // components/network.js (#614). The view imports this; this never imports the view, so what it
 // needs of the view comes in as `ops`: its `app` (ctx: temp), zoomScale, ringed and halo.
 
+import { analysisResult } from './analysis.js';
+
 const isNumber = a => typeof a === 'number';
 
 // While the layout runs, the overlays (labels, polygons, the focus ring) are
@@ -192,6 +194,61 @@ function paintHalo(view, over, k, tracked, halo) {
   view.drawn.halo = 1;
 }
 
+// The path tools (#589): a shortest path is a wide band under its links, in the contrast colour,
+// and its ends (or the node links away counts from, or the one a path is being picked from) are
+// ringed with their IDs, as the focus ring is. Nothing moves, so reduced motion needs nothing more.
+function paintAnalysis(view, under, over, k, tracked) {
+  const r = analysisResult(view);
+  const contrast = d3.hsl(view.get('background-color')).l < 0.5 ? '#ffffff' : '#000000';
+  const screen = i => {
+    const p = spacePosition(view, i, tracked);
+    return isNumber(p[0]) && isNumber(p[1]) ? view.graph.spaceToScreenPosition(p) : null;
+  };
+  let ends = [];
+  if (r && r.onPath && r.found) {
+    const points = r.path.map(screen);
+    if (points.every(Boolean)) {
+      under.save();
+      under.globalAlpha = 0.35;
+      under.strokeStyle = contrast;
+      under.lineWidth = Math.max(10, view.get('link-width') * k * 4);
+      under.lineCap = under.lineJoin = 'round';
+      under.beginPath();
+      points.forEach(([x, y], i) => i ? under.lineTo(x, y) : under.moveTo(x, y));
+      under.stroke();
+      under.restore();
+      view.drawn.path = r.path.length;
+    }
+    ends = [r.path[0], r.path[r.path.length - 1]];
+  } else if (r) ends = [r.from];
+  else if (view.pathFrom != null && view.pointIndex.has(view.pathFrom)) ends = [view.pointIndex.get(view.pathFrom)];
+  ends.forEach(i => {
+    const p = screen(i);
+    if (!p) return;
+    const [x, y] = p, rad = Math.max(6, view.diameters[i] * k / 2) + 7;
+    over.save();
+    over.setLineDash(r ? [] : [4, 3]);
+    over.beginPath();
+    over.arc(x, y, rad, 0, 2 * Math.PI);
+    over.lineWidth = 6;
+    over.strokeStyle = view.get('background-color');
+    over.stroke();
+    over.lineWidth = 2.5;
+    over.strokeStyle = contrast;
+    over.stroke();
+    over.setLineDash([]);
+    over.font = 'bold 14px sans-serif';
+    over.textAlign = 'center';
+    over.lineWidth = 3;
+    over.strokeStyle = view.get('background-color');
+    over.fillStyle = contrast;
+    over.strokeText(view.points[i]._id, x, y + rad + 16);
+    over.fillText(view.points[i]._id, x, y + rad + 16);
+    over.restore();
+    view.drawn.ends++;
+  });
+}
+
 // Draws what goes under the nodes (gridlines, polygons) and over them
 // (labels, the focus ring) on their two canvases
 function paintOverlays(view, ops) {
@@ -199,9 +256,10 @@ function paintOverlays(view, ops) {
   const w = view.container.clientWidth, h = view.container.clientHeight, k = ops.zoomScale(view);
   const under = sizeCanvas(view, view.underlay), over = sizeCanvas(view, view.overlay);
   const tracked = view.graph.getTrackedPointPositionsMap(readOptions(view));
-  view.drawn.labels = view.drawn.polygons = view.drawn.focus = view.drawn.halo = 0;
+  view.drawn.labels = view.drawn.polygons = view.drawn.focus = view.drawn.halo = view.drawn.path = view.drawn.ends = 0;
   if (view.get('network-gridlines-show')) paintGridlines(under, w, h);
   if (view.get('polygons-show')) paintPolygons(view, under, k, tracked, ops);
+  paintAnalysis(view, under, over, k, tracked);
   paintNodeLabels(view, over, w, h, ops);
   paintLinkLabels(view, over, k);
   const halo = ops.halo && ops.halo(view);
