@@ -77,3 +77,21 @@ test('the slider\'s keys step through the nodes\' dates, by tenths, and to the e
   assert.strictEqual(keyStep('ArrowRight', 30, new Float64Array([NaN]), 0, 100), 100);
   assert.strictEqual(keyStep('ArrowLeft', 30, new Float64Array(0), 0, 100), 0);
 });
+
+test('realistic non-date columns are not timeline fields (#551)', () => {
+  const columns = [
+    ['A1', 'B2', 'C3'], [1, 2, 3, 4, 5, 100, 200], [100234, 100235, 100236], [0, 3, 12, 45, 7, 1],
+    [34, '35', 60, 2, 19], [1.5, 2.25, 3], [43900, 43901, 44000], ['12', 'abc', '7'],
+    ['male', 'female', 'unknown'], ['Site 1', 'Site 2', 'Region 5'], ['1-2', '3-4'], ['1.2.3', '2.0'],
+    [12345678, 23456789, 10000000],
+  ];
+  for (const values of columns) assert.strictEqual(isTimelineField(values), false, JSON.stringify(values));
+});
+
+test('real date columns stay timeline fields (#551)', () => {
+  const columns = [
+    [2018, 2019, 2020], ['2018', '2019'], [20200314, 20210101], ['20200314', '20210101'],
+    ['2020-01-01', '2020-02-03'], ['3/4/2020', '5/6/21'], ['Mar 2020', 'Apr 2020'], ['2020-01-01', 'x', 'y', '2020-02-02'],
+  ];
+  for (const values of columns) assert.strictEqual(isTimelineField(values), true, JSON.stringify(values));
+});
