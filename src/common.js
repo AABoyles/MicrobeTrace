@@ -110,6 +110,8 @@ MT.defaultWidgets = {
   "cluster-minimum-size": 1,
   // The Cluster Changes view finds the earlier run's clusters at its own saved threshold, or the current one (#454)
   "cluster-changes-threshold": "saved",
+  // The Network Statistics view's measures written to the nodes as fields (#572)
+  "network-statistics-fields": [],
   "default-distance-metric": "tn93",
   "distance-metrics-also": [],
   // Allele profiles (#305): a call missing from either profile is not compared ("pairwise"), or

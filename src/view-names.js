@@ -17,7 +17,8 @@ export const VIEW_ALIASES = Object.freeze({
 /** Every view, by its name (the files of components/NAME.html and components/NAME.js) */
 export const VIEW_NAMES = Object.freeze([
   'files', 'network', 'graph', 'bubbles', 'sankey_diagram', 'heatmap', 'gantt', 'table', 'aggregation',
-  'waterfall', 'cluster_growth', 'conflicts', 'cluster_changes', 'geo_map', 'phylogenetic_tree', 'sequences'
+  'waterfall', 'cluster_growth', 'conflicts', 'cluster_changes', 'geo_map', 'phylogenetic_tree', 'sequences',
+  'network_statistics'
 ]);
 
 /**
