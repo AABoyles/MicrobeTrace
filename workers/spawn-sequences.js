@@ -190,8 +190,14 @@ const CITIES = {
 };
 // How often a case lives in the same city as the one who infected them
 const SAME_CITY = 0.75;
-// The first case's exposure; the others' follow it down the genealogy
+// The first case's exposure; the others' follow it down the genealogy, and the last is exposed by
+// LAST_EXPOSURE. A genealogy grows deeper with the count (about 2 ln n generations, more at the
+// tips), so for large counts the gaps between generations are shrunk to fit, or the dates would run
+// years into the future (#656). The latest date a case can have is about four and a half years
+// after its exposure (interviewed up to 24 months later, treated within two, treatment over up to
+// 900 days after), so every date ends by late 2025 whatever the count, and today's date plays no part.
 const FIRST_EXPOSURE = Date.UTC(2015, 0, 1);
+const LAST_EXPOSURE = Date.UTC(2021, 0, 1);
 const DAY = 86400000;
 
 export const DATA_COLUMNS = {
@@ -227,6 +233,20 @@ export function spawnData({ idPrefix = 'gen-', parents, demographics = false, pl
   const generation = new Int32Array(count);
   const allCities = Object.entries(CITIES).flatMap(([r, list]) => list.map(c => [r, c]));
   const parts = [columns.map(text).join(',') + '\n'];
+  // Each case's days after the first exposure, from its own generator so the other columns' draws
+  // don't depend on it, then scaled so the last exposure falls by LAST_EXPOSURE (#656)
+  const after = new Float64Array(count);
+  let scale = 1;
+  if (dates) {
+    const gaps = random(seed ^ 0x68e31da4);
+    let latest = 0;
+    for (let i = 0; i < count; i++) {
+      const p = parents[i];
+      if (p >= 0) after[i] = after[p] + between(21, 540, gaps);
+      if (after[i] > latest) latest = after[i];
+    }
+    scale = Math.min(1, (LAST_EXPOSURE - FIRST_EXPOSURE) / DAY / latest);
+  }
   let rows = [];
   for (let i = 0; i < count; i++) {
     const p = parents[i];
@@ -254,11 +274,12 @@ export function spawnData({ idPrefix = 'gen-', parents, demographics = false, pl
       row.push(text(name), text(state), between(lat - 0.15, lat + 0.15, r01).toFixed(4), between(lon - 0.15, lon + 0.15, r01).toFixed(4));
     }
     if (dates) {
-      // Exposed some weeks to a year and a half after the one who infected them; risk from up
+      // Exposed some weeks to a year and a half after the one who infected them (less in a deep
+      // genealogy, see LAST_EXPOSURE); risk from up
       // to three years before, interviewed (diagnosed) one to 24 months after exposure,
       // treated within two months of that, treatment over for about a third of them, and risk
       // ending around the interview
-      exposure[i] = p < 0 ? FIRST_EXPOSURE : exposure[p] + between(21, 540, r01) * DAY;
+      exposure[i] = FIRST_EXPOSURE + after[i] * scale * DAY;
       const riskBegins = exposure[i] - between(0, 3 * 365, r01) * DAY;
       const interview = exposure[i] + between(30, 730, r01) * DAY;
       const treatment = interview + between(0, 60, r01) * DAY;

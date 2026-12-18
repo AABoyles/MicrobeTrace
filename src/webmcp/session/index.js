@@ -26,6 +26,7 @@ import stashSession from './stash-session.js';
 import recallStash from './recall-stash.js';
 import deleteStash from './delete-stash.js';
 import compareClusters from './compare-clusters.js';
+import findCommunities from './find-communities.js';
 import getAutostash from './get-autostash.js';
 import setAutostash from './set-autostash.js';
 import auditSequences from './audit-sequences.js';
@@ -54,6 +55,7 @@ export default [
   recallStash,
   deleteStash,
   compareClusters,
+  findCommunities,
   getAutostash,
   setAutostash,
   auditSequences,

@@ -62,6 +62,7 @@
  *   'workers/compute-consensus.js': { request: any[], reply: { consensus: string } & Timed };
  *   'workers/compute-ambiguity-counts.js': { request: string[], reply: { counts: ArrayBuffer } & Timed };
  *   'workers/pick-reference.js': { request: { seqs: string[], k?: number, sample?: number }, reply: { index: number } & Timed };
+ *   'workers/communities.js': { request: { n: number, src: Int32Array, tgt: Int32Array, weight: Float64Array | null, resolution: number, seed: number }, reply: { community: Int32Array, count: number, modularity: number, quality: number } & Timed };
  *   'workers/heatmap-order.js': { request: { matrix: Float32Array | Float64Array, n: number }, reply: { order: Int32Array } };
  *   'workers/render-alignment.js': { request: { seqs: string[], width: number, height: number, colors: Record<string, string>, showChar: boolean }, reply: { image: { width: number, height: number, pixels: ArrayBuffer } | null } & Timed };
  *   'workers/detect-format.js': { request: { file: TextOrFile, name: string }, reply: { kind: string | null, delimiter: string } };
