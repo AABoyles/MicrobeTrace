@@ -206,12 +206,16 @@ export function mount(root, ctx) {
   // and the zoom buttons zoom
   // While the map moves (a drag, the wheel, a zoom's transition, autorotation), the globe
   // draws its outlines simplified to under a pixel; the frame after it stops draws them in
-  // full (#508). An animation of the view (a projection's transition, say) counts as a
-  // gesture too: gestures++ as it starts, and gestures-- and schedule() as it ends.
-  let gestures = 0;
-  const moving = () => gestures > 0 || !!spinner;
-  const zoom = d3.zoom().on('start', () => { gestures++; }).on('end', () => {
-    gestures = Math.max(0, gestures - 1);
+  // full (#508). A projection's transition (blend) counts as moving too.
+  // Whether a zoom gesture is under way is d3's own record of it (canvas.__zooming), read as each
+  // ends, not a count of starts and ends: d3-zoom loses an end when gestures overlap (a wheel's
+  // end, which comes 150 ms after it turns, clears the record of a zoom button's transition begun
+  // after a click in the meantime, whose own end is then never sent), and a count stayed above
+  // zero, so the map drew at low detail ever after (#657).
+  let zooming = false;
+  const moving = () => zooming || !!blend || !!spinner;
+  const zoom = d3.zoom().on('start', () => { zooming = true; }).on('end', () => {
+    zooming = !!(/** @type {any} */ (canvas).__zooming);
     recenterWorld();
     schedule();
   }).on('zoom', e => {
@@ -275,7 +279,6 @@ export function mount(root, ctx) {
     if (!blend) return;
     cancelAnimationFrame(blend.raf);
     blend = null;
-    gestures = Math.max(0, gestures - 1);
     schedule();
   };
   // Where a projection puts a place, and what it is for the blend
@@ -300,7 +303,6 @@ export function mount(root, ctx) {
     const mixed = mutate(0).scale(1).translate([0, 0]).precision(1);
     blend = { from, to, projection: mixed, e: 0, angle: Math.PI, facing: null, raf: 0,
       scale: Math.max(from.scale, to.scale) };
-    gestures++;
     const set = e => {
       blend.e = e;
       state.rotation = from.globe ? from.rotation : to.globe ? projection.rotate() : [0, 0, 0];

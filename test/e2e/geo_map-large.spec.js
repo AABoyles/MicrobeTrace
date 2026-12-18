@@ -3,7 +3,7 @@
 // (#528). Each frame took about 7 seconds: the map's canvas is drawn by the CPU (#508), and it
 // filled one path of every link of a color, which a CPU draws ten times slower than the links
 // one by one. (On the GPU, where the nodes and links are drawn now, either is quick; the test
-// runner has none, so this checks the CPU's way.)
+// runner has none, so this checks the CPU's way, timing each frame as it is shown, #658.)
 const { test, expect } = require('@playwright/test');
 const path = require('path');
 const fs = require('fs');
@@ -45,13 +45,13 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
   await page.evaluate(() => layout.contentItems.slice().forEach(i => i.remove()));
   await launchView(page, 'geo_map');
   await page.waitForFunction(([n, l]) => temp.geoMap && temp.geoMap.drawn.nodes.length === n && temp.geoMap.drawn.links.length === l, [N, L], { timeout: 120000 });
-  // When each frame is drawn while the map is dragged
+  // Each draw of the map while it is dragged (#528)
   await page.evaluate(() => {
     self.mapFrames = [];
     let last = null;
-    const watch = t => {
+    const watch = () => {
       const drawn = temp.geoMap.drawn;
-      if (drawn !== last) self.mapFrames.push({ t, links: (last = drawn).links.length });
+      if (drawn !== last) self.mapFrames.push({ links: (last = drawn).links.length });
       self.mapWatch = requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
@@ -61,27 +61,35 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // (Each move once the frame of the last is drawn, however fast the frames come)
+  // How long each move takes to show (#658): from the move until its frame is drawn and then two
+  // more animation frames have come. The page's draw is only a list of work for the GPU, which
+  // paints the marks canvas; without a GPU that is SwiftShader, far behind the page, and the
+  // browser holds back the next animation frame until the last is painted. Timing the draws
+  // alone passed while the screen showed a frame every few seconds.
+  const shown = [];
   for (let i = 1; i <= 12; i++) {
     const drawn = await page.evaluate(() => self.mapFrames.length);
+    const start = Date.now();
     await page.mouse.move(x - i * 5, y + i * 2);
     await page.waitForFunction(n => self.mapFrames.length > n, drawn, { timeout: 60000 });
+    await frames(page, 2);
+    shown.push(Date.now() - start);
   }
   await page.mouse.up();
-  // The last move's frame is drawn, and its observer's entry too
   await frames(page, 2);
   const seen = await page.evaluate(() => { cancelAnimationFrame(self.mapWatch); return self.mapFrames; });
   expect(seen.length).toBeGreaterThanOrEqual(12);
   expect(seen.every(f => f.links === 70000)).toBe(true);
-  const gaps = seen.slice(1).map((f, i) => f.t - seen[i].t).sort((a, b) => a - b);
-  // About 80 ms on a laptop's CPU, where it took about 7,000; a CI runner is slower
-  expect(gaps[Math.floor(gaps.length / 2)], 'ms between frames: ' + gaps.map(Math.round).join(', ')).toBeLessThan(1000);
+  shown.sort((a, b) => a - b);
+  // Measured so, with SwiftShader on a laptop's CPU, a move showed in 80 to 165 ms, but one move in
+  // each run (the eighth or ninth) took 14 to 22 s, the software GPU stalling (#658). The median is
+  // what's checked, as before, and a CI runner is about 3 times slower; the stall is #661.
+  expect(shown[Math.floor(shown.length / 2)], 'ms for each move to show: ' + shown.join(', ')).toBeLessThan(1000);
   expect(errors).toEqual([]);
-  // Leave the browser idle for the next spec in this worker (#650). Without a GPU the links are
-  // drawn in software (SwiftShader), well behind the page: the frames above count the page's
-  // draws, not the GPU's, which went on for half a minute or more after the drag. The next
-  // spec's browser.newPage waited for them, past its 90 s on CI. With the map closed, the page's
-  // frames come once the GPU has caught up.
+  // Leave the browser idle for the next spec in this worker (#650). When the test counted the
+  // page's draws rather than the frames shown, the software GPU went on drawing for half a minute
+  // after the drag, and the next spec's browser.newPage waited for it, past its 90 s on CI. Timed
+  // as shown, nothing is left behind, but closing the map keeps the next spec clear of it.
   await page.evaluate(() => layout.contentItems.slice().forEach(i => i.remove()));
   await frames(page, 5);
 });
