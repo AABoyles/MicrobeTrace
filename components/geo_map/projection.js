@@ -141,6 +141,11 @@ export function makeBlend(from, to) {
     state.rotation = from.globe ? from.rotation : to.globe ? to.at.rotate() : [0, 0, 0];
     mutate(e);
     mixed.rotate(state.rotation);
+    // d3 draws a place at translate + scale * (raw(place) - raw(centre)); the centre's raw
+    // position (d3 takes it unrotated) is not the origin, so translate to it (y unflipped) and the blend draws places
+    // where the ends do, not shifted by about half the view (#684)
+    const [cx, cy] = mix(e)(0, 0);
+    mixed.translate([cx, -cy]);
     const round = from.globe ? 1 - e : to.globe ? e : null;
     // From a hemisphere to nearly all of the sphere
     if (round === null) {
