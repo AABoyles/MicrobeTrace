@@ -478,3 +478,143 @@ export function pathLengths(net) {
   }
   return pairs ? { diameter, averagePathLength: sum / pairs, pairs } : { diameter: null, averagePathLength: null, pairs: 0 };
 }
+
+// --- The Network Statistics view (#572) ---------------------------------------------------------
+//
+//   brandesFrom(net, sources, onProgress?)  Brandes' searches from some sources: every connected
+//                                      node for exact values, or a sample for estimates, with the
+//                                      path lengths the same searches find
+//   sampleNodes(list, k, seed?)        k of a list, picked at random but the same for a seed
+//   pageRank(net, options)             PageRank (Float64Array, summing to 1 over the nodes)
+
+/**
+ * Brandes' algorithm from the given sources, with what its searches say about path lengths. From
+ * every connected node (a node with a link, as brandes() counts them) the results are exact, and
+ * betweenness and closeness are what brandes() gives. From a sample of k of the c connected nodes
+ * they are estimates: betweenness sums are scaled by c/k (Brandes and Pich), and each node's
+ * closeness comes from its distances to the sources, which stand for its distances to every node
+ * (Eppstein and Wang; in an undirected network the distance from s to t is the one from t to s).
+ *
+ * eccentricity is the longest shortest path from each source (-1 for a node not searched from);
+ * diameter, averagePathLength and pairs are over the (ordered) pairs of a source and a node it
+ * reaches, so exact values agree with pathLengths(). diameter and averagePathLength are null when
+ * no source reaches another node. A sample's diameter is a lower bound.
+ * @param {Network} net
+ * @param {ArrayLike<number>} sources
+ * @param {(done: number, total: number) => void} [onProgress] called after each source
+ */
+export function brandesFrom(net, sources, onProgress) {
+  const nbr = net.nbr, n = nbr.length, k = sources.length;
+  let connected = 0;
+  for (let i = 0; i < n; i++) if (nbr[i].length) connected++;
+  const bet = new Float64Array(n), reachedBy = new Float64Array(n), distanceTo = new Float64Array(n);
+  const eccentricity = new Int32Array(n).fill(-1);
+  const isSource = new Uint8Array(n);
+  const sigma = new Float64Array(n), dist = new Int32Array(n).fill(-1), delta = new Float64Array(n);
+  const pred = Array.from({ length: n }, () => /** @type {number[]} */ ([]));
+  const queue = new Int32Array(n);
+  let diameter = 0, sum = 0, pairs = 0;
+  for (let i = 0; i < k; i++) {
+    const s = sources[i];
+    isSource[s] = 1;
+    sigma[s] = 1; dist[s] = 0;
+    let head = 0, tail = 0, far = 0;
+    queue[tail++] = s;
+    while (head < tail) {
+      const v = queue[head++];
+      for (const w of nbr[v]) {
+        if (dist[w] < 0) {
+          dist[w] = dist[v] + 1;
+          queue[tail++] = w;
+          reachedBy[w]++; distanceTo[w] += dist[w];
+          sum += dist[w]; pairs++;
+          if (dist[w] > far) far = dist[w];
+        }
+        if (dist[w] === dist[v] + 1) { sigma[w] += sigma[v]; pred[w].push(v); }
+      }
+    }
+    eccentricity[s] = far;
+    if (far > diameter) diameter = far;
+    // The queue in reverse is the order of non-increasing distance Brandes' stack gives
+    for (let h = tail - 1; h >= 0; h--) {
+      const w = queue[h];
+      for (const v of pred[w]) delta[v] += sigma[v] / sigma[w] * (1 + delta[w]);
+      if (w !== s) bet[w] += delta[w];
+    }
+    // (Only the nodes this search reached need clearing for the next)
+    for (let h = 0; h < tail; h++) { const w = queue[h]; sigma[w] = 0; dist[w] = -1; delta[w] = 0; pred[w].length = 0; }
+    if (onProgress) onProgress(i + 1, k);
+  }
+  const scale = k ? connected / k : 0;
+  const norm = connected > 2 ? scale / ((connected - 1) * (connected - 2)) : 0;
+  const closeness = new Float64Array(n);
+  for (let t = 0; t < n; t++) {
+    bet[t] *= norm;
+    // The sources other than t itself, which could have reached it
+    const others = k - isSource[t];
+    const r = reachedBy[t];
+    closeness[t] = r && others ? (r / distanceTo[t]) * (r / others) : 0;
+  }
+  return {
+    betweenness: bet, closeness, eccentricity, connected, sources: k, exact: k >= connected,
+    diameter: pairs ? diameter : null, averagePathLength: pairs ? sum / pairs : null, pairs
+  };
+}
+
+/**
+ * k items of a list (all of them when k is at least its length), picked at random with a seeded
+ * generator, so the same list and seed give the same sample
+ * @template T
+ * @param {T[]} list
+ * @param {number} k
+ * @param {number} [seed]
+ * @returns {T[]}
+ */
+export function sampleNodes(list, k, seed = 1) {
+  if (k >= list.length) return list.slice();
+  const copy = list.slice();
+  // (mulberry32)
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < k; i++) {
+    const j = i + Math.floor(random() * (copy.length - i));
+    const swap = copy[i]; copy[i] = copy[j]; copy[j] = swap;
+  }
+  return copy.slice(0, k);
+}
+
+/**
+ * PageRank by power iteration, over the links in both directions. A node with no links shares its
+ * rank among all the nodes, as the usual definition has it. The ranks sum to 1.
+ * @param {Network} net
+ * @param {{ damping?: number, maxIterations?: number, tolerance?: number }} [options]
+ */
+export function pageRank(net, { damping = 0.85, maxIterations = 100, tolerance = 1e-10 } = {}) {
+  const nbr = net.nbr, n = nbr.length;
+  let rank = new Float64Array(n).fill(n ? 1 / n : 0);
+  for (let it = 0; it < maxIterations; it++) {
+    const next = new Float64Array(n);
+    let dangling = 0;
+    for (let v = 0; v < n; v++) {
+      const k = nbr[v].length;
+      if (!k) { dangling += rank[v]; continue; }
+      const share = rank[v] / k;
+      for (const w of nbr[v]) next[w] += share;
+    }
+    const base = (1 - damping) / n + damping * dangling / n;
+    let change = 0;
+    for (let v = 0; v < n; v++) {
+      next[v] = base + damping * next[v];
+      change += Math.abs(next[v] - rank[v]);
+    }
+    rank = next;
+    if (change < tolerance) break;
+  }
+  return rank;
+}

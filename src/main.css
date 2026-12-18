@@ -237,6 +237,74 @@ body {
   flex: 1;
   min-height: 0;
 }
+/* The Network Statistics view (#572): its sections one after another, scrolling */
+.network-statistics-view {
+  height: 100%;
+  overflow: auto;
+  padding: 0.75rem;
+}
+.network-statistics-controls,
+.network-statistics-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.network-statistics-status,
+.network-statistics-note,
+.network-statistics-fields {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-note {
+  color: var(--mt-muted);
+}
+.network-statistics-fields legend {
+  float: none;
+  width: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-section {
+  margin-top: 1rem;
+}
+.network-statistics-section > * + * {
+  margin-top: 0.5rem;
+}
+.network-statistics-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--mt-border-soft);
+}
+.network-statistics-summary dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.network-statistics-degrees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.network-statistics-degree-table {
+  min-width: 14rem;
+}
+.network-statistics-bar {
+  fill: var(--bs-primary);
+}
+.network-statistics-axis {
+  fill: var(--mt-text);
+  font-size: 11px;
+}
 /* The Conflicts view: a field's choice above the nodes files disagree on */
 .conflicts-view {
   display: flex;

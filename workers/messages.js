@@ -71,6 +71,7 @@
  *   'workers/parse-profiles.js': { request: { text: TextOrFile, delimiter: string, idColumn?: string }, reply: { [more: string]: any } };
  *   'workers/parse-vcf.js': { request: TextOrFile, reply: { [more: string]: any } };
  *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], nodes: Blob } };
+ *   'workers/network-statistics.js': { request: { offsets: Uint32Array, targets: Uint32Array, sample?: number, seed?: number }, reply: { betweenness: Float64Array, closeness: Float64Array, eccentricity: Int32Array, eigenvector: Float64Array, pageRank: Float64Array, clustering: Float64Array, averageClustering: number | null, diameter: number | null, averagePathLength: number | null, sources: number, connected: number, exact: boolean } };
  *   'workers/threshold-sweep.js': { request: { [more: string]: any }, reply: { thresholds: Float64Array, links: Float64Array, clusters: Uint32Array, largest: Uint32Array, singletons: Uint32Array, nodes: number, unmeasured: number } };
  * }} WorkerProtocol
  */
