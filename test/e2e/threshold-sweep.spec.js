@@ -11,7 +11,7 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await loadNetwork(page);
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#link-filtering-tab').click();
   // Open the sweep here, so every test finds it open (a click on its summary in a test would

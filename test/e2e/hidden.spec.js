@@ -91,7 +91,7 @@ test('a search without matches says so in the search box', async () => {
 });
 
 test('the link threshold’s histogram sits in its column and marks the threshold', async () => {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#link-filtering-tab').click();
   const dialog = page.locator('#global-settings-modal');

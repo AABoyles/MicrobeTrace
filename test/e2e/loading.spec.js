@@ -146,7 +146,7 @@ test('a node list\'s columns named like the app\'s own fields are kept renamed, 
   await page.setInputFiles('#data-files', fixture('own-names-nodes.csv'));
   await expect(active('own-names-nodes.csv')).toHaveText('Node');
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.nodes.length === 4 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length === 4 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   const state = await page.evaluate(() => ({
     selected: session.data.nodes.filter(d => d.selected).length,
     clusters: session.data.nodes.map(d => d['cluster (file)']),
@@ -163,7 +163,7 @@ test('a node list\'s columns named like the app\'s own fields are kept renamed, 
   expect(state.fields).toEqual(expect.arrayContaining(['id', 'cluster (file)', 'selected (file)', 'visible (file)', 'degree (file)', 'origin (file)', 'State']));
   expect(state.log).toContain('own-names-nodes.csv: 8 columns were renamed, because MicrobeTrace uses their names for its own fields: index is now index (file)');
   await expect(page.locator('.toast', { hasText: 'columns were renamed' }).first()).toBeVisible();
-  await expect(page.locator('#numberOfSelectedNodes')).toHaveText('0');
+  await expect(page.locator('#number-of-selected-nodes')).toHaveText('0');
   expect(errors).toEqual([]);
 });
 

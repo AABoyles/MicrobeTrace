@@ -12,16 +12,16 @@ test.afterAll(() => page.close());
 
 test('the license agreement shows and closes', async () => {
   await page.goto('/index.html');
-  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
-  await waitForModal(page, 'dialog#licenseAgreement');
-  await page.click('#acceptAgreement');
-  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
+  await expect(page.locator('dialog#license-agreement')).toBeVisible();
+  await waitForModal(page, 'dialog#license-agreement');
+  await page.click('#accept-agreement');
+  await expect(page.locator('dialog#license-agreement')).toBeHidden();
 });
 
 test('Help opens the built-in help, and the wiki is a separate link', async () => {
   await open(page);
-  await expect(page.locator('#HelpTab')).toHaveAttribute('data-bs-target', '#help-modal');
-  await expect(page.locator('#WikiTab')).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#help-tab')).toHaveAttribute('data-bs-target', '#help-modal');
+  await expect(page.locator('#wiki-tab')).toHaveAttribute('target', '_blank');
 });
 
 const asksBeforeLeaving = () => page.evaluate(() => {
@@ -33,12 +33,12 @@ const asksBeforeLeaving = () => page.evaluate(() => {
 // Loads the fixtures once: a test that needs the network in front of it calls
 // this, and a page that has it already is left alone.
 async function ensureLoaded() {
-  if (await page.evaluate(() => document.getElementById('numberOfNodes')?.textContent) === '310') return;
+  if (await page.evaluate(() => document.getElementById('number-of-nodes')?.textContent) === '310') return;
   await open(page);
   await page.setInputFiles('#data-files', fixtures);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(3);
   await page.click('#launch');
-  await expect(page.locator('#numberOfNodes')).toHaveText('310', { timeout: 120000 });
+  await expect(page.locator('#number-of-nodes')).toHaveText('310', { timeout: 120000 });
 }
 
 test('files load and launch the network', async () => {
@@ -61,7 +61,7 @@ test('the View menu opens and launches a view', async () => {
 test('the settings dialog opens, switches tabs and closes', async () => {
   await ensureLoaded();
   const dialog = page.locator('#global-settings-modal');
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await expect(dialog).toBeVisible();
   const tabs = dialog.locator('.nav-tabs .nav-link');
   await tabs.nth(1).click();
@@ -80,7 +80,7 @@ test('a toggle-button group switches its setting', async () => {
   await ensureLoaded();
   const dialog = page.locator('#global-settings-modal');
   const option = value => dialog.locator(`label:has([data-setting="link-prune"][value="${value}"])`);
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await expect(dialog).toBeVisible();
   const pane = await page.evaluate(() => document.querySelector('[data-setting="link-prune"][value="mst"]').closest('.tab-pane').id);
   await dialog.locator(`a[href="#${pane}"]`).click();
@@ -110,7 +110,7 @@ test('single toggle buttons keep their state', async () => {
 test('the New Session dialog opens', async () => {
   await ensureLoaded();
   await page.click('.navbar .nav-link.dropdown-toggle >> nth=0');
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await expect(page.locator('#exit-modal')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -99,7 +99,7 @@ test('a big group neither covers nor traps its neighbours, and each header stays
   const fresh = await browser.newPage();
   const freshErrors = watchErrors(fresh);
   await fresh.goto('/index.html');
-  await fresh.click('#acceptAgreement');
+  await fresh.click('#accept-agreement');
   // The big group second, between two small ones
   const groups = [['B', 8], ['A', 200], ['C', 12], ['D', 6], ['E', 15], ['F', 9], ['G', 7], ['H', 11], ['I', 10]];
   const rows = ['id,group'];
@@ -107,7 +107,7 @@ test('a big group neither covers nor traps its neighbours, and each header stays
   await fresh.setInputFiles('#data-files', { name: 'groups.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
   await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(1);
   await fresh.click('#launch');
-  await fresh.waitForFunction(() => session.data.nodes.length === 278 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await fresh.waitForFunction(() => session.data.nodes.length === 278 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   await fresh.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'network') && !layout.contentItems.some(i => i.componentType === 'files'));
   // The bubbles alone, so they have the whole window
   await fresh.evaluate(() => { layout.contentItems.filter(i => i.componentType === 'network').forEach(i => i.remove()); MT.launchView('bubbles'); });

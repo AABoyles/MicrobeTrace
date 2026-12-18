@@ -10,7 +10,7 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await loadNetwork(page, { webmcp: true });
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#link-filtering-tab').click();
   await panel().locator('summary').click();

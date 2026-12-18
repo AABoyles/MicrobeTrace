@@ -25,7 +25,7 @@ test.beforeAll(async ({ browser }) => {
     await expect(page.locator('#file-table .file-table-row')).toHaveCount(i + 1);
   }
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 });
 test.afterAll(() => page.close());
 
@@ -136,9 +136,9 @@ test('a saved session keeps the choices', async () => {
   const saved = JSON.parse(json).data.nodeSources;
   expect(saved.rules).toEqual({ state: 'nodes-lab.csv' });
   expect(saved.picks).toEqual([['S4', 'state', 'nodes-cases.csv']]);
-  await page.setInputFiles('#OpenTab', { name: 'choices.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await page.setInputFiles('#open-tab', { name: 'choices.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
   await confirmReplace(page);
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await page.evaluate(() => ['S0', 'S4'].map(id => session.data.nodes.find(d => d._id === id).state))).toEqual(['Ohio', 'Texas']);
   expect(await page.evaluate(() => [session.data.sources.rules.get('state'), session.data.sources.picked('S4', 'state')])).toEqual(['nodes-lab.csv', 'nodes-cases.csv']);
   // The reopened session's view shows them
@@ -166,7 +166,7 @@ test('without disagreements, or sources, the view says so', async () => {
     delete old.data.nodeSources;
     MT.applySession(old);
   });
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   await launchView(page, 'conflicts');
   await expect(view().locator('.view-message')).toContainText("isn't known");
   await expect(view().locator('.conflicts-view')).toBeHidden();
@@ -193,7 +193,7 @@ test('with files that agree, or none, the Conflicts button is unavailable and sa
     await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(i + 1);
   }
   await fresh.click('#launch');
-  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await expect.poll(() => fresh.evaluate(() => session.data.sources.list.length)).toBeGreaterThan(1);
   await expect(button).toHaveAttribute('title', NONE);
   await expect(button.locator('.unavailable-reason')).toHaveJSProperty('hidden', false);

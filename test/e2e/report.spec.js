@@ -23,7 +23,7 @@ test.beforeAll(async ({ browser }) => {
   await page.setInputFiles('#data-files', { name: HOSTILE, mimeType: 'text/csv', buffer: Buffer.from(HOSTILE_CONTENTS) });
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 4);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 });
 test.afterAll(() => page.close());
@@ -130,7 +130,7 @@ test('the log is saved with the session and comes back when it is opened', async
   // A hostile entry in a saved log stays text
   saved.analysisLog.push({ at: new Date().toISOString(), kind: '<b>', text: '<script>alert(3)</script>' }, 'not an entry');
   fs.writeFileSync(copy, JSON.stringify(saved));
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
   await page.waitForFunction(() => session.analysisLog.some(e => e.kind === 'open'), null, { timeout: 60000 });
   const log = await page.evaluate(() => session.analysisLog);

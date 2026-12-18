@@ -14,7 +14,7 @@ test.beforeAll(async ({ browser }) => {
   await page.setInputFiles('#data-files', [links]);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   nodes = await page.evaluate(() => session.data.nodes.length);
   saved = await page.evaluate(() => { MT.syncLayout(); return JSON.stringify(session); });
 });
@@ -24,11 +24,11 @@ const dialog = () => page.locator('#replace-modal');
 const startTime = () => page.evaluate(() => session.meta.startTime);
 // Marks the live session, so that replacing it can be told from keeping it
 const mark = () => page.evaluate(() => { session.meta.startTime = 1; });
-const replaced = () => page.waitForFunction(() => session.meta.startTime !== 1 && session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+const replaced = () => page.waitForFunction(() => session.meta.startTime !== 1 && session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
 const file = { name: 'again.microbetrace', mimeType: 'application/json', get buffer() { return Buffer.from(saved); } };
 const stashes = () => page.evaluate(async () => { const { db } = await import('/src/db.js'); return db.keys().then(keys => keys.filter(k => /^stash-\d/.test(k) && k.includes('Before replacing'))); });
 
-const chooseOpen = () => page.setInputFiles('#OpenTab', file);
+const chooseOpen = () => page.setInputFiles('#open-tab', file);
 // A stash to recall, kept once so every test that recalls finds it
 const ensureStash = () => page.evaluate(async () => {
   const { db } = await import('/src/db.js'); 
@@ -40,7 +40,7 @@ async function chooseRecall() {
   // (Cancelling the question brings the Recall dialog back: it may be open already)
   if (!(await page.locator('#session-recall-modal.show').count())) {
     await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-    await page.click('#RecallDataTab');
+    await page.click('#recall-data-tab');
   }
   await waitForModal(page, '#session-recall-modal');
   await page.locator('#recall-stashes-available tbody tr', { hasText: 'replace-test' }).dblclick();
@@ -60,7 +60,7 @@ for (const [name, choose] of Object.entries(flows)) {
     await mark();
     await choose();
     await waitForModal(page, '#replace-modal');
-    await expect(dialog()).toHaveAttribute('aria-labelledby', 'replaceModalLabel');
+    await expect(dialog()).toHaveAttribute('aria-labelledby', 'replace-modal-label');
     await expect(dialog().locator('.modal-title')).toHaveText('Replace the current session?');
     await expect(dialog().locator('.modal-body')).toContainText('Unsaved changes will be lost.');
     await dialog().getByRole('button', { name: 'Cancel' }).click();
@@ -96,7 +96,7 @@ test('Cancel in Recall brings the Recall dialog back', async () => {
   await ensureStash();
   await page.locator('#recall-stashes-available').waitFor({ state: 'attached' });
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
   await page.locator('#recall-stashes-available tbody tr', { hasText: 'replace-test' }).first().dblclick();
   await waitForModal(page, '#replace-modal');
@@ -120,8 +120,8 @@ test('with nothing loaded, there is nothing to lose, so there is no question', a
   const fresh = await browser.newPage();
   const freshErrors = watchErrors(fresh);
   await open(fresh);
-  await fresh.setInputFiles('#OpenTab', file);
-  await fresh.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent === '' + n, nodes, { timeout: 60000 });
+  await fresh.setInputFiles('#open-tab', file);
+  await fresh.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent === '' + n, nodes, { timeout: 60000 });
   await expect(fresh.locator('#replace-modal')).toBeHidden();
   expect(freshErrors).toEqual([]);
   await fresh.close();
@@ -137,10 +137,10 @@ test('a dialog opened right after Launch keeps the focus, and keeps Tab in it', 
   await fresh.setInputFiles('#data-files', [links]);
   await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(1);
   await fresh.click('#launch');
-  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await fresh.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   // (Still open, with nothing left to do)
   await expect(fresh.locator('#loading-information-modal')).toHaveClass(/\bshow\b/);
-  await fresh.setInputFiles('#OpenTab', file);
+  await fresh.setInputFiles('#open-tab', file);
   await waitForModal(fresh, '#replace-modal');
   // (It closes on its own, with the replace dialog open)
   await expect(fresh.locator('#loading-information-modal')).toBeHidden();

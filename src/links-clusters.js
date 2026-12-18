@@ -564,7 +564,7 @@ MT.finishUp = async (oldSession) => {
     };
     state.interval = setInterval(state.tick, 60000);
   });
-  document.querySelectorAll(".hideForHIVTrace").forEach(el => /** @type {HTMLElement} */ (el).style.display = "flex");
+  document.querySelectorAll(".hide-for-hiv-trace").forEach(el => /** @type {HTMLElement} */ (el).style.display = "flex");
   setTimeout(() => {
     let files = env.layout.contentItems.find(item => item.componentType === "files");
     if (files) files.remove();
@@ -715,12 +715,12 @@ MT.updateStatistics = () => {
   if (!MT.settings.get("network-statistics-show")) return;
   const counts = MT.networkCounts();
   const show = (id, n) => { document.getElementById(id).textContent = intl.count(n); };
-  show("numberOfSelectedNodes", counts.selected);
-  show("numberOfTotalNodes", counts.totalNodes);
-  show("numberOfNodes", counts.nodes);
-  show("numberOfTotalLinks", counts.totalLinks);
-  show("numberOfVisibleLinks", counts.links);
-  show("numberOfSingletonNodes", counts.singletons);
-  show("numberOfDisjointComponents", counts.clusters); // #187
+  show("number-of-selected-nodes", counts.selected);
+  show("number-of-total-nodes", counts.totalNodes);
+  show("number-of-nodes", counts.nodes);
+  show("number-of-total-links", counts.totalLinks);
+  show("number-of-visible-links", counts.links);
+  show("number-of-singleton-nodes", counts.singletons);
+  show("number-of-disjoint-components", counts.clusters); // #187
 };
 }

@@ -21,7 +21,7 @@ const settings = () => page.locator('#global-settings-modal');
 const chips = () => page.locator('#node-filter-chips li');
 const counts = () => page.evaluate(() => ({
   visible: session.data.nodes.filter(d => d.visible).length,
-  statistics: document.getElementById('numberOfNodes').textContent
+  statistics: document.getElementById('number-of-nodes').textContent
 }));
 // How many nodes pass a test, counted here (the page's CSP has no eval)
 const where = async test => (await page.evaluate(() => session.data.nodes.map(d => ({ state: d.state, date: d.date, lat: d.lat })))).filter(test).length;

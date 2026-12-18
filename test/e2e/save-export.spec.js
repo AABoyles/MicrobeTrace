@@ -16,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
   await page.setInputFiles('#data-files', fixtures);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 });
 test.afterAll(() => page.close());
 
@@ -64,16 +64,16 @@ test('a compressed save is a gzip that opens directly, without loading SheetJS, 
   expect(bytes.length).toBeLessThan(plain);
   expect(await page.evaluate(() => typeof XLSX !== 'undefined')).toBe(hadSheets);
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }));
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', before.nodes, { timeout: 60000 });
   expect(await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }))).toEqual(before);
   // Opened by its bytes, whatever it is called
   const renamed = path.join(os.tmpdir(), 'renamed-' + Date.now() + '.bin');
   fs.copyFileSync(copy, renamed);
-  await page.setInputFiles('#OpenTab', renamed);
+  await page.setInputFiles('#open-tab', renamed);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', before.nodes, { timeout: 60000 });
 });
 
 test('a gzip that inflates past the limit is refused with a plain message, quickly (#483)', { tag: '@slow' }, async () => {
@@ -84,7 +84,7 @@ test('a gzip that inflates past the limit is refused with a plain message, quick
     return Array.from(new Uint8Array(out));
   });
   const nodes = await page.evaluate(() => session.data.nodes.length);
-  await page.setInputFiles('#OpenTab', { name: 'bomb.microbetrace.gz', mimeType: 'application/gzip', buffer: Buffer.from(bomb) });
+  await page.setInputFiles('#open-tab', { name: 'bomb.microbetrace.gz', mimeType: 'application/gzip', buffer: Buffer.from(bomb) });
   await confirmReplace(page).catch(() => {});
   await expect(page.locator('body')).toContainText('more than 256 MB once unzipped');
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(nodes);
@@ -100,9 +100,9 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
   fs.writeFileSync(d, Buffer.from(session));
   const copy = d;
   const nodes = await page.evaluate(() => session.data.nodes.length);
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', nodes, { timeout: 60000 });
 
   const bytes = await page.evaluate(async () => {
     const { makeZip } = await import('/src/zip.js');
@@ -110,7 +110,7 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
   });
   const bad = path.join(os.tmpdir(), 'bad-' + Date.now() + '.zip');
   fs.writeFileSync(bad, Buffer.from(bytes));
-  await page.setInputFiles('#OpenTab', bad);
+  await page.setInputFiles('#open-tab', bad);
   await confirmReplace(page).catch(() => {});
   await expect(page.locator('body')).toContainText('has no MicrobeTrace session in it');
 });

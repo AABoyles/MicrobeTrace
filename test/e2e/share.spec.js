@@ -12,13 +12,13 @@ test.beforeAll(async ({ browser }) => {
   await page.setInputFiles('#data-files', fixtures);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 });
 test.afterAll(() => page.close());
 
 async function openDialog() {
   await page.click('.nav-link:has-text("File")');
-  await page.click('#ShareDataTab');
+  await page.click('#share-data-tab');
   await waitForModal(page, '#share-modal');
   return page.locator('#share-modal');
 }
@@ -121,7 +121,7 @@ test('the file name is suggested the first time the dialog opens', async ({ brow
   const errors = watchErrors(fresh);
   await open(fresh);
   await fresh.click('.nav-link:has-text("File")');
-  await fresh.click('#ShareDataTab');
+  await fresh.click('#share-data-tab');
   await waitForModal(fresh, '#share-modal');
   const today = await fresh.evaluate(() => MT.today());
   await expect(fresh.locator('#share-file-name')).toHaveValue(`microbetrace-${today}`);

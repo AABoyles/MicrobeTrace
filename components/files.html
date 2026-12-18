@@ -1,5 +1,5 @@
 <div class="container-fluid file-panel">
-  <div id="file-table" class="container">
+  <div id="file-table" class="container file-table">
     <div class="drop-zone-group">
       <label for="data-files" class="drop-zone">
         <span class="bi bi-cloud-arrow-up" aria-hidden="true"></span>
@@ -259,7 +259,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <ul class="nav nav-tabs" id="sequence-controls-tab" role="tablist">
+        <ul class="nav nav-tabs" role="tablist">
           <li class="nav-item" role="presentation">
             <a class="nav-link active" id="sequence-alignment-tab" data-bs-toggle="tab" href="#sequence-alignment" role="tab" aria-controls="sequence-alignment" aria-selected="true">Alignment</a>
           </li>
@@ -277,7 +277,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                     For best results, please align your sequences using
                     <a href="https://en.wikipedia.org/wiki/List_of_sequence_alignment_software" class="alert-link" target="_blank" rel="noreferrer noopener">an external tool</a>
                     before loading them into MicrobeTrace Classic.
-                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link ifOnline" target="_blank" rel="noreferrer noopener">Read more about alignment in MicrobeTrace Classic.</a>
+                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link if-online" target="_blank" rel="noreferrer noopener">Read more about alignment in MicrobeTrace Classic.</a>
                   </p>
                   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
@@ -302,7 +302,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
             <div class="form-group row align-config-row">
               <div class="col-2" title="What should MicrobeTrace Classic use as a reference to align your sequences?">Reference Source</div>
               <div class="col-10">
-                <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                <div class="btn-group btn-group-toggle btn-group-sm w-100" role="group" aria-label="Reference source" aria-describedby="reference-source-help">
                   <label class="btn btn-light col" title="Load Reference from FASTA: pick one of its sequences">
                     <input type="radio" name="reference-source" value="file" autocomplete="off">
                     Load From FASTA
@@ -356,7 +356,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
               </div>
               <div class="col"></div>
             </div>
-            <div class="row alignPreviewRow">
+            <div class="row align-preview-row">
               <div class="w-100 text-center alignment-preview"></div>
             </div>
           </div>
@@ -377,11 +377,11 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="audit-gaps-help" class="form-text small">Sequences made only of gap characters (-).</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if sequence contains any characters that are RNA instead of DNA.">
-                <input class="form-check-input" type="checkbox" id="audit-RNA" name="audit-RNA" checked aria-describedby="audit-RNA-help">
-                <label class="form-check-label" for="audit-RNA">
+                <input class="form-check-input" type="checkbox" id="audit-rna" name="audit-RNA" checked aria-describedby="audit-rna-help">
+                <label class="form-check-label" for="audit-rna">
                   RNA
                 </label>
-                <div id="audit-RNA-help" class="form-text small">Sequences with a U, which DNA does not have.</div>
+                <div id="audit-rna-help" class="form-text small">Sequences with a U, which DNA does not have.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters that represent Amino Acids.">
                 <input class="form-check-input" type="checkbox" id="audit-amino-acids" name="audit-amino-acids" checked aria-describedby="audit-amino-acids-help">
@@ -391,11 +391,11 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="audit-amino-acids-help" class="form-text small">Sequences that read as protein, not DNA.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters describing an alignment.">
-                <input class="form-check-input" type="checkbox" id="audit-CIGAR" name="audit-CIGAR" checked aria-describedby="audit-CIGAR-help">
-                <label class="form-check-label" for="audit-CIGAR">
+                <input class="form-check-input" type="checkbox" id="audit-cigar" name="audit-CIGAR" checked aria-describedby="audit-cigar-help">
+                <label class="form-check-label" for="audit-cigar">
                   CIGAR
                 </label>
-                <div id="audit-CIGAR-help" class="form-text small">Sequences that are an alignment code (like 12M2I8M), not bases.</div>
+                <div id="audit-cigar-help" class="form-text small">Sequences that are an alignment code (like 12M2I8M), not bases.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters that are illegal in any genomic or proteomic alphabet.">
                 <input class="form-check-input" type="checkbox" id="audit-malformed" name="audit-malformed" checked aria-describedby="audit-malformed-help">

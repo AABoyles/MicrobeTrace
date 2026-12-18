@@ -24,7 +24,7 @@ test('menu actions are buttons, and File > Open can be reached and used from the
   expect(await page.locator('nav .dropdown-menu button.dropdown-item').count()).toBeGreaterThan(8);
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).focus();
   await page.keyboard.press('Enter');
-  const open = page.locator('#OpenButton');
+  const open = page.locator('#open-button');
   await expect(open).toBeVisible();
   await open.focus();
   await expect(open).toBeFocused();
@@ -32,7 +32,7 @@ test('menu actions are buttons, and File > Open can be reached and used from the
   await page.evaluate(() => {
     window.pickerAsked = 0;
     const click = HTMLInputElement.prototype.click;
-    HTMLInputElement.prototype.click = function () { if (this.id === 'OpenTab') window.pickerAsked++; };
+    HTMLInputElement.prototype.click = function () { if (this.id === 'open-tab') window.pickerAsked++; };
     window.restoreClick = () => { HTMLInputElement.prototype.click = click; };
   });
   await page.keyboard.press('Enter');

@@ -25,7 +25,7 @@ const visible = () => page.evaluate(() => session.data.nodes.filter(d => d.visib
 
 async function openSettings(tab) {
   if (!await dialog().isVisible()) {
-    await page.click('#SettingsTab');
+    await page.click('#settings-tab');
     await waitForModal(page, '#global-settings-modal');
   }
   await dialog().locator('.nav-link', { hasText: tab }).click();
@@ -78,7 +78,7 @@ test('the link threshold filters the links', async () => {
   await expect(threshold).toHaveValue('0.015');
   await threshold.fill('0.005');
   await threshold.press('Enter');
-  await expect.poll(() => stat('numberOfVisibleLinks')).toBeLessThan(299);
+  await expect.poll(() => stat('number-of-visible-links')).toBeLessThan(299);
   expect(await get('link-threshold')).toBe(0.005);
   // A click on the histogram sets it too. A tenth of the way along (about 0.024,
   // some 500 links), not at the far end: that is the largest distance, which makes
@@ -90,7 +90,7 @@ test('the link threshold filters the links', async () => {
   await expect.poll(() => get('link-threshold')).toBeGreaterThan(0.005);
   await threshold.fill('0.015');
   await threshold.press('Enter');
-  await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
+  await expect.poll(() => stat('number-of-visible-links')).toBe(299);
 });
 
 test('the minimum cluster size, under Node Filtering, hides small clusters', async () => {
@@ -124,13 +124,13 @@ test('nearest neighbor and minimum spanning tree pruning each keep fewer links',
     await expect(dialog().locator('.filtering-epsilon-row')).toBeVisible();
     const want = await expected(value);
     expect(want).toBeLessThan(299);
-    await expect.poll(() => stat('numberOfVisibleLinks'), { timeout: 30000 }).toBe(want);
+    await expect.poll(() => stat('number-of-visible-links'), { timeout: 30000 }).toBe(want);
     // The minimum spanning tree keeps every cluster connected
     if (value === 'mst') expect(await clusters()).toBe(unpruned);
   }
   await prune('none');
   await expect(dialog().locator('.filtering-epsilon-row')).toBeHidden();
-  await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
+  await expect.poll(() => stat('number-of-visible-links')).toBe(299);
 });
 
 test('a session saved with the old Nearest Neighbor switch prunes by minimum spanning tree', async () => {
@@ -143,7 +143,7 @@ test('a session saved with the old Nearest Neighbor switch prunes by minimum spa
   });
   expect(prune).toEqual(['mst', false]);
   await page.evaluate(() => MT.settings.set('link-prune', 'none'));
-  await expect.poll(() => stat('numberOfVisibleLinks'), { timeout: 30000 }).toBe(299);
+  await expect.poll(() => stat('number-of-visible-links'), { timeout: 30000 }).toBe(299);
 });
 
 // Node borders were settings until #544 removed them; a session that still has them opens as before
@@ -156,7 +156,7 @@ test('a session saved with the removed node border settings still opens and draw
     MT.applyStyle(style);
   });
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(before);
-  await expect.poll(() => stat('numberOfVisibleLinks')).toBe(299);
+  await expect.poll(() => stat('number-of-visible-links')).toBe(299);
 });
 
 test('coloring nodes by a variable lists its values in the node color table', async () => {
@@ -380,7 +380,7 @@ test('searching selects the matching nodes', async () => {
   const selected = () => page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
   await page.fill('#search', 'S10');
   await expect.poll(selected).toBeGreaterThan(1);
-  await expect.poll(() => stat('numberOfSelectedNodes')).toBe(await selected());
+  await expect.poll(() => stat('number-of-selected-nodes')).toBe(await selected());
   await expect(page.locator('#search-results li').first()).toBeVisible();
   // Whole words only: just S10 itself
   await page.click('#wholewordbutton');
@@ -471,7 +471,7 @@ test('Ctrl+S opens the save dialog, which saves the session, New Session starts 
   await test.step('New Session starts over with the default settings', async () => {
     expect(await get('node-color-variable')).toBe('group');
     await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-    await page.click('#NewTab');
+    await page.click('#new-tab');
     await waitForModal(page, '#exit-modal');
     await page.click('#exit-button');
     await page.waitForFunction(() => layout.contentItems.some(i => i.componentType === 'files'));
@@ -480,8 +480,8 @@ test('Ctrl+S opens the save dialog, which saves the session, New Session starts 
     await expect(page.locator('#node-color-table-wrapper')).toBeHidden();
   });
   await test.step('a saved session opens as it was saved', async () => {
-    await page.setInputFiles('#OpenTab', saved);
-    await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('numberOfNodes').textContent === '310', null, { timeout: 60000 });
+    await page.setInputFiles('#open-tab', saved);
+    await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('number-of-nodes').textContent === '310', null, { timeout: 60000 });
     expect(await get('node-color-variable')).toBe('group');
     await expect(page.locator('#node-color-table-wrapper')).toBeVisible();
     await openSettings('Styling');
@@ -493,7 +493,7 @@ test('Ctrl+S opens the save dialog, which saves the session, New Session starts 
 test('a stashed session can be recalled', async () => {
   await colorByGroup();
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#StashDataTab');
+  await page.click('#stash-data-tab');
   await waitForModal(page, '#session-stash-modal');
   await page.fill('#stash-name', 'global-stash');
   await page.click('#stash-data');
@@ -502,19 +502,19 @@ test('a stashed session can be recalled', async () => {
   await expect(page.locator('#session-stash-modal')).toBeHidden();
   // Recalled into a new session
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   await page.click('#exit-button');
   await page.waitForFunction(() => session.data.nodes.length === 0);
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
   const row = page.locator('#recall-stashes-available tbody tr', { hasText: 'global-stash' });
   await expect(row).toHaveCount(1);
   await row.click();
   await expect(row).toHaveAttribute('aria-selected', 'true');
   await page.click('#recall-load-stash');
-  await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('numberOfNodes').textContent === '310', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length === 310 && document.getElementById('number-of-nodes').textContent === '310', null, { timeout: 60000 });
   expect(await get('node-color-variable')).toBe('group');
   expect(errors).toEqual([]);
 });

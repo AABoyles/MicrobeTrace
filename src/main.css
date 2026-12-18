@@ -83,22 +83,22 @@ body {
   padding: 0.25rem;
 }
 /* Search: the box, match case (Aa) and whole words (ab), and the field */
-#search-form {
+.search-form {
   gap: 0.25rem;
 }
 /* (Bootstrap's d-flex would show it hidden) */
-#search-form[hidden] {
+.search-form[hidden] {
   display: none !important;
 }
-#search-close {
+.search-close {
   flex: none;
   margin-left: 0.25rem;
 }
-#search {
+.search-input {
   width: 13rem;
 }
 /* (A fixed width: the toolbar doesn't jump when the fields arrive) */
-#search-field {
+.search-field {
   width: 7rem;
 }
 .search-option {
@@ -123,22 +123,22 @@ body {
 /* The form's controls are as tall as a menu (1.5rem), so opening it doesn't
    make the menu bar taller and push the views down. Bootstrap's small controls
    and close button are 2rem. */
-#search-form .form-control,
-#search-form .form-select,
-#search-form .btn {
+.search-form .form-control,
+.search-form .form-select,
+.search-form .btn {
   height: 1.5rem;
   min-height: 0;
   padding-top: 0;
   padding-bottom: 0;
   line-height: 1;
 }
-#search-form .btn-close {
+.search-form .btn-close {
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
   background-size: 0.75rem;
 }
-#search-form .search-option.active {
+.search-form .search-option.active {
   background-color: var(--bs-primary-bg-subtle);
   border-color: var(--bs-primary);
   color: var(--bs-primary-text-emphasis);
@@ -189,10 +189,10 @@ body {
   color: var(--mt-muted);
 }
 /* The Help dialog's sections */
-#help-modal .modal-body h6 {
+.help-modal .modal-body h6 {
   margin-top: 1.25rem;
 }
-#help-modal .modal-body kbd {
+.help-modal .modal-body kbd {
   white-space: nowrap;
 }
 /* The Cluster Changes view (#454): what to compare with, then the changes */
@@ -404,8 +404,8 @@ dialog.modal.show::backdrop {
   color: var(--bs-secondary-color);
   font-size: 0.8125rem;
 }
-/* The views end above what's along the bottom of the page (#page-bottom) */
-#main-panel {
+/* The views end above what's along the bottom of the page (.page-bottom) */
+.main-panel {
   align-self: flex-start;
   width: 100%;
   height: calc(100% - var(--bottom-height, 0px));
@@ -421,10 +421,10 @@ dialog.modal.show::backdrop {
 .icon-action:focus-visible {
   color: var(--mt-strong);
 }
-#unsupported-browser {
+.unsupported-browser {
   display: none;
 }
-#unsupported-browser.shown {
+.unsupported-browser.shown {
   display: block;
   position: fixed;
   inset: 0;
@@ -487,22 +487,22 @@ input[type="color"].form-control {
 }
 /* Labels sit on their controls' text */
 .left-pane .form-group.row,
-#global-settings-modal .form-group.row {
+.global-settings-modal .form-group.row {
   align-items: baseline;
 }
 /* The Settings dialog is a little wider than Bootstrap's default, so its four tabs
    share one row (the last, AI Agents, would wrap onto a second line) */
 @media (min-width: 640px) {
-  #global-settings-modal .modal-dialog {
+  .global-settings-modal .modal-dialog {
     max-width: 600px;
   }
 }
-.nodeVariables,
-.linkVariables {
+.node-variables,
+.link-variables {
   width: 100%;
 }
 /* The threshold's histogram fills its column, above the threshold's box */
-svg#link-threshold-sparkline {
+svg.link-threshold-sparkline {
   display: block;
   width: 100%;
   height: 48px;
@@ -510,10 +510,10 @@ svg#link-threshold-sparkline {
   cursor: crosshair;
 }
 /* (Its bars in the text's color, light or dark) */
-svg#link-threshold-sparkline .bar rect {
+svg.link-threshold-sparkline .bar rect {
   fill: var(--mt-ink);
 }
-svg#link-threshold-sparkline line.threshold-mark {
+svg.link-threshold-sparkline line.threshold-mark {
   stroke: var(--bs-danger);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
@@ -522,14 +522,14 @@ svg#link-threshold-sparkline line.threshold-mark {
 .threshold-sweep > summary {
   cursor: pointer;
 }
-svg#threshold-sweep-chart {
+svg.threshold-sweep-chart {
   display: block;
   width: 100%;
   height: 160px;
   cursor: crosshair;
   color: var(--mt-ink);
 }
-svg#threshold-sweep-chart .sweep-line {
+svg.threshold-sweep-chart .sweep-line {
   fill: none;
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
@@ -543,7 +543,7 @@ svg#threshold-sweep-chart .sweep-line {
   vertical-align: middle;
   border-top: 2px solid;
 }
-svg#threshold-sweep-chart line.threshold-mark {
+svg.threshold-sweep-chart line.threshold-mark {
   stroke: var(--bs-danger);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
@@ -560,7 +560,7 @@ svg#threshold-sweep-chart line.threshold-mark {
 /* The sweep's rows, the share dialog's column list and the help's shortcuts are grids, so their
    cells keep the cell borders that every table had until the cell rule was scoped to the tooltip */
 .threshold-sweep-table-wrap td,
-#share-fields td,
+.share-fields td,
 .shortcuts-table td {
   border: 1px solid var(--mt-border);
 }
@@ -635,10 +635,10 @@ svg#threshold-sweep-chart line.threshold-mark {
 .left-pane .tab-content {
   background: var(--mt-surface);
 }
-.ifOnline {
+.if-online {
   display: none;
 }
-#tooltip {
+.mt-tooltip {
   position: fixed;
   color: var(--mt-text);
   background-color: var(--mt-panel) !important;
@@ -682,8 +682,8 @@ svg#threshold-sweep-chart line.threshold-mark {
    over a table that scrolls. One look for them all, in the app's own type and colors, with
    lines only where they divide something: under the header and the column headings. */
 /* Their order in the dock */
-#link-color-table-wrapper { order: 1; }
-#node-color-table-wrapper { order: 2; }
+.link-color-table-wrapper { order: 1; }
+.node-color-table-wrapper { order: 2; }
 .node-symbol-table-wrapper { order: 3; }
 .link-dash-table-wrapper { order: 3; }
 .polygon-color-table-wrapper { order: 4; }
@@ -1034,7 +1034,7 @@ th[aria-sort="none"] .legend-sort:focus-visible .bi {
   white-space: pre;
   color: var(--mt-muted);
 }
-#network-statistics-context {
+.network-statistics-context {
   max-height: calc(100vh - 20px);
   overflow-y: auto;
 }
@@ -1135,12 +1135,12 @@ button.navbar-toggler {
   background-color: transparent;
   cursor: not-allowed;
 }
-label[for="OpenTab"] {
+label[for="open-tab"] {
   cursor: pointer;
 }
 
 /* File Panel */
-#file-table {
+.file-table {
   height: calc(100% - 50px);
 }
 /* The empty Files view: where to drop files, or click to add them */
@@ -1337,7 +1337,7 @@ td {
   max-height: 300px;
   overflow: auto;
 }
-#loading-information {
+.loading-information {
   font-size: 13px;
   line-height: 1.6;
   padding: 10px;
@@ -1416,30 +1416,30 @@ button.btn.btn-light,
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
 }
-#global-settings-modal {
+.global-settings-modal {
   pointer-events: none;
 }
 /* Opaque, and docked at the left so most of the network (and the color
    tables on the right) stay in view while settings change */
-#global-settings-modal .modal-content {
+.global-settings-modal .modal-content {
   box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
 }
 @media (min-width: 576px) {
-  #global-settings-modal .modal-dialog {
+  .global-settings-modal .modal-dialog {
     margin-left: 1rem;
     margin-right: auto;
   }
 }
 /* Along the bottom of the page: the timeline's bar and the network summary.
    The views end above them (src/index.js measures them, #529). */
-#page-bottom {
+.page-bottom {
   position: fixed;
   left: 0;
   bottom: 0;
   right: 0;
   z-index: 1001;
 }
-#global-timeline-wrapper {
+.global-timeline-wrapper {
   display: none; /* showTimelineBar sets it from script, which the CSP allows (#488) */
   position: relative;
   background: var(--mt-page);
@@ -1447,13 +1447,13 @@ button.btn.btn-light,
 }
 
 /* The Play button and the field's name at the left, the slider across the rest (#551) */
-#global-timeline {
+.global-timeline {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.5rem 0;
 }
-#global-timeline-controls {
+.global-timeline-controls {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1461,10 +1461,10 @@ button.btn.btn-light,
   flex: none;
   max-width: 12rem;
 }
-#timeline-play-button {
+.timeline-play-button {
   min-width: 5rem;
 }
-#global-timeline-field {
+.global-timeline-field {
   color: var(--mt-text);
   font-size: 0.875rem;
   font-weight: 500;
@@ -1474,11 +1474,11 @@ button.btn.btn-light,
   max-width: 100%;
 }
 /* The dates follow the interface's theme (#551) */
-#global-timeline svg text {
+.global-timeline svg text {
   fill: var(--mt-text);
   font-size: 0.75rem;
 }
-#global-timeline .label {
+.global-timeline .label {
   font-weight: 600;
 }
 /* The slider looks like the app's other range inputs (Bootstrap's form-range): a gray track,
@@ -1897,17 +1897,17 @@ button.btn.btn-light,
   font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
-.hideIfNotActive {
+.hide-if-not-active {
   display: none;
 }
-.active .hideIfNotActive {
+.active .hide-if-not-active {
   display: block;
   width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.ellipsisToFit {
+.ellipsis-to-fit {
   text-overflow: ellipsis;
   display: inline;
   overflow: hidden;
@@ -2018,13 +2018,13 @@ button.btn.btn-light,
    Conflicts views and Recall's list of stashes, which are alone in their views: the frame ends
    under the last row (or at the foot of the view, where the table scrolls) rather than at the
    foot of the view (#553) */
-:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table {
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table {
   border: 1px solid var(--mt-border-control);
   border-radius: 0.25rem;
 }
 /* (The frame is the last row's rule, whether the last row is a total or not) */
-:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
-:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, #recall-stashes-available) > .mt-table tfoot > tr:last-child > td {
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table tbody:has(+ tfoot:empty) > tr:last-child > td,
+:is(.aggregation-grid, .cluster-growth-grid, .cluster-changes-grid, .conflicts-grid, .recall-stashes-available) > .mt-table tfoot > tr:last-child > td {
   border-bottom: 0;
 }
 /* The totals, a step heavier than the counts they add up, as the row headings are */
@@ -2032,7 +2032,7 @@ button.btn.btn-light,
   font-weight: 500;
 }
 
-#tooltip table, #tooltip td {
+.mt-tooltip table, .mt-tooltip td {
   border:1px solid var(--mt-border);
   border-radius:.25rem;
 }
@@ -2040,7 +2040,7 @@ button.btn.btn-light,
 .autocomplete-wrapper {
   position: relative;
 }
-.autocomplete-wrapper #search-results {
+.autocomplete-wrapper .search-results {
   display: none;
   position: absolute;
   z-index: 1100;
@@ -2055,25 +2055,25 @@ button.btn.btn-light,
   padding: 2px;
   background: var(--mt-surface);
 }
-.autocomplete-wrapper #search-results li {
+.autocomplete-wrapper .search-results li {
   padding: 5px;
   margin: 0;
   font-size: 13px;
 }
-.autocomplete-wrapper #search-results li:hover {
+.autocomplete-wrapper .search-results li:hover {
   background: var(--mt-hover);
   cursor: pointer;
 }
-.autocomplete-wrapper #search-results li.active {
+.autocomplete-wrapper .search-results li.active {
   background: var(--mt-hover);
   outline: 2px solid var(--bs-primary);
   outline-offset: -2px;
 }
-.autocomplete-wrapper #search-results li.no-matches {
+.autocomplete-wrapper .search-results li.no-matches {
   color: var(--bs-danger-text-emphasis);
   cursor: default;
 }
-.autocomplete-wrapper #search-results li.no-matches:hover {
+.autocomplete-wrapper .search-results li.no-matches:hover {
   background: inherit;
 }
 /* A toggle group in a pane or dialog fits its column: its options take
@@ -2417,13 +2417,13 @@ button.btn.btn-light,
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
-  #main-panel {
+  .main-panel {
     transition: none;
   }
   /* A 0.01ms transition is still a transition: Golden Layout reads a panel's
      size right after setting it and got the old one, so a panel never followed
      its window once the layout was resized (#505) */
-  #main-panel *,
+  .main-panel *,
   .lm_goldenlayout,
   .lm_goldenlayout * {
     transition: none !important;
@@ -2436,16 +2436,16 @@ button.btn.btn-light,
 /* Small screens and large zoom (#275): the menus fold behind the navbar's
    toggler below the expand breakpoint, and the panes give way to the view */
 @media (max-width: 1199.98px) {
-  #navbar-menus .nav {
+  .navbar-menus .nav {
     flex-wrap: wrap;
   }
   /* An open menu pushes the others down instead of covering them */
-  #navbar-menus .dropdown-menu.show {
+  .navbar-menus .dropdown-menu.show {
     position: static !important;
     transform: none !important;
     margin: 0;
   }
-  #search-form {
+  .search-form {
     flex-wrap: wrap;
     padding-top: 0.25rem;
   }
@@ -2463,7 +2463,7 @@ button.btn.btn-light,
   }
 }
 @media (max-width: 640px) {
-  #search {
+  .search-input {
     width: 100%;
     max-width: 13rem;
   }
@@ -2557,7 +2557,7 @@ button.btn.btn-light,
   border: 2px solid var(--bs-primary);
   border-radius: 0.25rem;
 }
-#main-panel:focus {
+.main-panel:focus {
   outline: none;
 }
 
@@ -2582,7 +2582,7 @@ button.btn.btn-light,
 
 /* A name on keyboard focus for icon-only buttons (#192), as the title shows
    on hover; Escape dismisses it */
-#mt-focus-tip {
+.mt-focus-tip {
   position: fixed;
   z-index: 10000;
   max-width: 20rem;
@@ -2606,7 +2606,7 @@ a[data-mt-name].icon-action {
 }
 
 /* The Help dialog's list of topics: links at least 24 px tall (WCAG 2.5.8) */
-#help-modal ul.small a {
+.help-modal ul.small a {
   display: inline-block;
   min-height: 24px;
   line-height: 24px;

@@ -38,7 +38,7 @@ test('the page loads, with no unsupported-browser message and no errors', async 
 test('the fixture network loads, and the network draws it with WebGL', async ({ page }) => {
   const errors = watchErrors(page);
   await loadNetwork(page);
-  const stats = await page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent));
+  const stats = await page.evaluate(() => ['number-of-nodes', 'number-of-visible-links', 'number-of-singleton-nodes', 'number-of-disjoint-components'].map(id => document.getElementById(id).textContent));
   expect(stats).toEqual(['310', '299', '85', '63']);
   await viewsReady(page);
   // The graph's canvas has a WebGL context, so the browser gave it one (in software, without a GPU)
@@ -92,7 +92,7 @@ test('a stash is kept in the browser and recalled', async ({ page }) => {
   await loadNetwork(page);
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes.find(d => d.seq).seq }));
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#StashDataTab');
+  await page.click('#stash-data-tab');
   await waitForModal(page, '#session-stash-modal');
   await page.fill('#stash-name', 'smoke');
   await page.click('#stash-data');
@@ -100,17 +100,17 @@ test('a stash is kept in the browser and recalled', async ({ page }) => {
   await expect(page.locator('body')).toContainText('Stashed');
 
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   await page.click('#exit-button');
   await page.waitForFunction(() => session.data.nodes.length === 0);
 
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
   await page.locator('#session-recall-modal tbody tr', { hasText: 'smoke' }).click();
   await page.click('#recall-load-stash');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   const after = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes.find(d => d.seq).seq }));
   expect(after).toEqual(before);
   expect(errors).toEqual([]);
@@ -128,9 +128,9 @@ test('a saved session downloads, and opens again', async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('#save-data').click()]);
   const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-smoke-')), download.suggestedFilename());
   await download.saveAs(copy);
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', before.nodes, { timeout: 60000 });
   expect(await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, clusters: session.data.clusters.length }))).toEqual(before);
   expect(errors).toEqual([]);
 });

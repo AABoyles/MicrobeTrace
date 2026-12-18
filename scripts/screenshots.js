@@ -30,11 +30,11 @@ async function shoot(browser, url, { file, viewport, scale, settings }) {
     const page = await context.newPage();
     await page.goto(url);
     await page.waitForSelector("#data-files", { state: "attached" });
-    const accept = page.locator("#acceptAgreement");
+    const accept = page.locator("#accept-agreement");
     await accept.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
     if (await accept.isVisible()) {
       await accept.click();
-      await page.locator("dialog#licenseAgreement").waitFor({ state: "hidden" });
+      await page.locator("dialog#license-agreement").waitFor({ state: "hidden" });
     }
     await page.evaluate(() => MT.loadDemo());
     await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === "files") && layout.contentItems.length > 0, null, { timeout: 120000 });

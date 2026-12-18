@@ -174,7 +174,7 @@ test('dialogs dim the page, except Global Settings', async () => {
   await modal.locator('.modal-header .btn-close').click();
   await expect(modal).toBeHidden();
   // Global Settings leaves the network in view, to watch changes
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   expect(await page.locator('#global-settings-modal').evaluate(el => el.matches(':modal'))).toBe(false);
   expect(await page.locator('#global-settings-modal').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');

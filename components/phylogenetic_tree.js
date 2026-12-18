@@ -358,7 +358,7 @@ export function mount(root, ctx) {
   // Rows that only apply with some settings
   function showRows() {
     const rows = (selector, show) => root.querySelectorAll(selector).forEach(row => row.hidden = !show);
-    rows('.hideForCircular', settings.get('tree-layout') !== 'circular');
+    rows('.hide-for-circular', settings.get('tree-layout') !== 'circular');
     rows('.tree-branch-distance-row', !settings.get('tree-branch-distances-hide'));
     rows('.tree-leaf-label-size-row', settings.get('tree-leaf-label-show'));
     rows('.tree-leaf-node-row', settings.get('tree-leaf-node-show'));

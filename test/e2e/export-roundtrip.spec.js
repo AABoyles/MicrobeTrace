@@ -51,7 +51,7 @@ async function reload(browser, files) {
   await fresh.setInputFiles('#data-files', files);
   await expect(fresh.locator('#file-table .file-table-row')).toHaveCount(files.length);
   await fresh.click('#launch');
-  await fresh.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await fresh.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   return { fresh, freshErrors };
 }
 
@@ -145,7 +145,7 @@ test('a GML network\'s node table, exported as CSV, loads back with the same IDs
   await gml.setInputFiles('#data-files', path.join(__dirname, 'fixtures', 'outbreak.gml'));
   await expect(gml.locator('#file-table .file-table-row')).toHaveCount(1);
   await gml.click('#launch');
-  await gml.waitForFunction(() => session.data.nodes.length === 3 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await gml.waitForFunction(() => session.data.nodes.length === 3 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   const before = await gml.evaluate(() => Object.fromEntries(session.data.nodes.map(d => [d._id, { id: d.id, county: d.county }])));
   expect(Object.keys(before).sort()).toEqual(['P1', 'P2', 'P3']);
   await launchView(gml, 'table');

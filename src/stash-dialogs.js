@@ -132,7 +132,7 @@ export function installStashDialogs(MT, env, { modal }) {
     });
   }
 
-  on("RecallDataTab", "click", e => {
+  on("recall-data-tab", "click", e => {
     e.preventDefault();
     // (Its list is drawn once the dialog is in the page)
     loadDialog("session-recall-modal").then(() => updateStashes()).catch(error => {
@@ -221,6 +221,6 @@ export function installStashDialogs(MT, env, { modal }) {
   // (After the license agreement: the two dialogs would stack)
   db.getItem("licenseAccepted").then(accepted => {
     if (accepted) return offerRecovery();
-    byId("licenseAgreement").addEventListener("dialog-hidden", offerRecovery, { once: true });
+    byId("license-agreement").addEventListener("dialog-hidden", offerRecovery, { once: true });
   });
 }

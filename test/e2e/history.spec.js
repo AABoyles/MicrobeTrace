@@ -14,15 +14,15 @@ test.afterAll(() => page.close());
 const dialog = () => page.locator('#global-settings-modal');
 const get = key => page.evaluate(key => MT.settings.get(key), key);
 const selectedCount = () => page.evaluate(() => session.data.nodes.filter(d => d.selected).length);
-const undoItem = () => page.locator('#UndoButton');
-const redoItem = () => page.locator('#RedoButton');
+const undoItem = () => page.locator('#undo-button');
+const redoItem = () => page.locator('#redo-button');
 const openEdit = async () => {
   await page.locator('nav .dropdown-toggle', { hasText: 'Edit' }).click();
   await expect(page.locator('nav .dropdown-menu.show')).toBeVisible();
 };
 async function openSettings(tab) {
   if (!await dialog().isVisible()) {
-    await page.click('#SettingsTab');
+    await page.click('#settings-tab');
     await waitForModal(page, '#global-settings-modal');
   }
   await dialog().locator('.nav-link', { hasText: tab }).click();

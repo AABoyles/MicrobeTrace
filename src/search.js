@@ -249,6 +249,6 @@ export function installSearch(MT, env, { note }) {
       byId("main-panel").focus();
     }
   };
-  byId("FindButton").addEventListener("click", () => MT.showSearch());
+  byId("find-button").addEventListener("click", () => MT.showSearch());
   byId("search-close").addEventListener("click", () => MT.showSearch(false));
 }

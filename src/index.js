@@ -77,12 +77,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // Before anything else gets done, ask the user to accept the legal agreement
   db.getItem("licenseAccepted").then(function(accepted) {
     if (!accepted) {
-      on("acceptAgreement", "click", function() { db.setItem("licenseAccepted", new Date()); });
-      modal("licenseAgreement", { backdrop: "static", keyboard: false }).show();
+      on("accept-agreement", "click", function() { db.setItem("licenseAccepted", new Date()); });
+      modal("license-agreement", { backdrop: "static", keyboard: false }).show();
     }
   });
 
-  on("rejectAgreement", "click", function() { byId("reject-message").hidden = false; });
+  on("reject-agreement", "click", function() { byId("reject-message").hidden = false; });
 
   // Delete everything this app keeps in the browser (#262)
   on("delete-everything", "click", function() {
@@ -222,11 +222,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!fileOf(self.session)) return showSaveDialog();
     MT.saveInPlace().then(file => { if (file) MT.toast.success("Saved to " + file); }, error => saveFailed(error, false));
   };
-  byId("SaveAsTab").hidden = !canPickSave(self);
-  on("SaveDataTab", "click", save);
-  on("SaveAsTab", "click", showSaveDialog);
+  byId("save-as-tab").hidden = !canPickSave(self);
+  on("save-data-tab", "click", save);
+  on("save-as-tab", "click", showSaveDialog);
   // (Save writes in place, with no dialog, once the session has a file: its name says so)
-  const saveItem = byId("SaveDataTab");
+  const saveItem = byId("save-data-tab");
   saveItem.closest(".dropdown-menu").addEventListener("menu-show", () => {
     saveItem.firstChild.nodeValue = fileOf(self.session) ? "Save " : "Save… ";
   });
@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Opening session files, from File > Open or from the desktop: src/open-session.js (#614)
   installOpenSession(MT, self);
 
-  on("AddDataTab", "click", e => {
+  on("add-data-tab", "click", e => {
     e.preventDefault();
     MT.launchView("files");
   });
@@ -276,11 +276,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const askToExit = (exit, title, action) => {
     onExit = exit;
     openDialog("exit-modal", {}, () => {
-      byId("exitModalLabel").textContent = title;
+      byId("exit-modal-label").textContent = title;
       byId("exit-button").textContent = action;
     });
   };
-  on("NewTab", "click", e => {
+  on("new-tab", "click", e => {
     e.preventDefault();
     askToExit(MT.reset, "Start a new session?", "Start New Session");
   });
@@ -395,7 +395,7 @@ document.addEventListener("DOMContentLoaded", () => {
     hint.textContent = (mac ? "⌘" : "Ctrl+") + /** @type {HTMLElement} */ (hint).dataset.key;
   });
   // Undo and redo (#457). Edit, Undo and Redo enable with what the history holds.
-  const undoButton = byId("UndoButton"), redoButton = byId("RedoButton");
+  const undoButton = byId("undo-button"), redoButton = byId("redo-button");
   const showHistory = () => {
     undoButton.disabled = !MT.history.canUndo;
     redoButton.disabled = !MT.history.canRedo;

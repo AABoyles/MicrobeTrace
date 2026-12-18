@@ -78,7 +78,7 @@ test('nodes can be selected, searched and expanded', async () => {
   expect(n2.selectedCount).toBeGreaterThanOrEqual(n1.selectedCount);
   r = await call('select_cluster', { nodeIds: ['S0'] });
   expect(r.selectedCount).toBeGreaterThanOrEqual(n2.selectedCount);
-  expect(await page.locator('#numberOfSelectedNodes').textContent()).toBe(String(r.selectedCount));
+  expect(await page.locator('#number-of-selected-nodes').textContent()).toBe(String(r.selectedCount));
   await call('search_nodes', { query: 'S1', mirrorSearchBox: true });
   expect(await page.inputValue('#search')).toBe('S1');
   // The box runs the page's search (#437), which follows the regex button (#402): literal turns it off

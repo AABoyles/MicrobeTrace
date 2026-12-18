@@ -29,12 +29,12 @@ for (const width of [1024, 320]) {
     await toggler.click();
     await expect(page.locator('#navbar-menus')).toBeVisible();
     await expect(toggler).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#SettingsTab')).toBeVisible();
+    await expect(page.locator('#settings-tab')).toBeVisible();
     // A menu opens from it
     await page.locator('#navbar-menus .nav-link.dropdown-toggle', { hasText: 'File' }).click();
-    await expect(page.locator('#NewTab')).toBeVisible();
+    await expect(page.locator('#new-tab')).toBeVisible();
     await page.locator('#navbar-menus .nav-link.dropdown-toggle', { hasText: 'File' }).click();
-    await expect(page.locator('#NewTab')).toBeHidden();
+    await expect(page.locator('#new-tab')).toBeHidden();
     await expect(page.locator('#navbar-menus.collapse.show')).toBeVisible();
     await toggler.click();
     await expect(page.locator('#navbar-menus')).toBeHidden();
@@ -95,9 +95,9 @@ for (const width of [390, 320]) {
     const fit = await summary.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, white: getComputedStyle(el).whiteSpace }));
     expect(fit.white).toBe('normal');
     expect(fit.scroll).toBeLessThanOrEqual(fit.client + 1);
-    await expect(page.locator('#numberOfTotalNodes')).toHaveText(/^\d/);
-    await expect(page.locator('#numberOfTotalLinks')).toHaveText(/^[\d,]+$/);
-    await expect(page.locator('#numberOfDisjointComponents')).toHaveText(/^\d/);
+    await expect(page.locator('#number-of-total-nodes')).toHaveText(/^\d/);
+    await expect(page.locator('#number-of-total-links')).toHaveText(/^[\d,]+$/);
+    await expect(page.locator('#number-of-disjoint-components')).toHaveText(/^\d/);
     // Its figures are not cut off at the window's edge
     const right = await summary.evaluate(el => Array.from(el.querySelectorAll('.stat:not([hidden])'), s => s.getBoundingClientRect().right));
     for (const r of right) expect(r).toBeLessThanOrEqual(width + 1);

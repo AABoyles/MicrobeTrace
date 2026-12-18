@@ -556,7 +556,7 @@ MT.tooltip = (content, event) => {
 };
 
 // Shows the parts of a page that need the internet
-MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
+MT.showOnline = element => element.querySelectorAll(".if-online").forEach(el => {
   el.style.display = el.classList.contains("row") ? "flex" : "block";
 });
 
@@ -735,6 +735,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     if (!tip) {
       tip = document.createElement('div');
       tip.id = 'mt-focus-tip';
+      tip.className = 'mt-focus-tip';
       tip.setAttribute('role', 'tooltip');
       document.body.appendChild(tip);
     }

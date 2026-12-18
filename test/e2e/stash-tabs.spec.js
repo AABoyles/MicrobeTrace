@@ -8,7 +8,7 @@ test('a stash made or deleted in one tab shows up or goes in the Recall list of 
   await open(a);
   await open(b);
   await b.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await b.click('#RecallDataTab');
+  await b.click('#recall-data-tab');
   await waitForModal(b, '#session-recall-modal');
   const names = () => b.locator('#session-recall-modal td[data-field="name"]').allInnerTexts();
   await expect.poll(names).toEqual([]);

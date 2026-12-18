@@ -93,7 +93,7 @@ async function alleleDistancesOf(page) {
   // distances compared don't depend on it.)
   await page.evaluate(() => MT.settings.set('link-threshold', 1));
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 80000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 80000 });
   return page.evaluate(() => {
     const { labels, tri } = MT.getCondensedDM('alleles', session.data.nodes.map(d => d._id));
     return { labels, tri: Array.from(tri, v => Number.isNaN(v) ? 'NaN' : v), sharing: self.sharing };
@@ -106,7 +106,7 @@ async function distances(page) {
   await page.setInputFiles('#data-files', fasta);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 80000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 80000 });
   return page.evaluate(() => {
     const metric = MT.computedMetrics(session.style.widgets)[0];
     const { labels, tri } = MT.getCondensedDM(metric, session.data.nodes.map(d => d._id));
@@ -128,13 +128,13 @@ async function leave(page) {
 async function openProxied(page) {
   await page.goto(proxyBase + '/index.html');
   await page.waitForSelector('#data-files', { state: 'attached' });
-  const accept = page.locator('#acceptAgreement');
+  const accept = page.locator('#accept-agreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
     // (Once it has faded in, as open() in helpers.js waits)
-    await waitForModal(page, 'dialog#licenseAgreement');
+    await waitForModal(page, 'dialog#license-agreement');
     await accept.click();
-    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#license-agreement').waitFor({ state: 'hidden' });
   }
 }
 

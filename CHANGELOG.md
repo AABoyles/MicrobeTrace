@@ -2,6 +2,10 @@
 
 The version is the `version` in `package.json`. Help > About shows it, with the commit the site was built from. Numbers in brackets are the pull requests that made each change.
 
+## Unreleased
+
+- The page's class names and element IDs are all lower case with hyphens, so scripts that find its elements need the new names: `#OpenTab` is now `#open-tab`, `#numberOfNodes` `#number-of-nodes`, `.ifOnline` `.if-online`, and so on for the 40 IDs and 11 classes that had capitals. The stylesheet styles by class rather than by ID, which nothing on screen shows (Fixes #695, #696)
+
 ## 0.11.0 (2026-12-18)
 
 - The 2D network can show how two cases are connected and how far a case reaches. Choose Shortest Path from Here in a node's menu, then click another node (or choose Shortest Path to Here in its menu): the path is drawn over the network with the other nodes and links dimmed, and a note says its length in links, its summed distance and its nodes, and how many paths are as short when several tie. Show Links Away colours every node by how many links it is from the node, with the nodes it can't reach greyed, and a legend. Neither changes your color settings: a click on the background, Escape or the note's Clear button takes them away. From the keyboard, S on one node and then another shows the path, and H shows links away (Fixes #589)

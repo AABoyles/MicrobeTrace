@@ -12,7 +12,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 test('network statistics', async () => {
-  const stats = await page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent));
+  const stats = await page.evaluate(() => ['number-of-nodes', 'number-of-visible-links', 'number-of-singleton-nodes', 'number-of-disjoint-components'].map(id => document.getElementById(id).textContent));
   expect(stats).toEqual(['310', '299', '85', '63']);
   expect(errors).toEqual([]);
 });
@@ -48,7 +48,7 @@ for (const [view, { selector, min, exact }] of Object.entries(content)) {
       return item && item.element;
     }, view);
     const count = () => item.evaluate((el, selector) => el.querySelectorAll(selector).length, selector);
-    const stats = await page.evaluate(() => ({ nodes: session.data.nodes.length, components: Number(document.getElementById('numberOfDisjointComponents').textContent) }));
+    const stats = await page.evaluate(() => ({ nodes: session.data.nodes.length, components: Number(document.getElementById('number-of-disjoint-components').textContent) }));
     if (exact) await expect.poll(count, { timeout: 30000 }).toBe(exact(stats));
     else await expect.poll(count, { timeout: 30000 }).toBeGreaterThanOrEqual(typeof min === 'function' ? min(stats) : min);
     // Errors can come a little after the first draw: wait for the view to

@@ -26,7 +26,7 @@ async function add(page, files) {
 }
 async function launch(page) {
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 }
 const node = (page, id) => page.evaluate(id => { const d = session.data.nodes.find(d => d._id === id); return { state: d.state, date: d.date, lab: d.lab }; }, id);
 
@@ -119,9 +119,9 @@ test('a saved session keeps where its values came from', async ({ page }) => {
   const file = await download.path();
   const saved = JSON.parse(require('fs').readFileSync(file, 'utf8'));
   expect(saved.data.nodeSources.sources.map(s => s.name)).toEqual(['links.csv', 'nodes-cases.csv', 'nodes-lab.csv']);
-  await page.setInputFiles('#OpenTab', { name: 'reopened.microbetrace', mimeType: 'application/json', buffer: require('fs').readFileSync(file) });
+  await page.setInputFiles('#open-tab', { name: 'reopened.microbetrace', mimeType: 'application/json', buffer: require('fs').readFileSync(file) });
   await confirmReplace(page);
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await traced(page)).toEqual(before);
   expect((await node(page, 'S0')).state).toBe('Texas');
   expect(errors).toEqual([]);
@@ -132,7 +132,7 @@ test('a stashed session does too', async ({ page }) => {
   await launch(page);
   const before = await traced(page);
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#StashDataTab');
+  await page.click('#stash-data-tab');
   await waitForModal(page, '#session-stash-modal');
   await page.fill('#stash-name', 'provenance');
   await page.click('#stash-data');
@@ -141,7 +141,7 @@ test('a stashed session does too', async ({ page }) => {
   await page.evaluate(() => MT.reset());
   expect(await page.evaluate(() => MT.provenance('S0', 'state'))).toEqual([]);
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
   const stash = page.locator('#recall-stashes-available tbody tr', { hasText: 'provenance' });
   await expect(stash).toHaveCount(1);
@@ -149,7 +149,7 @@ test('a stashed session does too', async ({ page }) => {
   await stash.locator('td').first().click();
   await expect(stash).toHaveAttribute('aria-selected', 'true');
   await page.click('#recall-load-stash');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await traced(page)).toEqual(before);
 });
 
@@ -162,9 +162,9 @@ test('a session saved before sources were, opens with none', async ({ page }) =>
     delete old.data.nodeSources;
     return JSON.stringify(old);
   });
-  await page.setInputFiles('#OpenTab', { name: 'old.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await page.setInputFiles('#open-tab', { name: 'old.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
   await confirmReplace(page);
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect((await node(page, 'S0')).state).toBe('Texas');
   expect(await traced(page)).toEqual({ state: [], date: [], lab: [], conflicts: {} });
   expect(errors).toEqual([]);
@@ -217,8 +217,8 @@ test('a session that lists the ID column as a field too opens listing it once', 
     old.data.nodeFields.push('id');
     return JSON.stringify(old);
   });
-  await page.setInputFiles('#OpenTab', { name: 'old.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await page.setInputFiles('#open-tab', { name: 'old.microbetrace', mimeType: 'application/json', buffer: Buffer.from(json) });
   await confirmReplace(page);
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await idFields(page)).toEqual(['_id']);
 });

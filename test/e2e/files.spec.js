@@ -173,7 +173,7 @@ test('the audit flags odd sequences, which can be excluded', async () => {
 test('launching builds the network', async () => {
   await ensureFiles();
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(310);
   expect(errors).toEqual([]);
@@ -201,7 +201,7 @@ test('generated sequences can come with made-up demographics, places and dates',
   await expect(fileRows).toHaveCount(2);
   await expect(fileRows.filter({ hasText: 'generatedNodes.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
   await fresh.click('#launch');
-  await fresh.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await fresh.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   const nodes = await fresh.evaluate(() => session.data.nodes.map(d => ({ id: d._id, seq: !!d.seq, state: d.State, lat: d.latitude, sex: d['Sex at Birth'], exposure: d.exposureDate })));
   // Every case has its sequence and its made-up data, joined by id
   for (const d of nodes) {

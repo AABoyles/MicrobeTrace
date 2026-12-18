@@ -582,14 +582,14 @@ test('updateStatistics counts the visible nodes, links, clusters and singletons,
   MT.updateStatistics();
   const shown = Object.fromEntries(Object.entries(els).map(([k, v]) => [k, v.textContent]));
   assert.deepStrictEqual(shown, {
-    numberOfSelectedNodes: '1',
-    numberOfNodes: '3',
-    numberOfVisibleLinks: '2',
-    numberOfSingletonNodes: '1',
-    numberOfDisjointComponents: '1',
+    'number-of-selected-nodes': '1',
+    'number-of-nodes': '3',
+    'number-of-visible-links': '2',
+    'number-of-singleton-nodes': '1',
+    'number-of-disjoint-components': '1',
     // Of everything loaded: d is hidden, and the c-d link is still loaded
-    numberOfTotalNodes: '4',
-    numberOfTotalLinks: '2'
+    'number-of-total-nodes': '4',
+    'number-of-total-links': '2'
   });
 });
 
@@ -614,8 +614,8 @@ test('updateStatistics with a timeline counts only links between visible nodes, 
   session.data.linkFields = ['tn93'];
   MT.setLinkVisibility(true);
   MT.updateStatistics();
-  assert.strictEqual(els.numberOfVisibleLinks.textContent, '2', 'c-d has a hidden end, so it is not counted');
-  assert.strictEqual(els.numberOfDisjointComponents.textContent, '1', 'cluster 1 has one visible node');
+  assert.strictEqual(els['number-of-visible-links'].textContent, '2', 'c-d has a hidden end, so it is not counted');
+  assert.strictEqual(els['number-of-disjoint-components'].textContent, '1', 'cluster 1 has one visible node');
 });
 
 test('updateStatistics changes nothing when the statistics are off', t => {
@@ -666,5 +666,5 @@ test('updateStatistics counts a node whose only link is to a hidden node as a si
   session.data.linkFields = ['tn93'];
   MT.setLinkVisibility(true);
   MT.updateStatistics();
-  assert.strictEqual(els.numberOfSingletonNodes.textContent, '1');
+  assert.strictEqual(els['number-of-singleton-nodes'].textContent, '1');
 });

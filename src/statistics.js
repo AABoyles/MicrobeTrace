@@ -135,7 +135,7 @@ export function installStatistics(MT, env, { fitBottom }) {
 
   events.on("node-selection-change", () => {
     const selected = env.session.data.nodes.filter(d => d.selected).length;
-    byId("numberOfSelectedNodes").textContent = intl.count(selected);
+    byId("number-of-selected-nodes").textContent = intl.count(selected);
     const parts = [searchNote];
     if (selected !== announcedSelection || searchNote) {
       parts.push(selected ? `${intl.count(selected)} node${selected === 1 ? "" : "s"} selected` : "No nodes selected");

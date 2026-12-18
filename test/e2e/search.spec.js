@@ -19,7 +19,7 @@ test('the search is hidden until Edit > Find or Ctrl+F opens it, and its button 
   await expect(form).toBeHidden();
   // Edit > Find, which shows its shortcut, opens it with the focus in the box
   await page.locator('nav .dropdown-toggle', { hasText: 'Edit' }).click();
-  const find = page.locator('#FindButton');
+  const find = page.locator('#find-button');
   await expect(find).toHaveText(/^Find\s*(Ctrl\+|⌘)F$/);
   await find.click();
   await expect(form).toBeVisible();

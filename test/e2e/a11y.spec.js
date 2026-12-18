@@ -183,7 +183,7 @@ for (const scheme of themes) {
     await page.evaluate(() => { document.getElementById('threshold-sweep').open = true; });
     await expect(page.locator('#threshold-sweep tbody tr').first()).toBeAttached();
     for (const dialog of ['#global-settings-modal', '#session-save-modal', '#session-stash-modal', '#session-recall-modal',
-      '#help-modal', '#about-modal', '#delete-everything-modal', '#licenseAgreement', '#loading-information-modal',
+      '#help-modal', '#about-modal', '#delete-everything-modal', '#license-agreement', '#loading-information-modal',
       '#exit-modal', '#replace-modal', '#recover-modal']) await scanDialog(page, dialog, found);
     // Sequence Settings is part of the Files view
     await launchView(page, 'files');
@@ -241,7 +241,7 @@ for (const scheme of themes) {
     await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
     const found = (await axe(page)).map(v => `menus › ${v}`);
     await page.locator('#navbar-menus .nav-link.dropdown-toggle', { hasText: 'File' }).click();
-    await expect(page.locator('#NewTab')).toBeVisible();
+    await expect(page.locator('#new-tab')).toBeVisible();
     found.push(...(await axe(page)).map(v => `File menu › ${v}`));
     await page.locator('#navbar-menus .nav-link.dropdown-toggle', { hasText: 'File' }).click();
     await toggler.click();

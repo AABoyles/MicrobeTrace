@@ -87,7 +87,7 @@
               <div class="form-group row" title="What field should be displayed as a label for the node?">
                 <div class="col-4"><label for="node-label-variable">Label</label></div>
                 <div class="col-8">
-                  <select id="node-label-variable" data-setting="node-label-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-label-variable" data-setting="node-label-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -126,7 +126,7 @@
               <div class="form-group row" title="Which variable should determine the shape of the node?">
                 <div class="col-4"><label for="node-symbol-variable">Shape By</label></div>
                 <div class="col-8">
-                  <select id="node-symbol-variable" data-setting="node-symbol-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-symbol-variable" data-setting="node-symbol-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -173,7 +173,7 @@
               <div class="form-group row" title="Which variable should determine the size of the node?">
                 <div class="col-4"><label for="node-radius-variable">Size By</label></div>
                 <div class="col-8">
-                  <select id="node-radius-variable" data-setting="node-radius-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-radius-variable" data-setting="node-radius-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -212,7 +212,7 @@
               <div class="form-group row" title="What data should be displayed when you hover over a link?">
                 <div class="col-4"><label for="link-tooltip-variable">Tooltip</label></div>
                 <div class="col-8">
-                  <select id="link-tooltip-variable" data-setting="link-tooltip-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-tooltip-variable" data-setting="link-tooltip-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -220,7 +220,7 @@
               <div class="form-group row" title="Which variable should label each link?">
                 <div class="col-4"><label for="link-label-variable">Label</label></div>
                 <div class="col-8">
-                  <select id="link-label-variable" data-setting="link-label-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-label-variable" data-setting="link-label-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -241,7 +241,7 @@
               <div class="form-group row" title="Which variable should determine the width of a link?">
                 <div class="col-4"><label for="link-width-variable">Width By</label></div>
                 <div class="col-8">
-                  <select id="link-width-variable" data-setting="link-width-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-width-variable" data-setting="link-width-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -249,7 +249,7 @@
               <div class="form-group row" title="Which variable should determine the dash pattern of a link? Solid, dashed and dotted links tell values apart without colour.">
                 <div class="col-4"><label for="link-dash-variable">Dash By</label></div>
                 <div class="col-8">
-                  <select id="link-dash-variable" data-setting="link-dash-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-dash-variable" data-setting="link-dash-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -270,7 +270,7 @@
                 <div class="col-4"><label for="link-length">Length</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-length" data-setting="link-length" min="0" max="200" value="0" aria-describedby="link-length-help"><div id="link-length-help" class="form-text small">How far apart linked nodes settle.</div></div>
               </div>
-              <div class="form-group row hideForHIVTrace" title="Should links show arrowheads pointing to their targets?">
+              <div class="form-group row hide-for-hiv-trace" title="Should links show arrowheads pointing to their targets?">
                 <div class="col-4">Arrows</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -415,7 +415,7 @@ Note that this may cause slow performance on larger networks.">
               <div class="form-group row polygons-settings-row" title="What Foci should be used when creating convex hulls?">
                 <div class="col-4"><label for="polygons-foci">Center</label></div>
                 <div class="col-8">
-                  <select id="polygons-foci" data-setting="polygons-foci" class="form-select form-select-sm nodeVariables" aria-describedby="polygons-foci-help">
+                  <select id="polygons-foci" data-setting="polygons-foci" class="form-select form-select-sm node-variables" aria-describedby="polygons-foci-help">
                     <option>None</option>
                   </select><div id="polygons-foci-help" class="form-text small">Nodes that share a value of this field are grouped into one shape.</div>
                 </div>

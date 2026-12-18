@@ -529,9 +529,9 @@ MT.launchView = (id, callback, { another = false } = {}) => {
 const setupView = contentItem => {
   const element = contentItem.element;
   const fill = (selector, fields) => element.querySelectorAll(selector).forEach(select => MT.fillSelect(select, fields, { none: true }));
-  fill("select.nodeVariables", env.session.data.nodeFields);
-  fill("select.linkVariables", env.session.data.linkFields);
-  element.querySelectorAll("select.mixedVariables").forEach(select => {
+  fill("select.node-variables", env.session.data.nodeFields);
+  fill("select.link-variables", env.session.data.linkFields);
+  element.querySelectorAll("select.mixed-variables").forEach(select => {
     MT.fillSelect(select, env.session.data.linkFields, { none: true, prefix: "links-", label: "Link " });
     MT.fillSelect(select, env.session.data.nodeFields, { prefix: "nodes-", label: "Node ", append: true });
   });

@@ -14,7 +14,7 @@ test('Delete everything keeps another site\'s localStorage and cache', async ({ 
     await caches.open('microbetrace-test');
   });
   await page.click('button.nav-link:text-is("Help")');
-  await page.click('#AboutTab');
+  await page.click('#about-tab');
   await waitForModal(page, '#about-modal');
   await page.click('#delete-everything');
   await waitForModal(page, '#delete-everything-modal');
