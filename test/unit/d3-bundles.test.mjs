@@ -52,7 +52,8 @@ test('every d3 function the app calls is on d3 in the primary bundle or a lazy o
 test('d3-geo is used only by the map view, its helpers, its layers and the module that rewinds its data', () => {
   for (const [file, names] of calls) {
     const uses = [...names].filter(name => geoNames.has(name) && !primaryNames.has(name));
-    if (uses.length) assert.ok(['components/geo_map.js', 'components/geo_map/pointing.js', 'src/map-layers.js', 'src/geo.js'].includes(file), file + ' calls ' + uses.join(', '));
+    // (The map view's own modules are in components/geo_map/, #614, #667)
+    if (uses.length) assert.ok(file.startsWith('components/geo_map/') || ['components/geo_map.js', 'src/map-layers.js', 'src/geo.js'].includes(file), file + ' calls ' + uses.join(', '));
   }
 });
 

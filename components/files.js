@@ -1,29 +1,34 @@
 // @ts-check
 // The Files view, loaded as an ES module by src/views.js (#339). MT, the session and temp come
-// from the ctx that mount is given (called `app` here, because the load code below has its own
-// `ctx`); library globals (XLSX) stay globals; the format, aligner and storage modules are imported. The
-// xlsx bundle is not a static `libraries` export: whether it is needed depends on the session's
-// files, so VIEW_LIBRARIES.files in views.js stays a function (#339).
+// from the ctx that mount is given (called `app` here, because the load code has its own
+// `ctx`); library globals (XLSX, Papa) stay globals. The xlsx bundle is not a static `libraries`
+// export: whether it is needed depends on the session's files, so VIEW_LIBRARIES.files in
+// views.js stays a function (#339).
+//
+// Each feature is a module in components/files/ (#614, #667): reading an added file
+// (read-file.js), its row (file-row.js, sheets.js, trees.js), the rows' order (order.js), the
+// sequence controls (sequence-controls.js, preview.js, audit.js), the loading settings
+// (load-settings.js), generating sequences (generate.js), the data check (data-check.js), the
+// load (launch.js, load.js, parsers.js, load-log.js) and the scripting API (api.js). What is
+// left here is the list of files: its rows, and whether they can be launched.
 
-import { MTBind } from '../src/binder.js';
-import * as intl from '../src/format.js';
-import { zipProblem } from '../src/zip-limits.js';
-import { readGzipSession } from '../src/session-file.js';
-import { db } from '../src/db.js';
-import { MTAlignerScoring } from '../src/aligner.js';
-import { formatByName as formatDescriptor, detectFormat, guessByName } from '../src/formats/index.js';
-import { gunzipText } from '../src/formats/vcf.js';
-import { html } from '../src/trusted.js';
-import { textProblem, isSheet, sheetChoices, pickSheet, firstLines, workbookProblem, readWorkbook } from '../src/formats/shared.js';
+import { formatByName as formatDescriptor, guessByName } from '../src/formats/index.js';
+import { isSheet, sheetChoices, readWorkbook } from '../src/formats/shared.js';
 import { isBytes } from '../src/file-bytes.js';
-import { keepSource, sourceFor, readText, headOf, SLICE_BYTES } from '../src/file-source.js';
-import { auditSequences, logAudit } from './files/audit.js';
+import { sourceFor } from '../src/file-source.js';
 import { createGenerator } from './files/generate.js';
-import { createPreview } from './files/preview.js';
 import { createLoadLog } from './files/load-log.js';
 import { createLoader } from './files/load.js';
 import { createParsers } from './files/parsers.js';
 import { fileRowMarkup, fillPreview, showDetected, matchHeaders, fileProblem } from './files/file-row.js';
+import { createFileReader, isSession } from './files/read-file.js';
+import { createTrees } from './files/trees.js';
+import { createSheets, workbookColumns, textColumns } from './files/sheets.js';
+import { createOrder } from './files/order.js';
+import { createSequenceControls } from './files/sequence-controls.js';
+import { createLoadSettings } from './files/load-settings.js';
+import { bindLaunch } from './files/launch.js';
+import { createFilesApi } from './files/api.js';
 
 // The format modules' shapes differ (some load a reader, some convert to text), so a format is
 // treated as dynamic here (#433).
@@ -32,10 +37,6 @@ const formatByName = name => formatDescriptor(name);
 
 export function mount(root, app) {
   const { MT, settings } = app;
-
-
-  // How long the loading dialog may take to open before the load is given up
-  const MODAL_WAIT_MS = 5000;
 
   /** @returns {any} */
   const $ = selector => root.querySelector(selector);
@@ -46,60 +47,18 @@ export function mount(root, app) {
   const table = $('#file-table');
   const launchButton = $('#launch');
   const number = selector => parseFloat($(selector).value);
-  /** @type {Record<string, string>} */
-  const alignerInputs = { match: '.aligner-match', mismatch: '.aligner-mismatch', gapOpen: '.aligner-gap-open', gapExtend: '.aligner-gap-extend', band: '.aligner-band' };
-  const alignerCosts = () => Object.fromEntries(Object.keys(alignerInputs).map(k => [k, number(alignerInputs[k])]));
-  // The aligner's {match, gap} scores; the preview and the launch both use these
-  const alignerScoring = () => MTAlignerScoring(/** @type {any} */ (alignerCosts()));
   const show = (elements, visible) => [].concat(elements).forEach(el => { el.hidden = !visible; });
 
   const dropZone = $('.drop-zone-group');
   $('.demo-button').addEventListener('click', () => MT.loadDemo());
   MT.updateDemoButtons();
 
-  // The files' order, which ranks them where they disagree, follows their
-  // rows, which can be dragged by their grips
   const fileOf = new WeakMap();
   const rowOf = new WeakMap(); // a file's row, and the columns it has
   const headersOf = new WeakMap();
-  const showOrderHint = () => { $('.file-order-hint').hidden = $$('.file-table-row').length < 2; };
-  const saveOrder = () => {
-    const order = $$('.file-table-row').map(row => fileOf.get(row));
-    app.session.files.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  };
-  // Moving a file up or down (#185, #562): its grip dragged, its row's buttons,
-  // or Alt+Up and Alt+Down on the row. The first can't go up and the last
-  // can't go down: a move button that can't go further hands the focus to the
-  // other.
-  const sorter = MT.sortable(table, {
-    items: '.file-table-row',
-    handle: '.file-grip',
-    onMove: row => {
-      const focused = document.activeElement;
-      saveOrder();
-      refreshMoves();
-      if (focused instanceof HTMLButtonElement && focused.disabled && row.contains(focused)) {
-        row.querySelector(focused.classList.contains('file-move-up') ? '.file-move-down' : '.file-move-up').focus();
-      }
-    },
-    label: row => row.querySelector('.file-title').textContent,
-    announce: message => { $('.file-order-live').textContent = message; }
-  });
-  function refreshMoves() {
-    const rows = $$('.file-table-row');
-    rows.forEach((row, i) => {
-      row.querySelector('.file-move-up').disabled = i === 0;
-      row.querySelector('.file-move-down').disabled = i === rows.length - 1;
-    });
-  }
-  const rowWatcher = new MutationObserver(refreshMoves);
-  rowWatcher.observe(table, { childList: true });
-  table.addEventListener('click', e => {
-    const button = e.target.closest('.file-move-up, .file-move-down');
-    if (!button) return;
-    const by = button.classList.contains('file-move-up') ? -1 : 1, row = button.closest('.file-table-row');
-    sorter.move(row, by);
-  });
+  const treesFor = new WeakMap();
+  const order = createOrder({ app, MT, table, $, $$, fileOf });
+  const { showOrderHint } = order;
 
   const ready = () => {
     dropZone.hidden = true;
@@ -162,11 +121,7 @@ export function mount(root, app) {
     processFiles(e.dataTransfer.files);
   });
 
-  // Session files (and zips, which hold them) replace the current session
-  // (A compressed session is name.microbetrace.gz, #483)
-  const isGzipSession = file => /\.(microbetrace|hivtrace)\.gz$/i.test(file.name);
-  const isSession = file => ['zip', 'microbetrace', 'hivtrace'].includes(file.name.split('.').pop().toLowerCase()) || isGzipSession(file);
-
+  // Session files replace the current session, so adding one asks first
   function processFiles(files) {
     files = Array.from(files);
     if (files.some(isSession)) {
@@ -182,105 +137,12 @@ export function mount(root, app) {
     launchButton.focus();
   }
 
-  // Reads a spreadsheet as bytes. A read that fails never settles, as it never
-  // did (the reader's onload was all that was set).
-  const readBytes = rawfile => new Promise(resolve => {
-    const reader = new FileReader();
-    reader.onload = e => resolve(e.target.result);
-    reader.readAsArrayBuffer(rawfile);
-  });
-
-  // Files larger than this are told apart in a worker (#482): below it, a file is one slice
-  // (see readText), and reading its text whole takes the page a few milliseconds
-  const DETECT_IN_WORKER_BYTES = SLICE_BYTES;
-  // What the worker found a file to be, { kind, delimiter }, kept until its row is drawn
-  const guesses = new WeakMap();
-  // What a file is from its contents (see detectFormat), found in a worker for a large file
-  // (A file whose text was let go after a launch is told apart by its start, #502)
-  const guessOf = (file, options) => guesses.get(file) || detectFormat(typeof file.contents === 'string' ? file.contents : headOf(file), file.name, options);
-
-  async function processFile(rawfile) {
-    const extension = rawfile.name.split('.').pop().toLowerCase();
-    if (isGzipSession(rawfile)) {
-      try {
-        const { text, extension: inner } = await readGzipSession(rawfile);
-        MT.processJSON(text, inner);
-      } catch (error) {
-        MT.toast.error(error.message);
-      }
-      return;
-    }
-    // The spreadsheet reader is fetched the first time one is added (#324)
-    if (extension === 'xlsx' || extension === 'xls') {
-      try {
-        await MT.loadLibrary('xlsx');
-      } catch {
-        MT.toast.error('"' + rawfile.name + '" could not be read, because the spreadsheet library could not be loaded. Check your connection and try again.');
-        return;
-      }
-    }
-    if (extension === 'zip') {
-      // Zips are read with the browser's own deflate, not the spreadsheet bundle (#564)
-      const cannot = error => MT.toast.error('"' + rawfile.name + '" could not be opened: ' + (error && error.forUser ? error.message : 'it is not a readable zip file') + '.');
-      let entries;
-      try {
-        const { readZip } = await import('../src/zip.js');
-        entries = (await readZip(rawfile)).entries.filter(entry => !entry.dir);
-      } catch (error) {
-        console.warn(error);
-        cannot(error);
-        return;
-      }
-      // Refuse a zip that would inflate to far too much, before reading any of it (#404)
-      const tooBig = zipProblem(rawfile.name, entries);
-      if (tooBig) { MT.toast.error(tooBig); return; }
-      // Each entry is read on its own, not one after another
-      entries.forEach(entry => entry.text().then(text => MT.processJSON(text, entry.name.split('.').pop()), error => {
-        console.warn(error);
-        cannot(error);
-      }));
-      return;
-    }
-    if (extension === 'microbetrace' || extension === 'hivtrace') {
-      MT.processJSON(await rawfile.text(), extension);
-      return;
-    }
-    if (extension === 'svg') {
-      MT.processSVG(await rawfile.text());
-      return;
-    }
-    // A gzipped VCF is unzipped here and then read as the VCF it holds (#306)
-    const gzipped = /\.vcf\.b?gz$/i.test(rawfile.name);
-    const file = { name: gzipped ? rawfile.name.replace(/\.b?gz$/i, '') : rawfile.name, lastModified: rawfile.lastModified, extension: extension, contents: null };
-    file.rawName = file.name; // for the loading log, which shows text
-    file.name = MT.escape(file.name);
-    file.extension = file.name.split('.').pop().toLowerCase();
-    // A file's text is read a few megabytes at a time, and what a large one is is found in a
-    // worker from the File, so that no task of the page's reads the whole text: it is kept for
-    // the session, and the parse workers are sent the File (#482)
-    const text = !gzipped && !isSheet(extension);
-    const inWorker = text && rawfile.size > DETECT_IN_WORKER_BYTES;
-    try {
-      const [contents, guess] = await Promise.all([
-        gzipped ? gunzipText(rawfile) : text ? readText(rawfile) : readBytes(rawfile),
-        inWorker ? MT.runWorker('workers/detect-format.js', { file: rawfile, name: file.name }, { name: 'The file reader' }).catch(() => null) : null
-      ]);
-      if (text) {
-        file.contents = contents.text;
-        keepSource(file, rawfile, contents.head);
-      } else file.contents = contents;
-      if (guess) guesses.set(file, guess);
-      // A workbook that would inflate to too much is refused before SheetJS reads it (#596)
-      const problem = !text && isSheet(extension) ? workbookProblem(file.contents, rawfile.name) : null;
-      if (problem) { MT.toast.error(problem); return; }
-    } catch (error) {
-      MT.toast.error('"' + rawfile.name + '" could not be read: ' + (error && error.message || error));
-      return;
-    }
-    app.session.files.push(file);
+  const { processFile, guessOf } = createFileReader({ app, MT, added: async file => {
     await readyTrees(file);
     addToTable(file);
-  }
+  } });
+  const { treesOf, readyTrees, listTreesLater, showTrees } = createTrees({ guessOf, rowOf, treesFor, redraw: addToTable });
+  const { showSheets } = createSheets({ MT, rowOf, redraw: addToTable });
 
   // What a file is is decided by the format modules (src/formats): from what it
   // holds rather than what it is called (#267), and by its name only where the
@@ -319,173 +181,13 @@ export function mount(root, app) {
       // row says so (see fileProblem) rather than the page throwing
       addRow(file, kind, [], detected, { replacing, trees });
     } else if (isSheet(extension)) {
-      const sheet = pickSheet(workbook, file.sheet);
-      const data = sheet ? XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' }) : [];
-      const headers = [];
-      data.forEach(row => Object.keys(row).forEach(key => {
-        if (!headers.includes(key)) headers.push(key);
-      }));
-      addRow(file, kind, headers, detected, { replacing, sheets, trees });
+      addRow(file, kind, workbookColumns(workbook, file.sheet), detected, { replacing, sheets, trees });
     } else {
-      // A table's rows have as many columns as its header: prose (notes, say)
-      // doesn't, however its commas fall
-      // (Read from the file's first lines: Papa Parse splits the whole of what it is given (#482))
-      const sample = Papa.parse(firstLines(headOf(file), 80), { delimiter: file.delimiter, preview: 20, skipEmptyLines: true }).data;
-      // A file cut off mid-row ends in a short row, which doesn't make it prose
-      // (in a short file, that one row would otherwise be most of the sample)
-      const rows = sample.slice(1);
-      const body = rows.length > 1 && rows[rows.length - 1].length !== sample[0].length ? rows.slice(0, -1) : rows;
-      // A binary file's first line is no header (#605): its text is a problem, and its columns are none
-      const unreadable = textProblem(headOf(file));
-      const tabular = !unreadable && sample.length > 1 && body.filter(r => r.length === sample[0].length).length >= 0.8 * body.length;
-      Papa.parse(firstLines(headOf(file), 20), {
-        delimiter: file.delimiter,
-        header: true,
-        preview: 1,
-        complete: output => addRow(file, kind, tabular ? output.meta.fields : [], detected, { replacing, trees })
-      });
+      textColumns(file, headers => addRow(file, kind, headers, detected, { replacing, trees }));
     }
   }
 
-  let rowCount = 0, sheetCount = 0, treeCount = 0;
-  const treesFor = new WeakMap();
-
-  // added: its kind, columns and preview are the new sheet's.
-  function showSheets(row, file, sheets) {
-    if (!sheets) return;
-    const box = row.querySelector('.file-sheet'), note = row.querySelector('.file-sheet-note');
-    if (sheets.usable.length > 1) {
-      // (Made only for a workbook, so a text file's row has just its three columns' menus)
-      const line = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
-      line.className = 'd-flex align-items-center gap-2';
-      label.className = 'small mb-0';
-      label.textContent = 'Sheet';
-      label.htmlFor = select.id = 'file-sheet-' + (sheetCount++);
-      select.className = 'form-select form-select-sm file-sheet-select w-auto';
-      line.append(label, select);
-      box.append(line);
-      MT.fillSelect(select, sheets.usable);
-      select.value = file.sheet;
-      box.hidden = false;
-      select.addEventListener('change', () => {
-        file.sheet = select.value;
-        // What was chosen for the old sheet says nothing about this one
-        ['format', 'field1', 'field2', 'field3', 'delimiter'].forEach(key => { delete file[key]; });
-        addToTable(file, row);
-        const fresh = rowOf.get(file);
-        if (fresh) fresh.querySelector('.file-sheet-select').focus();
-      });
-    }
-    const quoted = names => names.map(n => '“' + n + '”').join(', ');
-    const parts = [];
-    if (sheets.hidden.length) parts.push(`${sheets.hidden.length} hidden (${quoted(sheets.hidden)})`);
-    if (sheets.empty.length) parts.push(`${sheets.empty.length} empty (${quoted(sheets.empty)})`);
-    if (!parts.length && sheets.usable.length < 2) return;
-    note.textContent = `Reading the sheet ${quoted([file.sheet])}.` + (parts.length ? ` Skipped ${parts.join(' and ')} sheet${sheets.hidden.length + sheets.empty.length === 1 ? '' : 's'}.` : '');
-    note.hidden = false;
-  }
-
-  // The trees a file holds, when its format lists them (listTrees, see src/formats/index.js) and
-  // there are two or more: { count, shown: [{ index, name }] }. A saved choice that no longer
-  // fits the file is dropped, so the first tree is read.
-  function treesOf(file, kind, extension) {
-    const format = /** @type {any} */ (formatByName(kind));
-    if (!format || isSheet(extension) || typeof file.contents !== 'string') return null;
-    // (A format's own listTrees, or that of its reader once it has loaded: #476)
-    const reader = typeof format.listTrees === 'function' ? format : treeReaders.get(kind);
-    if (!reader || typeof reader.listTrees !== 'function') return null;
-    let trees;
-    try { trees = reader.listTrees(file.contents); } catch { return null; }
-    return fitTrees(file, trees);
-  }
-
-  // The trees as listed, or null when there are fewer than two; a saved choice the file no
-  // longer has is dropped, so the first tree is read
-  function fitTrees(file, trees) {
-    if (!trees || trees.count < 2) { delete file.tree; return null; }
-    if (!Number.isInteger(file.tree) || file.tree < 0 || file.tree >= trees.count) delete file.tree;
-    return trees;
-  }
-
-  // A format whose reader loads when it is first needed (Nexus, Microreact: #476) says it can
-  // list trees (listsTrees) but lists them with its reader. The readers loaded are kept here, so
-  // a row drawn again (choosing a tree) lists its trees at once.
-  const treeReaders = new Map();
-  const loadTreeReader = kind => {
-    const format = /** @type {any} */ (formatByName(kind));
-    if (!format || !format.listsTrees || typeof format.load !== 'function') return Promise.resolve(null);
-    if (treeReaders.has(kind)) return Promise.resolve(treeReaders.get(kind));
-    return format.load().then(reader => { treeReaders.set(kind, reader); return reader; });
-  };
-  // A file added from disk loads its kind's reader first, so its row has its Tree menu when drawn
-  const readyTrees = file => {
-    if (typeof file.contents !== 'string') return Promise.resolve(null);
-    const kind = file.format || guessOf(file).kind;
-    return kind ? loadTreeReader(kind).catch(() => null) : Promise.resolve(null);
-  };
-  // Otherwise (a session's files, reopened) the menu is added once the reader is here
-  function listTreesLater(file, kind) {
-    const format = /** @type {any} */ (formatByName(kind));
-    if (!format || !format.listsTrees || treeReaders.has(kind) || isSheet(file.name.split('.').pop().toLowerCase())) return;
-    loadTreeReader(kind).then(() => {
-      const row = rowOf.get(file);
-      if (!row || !row.isConnected || treesFor.get(file)) return;
-      const trees = treesOf(file, kind, file.name.split('.').pop().toLowerCase());
-      if (!trees) return;
-      treesFor.set(file, trees);
-      showTrees(row, file, trees);
-    }).catch(() => { /* reading the file says what is wrong */ });
-  }
-
-  // A file's trees on its row (#316, #310): a menu of the first and last few (a posterior may hold
-  // thousands, which is no menu), and for a long list a number to choose any other by. Choosing
-  // one reads the file again, as the sheet menu does.
-  function showTrees(row, file, trees) {
-    if (!trees) return;
-    const box = row.querySelector('.file-tree');
-    const current = Number.isInteger(file.tree) ? file.tree : 0;
-    const line = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
-    line.className = 'd-flex align-items-center flex-wrap gap-2';
-    label.className = 'small mb-0';
-    label.textContent = 'Tree';
-    label.htmlFor = select.id = 'file-tree-' + (treeCount++);
-    select.className = 'form-select form-select-sm file-tree-select w-auto mw-100';
-    line.append(label, select);
-    const entries = trees.shown.slice();
-    if (!entries.some(t => t.index === current)) entries.push({ index: current, name: '' });
-    entries.sort((a, b) => a.index - b.index);
-    entries.forEach(t => select.append(new Option(`${intl.count((t.index + 1))}${t.name ? '. ' + t.name : ''}`, String(t.index))));
-    select.value = String(current);
-    const choose = (index, from) => {
-      if (index === current) return;
-      file.tree = index;
-      addToTable(file, row);
-      const fresh = rowOf.get(file);
-      if (fresh) fresh.querySelector(from).focus();
-    };
-    select.addEventListener('change', () => choose(Number(select.value), '.file-tree-select'));
-    if (trees.shown.length < trees.count) {
-      const number = document.createElement('input'), numberLabel = document.createElement('label');
-      numberLabel.className = 'small mb-0';
-      numberLabel.textContent = `or tree number (1 to ${intl.count(trees.count)})`;
-      numberLabel.htmlFor = number.id = 'file-tree-' + (treeCount++);
-      number.type = 'number';
-      number.min = '1';
-      number.max = String(trees.count);
-      number.step = '1';
-      number.className = 'form-control form-control-sm file-tree-number';
-      number.style.width = '7rem';
-      number.value = String(current + 1);
-      number.addEventListener('change', () => {
-        const n = Math.round(Number(number.value));
-        if (!Number.isFinite(n) || n < 1 || n > trees.count) { number.value = String(current + 1); return; }
-        choose(n - 1, '.file-tree-number');
-      });
-      line.append(numberLabel, number);
-    }
-    box.append(line);
-    box.hidden = false;
-  }
+  let rowCount = 0;
 
   // The row's Remove and Resave buttons
   function bindFileActions(row, file) {
@@ -576,102 +278,14 @@ export function mount(root, app) {
     app.session.files.forEach(file => addToTable(file));
   }
 
-  // The sequence controls ---------------------------------------------------
+  // The sequence controls and the loading settings -----------------------------
 
-  const modal = $('#sequence-controls-modal');
-  const preview = $('.alignment-preview');
-  const referenceSelect = $('.reference-sequence');
-
-
-
-
-  const referenceSource = () => ['file', 'first', 'consensus'].find(s => get('reference-source-' + s)) || 'consensus';
-  function showAlignmentRows() {
-    show($$('.align-config-row'), get('align-sw'));
-    show($('.reference-file-row'), get('align-sw') && referenceSource() === 'file');
-  }
-  const { readFastas, showPreview, refreshPreview } = createPreview({ app, MT, settings, preview, referenceSource, alignerScoring });
-
-  // The reference source is three settings, one per choice
-  $$('input[name="reference-source"]').forEach(input => {
-    input.checked = input.value === referenceSource();
-    input.closest('.btn').classList.toggle('active', input.checked);
-    input.addEventListener('change', () => {
-      if (!input.checked) return;
-      ['file', 'first', 'consensus'].forEach(s => settings.set('reference-source-' + s, s === input.value));
-      // (Even when no file is loaded: a reference left from another source
-      // must not be used as though it had been loaded)
-      if (input.value === 'file') MT.session.setReference(referenceSelect.value);
-      showAlignmentRows();
-      if (get('align-sw')) refreshPreview();
-    });
-  });
-
-  $('.reference-file').addEventListener('change', e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    // (The worker reads the File itself (#482))
-    MT.parseFASTA(file).then(nodes => {
-      if (!nodes.length) return MT.toast.error(`${file.name} holds no sequences, so it can't be the reference.`);
-      referenceSelect.replaceChildren(...nodes.map(d => html`<option value="${d.seq}">${d.id}</option>`));
-      referenceSelect.selectedIndex = 0;
-      referenceSelect.dispatchEvent(new Event('change'));
-    }).catch(error => MT.toast.error(`Could not read ${file.name} as FASTA: ${(error && error.message) || '' + error}.`));
-    $('.reference-file-name').textContent = file.name;
-  });
-
-  referenceSelect.addEventListener('change', () => {
-    MT.session.setReference(referenceSelect.value);
-    if (get('align-sw') && referenceSource() === 'file') refreshPreview();
-  });
-  // New scores align the preview again (#550)
-  Object.values(alignerInputs).forEach(selector => $(selector).addEventListener('change', () => { if (get('align-sw')) refreshPreview(); }));
-
-  // Opening the controls (or clicking the preview) previews the sequences
-  $('.sequence-controls-button').addEventListener('click', showPreview);
-  preview.addEventListener('click', showPreview);
-
-  // The audit: sequences that look wrong, each of which can be excluded
-  const audited = $('.audited-sequences');
-
-
-  $('.audit-launcher').addEventListener('click', () => readFastas().then(data => {
-    const start = Date.now();
-    const check = name => modal.querySelector(`[name="audit-${name}"]`).checked;
-    audited.replaceChildren();
-    auditSequences(data, check).forEach(({ id, type }) => logAudit(MT, audited, id, type));
-    MT.time('Sequence Auditing', start);
-  }));
-
-  $('.audit-toggle-all').addEventListener('click', () => $$('.audit-exclude').forEach(b => b.click()));
-
-  // The loading settings ----------------------------------------------------
-
-  // A distance metric brings its own link threshold
-  const thresholdInput = $('[data-setting="link-threshold"]');
-  function applyMetric(resetThreshold) {
-    // Own properties only, as above (#386)
-    const metric = get('default-distance-metric'), m = Object.hasOwn(MT.distanceMetrics, metric) ? MT.distanceMetrics[metric] : null;
-    if (!m) return;
-    const step = MT.thresholdStep(m);
-    [thresholdInput, document.getElementById('link-threshold')].forEach(input => {
-      if (!input) return;
-      input.step = step;
-      if (resetThreshold) input.value = m.threshold;
-    });
-    if (resetThreshold) settings.set('link-threshold', m.threshold);
-  }
-  const showAmbiguityRows = () => show($('.ambiguity-threshold-row'), get('ambiguity-resolution-strategy') === 'HIVTRACE-G');
-
-  // The saved layout may not include this view yet (golden-layout saves it
-  // shortly after each change)
-  const setDefaultView = view => {
-    const first = app.session.layout.content && app.session.layout.content[0];
-    if (first) first.type = view;
-  };
+  const sequences = createSequenceControls({ app, MT, settings, $, $$, show });
+  const { referenceSource, alignerScoring } = sequences;
 
   const generateButton = $('.generate-sequences');
-  const { generateCountError, isGenerated, generatedData, generatedFiles } = createGenerator({ app, MT, settings, generateButton });
+  const generator = createGenerator({ app, MT, settings, generateButton });
+  const { generateCountError, generatedFiles } = generator;
 
   $('.generate-number').max = MT.maxGeneratedSequences;
   generateButton.addEventListener('click', async () => {
@@ -693,322 +307,33 @@ export function mount(root, app) {
     launchButton.focus();
   });
 
-  // Autostashing is kept by the browser
-  $$('input[name="stash-auto"]').forEach(input => input.addEventListener('change', () => {
-    if (input.checked) MT.setAutostash(input.value === 'true');
-  }));
-  db.getItem('stash-auto').then(autostash => {
-    if (autostash === 'true') $('input[name="stash-auto"][value="true"]').click();
-  });
-
   // Launching -----------------------------------------------------------------
 
   const log = createLoadLog(app, MT, checkLaunch);
-  const { loadFailed } = log;
   const parsers = createParsers({ app, MT, settings, log });
   const { load } = createLoader({ app, MT, settings, log, parsers, referenceSource, alignerScoring });
+  bindLaunch({ app, MT, launchButton, load, loadFailed: log.loadFailed, checkLaunch });
 
-  // The loading dialog, opened before the load starts so that the progress has
-  // somewhere to show. Resolves when it is shown, rejects if it is not within
-  // MODAL_WAIT_MS.
-  const openLoadingDialog = (loading, information) => new Promise((resolve, reject) => {
-    loading.addEventListener('dialog-shown', () => {
-      app.session.messages = [];
-      information.replaceChildren();
-      resolve('done');
-    }, { once: true });
-    MT.dialog(loading, { keyboard: false }).show();
-    setTimeout(() => reject(new Error('Problem loading information modal!')), MODAL_WAIT_MS);
-  });
-
-  launchButton.addEventListener('click', async () => {
-    app.session.meta.startTime = Date.now();
-    launchButton.disabled = true;
-    MT.startWork();
-    document.getElementById('loading-progress').hidden = true;
-    const information = document.getElementById('loading-information');
-    information.replaceChildren(html`<p>Processing file(s)...</p>`);
-    const loading = document.getElementById('loading-information-modal');
-    const n = app.session.files.length;
-    document.getElementById('loading-title').textContent = `Loading ${n} file${n === 1 ? '' : 's'}`;
-    try {
-      await openLoadingDialog(loading, information);
-    } catch (error) { // the information dialog didn't open
-      console.error(error);
-      MT.toast.error('The information window did not open, so the files are loading anyway. If anything looks wrong, reload the page and try again.');
-    }
-    launch();
-  });
-
-  // Whatever the load throws ends in loadFailed (a file that cannot be read has already said so, in fail)
-  async function launch() {
-    try {
-      await load();
-    } catch (error) {
-      loadFailed(error);
-    }
-  }
-
-  // Cancel stops the work (the workers are terminated), drops what the load
-  // had read so far and goes back to the files, which stay listed. The dialog
-  // has no Close: the work never goes on without it.
-  document.getElementById('loading-cancel').addEventListener('click', () => {
-    MT.cancelWork();
-    clearTimeout(app.temp.messageTimeout);
-    MT.session.discardData();
-    app.temp.tree = null;
-    app.session.messages = [];
-    MT.progressDone();
-    MT.hideModal('loading-information-modal');
-    checkLaunch();
-    MT.toast.info('Loading was cancelled. Your files are still listed.', 8);
-  });
-
-  // The load, in the order it happens (#240): load() starts every file's parser
-  // at once and waits for all of them, then reports what merged and processes
-  // the sequences. Each kind of file has its own parser below. A parser returns
-  // true when it is done and false when it has failed, having said so (in fail),
-  // which stops the load without an error.
-
-  // Other metrics to compute too: any but the distance metric
-  const alsoList = MT.checkList($('#distance-metrics-also'), {
-    name: 'distance-metrics-also',
-    onChange: chosen => {
-      settings.set('distance-metrics-also', chosen);
-      db.setItem('distance-metrics-also', chosen);
-    }
-  });
-  const showAlso = () => {
-    const metric = get('default-distance-metric');
-    const chosen = (get('distance-metrics-also') || []).filter(m => m !== metric && Object.hasOwn(MT.distanceMetrics, m));
-    alsoList.setOptions(Array.from($('#default-distance-metric').options)
-      .filter(o => o.value !== metric)
-      .map(o => ({ value: o.value, text: o.text })), chosen);
-  };
-
-  // The metric menu shows short names; its tooltip, the chosen one's full name
-  const metricMenu = $('#default-distance-metric');
-  const showMetricName = () => {
-    const option = metricMenu.selectedOptions[0];
-    metricMenu.title = option ? option.title || option.text : '';
-    // Visible help, not only the tooltip (#272)
-    // Own properties only: a session can name any metric, and "constructor" is not one (#386)
-    const metricName = get('default-distance-metric');
-    const help = Object.hasOwn(MT.metricHelp, metricName) ? MT.metricHelp[metricName] : null;
-    $('#distance-metric-help').textContent = help ? help[0] : '';
-    $('#default-distance-threshold-unit').textContent = help ? 'In ' + help[1] + '. Same setting as Link Threshold in Settings.' : '';
-  };
-  const AMBIGUITY_HELP = {
-    AVERAGE: 'Ambiguous bases (N, R, Y...) count as the average over every base they could be.',
-    RESOLVE: 'Ambiguous bases are taken as whichever base they could be that matches the other sequence.',
-    SKIP: 'Sites with an ambiguous base are left out of the comparison.',
-    GAPMM: 'Like Average, but a gap facing a base counts as an N, so mostly as a mismatch (the original MicrobeTrace way).',
-    'HIVTRACE-G': 'As HIV-TRACE does: resolve ambiguities, unless too many sites in a pair are ambiguous (see Ambiguity Threshold), then average.'
-  };
-  const showAmbiguityHelp = () => { $('#ambiguity-help').textContent = AMBIGUITY_HELP[get('ambiguity-resolution-strategy')] || ''; };
-
-  MT.paneToggle($('.settings-toggle'), pane, false, { push: [$('.file-panel'), $('.file-footer')] });
-  const stop = [
-    MTBind(pane, settings),
-    MTBind(modal, settings),
-    settings.subscribe('default-distance-metric', metric => {
-      db.setItem('default-distance-metric', metric);
-      // Links are filtered on the distance metric's values
-      settings.set('link-sort-variable', metric);
-      applyMetric(true);
-      showMetricName();
-      showAlso();
-    }),
-    settings.subscribe('ambiguity-resolution-strategy', () => {
-      showAmbiguityHelp();
-      showAmbiguityRows();
-    }),
-    settings.subscribe('default-view', view => {
-      db.setItem('default-view', view);
-      setDefaultView(view);
-    }),
-    // A change from elsewhere (the cache, a WebMCP tool) shows in the boxes (#563)
-    settings.subscribe('distance-metrics-also', showAlso),
-    settings.subscribe('align-sw', () => {
-      settings.set('align-none', !get('align-sw'));
-      showAlignmentRows();
-      refreshPreview();
-    })
-  ];
-  applyMetric(false);
-  showMetricName();
-  showAmbiguityHelp();
-  showAlso();
-  showAmbiguityRows();
-  showAlignmentRows();
-  db.getItem('default-distance-metric').then(cached => {
-    if (cached && Object.hasOwn(MT.distanceMetrics, cached)) settings.set('default-distance-metric', cached);
-  });
-  db.getItem('distance-metrics-also').then(cached => {
-    if (!Array.isArray(cached)) return;
-    settings.set('distance-metrics-also', cached.filter(m => Object.hasOwn(MT.distanceMetrics, m)));
-    showAlso();
-  });
-  db.getItem('default-view').then(cached => {
-    const view = MT.viewName(cached || get('default-view'));
-    settings.set('default-view', view);
-    setDefaultView(view);
-  });
+  const loadSettings = createLoadSettings({ app, MT, settings, $, $$, show, pane, modal: sequences.modal,
+    showAlignmentRows: sequences.showAlignmentRows, alignChanged: sequences.alignChanged });
+  const stop = loadSettings.stop;
 
   // Closing the view lets go of its observer (#418). The "still working" note
   // belongs to a load, which ends before Files closes; one left set would
   // otherwise pop up after the view is gone.
-  stop.push(() => sorter.destroy(), () => rowWatcher.disconnect(),
+  stop.push(() => order.destroy(),
     () => clearTimeout(app.temp.messageTimeout), () => { closed = true; if (dataCheck) dataCheck.destroy(); });
 
-  // A programmatic way to do what the view does, for scripts and agents (see
-  // src/webmcp/session/). It goes with the view.
-  const named = name => app.session.files.find(f => f.name === name);
-  const describe = file => {
-    const row = rowOf.get(file);
-    const problem = row && problems.has(row) ? problems.get(row)() : '';
-    return {
-      name: file.name,
-      extension: file.extension,
-      format: file.format,
-      field1: file.field1, field2: file.field2, field3: file.field3,
-      headers: (headersOf.get(file) || []).slice(),
-      // A workbook's sheet, and the sheets it can be changed to (#307)
-      sheet: file.sheet,
-      sheets: row ? Array.from(row.querySelectorAll('.file-sheet-select option'), o => o.value) : [],
-      // A file of several trees: how many, the one read (numbered from 1) and the first and last
-      // few by number and name (#316, #310)
-      ...(treesFor.get(file) ? {
-        treeCount: treesFor.get(file).count,
-        tree: (Number.isInteger(file.tree) ? file.tree : 0) + 1,
-        trees: treesFor.get(file).shown.map(t => ({ number: t.index + 1, name: t.name }))
-      } : {}),
-      problem: problem || null
-    };
-  };
-  const api = {
-    // Adds Files as dropping them on the view does (files opened from the desktop, #493)
-    addFiles: files => processFiles(files),
-    // Adds a file ({name, contents, extension?, format?, field1?, field2?,
-    // field3?}) as the view does, returning its description
-    add(file) {
-      file = Object.assign({}, file);
-      file.rawName = file.name; // for the loading log, which shows text
-      file.name = MT.escape(file.name);
-      file.extension = (file.extension || file.name.split('.').pop()).toLowerCase();
-      ready();
-      app.session.files.push(file);
-      addToTable(file);
-      return describe(file);
-    },
-    remove(name) {
-      const file = named(name), row = file && rowOf.get(file);
-      if (!row) return false;
-      row.querySelector('a[title="Remove this file"]').click();
-      return true;
-    },
-    // Changes how a pending file is read: {sheet, format, field1, field2, field3}. A new
-    // sheet is chosen first, since it reads the file again (#307).
-    update(name, changes) {
-      const file = named(name);
-      let row = file && rowOf.get(file);
-      if (!row) return null;
-      const sheetSelect = row.querySelector('.file-sheet-select');
-      if (changes.sheet !== undefined && changes.sheet !== file.sheet) {
-        if (!sheetSelect || !Array.from(sheetSelect.options).some(o => o.value === changes.sheet)) {
-          throw new Error('This file has no sheet named ' + JSON.stringify(changes.sheet) + '. Sheets: ' + JSON.stringify(describe(file).sheets));
-        }
-        sheetSelect.value = changes.sheet;
-        sheetSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        row = rowOf.get(file);
-      }
-      // Another tree: the file is read again, and the row is a new one (#316, #310)
-      if (changes.tree !== undefined && changes.tree !== describe(file).tree) {
-        const count = describe(file).treeCount;
-        if (!count) throw new Error('This file has no choice of trees.');
-        if (!Number.isInteger(changes.tree) || changes.tree < 1 || changes.tree > count) throw new Error(`This file has ${count} trees, numbered from 1; there is no tree ${changes.tree}.`);
-        file.tree = changes.tree - 1;
-        addToTable(file, row);
-        row = rowOf.get(file);
-      }
-      if (changes.format && changes.format !== file.format) {
-        const radio = row.querySelector(`input[type="radio"][value="${changes.format}"]`);
-        if (radio) {
-          radio.checked = true;
-          radio.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-      const selects = row.querySelectorAll('.file-field select');
-      [changes.field1, changes.field2, changes.field3].forEach((value, i) => {
-        if (value === undefined) return;
-        selects[i].value = value;
-        selects[i].dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      return describe(file);
-    },
-    // Puts the named files first, in this order (the others follow, as they were)
-    reorder(names) {
-      const listed = names.map(named).filter(Boolean);
-      const order = listed.concat(app.session.files.filter(f => !listed.includes(f)));
-      order.forEach(f => { const row = rowOf.get(f); if (row) table.append(row); });
-      app.session.files.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-      return app.session.files.map(describe);
-    },
-    list: () => app.session.files.map(describe),
-    // What keeps Launch disabled, by file
-    problems: () => app.session.files.map(describe).filter(d => d.problem).map(d => ({ name: d.name, problem: d.problem })),
-    canLaunch() { checkLaunch(); return !launchButton.disabled; },
-    // Same as clicking Launch (the load chooses the reference)
-    async launch() {
-      checkLaunch();
-      if (launchButton.disabled) return false;
-      launchButton.click();
-      return true;
-    },
-    // Adds generated random sequences as the Generate button does (in several
-    // FASTA files if there are many, and a CSV node list), replacing those generated before; throws a
-    // count the button refuses. data ({ demographics, places, dates }) is what to
-    // make up with them, as the button's checkboxes say when not given (#513).
-    // Resolves the files' descriptions.
-    async generate(count, data) {
-      const error = generateCountError(count);
-      if (error) throw new Error(error);
-      const files = await generatedFiles(count, data ? { ...generatedData(), ...data } : generatedData());
-      const contents = await Promise.all(files.map(f => f.blob.text()));
-      app.session.files.filter(f => isGenerated(f.rawName || f.name)).forEach(f => api.remove(f.name));
-      // (FASTA sequences and a CSV node list, #549)
-      return files.map((f, i) => api.add({ name: f.name, extension: f.name.slice(f.name.lastIndexOf('.') + 1), contents: contents[i] }));
-    },
-    // The audit's findings for [{id, seq}], given {empty, gaps, RNA, 'amino-acids', CIGAR, malformed} (each on unless false)
-    auditSequences: (data, checks) => auditSequences(data, name => checks[name] !== false),
-    readFastas,
-    // What the data check found (#582, #624), checking the files now: [{ key, text, count, examples, all }]
-    async dataCheck() {
-      await loadDataCheck();
-      await dataCheck.check(true);
-      return dataCheck.findings();
-    },
-    // The alignment scores {match, mismatch, gapOpen, gapExtend, band}, after setting any given (band null: no band)
-    aligner(values) {
-      Object.keys(alignerInputs).forEach(k => { if (values && values[k] !== undefined) $(alignerInputs[k]).value = values[k]; });
-      // A blank band is NaN, which JSON (the agent's answer) would turn into null anyway
-      const costs = alignerCosts();
-      if (!Number.isFinite(costs.band)) costs.band = null;
-      return costs;
-    },
-    // Redraws the controls that follow other settings, after those were set
-    refresh() {
-      showMetricName();
-      showAmbiguityHelp();
-      showAlso();
-      showAmbiguityRows();
-      showAlignmentRows();
-      $$('input[name="reference-source"]').forEach(input => {
-        input.checked = input.value === referenceSource();
-        input.closest('.btn').classList.toggle('active', input.checked);
-      });
+  const api = createFilesApi({
+    app, MT, table, launchButton, rowOf, headersOf, treesFor, problems, processFiles, ready, addToTable, checkLaunch, generator,
+    dataCheck: async () => { await loadDataCheck(); return dataCheck; },
+    readFastas: sequences.readFastas,
+    aligner: sequences.aligner,
+    refresh: () => {
+      loadSettings.refresh();
+      sequences.showReferenceSource();
     }
-  };
+  });
   MT.filesView = api;
   return {
     destroy: () => {
