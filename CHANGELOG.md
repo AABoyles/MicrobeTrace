@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- For developers: CI runs `scripts/measure-startup.js` on every pull request (job "Startup time", 3 runs on Fast 3G) and fails when the median ready time or LCP is above the budget in `test/startup-budget.json` (Fixes #664)
 - The timeline no longer offers text such as "Site 1" or "1-2" as dates: text is a date only with a four-digit year or as numeric parts like 3/4/20 (Refs #551)
 - Network Statistics fields (Betweenness, Closeness, ...) written to the nodes are now recomputed when the visible network changes while the view is closed, instead of keeping stale values (Fixes #662)
 - A network search now reliably brings the match to the middle of the view: the search box shrinking the view during the glide cut the glide short, so the view checks where the node ended up and glides again if it is off centre (Fixes #676)

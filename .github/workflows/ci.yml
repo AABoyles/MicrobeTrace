@@ -98,6 +98,35 @@ jobs:
     with:
       tier: fast
 
+  # Startup time on Chrome's Fast 3G preset (#664): scripts/measure-startup.js against the served
+  # app, failing when the median ready time or LCP is over test/startup-budget.json (which says
+  # how the figures were chosen). Chromium only and 3 runs of about 15 s each, so it stays cheap.
+  # Needs no other job's result, so it runs beside them; skipped when only Markdown changed (#610).
+  startup:
+    name: Startup time
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run bundle
+      - run: npm run cache
+      - name: Measure startup against the budget
+        run: |
+          PORT=5057 node server.js &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:5057/health > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/measure-startup.js http://localhost:5057 3 ci test/startup-budget.json
+
   # The Docker image is what a self-hosted install runs (#198), and nothing else builds it, so a
   # broken Dockerfile or a server that won't start in it would only show up for someone deploying
   # (#441). Build it, run it, wait for /health, and check that a bundle comes back compressed
