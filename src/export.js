@@ -256,17 +256,17 @@ MT.svgImage = async (svg, { scale = 1, backgroundColor, type = 'image/png', qual
   copy.setAttribute('width', width * scale);
   copy.setAttribute('height', height * scale);
 
-  let css = '';
-  for (const sheet of document.styleSheets) {
-    let rules;
-    try { rules = sheet.cssRules; } catch { continue; } // another origin's
-    for (const rule of rules || []) {
-      if (!rule.selectorText) continue;
-      try {
-        if (svg.matches(rule.selectorText) || svg.querySelector(rule.selectorText)) css += rule.cssText + '\n';
-      } catch { /* a selector this browser can't match, like ::-moz- */ }
+  // The rules go through the same copyRules an SVG export uses, so a rule inside a grouping
+  // rule reaches both (#693). The image matches each selector against the SVG in the page,
+  // as it always has: it is drawn by the browser, which handles any selector it can match,
+  // and it also draws HTML views put in a foreignObject (get-view-image.js).
+  const css = pageRules(svg, selector => {
+    try {
+      return Boolean(svg.matches(selector) || svg.querySelector(selector));
+    } catch {
+      return false; // a selector this browser can't match, like ::-moz-
     }
-  }
+  });
   if (css) {
     const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
     style.textContent = css;
@@ -338,25 +338,72 @@ const selectorApplies = (selector, present, elements) => {
 
 // The CSS text of the rules in cssRules that style something in the SVG. A grouping rule
 // (@media, @supports, @layer) is kept as a wrapper around the rules that match, and dropped
-// when none do. A rule with a selector list keeps only the selectors that apply.
-const copyRules = (cssRules, present, elements) => {
+// when none do. A rule with a selector list keeps only the selectors that apply. An @import
+// is followed into the sheet it imports, wrapped in its media, supports and layer (#693).
+//
+// An @scope rule names a scope root that is outside the exported file, so kept as it is its
+// rules would match nothing there. When the SVG is inside the scope root its rules apply to
+// the SVG, so they are copied without the wrapper (they still match by their own selectors);
+// when it is not, the rule is dropped. A scope with a lower limit becomes @scope (:root) to
+// (limit), the file's root standing in for the scope root, so the limit still holds (#693).
+const copyRules = (cssRules, applies, svg) => {
   let css = '';
   for (const rule of cssRules) {
     if (rule.selectorText) {
-      const selectors = rule.selectorText.split(',').map(s => s.trim()).filter(s => selectorApplies(s, present, elements));
+      const selectors = rule.selectorText.split(',').map(s => s.trim()).filter(applies);
       if (selectors.length) css += `${selectors.join(', ')} { ${rule.style.cssText} }\n`;
+    } else if (rule.styleSheet) {
+      let imported;
+      try {
+        imported = rule.styleSheet.cssRules;
+      } catch {
+        continue; // another origin's
+      }
+      let inner = copyRules(imported || [], applies, svg);
+      if (!inner) continue;
+      const media = rule.media && rule.media.mediaText;
+      if (media) inner = `@media ${media} {\n${inner}}\n`;
+      if (rule.supportsText) inner = `@supports ${rule.supportsText} {\n${inner}}\n`;
+      if (typeof rule.layerName === 'string') inner = rule.layerName ? `@layer ${rule.layerName} {\n${inner}}\n` : `@layer {\n${inner}}\n`;
+      css += inner;
+    } else if (rule.cssRules && 'start' in rule && 'end' in rule) {
+      if (!inScope(rule, svg)) continue;
+      const inner = copyRules(rule.cssRules, applies, svg);
+      if (inner) css += rule.end ? `@scope (:root) to (${rule.end}) {\n${inner}}\n` : inner;
     } else if (rule.cssRules) {
-      const inner = copyRules(rule.cssRules, present, elements);
+      const inner = copyRules(rule.cssRules, applies, svg);
       if (inner) css += `${rule.cssText.slice(0, rule.cssText.indexOf('{')).trim()} {\n${inner}}\n`;
     }
   }
   return css;
 };
 
-// The SVG's markup as a standalone file, with the page's styles that apply to it. The SVG is left
-// as it was: several views pass the one on screen, which would otherwise keep each export's
-// <style> and repeat the CSS in every later export (#389).
-MT.unparseSVG = svgNode => {
+// Whether the SVG is inside the scope root of an @scope rule, and not past its lower limit:
+// the root is the nearest ancestor (or the SVG itself) that matches the rule's start, or,
+// for an @scope with no start, the parent of the <style> that holds it.
+const inScope = (rule, svg) => {
+  let root;
+  try {
+    if (rule.start) root = svg.closest(rule.start);
+    else {
+      const owner = rule.parentStyleSheet && rule.parentStyleSheet.ownerNode;
+      root = owner && owner.parentElement && owner.parentElement.contains(svg) ? owner.parentElement : null;
+    }
+    if (!root) return false;
+    // A limit between the root and the SVG takes the SVG out of the scope
+    const limit = rule.end ? svg.closest(rule.end) : null;
+    return !(limit && limit !== root && root.contains(limit));
+  } catch {
+    return false; // a selector this browser can't match
+  }
+};
+
+// The CSS text of the page's rules that style something in the SVG, for an export that has
+// no page to read them from: an SVG file (unparseSVG) or an image drawn from one (svgImage).
+// Both go through copyRules, so a rule inside @media, @layer, @import or @scope reaches one
+// only if it reaches the other (#693). `applies(selector)` says whether one selector of a
+// rule is copied; by default it is selectorApplies, which reads the selector itself.
+const pageRules = (svgNode, applies) => {
 
   // The SVG and all its descendants (HTML inside foreignObject included), and the ids,
   // classes and tag names they have, in the form selectorKeys reads them. The page's html
@@ -370,12 +417,9 @@ MT.unparseSVG = svgNode => {
     const tag = el.localName.toLowerCase();
     if (tag !== 'html' && tag !== 'body') present.add(tag);
   }
+  applies ||= selector => selectorApplies(selector, present, elements);
 
-  // Text takes the page's font (#110). It is resolved here, since the file has no page
-  // stylesheet to read it from, and only the font properties are set, not the body's layout.
-  const body = getComputedStyle(document.body);
-  let extractedCSSText = `text { font-family: ${body.fontFamily}; font-size: ${body.fontSize}; font-weight: ${body.fontWeight}; font-style: ${body.fontStyle}; }\n`;
-
+  let css = '';
   for (const sheet of document.styleSheets) {
     let cssRules;
     try {
@@ -384,8 +428,21 @@ MT.unparseSVG = svgNode => {
       if (e.name !== "SecurityError") throw e; // for Firefox
       continue;
     }
-    if (cssRules) extractedCSSText += copyRules(cssRules, present, elements);
+    if (cssRules) css += copyRules(cssRules, applies, svgNode);
   }
+  return css;
+};
+
+// The SVG's markup as a standalone file, with the page's styles that apply to it. The SVG is left
+// as it was: several views pass the one on screen, which would otherwise keep each export's
+// <style> and repeat the CSS in every later export (#389).
+MT.unparseSVG = svgNode => {
+
+  // Text takes the page's font (#110). It is resolved here, since the file has no page
+  // stylesheet to read it from, and only the font properties are set, not the body's layout.
+  const body = getComputedStyle(document.body);
+  let extractedCSSText = `text { font-family: ${body.fontFamily}; font-size: ${body.fontSize}; font-weight: ${body.fontWeight}; font-style: ${body.fontStyle}; }\n`;
+  extractedCSSText += pageRules(svgNode);
 
   extractedCSSText += ".nodes path.selected { stroke: rgb(255, 131, 0); stroke-width: 4px; }";  // issue #201
 
