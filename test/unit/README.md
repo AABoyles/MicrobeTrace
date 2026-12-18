@@ -5,14 +5,18 @@ Tests of the ES-module files in `src/` are `*.test.mjs` and `import` them (#323)
 This is where we're developing MicrobeTrace's unit tests.
 
 `graph.test.mjs` checks `src/graph.js`, the network store, against the old link-object semantics.
+`graph-index.test.mjs` checks the pure parts split out of it (#667): `src/graph-index.js` (triangle positions, the CSR index, union-find) and `src/float32-base64.js` (saved distances' codec).
 `charts.test.mjs` checks `src/charts.js`: reading and binning the values the Graph view draws, and upgrading sessions from before it (#366).
 `data-check.test.mjs` checks `src/data-check.js`, the Files view's check before Launch (#582, #624): IDs only in the links and nodes with no link, with their files; repeated IDs and IDs differing only by case or spaces; unreadable, ambiguous and future dates; number columns with outliers; sequence lengths and ambiguous bases; and places the map's finders can't place.
+`files-view.test.mjs` checks the pure parts of the Files view's modules in `components/files/` (#614, #667): which names are sessions, a file's tree choice and Tree menu, its sheet note and columns, whether text is a table, the files' order, the loading settings' help, the reference source, and the API's description of a file.
 `tally.test.mjs` checks `src/tally.js`, the counting behind the Aggregation view (#553): items counted by a column and a row variable (either `None`), natural and arranged order, stable field names, the totals and footer, and the Show menu's cell text, with empty values labelled as `MT.valueLabel` does.
 `nodes.test.mjs` checks `src/nodes.js`, the values each file gives its nodes: which file wins where they disagree, provenance and conflicts.
 `formats-detect.test.mjs` and `formats-parse.test.mjs` check the format modules in `src/formats/` (#337): which format a file's contents are, and the plain data each parses to (repeated and blank IDs, tab-separated, triangular and labelled matrices, cut-off and empty files, spreadsheets). They set the bundles' `Papa`, `patristic` and `XLSX` on `globalThis` first.
 `file-source.test.mjs` checks how added files are read (#482): `src/file-source.js` reading a file in slices to what `blob.text()` gives whole, a worker being sent the File only while the text is still its whole text (never anything a session holds), the first-lines helpers detection reads, the detection worker agreeing with `detectFormat`, and each parse worker giving the same from a Blob as from its text (FASTA read as a stream split anywhere).
 
 `formats-lazy.test.mjs` checks that each format descriptor (`src/formats/NAME-file.js`) agrees with the reader it loads, and that the readers, writers, allele distances and stash store are not in the app shell (Refs #421).
+
+`geo-map.test.mjs` checks the map view's parts that run without a page (#667): the projection arithmetic in `components/geo_map/projection.js` (turning and facing the globe, the flat map's wrapping, fitting either, and the blend between them), the shading in `components/geo_map/shading.js` (counts, rates per 100,000, the legend's range and title, the note on unplaced nodes), and the nodes and links `components/geo_map/marks.js` draws on a fake canvas.
 
 `menus.test.js` checks `MT.fillSelect`, which builds the variable menus as elements so a field name from a loaded session or HIV-TRACE file can't be markup (#204), with the files in `test/security/`.
 `workers.test.js` checks that every worker is a module worker: no `importScripts`, an exported `handle`, and nothing started on import.

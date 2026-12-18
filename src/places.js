@@ -1,6 +1,6 @@
 // @ts-check
 // Finding the places nodes name (#520, #521, #522): cities by name, postcodes in their country, and
-// districts outside the US. MT.placeFinders (src/loading.js) imports this module only when a map
+// districts outside the US. MT.placeFinders (src/locations.js) imports this module only when a map
 // or report needs one of them, so the page's first download doesn't carry it (#356). The values
 // matched are loaded data, so hostile: they are only ever compared, never run or shown as markup.
 import { plainDistrict } from './geo.js';

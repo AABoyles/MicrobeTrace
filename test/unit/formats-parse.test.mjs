@@ -13,6 +13,7 @@ import { textProblem } from '../../src/formats/shared.js';
 import { detectFormat } from '../../src/formats/index.js';
 import { cleanID, claimId, NODE_OWN, LINK_OWN, renamedNote } from '../../src/formats/shared.js';
 import fs from 'node:fs';
+import { NODE_FIELDS, LINK_FIELDS } from '../../src/session-model.js';
 
 const require = createRequire(import.meta.url);
 globalThis.Papa = require('papaparse');
@@ -224,11 +225,8 @@ test('a link list keeps every column named like a link\'s own field, renamed (#5
 test('the node and link skeletons\' fields are all kept from loaded columns, but a link\'s direction (#581)', () => {
   const nodeFields = ['index', '_id', 'selected', 'cluster', 'visible', 'degree', 'origin'];
   const linkFields = ['index', 'source', 'target', 'visible', 'cluster', 'origin', 'nn', 'directed'];
-  const common = fs.readFileSync(new URL('../../src/common.js', import.meta.url), 'utf8');
-  // (The skeleton is read from the source, which needs a page to run)
-  const listed = name => JSON.parse('[' + new RegExp(name + ': \\[([^\\]]*)\\]').exec(common)[1] + ']');
-  assert.deepStrictEqual(listed('nodeFields'), nodeFields);
-  assert.deepStrictEqual(listed('linkFields'), linkFields);
+  assert.deepStrictEqual(NODE_FIELDS, nodeFields);
+  assert.deepStrictEqual(LINK_FIELDS, linkFields);
   nodeFields.forEach(f => assert.ok(NODE_OWN.has(f), f));
   linkFields.filter(f => f !== 'directed').forEach(f => assert.ok(LINK_OWN.has(f), f));
 });

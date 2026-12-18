@@ -140,6 +140,8 @@ test('each thing has one name', async () => {
 });
 
 test('dialogs’ main actions are blue, and settings dialogs close with Close', async () => {
+  // (Every dialog, with those fetched when they first open, #663)
+  await page.evaluate(() => import('/src/dialogs.js').then(m => m.loadAllDialogs()));
   expect(await page.locator('#recall-load-stash').getAttribute('class')).toContain('btn-primary');
   const dialogs = await page.evaluate(() => Array.from(document.querySelectorAll('.modal-footer .btn-success'), b => b.textContent.trim()));
   expect(dialogs).toEqual([]);

@@ -1,0 +1,19 @@
+<dialog class="modal fade" id="recover-modal" aria-labelledby="recoverModalLabel" aria-describedby="recoverModalBody">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="recoverModalLabel">Restore your previous session?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Decide later"></button>
+      </div>
+      <div class="modal-body" id="recoverModalBody">
+        MicrobeTrace Classic found a recovery copy of a session saved in this browser on <strong id="recover-when"></strong>. It may be there because the last session ended unexpectedly.
+        Discarding it deletes it from this browser.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Decide Later</button>
+        <button type="button" id="recover-discard" class="btn btn-danger" data-bs-dismiss="modal">Discard</button>
+        <button type="button" id="recover-restore" class="btn btn-primary" data-bs-dismiss="modal">Restore</button>
+      </div>
+    </div>
+  </div>
+</dialog>

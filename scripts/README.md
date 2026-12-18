@@ -72,7 +72,8 @@ _A directory for build scripts_
   filling in the precache list and cache name from the files that exist, so run it after
   `bundle`. The service worker's own code lives in the template. Only the app shell is
   precached (`shellList()`: `index.html` and what it loads, the modules those import, the
-  primary bundle, the Files view, workers, vendor, fonts and images, #343). The rest of the app
+  primary bundle, the Files view, workers, vendor, fonts and images, #343, and the global dialogs in
+  `src/fragments/`, which open offline as they did when they were part of `index.html`, #663). The rest of the app
   (`backgroundList()`: the other views, the lazy library bundles, cosmos.gl and the map's
   boundaries in `data/`) is fetched by the worker once the page has started and asks, so every
   view works offline, and the menu bar shows how much is saved (#531). Files in neither list (the

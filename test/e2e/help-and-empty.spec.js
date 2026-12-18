@@ -99,8 +99,13 @@ test('Help opens the built-in help with no connection', async () => {
 test('a link to the help on maps opens that section', async () => {
   await start(page);
   await expect(page.locator('#help-modal')).toBeHidden();
-  await page.locator('a[data-help="help-maps"]').first().evaluate(a => a.click());
+  // Help > Keyboard and Mouse Tips is such a link, and opens Help, fetched the first time (#663)
+  await page.locator('nav .dropdown-toggle', { hasText: 'Help' }).click();
+  await page.locator('#ShortcutsTab').click();
   await waitForModal(page, '#help-modal');
+  await expect(page.locator('#help-shortcuts')).toBeInViewport();
+  // and one inside Help moves to its section
+  await page.locator('#help-modal a[data-help="help-maps"]').first().click();
   await expect(page.locator('#help-maps')).toBeInViewport();
   await page.locator('#help-modal .modal-header .btn-close').click();
 });

@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { createMT } from '../../src/common.js';
 import { NONE, naturalOrder, tally, rowTotal, footerRow, cellText } from '../../src/tally.js';
-import { upgradeAggregation } from '../../src/loading.js';
+import { upgradeAggregation } from '../../src/session-upgrades.js';
 
 const label = v => v === undefined || v === null || v === '' || v === 'null' || v === 'undefined' ? '(Empty)' : '' + v;
 

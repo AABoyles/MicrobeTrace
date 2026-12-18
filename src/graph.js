@@ -19,9 +19,15 @@
 // While links are being added, a Map finds duplicate pairs. freeze() replaces it
 // with a CSR adjacency index (offsets / neighbors / edge IDs), which is much
 // smaller, and adding another link thaws it again.
+//
+// The pure calculations live apart (#667): the triangle positions, the CSR index
+// and union-find in src/graph-index.js, and the base64 Float32 codec for saved
+// distances in src/float32-base64.js. MTGraph keeps them as statics.
 
 import { parseDistance } from './distance-value.js';
 import { thresholdCut, withinCut } from './threshold.js';
+import { grow, indexOfSorted, pairIndex, pairRows, buildCSR, csrEdge, componentLabels } from './graph-index.js';
+import { encodeFloat32, decodeFloat32 } from './float32-base64.js';
 
 const IMPLICIT = 2 ** 31;
 const NN = 1, DIRECTED = 2, UNMEASURED = 4;
@@ -29,36 +35,6 @@ const NN = 1, DIRECTED = 2, UNMEASURED = 4;
 const NONE = 0xffffffff;
 // Fields that describe a link's place in the store rather than its data.
 const RESERVED = new Set(['source', 'target', 'origin', 'index', 'visible', 'cluster', 'nn', 'directed', 'unmeasured']);
-
-const grow = (array, size) => {
-  if (size <= array.length) return array;
-  const out = new array.constructor(Math.max(size, array.length * 2, 16));
-  out.set(array);
-  return out;
-};
-
-// The index of value in a sorted array that holds it (#618)
-const indexOfSorted = (sorted, value) => {
-  let lo = 0, hi = sorted.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sorted[mid] < value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-};
-
-// Position of pair (i, j), i < j, in the condensed upper triangle of n rows.
-const pairIndex = (i, j, n) => i * n - i * (i + 1) / 2 + (j - i - 1);
-
-// Inverse of pairIndex.
-const pairRows = (k, n) => {
-  let i = Math.floor(n - 0.5 - Math.sqrt((n - 0.5) * (n - 0.5) - 2 * k));
-  if (i < 0) i = 0;
-  while (i > 0 && pairIndex(i, i + 1, n) > k) i--;
-  while (i < n - 2 && pairIndex(i + 1, i + 2, n) <= k) i++;
-  return [i, k - pairIndex(i, i + 1, n) + i + 1];
-};
 
 /**
  * The computed-distance triangle that stands in for implicit edges.
@@ -366,33 +342,8 @@ export class MTGraph {
   // Builds the CSR adjacency index for explicit edges and drops the pair Map.
   freeze() {
     if (this.csr) return;
-    const n = this.nodeCount, m = this.m;
-    const offsets = new Uint32Array(n + 1);
-    for (let e = 0; e < m; e++) {
-      offsets[this.src[e] + 1]++;
-      offsets[this.tgt[e] + 1]++;
-    }
-    for (let i = 0; i < n; i++) offsets[i + 1] += offsets[i];
-    // Two counting-sort passes, O(links) rather than a sort of each row (#618): the half-edges
-    // are first grouped by neighbor (bucket x holds the half-edges that reach x, in link order);
-    // then, reading the buckets in neighbor order, each row is filled with its neighbors in
-    // ascending order, for binary search. Bucket x has the same span as row x (both are its degree).
-    const fromRow = new Uint32Array(2 * m), fromEdge = new Uint32Array(2 * m);
-    const place = offsets.slice(0, n);
-    for (let e = 0; e < m; e++) {
-      const s = this.src[e], t = this.tgt[e];
-      fromRow[place[t]] = s; fromEdge[place[t]++] = e;
-      fromRow[place[s]] = t; fromEdge[place[s]++] = e;
-    }
-    const nbr = new Uint32Array(2 * m), eid = new Uint32Array(2 * m);
-    const fill = offsets.slice(0, n);
-    for (let x = 0; x < n; x++) {
-      for (let i = offsets[x]; i < offsets[x + 1]; i++) {
-        const row = fromRow[i];
-        nbr[fill[row]] = x; eid[fill[row]++] = fromEdge[i];
-      }
-    }
-    this.csr = { offsets, nbr, eid };
+    // (The index arithmetic is in src/graph-index.js, #667)
+    this.csr = buildCSR(this.src, this.tgt, this.nodeCount, this.m);
     this.pairs = null;
   }
 
@@ -401,16 +352,7 @@ export class MTGraph {
       const e = /** @type {Map<any, any>} */ (this.pairs).get(MTGraph.pairKey(a, b)); // the map exists whenever the CSR doesn't
       return e === undefined ? -1 : e;
     }
-    const { offsets, nbr, eid } = this.csr;
-    if (a >= offsets.length - 1) return -1;
-    let lo = offsets[a], hi = offsets[a + 1] - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (nbr[mid] === b) return eid[mid];
-      if (nbr[mid] < b) lo = mid + 1;
-      else hi = mid - 1;
-    }
-    return -1;
+    return csrEdge(this.csr, a, b);
   }
 
   // Implicit edges ---------------------------------------------------------
@@ -714,30 +656,8 @@ export class MTGraph {
   // Connected components over the visible edges, by union-find. Returns a
   // component number per node (numbered in node order, from 0).
   components() {
-    const n = this.nodeCount;
-    const parent = new Int32Array(n);
-    for (let i = 0; i < n; i++) parent[i] = i;
-    const find = i => {
-      while (parent[i] !== i) {
-        parent[i] = parent[parent[i]];
-        i = parent[i];
-      }
-      return i;
-    };
-    for (let x = 0; x < this.visibleCount; x++) {
-      const e = this.visible[x];
-      const a = find(this.source(e)), b = find(this.target(e));
-      if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
-    }
-    const label = new Int32Array(n).fill(-1);
-    const out = new Int32Array(n);
-    let next = 0;
-    for (let i = 0; i < n; i++) {
-      const r = find(i);
-      if (label[r] < 0) label[r] = next++;
-      out[i] = label[r];
-    }
-    return out;
+    const visible = this.visible;
+    return componentLabels(this.nodeCount, this.visibleCount, x => this.source(visible[x]), x => this.target(visible[x]));
   }
 
   // The components the links within threshold would make (computeVisible's
@@ -802,57 +722,9 @@ MTGraph.UNMEASURED = UNMEASURED;
 MTGraph.pairIndex = pairIndex;
 MTGraph.pairRows = pairRows;
 
-// Float32 values as base64 text and back, for saved sessions (#414). The bytes
-// are little-endian whatever the machine. A triangle is encoded once: autostash
-// saves the session every minute, and the triangles don't change in place (new
-// distances are a new triangle).
-const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
-const encoded = new WeakMap();
-const toLittleEndian = (/** @type {Float32Array} */ values) => {
-  if (littleEndian) return new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-  const out = new Uint8Array(values.length * 4), view = new DataView(out.buffer);
-  values.forEach((v, i) => view.setFloat32(4 * i, v, true));
-  return out;
-};
-MTGraph.encodeFloat32 = (/** @type {Float32Array} */ values) => {
-  if (!(values instanceof Float32Array)) values = Float32Array.from(values);
-  let text = encoded.get(values);
-  if (text !== undefined) return text;
-  const bytes = /** @type {any} */ (toLittleEndian(values));
-  if (typeof bytes.toBase64 === 'function') {
-    text = bytes.toBase64();
-  } else {
-    // (Older browsers: btoa over chunks a multiple of 3 bytes long, so no padding between them)
-    const parts = [];
-    for (let i = 0; i < bytes.length; i += 0xc000) parts.push(btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 0xc000))));
-    text = parts.join('');
-  }
-  encoded.set(values, text);
-  return text;
-};
-MTGraph.decodeFloat32 = (/** @type {string} */ text) => {
-  const U8 = /** @type {any} */ (Uint8Array);
-  let bytes;
-  if (typeof U8.fromBase64 === 'function') {
-    bytes = U8.fromBase64(text);
-  } else {
-    const binary = atob(text);
-    bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  }
-  if (bytes.length % 4) throw new Error('Saved distances are not whole 4-byte values');
-  let out;
-  if (littleEndian) {
-    if (bytes.byteOffset % 4) bytes = bytes.slice();
-    out = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
-  } else {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    out = Float32Array.from({ length: bytes.length / 4 }, (_, i) => view.getFloat32(4 * i, true));
-  }
-  // The text it came from is what it encodes to
-  encoded.set(out, text);
-  return out;
-};
+// Float32 values as base64 text and back, for saved sessions (#414): src/float32-base64.js
+MTGraph.encodeFloat32 = encodeFloat32;
+MTGraph.decodeFloat32 = decodeFloat32;
 
 // A distance as a number; null for an empty value (no distance); NaN for text
 // that is not a distance. One reader for link lists and matrices (#422), in

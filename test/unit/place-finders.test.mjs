@@ -1,4 +1,4 @@
-// Unit tests for MT.placeFinders and MT.locateNodes (src/loading.js): ZIP codes and
+// Unit tests for MT.placeFinders and MT.locateNodes (src/locations.js): ZIP codes and
 // county FIPS codes that lost their leading zeros still find their places (#410).
 // The map files are stand-ins with the shape of data/zipcodes.csv and counties.csv.
 // Run with: npm test

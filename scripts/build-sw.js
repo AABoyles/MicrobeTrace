@@ -71,11 +71,13 @@ function appFiles() {
 //   - workers/ and vendor/, bar cosmos.gl (the network view loads it when it opens): the
 //     Files view starts them to parse and compute as soon as it is given data;
 //   - fonts/, which the styles refer to, and img/ bar the install icons below.
+//   - src/fragments/, the global dialogs kept out of index.html and fetched when they first open
+//     (#663): they were part of the page, and must open offline as they did (Recover, at startup).
 // The install icons (#353) and screenshots (#531) are the manifest's: the browser fetches them only
 // to install the app, so they are left out of the shell and cached the first time they are fetched.
 // They are read from manifest.json, so one added there is left out too.
 // The favicons, the apple-touch-icon and any file index.html names stay in the shell.
-const SHELL_DIRS = ["fonts", "img", "workers", "vendor"];
+const SHELL_DIRS = ["fonts", "img", "workers", "vendor", "src/fragments"];
 // The bundles are named here by their plain names and listed as their hashed names (#355, bundle-names.js).
 // dist/bundles.json is in the shell too: MT.loadLibrary reads it to find the lazy bundles, offline as well.
 // package.json is not (#421): the page has the version written in, and doesn't fetch it.

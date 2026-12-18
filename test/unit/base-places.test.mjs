@@ -1,7 +1,7 @@
 // Unit tests for the map's base layer (#504): data/countries.json and data/states.json, remade
 // from Natural Earth by `node scripts/build-geodata.js --base`, still place every node the files
 // they replaced did. The lists below are the names (and USPS codes) those files had, so a saved
-// session's countries and states are found, by MT.placeFinders (src/loading.js), as before.
+// session's countries and states are found, by MT.placeFinders (src/locations.js), as before.
 // data/counties.csv and data/zipcodes.csv, made from the Census Bureau's gazetteer the same way,
 // place nodes by county and ZIP code, and by the codes and names of counties since renamed.
 // Run with: npm test

@@ -26,7 +26,9 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
 
 ## Layout
 
-- `index.html` - the page: menus, global dialogs, and the `<script>` tags, in load order.
+- `index.html` - the page: menus, the dialogs startup needs, and the `<script>` tags, in load order.
+  The global dialogs only needed once open (Save, Share, Help, ...) are `src/fragments/ID.html`,
+  fetched the first time each opens (`openDialog`, `whenDialog` in `src/dialogs.js`, #663).
 - `src/` - app code. `mt.js` makes the page's `MT` with `createMT` from `common.js` (the core,
   `MT.*`). `index.js` wires the page, `settings.js` is the settings store, `events.js` the event
   bus, `session.js` the owner of `session.data`, `graph.js` the network store, `nodes.js` per-file
@@ -83,7 +85,7 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   `MT.loadLibrary` (#324).
 - State: `session` is what gets saved (data in `session.data`, settings in `session.style.widgets`);
   `temp` is everything rebuilt on load. Read and write settings through `MT.settings.get/set` so
-  subscribers hear about it; new settings need a default in `MT.defaultWidgets` in `common.js`.
+  subscribers hear about it; new settings need a default in `MT.defaultWidgets` (`src/default-widgets.js`).
   Write `session.data` through `MT.session` (`src/session.js`: `addNode(s)`, `addLink(s)`,
   `addNodeField`, `addLinkField`, `excludeNodes`, `setReference`, `setClusters`, `reset`, ...), which
   emits `session-data-change`; a lint rule (`noDirectData`) rejects direct writes. Add a function there

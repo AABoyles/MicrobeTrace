@@ -1,5 +1,5 @@
 // Unit tests for placing nodes by city name (#520), against the real data/cities.csv: MT.placeFinders'
-// find.city (src/loading.js) takes a name with ", qualifier" parts and the node's state and country
+// find.city (src/locations.js) takes a name with ", qualifier" parts and the node's state and country
 // fields, and tells cities of one name apart; MT.locateNodes puts a node at its city; and
 // MT.detectLocationFields finds City and Town columns. Run with: npm test
 import test from 'node:test';
