@@ -31,7 +31,9 @@ export function installSessionSave(MT, env) {
   // resolves to null if the user closes the picker. Elsewhere it downloads.
   /** @param {{ compress?: boolean, format?: string, pick?: boolean, name?: string, data?: any }} [options] */
   MT.saveSession = async ({ format = "microbetrace", name, compress = false, data, pick = false } = {}) => {
-    const file = MT.cleanFilename(name === undefined ? byId("save-file-name").value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
+    // (The Save dialog is fetched the first time it opens, #663: before that there is no name in it)
+    const field = byId("save-file-name");
+    const file = MT.cleanFilename(name === undefined ? field && field.value : name, ["gz", "zip", "microbetrace", "hivtrace", "json"]);
     const fullName = file + "." + format + (compress ? ".gz" : "");
     const picking = pick && canPickSave(env);
     // (The picker first, while the click that asked for it still counts as the user's)

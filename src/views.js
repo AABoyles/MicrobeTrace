@@ -8,8 +8,9 @@
 // An ES module (#323) that adds to MT: installX(MT, env), which createMT in common.js calls
 // (#341). It uses these MT names from the other files at run time, through MT:
 //   common.js: events, settings
-//   loading.js: dateFields, loadDemo, locationKinds, pickLocationFields,
-//     updateDemoButtons
+//   field-kinds.js: dateFields
+//   loading.js: loadDemo, updateDemoButtons
+//   locations.js: locationKinds, pickLocationFields
 //   ui.js: fillSelect, showColorOptions, showOnline, titleize
 // It reads the session and temp (and the layout) from env, which is self on the page and a
 // fake in tests; the browser and library globals (document, Worker, d3, ...) it reads bare.

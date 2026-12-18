@@ -10,7 +10,8 @@
 //   common.js: debug, events, linkObject, nodeConflicts,
 //     parseDate, progress, progressDone, runWorker, settings, time
 //   colors.js: countLinkOrigins
-//   loading.js: align, reportDateColumns
+//   field-kinds.js: reportDateColumns
+//   sequences.js: align
 //   ui.js: enableSearch, fillSelect, hideModal
 //   views.js: launchView, loadLayout, updateAllViewNeeds
 // It reads the session and temp (and the layout) from env, which is self on the page and a

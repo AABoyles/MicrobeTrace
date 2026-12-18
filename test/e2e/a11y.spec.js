@@ -86,6 +86,8 @@ test('every control has a name, the color swatches from their rows', async () =>
 
 test('each dialog is named by its title', async () => {
   await openAllViews();
+  // (With the dialogs fetched when they first open, #663)
+  await page.evaluate(() => import('/src/dialogs.js').then(m => m.loadAllDialogs()));
   const dialogs = await page.evaluate(() => Array.from(document.querySelectorAll('.modal'), modal => {
     const title = document.getElementById(modal.getAttribute('aria-labelledby'));
     return [modal.id || modal.className, title && modal.contains(title) && title.classList.contains('modal-title') && title.textContent.trim() !== ''];
@@ -143,9 +145,10 @@ async function theme(page, scheme) {
   // (Animations include the CSS transitions the colors ease through)
   await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
 }
-// Shows a dialog, scans it, and closes it
+// Shows a dialog, scans it, and closes it. (Opened by its ID: the global dialogs only needed
+// once open are fetched the first time they open, #663.)
 async function scanDialog(page, selector, found, label) {
-  await page.evaluate(selector => MT.dialog(document.querySelector(selector)).show(), selector);
+  await page.evaluate(selector => import('/src/dialogs.js').then(m => m.openDialog(selector.slice(1))), selector);
   await waitForModal(page, selector);
   found.push(...(await axe(page, selector)).map(v => `${label || selector} › ${v}`));
   await page.evaluate(selector => MT.dialog(document.querySelector(selector)).hide(), selector);
