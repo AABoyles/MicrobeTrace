@@ -83,7 +83,7 @@ the file's `beforeAll`, so check a new test alone with `npx playwright test FILE
   `MT.loadLibrary` (#324).
 - State: `session` is what gets saved (data in `session.data`, settings in `session.style.widgets`);
   `temp` is everything rebuilt on load. Read and write settings through `MT.settings.get/set` so
-  subscribers hear about it; new settings need a default in `MT.defaultWidgets` in `common.js`.
+  subscribers hear about it; new settings need a default in `MT.defaultWidgets` (`src/default-widgets.js`).
   Write `session.data` through `MT.session` (`src/session.js`: `addNode(s)`, `addLink(s)`,
   `addNodeField`, `addLinkField`, `excludeNodes`, `setReference`, `setClusters`, `reset`, ...), which
   emits `session-data-change`; a lint rule (`noDirectData`) rejects direct writes. Add a function there

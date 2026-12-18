@@ -89,7 +89,7 @@ test('the controls are found in the page and every view', () => {
 
 test('every setting a control shows has a default', () => {
   const missing = all.filter(c => !Object.hasOwn(defaults, c.key)).map(c => `${c.file}: ${c.key}`);
-  assert.deepStrictEqual(missing, [], 'add these to MT.defaultWidgets in src/common.js');
+  assert.deepStrictEqual(missing, [], 'add these to the defaults in src/default-widgets.js');
 });
 
 test('each group of radios starts with one checked', () => {
