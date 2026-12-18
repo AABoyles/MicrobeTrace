@@ -485,6 +485,8 @@ test('GraphML options change what is written', async () => {
 // after, with the hidden attribute (#694)
 test('Ctrl + drag shows its box while dragging and selects the nodes inside', async () => {
   await page.evaluate(() => { session.data.nodes.forEach(d => { d.selected = false; }); MT.events.emit('node-selection-change'); });
+  // (The export dialog of the tests before fades out over the network; wait until it has gone)
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
   const box = view().locator('.network-brush-rect');
   await expect(box).toBeHidden();
   const [x, y] = await at(0);
