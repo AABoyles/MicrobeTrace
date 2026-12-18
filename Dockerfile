@@ -24,21 +24,23 @@ WORKDIR /build
 # An edit to the app no longer reinstalls the packages or refetches the map data, and one outside
 # index.html, src/ and components/ (which the bundles scan for icon names) doesn't rebuild the bundles.
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,id=npm,target=/root/.npm npm ci
 COPY scripts/ ./scripts/
 # The map's detailed data (geodata/, #504) is made only by the release workflow; the image takes it
 # from this version's release archive, checked against GitHub's SHA-256 digest. With no release for
 # this version (unreleased code, as in CI), the map uses its base layer. Where the release exists,
 # --strict makes any failure to fetch or verify it fail the build (#608): the image would otherwise
 # ship without counties, ZIP codes and districts. --build-arg GEODATA=none skips it. An optional
-# build secret, --secret id=github_token,env=GH_TOKEN, lets the GitHub API call past the limit shared
-# CI runners can reach; it is read in this step only and not kept in the image. It reads package.json
-# (the version), scripts/ and src/geodata.js (the layers' scheme, which build-geodata.js requires).
+# build argument, --build-arg GITHUB_TOKEN=<token>, lets the GitHub API call past the limit shared
+# CI runners can reach (a build argument is not a secret: it stays in the build's history, so pass
+# one that is cheap to revoke). fetch-geodata.js reads it from the environment and falls back to
+# anonymous calls without it. This step reads package.json (the version), scripts/ and
+# src/geodata.js (the layers' scheme, which build-geodata.js requires).
 COPY src/geodata.js ./src/geodata.js
 ARG GEODATA=release
-RUN --mount=type=secret,id=github_token,required=false \
-  if [ "$GEODATA" = "release" ]; then \
-    GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null)" node scripts/fetch-geodata.js --strict; \
+ARG GITHUB_TOKEN=
+RUN if [ "$GEODATA" = "release" ]; then \
+  GITHUB_TOKEN="$GITHUB_TOKEN" node scripts/fetch-geodata.js --strict; \
   fi
 # The bundles read the lockfile's packages, scripts/, postcss.config.js, and the app's markup and
 # modules for the icons they draw (scripts/icon-names.js, #353)
