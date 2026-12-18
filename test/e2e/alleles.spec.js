@@ -65,7 +65,7 @@ test('a profile table loads as nodes linked by the loci that differ, and the thr
   })).toEqual([2, 1, 1, 10, undefined]);
 
   // The threshold in Settings counts loci too, and moves the links and clusters
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#link-filtering-tab').click();
   const dialog = page.locator('#global-settings-modal');

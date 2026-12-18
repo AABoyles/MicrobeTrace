@@ -10,7 +10,7 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await loadNetwork(page, { webmcp: true });
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#link-filtering-tab').click();
   await panel().locator('summary').click();
@@ -72,6 +72,9 @@ test('changing the threshold says the communities are out of date', async () => 
   await page.evaluate(() => MT.settings.set('link-threshold', 0.01));
   await expect(status()).toContainText('The network has changed since');
   await page.evaluate(() => MT.settings.set('link-threshold', 0.015));
+  // The visibility change that marks the communities out of date is async: wait for it, or it
+  // can land after the next run's summary and append the suffix to that instead.
+  await expect(status()).toContainText('The network has changed since');
   await run();
   await expect(status()).not.toContainText('changed since');
 });

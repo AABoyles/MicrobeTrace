@@ -7,16 +7,16 @@ const { watchErrors, open, waitForModal } = require('./helpers');
 test('Reject explains instead of leaving, and no text sends users to cdc.gov', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, 'dialog#licenseAgreement');
+  await waitForModal(page, 'dialog#license-agreement');
   await expect(page.locator('#reject-message')).toBeHidden();
   // Reject is a secondary button, not a destructive one (#601)
-  await expect(page.locator('#rejectAgreement')).not.toHaveClass(/btn-danger/);
-  await page.click('#rejectAgreement');
+  await expect(page.locator('#reject-agreement')).not.toHaveClass(/btn-danger/);
+  await page.click('#reject-agreement');
   // The message says what happens next: the app stays closed, and Accept is still there to reconsider
   await expect(page.locator('#reject-message')).toBeVisible();
   await expect(page.locator('#reject-message')).toContainText('To leave, close this tab. To reconsider, press Accept.');
-  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
-  await expect(page.locator('#acceptAgreement')).toBeEnabled();
+  await expect(page.locator('dialog#license-agreement')).toBeVisible();
+  await expect(page.locator('#accept-agreement')).toBeEnabled();
   expect(new URL(page.url()).hostname).not.toMatch(/cdc\.gov$/);
   expect(await page.evaluate(() => /cdc\.gov/i.test(document.documentElement.outerHTML))).toBe(false);
   expect(errors).toEqual([]);
@@ -30,7 +30,7 @@ test('About states the privacy facts and deletes everything stored in the browse
   await page.evaluate(() => { localStorage.setItem('probe', '1'); });
 
   await page.click('button.nav-link:text-is("Help")');
-  await page.click('#AboutTab');
+  await page.click('#about-tab');
   await waitForModal(page, '#about-modal');
   const statement = page.locator('#privacy-statement');
   await expect(statement).toContainText('IndexedDB');
@@ -47,7 +47,7 @@ test('About states the privacy facts and deletes everything stored in the browse
   expect(await page.evaluate(async () => (await import('/src/db.js')).db.getItem('stash-1-test'))).toBe('x');
 
   await page.click('button.nav-link:text-is("Help")');
-  await page.click('#AboutTab');
+  await page.click('#about-tab');
   await waitForModal(page, '#about-modal');
   await page.click('#delete-everything');
   await waitForModal(page, '#delete-everything-modal');
@@ -58,6 +58,6 @@ test('About states the privacy facts and deletes everything stored in the browse
   // Only MicrobeTrace's own storage goes: another site's key on this origin stays (#397)
   expect(await page.evaluate(() => localStorage.getItem('probe'))).toBe('1');
   // The license is asked for again
-  await expect(page.locator('dialog#licenseAgreement')).toBeVisible();
+  await expect(page.locator('dialog#license-agreement')).toBeVisible();
   expect(errors).toEqual([]);
 });

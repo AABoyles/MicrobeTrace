@@ -56,7 +56,7 @@ import { fetchFragmentHTML } from './trusted.js';
 const doc = () => globalThis.document;
 
 // The longest transition on the dialog or its box, so dialog-shown and dialog-hidden come
-// once the fade has ended (none under prefers-reduced-motion, main.css)
+// once the fade has ended (none under prefers-reduced-motion, src/css/generic.css)
 const transitionMs = el => {
   let longest = 0;
   for (const part of [el, el.querySelector('.modal-dialog')]) {
@@ -246,7 +246,7 @@ let current = null; // the open menu: { toggle, menu, popover, autoClose }
 
 const supportsPopover = () => typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 const supportsAnchors = () => typeof CSS !== 'undefined' && CSS.supports && CSS.supports('position-area', 'block-end');
-// The navbar's menus fold behind its toggler below this width (main.css, #275)
+// The navbar's menus fold behind its toggler below this width (src/css/components/navbar.css, #275)
 const folded = toggle => !!toggle.closest('.navbar-collapse') && !globalThis.matchMedia('(min-width: 1200px)').matches;
 
 const menuOf = toggle => {

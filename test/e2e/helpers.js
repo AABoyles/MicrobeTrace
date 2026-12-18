@@ -102,12 +102,12 @@ async function open(page, { webmcp = false, filePickers = false } = {}) {
   if (webmcp) await enableWebMCP(page);
   await page.goto('/index.html');
   await page.waitForSelector('#data-files', { state: 'attached' });
-  const accept = page.locator('#acceptAgreement');
+  const accept = page.locator('#accept-agreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
-    await waitForModal(page, 'dialog#licenseAgreement');
+    await waitForModal(page, 'dialog#license-agreement');
     await accept.click();
-    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#license-agreement').waitFor({ state: 'hidden' });
   }
 }
 
@@ -118,7 +118,7 @@ async function loadNetwork(page, options) {
   await page.setInputFiles('#data-files', fixtures);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 
@@ -152,8 +152,8 @@ function fixtureSession(browser) {
 async function loadNetworkFast(page, options) {
   const text = await fixtureSession(page.context().browser());
   await open(page, options);
-  await page.setInputFiles('#OpenTab', { name: 'fixture.microbetrace', mimeType: 'application/json', buffer: Buffer.from(text) });
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.setInputFiles('#open-tab', { name: 'fixture.microbetrace', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 

@@ -1,0 +1,53 @@
+/* The menu bar: its links, toggler and offline status, and how it folds in narrow windows. */
+.navbar {
+  padding: 0.25rem;
+}
+.dropdown-toggle::after {
+  content: none; /* Hides carats */
+}
+button.navbar-toggler {
+  font-size: 1rem;
+}
+/* Where the app runs from: the network, or part or all of it saved in the browser's cache (#531).
+   The symbols are uncommon, so the fonts that have them are named first */
+.offline-status {
+  margin-left: 1rem;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "Apple Symbols", "DejaVu Sans", Symbola, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+  cursor: default;
+}
+.offline-status[data-state="complete"] {
+  color: var(--bs-body-color);
+}
+label[for="open-tab"] {
+  cursor: pointer;
+}
+/* The menu bar uses .nav (not .navbar-nav, which stacks below the expand
+   breakpoint); give its links the navbar colors Bootstrap 4 gave them */
+.navbar .nav .nav-link {
+  color: var(--bs-navbar-color);
+}
+.navbar .nav .nav-link:hover,
+.navbar .nav .nav-link:focus,
+.navbar .nav .nav-link.show {
+  color: var(--bs-navbar-hover-color);
+}
+/* Small screens and large zoom (#275): the menus fold behind the navbar's toggler below the
+   expand breakpoint */
+@media (max-width: 1199.98px) {
+  .navbar-menus .nav {
+    flex-wrap: wrap;
+  }
+  /* An open menu pushes the others down instead of covering them */
+  .navbar-menus .dropdown-menu.show {
+    position: static !important;
+    transform: none !important;
+    margin: 0;
+  }
+  .navbar {
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+}

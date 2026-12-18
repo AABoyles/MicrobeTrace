@@ -27,10 +27,10 @@ export function mount(root, ctx) {
     a.href = '#';
     a.className = 'list-group-item list-group-item-action';
     a.append(html`<div class="d-flex w-100 justify-content-between">
-        <span class="ellipsisToFit">${name}</span>
+        <span class="ellipsis-to-fit">${name}</span>
         <small>${format(number)}</small>
       </div>
-      <div class="hideIfNotActive">${detail}</div>`);
+      <div class="hide-if-not-active">${detail}</div>`);
     a.addEventListener('click', e => {
       e.preventDefault();
       const chosen = !a.classList.contains('active');

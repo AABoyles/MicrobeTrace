@@ -267,14 +267,15 @@ export function mount(root, ctx) {
     MT.tooltip(null);
     target = branch;
     menuOpener = opener || null;
-    Object.assign(menu.style, { display: 'block', opacity: 1, zIndex: 1000, left: (x - box.left) + 'px', top: (y - box.top) + 'px' });
+    menu.classList.add('show');
+    Object.assign(menu.style, { opacity: 1, zIndex: 1000, left: (x - box.left) + 'px', top: (y - box.top) + 'px' });
   }
   function showMenu(args) {
     const e = eventOf(args);
     e.preventDefault();
     openMenu(branchOf(args).data, e.clientX, e.clientY);
   }
-  const hideMenu = () => { menu.style.display = 'none'; };
+  const hideMenu = () => { menu.classList.remove('show'); };
   // The same menu from the keyboard (#185): the leaves are a list to arrow
   // through (one tab stop), Enter, the menu key or Shift+F10 opens the menu
   // for the one in focus, and so does the Tree menu button (for the root if no
@@ -358,7 +359,7 @@ export function mount(root, ctx) {
   // Rows that only apply with some settings
   function showRows() {
     const rows = (selector, show) => root.querySelectorAll(selector).forEach(row => row.hidden = !show);
-    rows('.hideForCircular', settings.get('tree-layout') !== 'circular');
+    rows('.hide-for-circular', settings.get('tree-layout') !== 'circular');
     rows('.tree-branch-distance-row', !settings.get('tree-branch-distances-hide'));
     rows('.tree-leaf-label-size-row', settings.get('tree-leaf-label-show'));
     rows('.tree-leaf-node-row', settings.get('tree-leaf-node-show'));

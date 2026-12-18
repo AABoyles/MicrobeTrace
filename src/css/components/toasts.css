@@ -1,0 +1,28 @@
+/* Toasts: a message, an optional action and a close button. */
+/* Toast notifications (replaces alertifyjs) */
+.mt-toast-container .toast-custom {
+  --bs-toast-zindex: 9999;
+  opacity: 0;
+  transition: opacity 0.2s ease-in;
+}
+.mt-toast-container .toast-custom.show {
+  opacity: 1;
+}
+/* Toasts: a message, an optional action and a close button (#189) */
+.mt-toast-container .toast-custom .toast-inner {
+  display: flex;
+  align-items: flex-start;
+}
+.mt-toast-container .toast-custom .toast-body {
+  flex: 1 1 auto;
+}
+.mt-toast-container .toast-custom .toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.5rem 0;
+}
+.mt-toast-container .toast-custom .btn-close {
+  min-width: 24px;
+  min-height: 24px;
+}

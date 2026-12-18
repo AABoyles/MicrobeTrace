@@ -24,13 +24,14 @@ export function showContextMenu(view, index, position, event, ops) {
   view.menu.querySelector('.pin-node').textContent = view.menuNode.fixed ? 'Unpin Node' : 'Pin Node';
   pathLabels(view);
   const box = view.root.getBoundingClientRect();
-  Object.assign(view.menu.style, { display: 'block', zIndex: 1000, opacity: 1, left: (event.clientX - box.left) + 'px', top: (event.clientY - box.top) + 'px' });
+  view.menu.classList.add('show');
+  Object.assign(view.menu.style, { zIndex: 1000, opacity: 1, left: (event.clientX - box.left) + 'px', top: (event.clientY - box.top) + 'px' });
 }
 
 
 // (Opened from the keyboard, the focus goes back to the network)
 export function hideContextMenu(view) {
-  view.menu.style.display = 'none';
+  view.menu.classList.remove('show');
   if (view.menu.contains(document.activeElement)) view.container.focus();
 }
 

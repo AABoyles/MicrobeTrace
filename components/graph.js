@@ -569,7 +569,7 @@ export function mount(root, ctx) {
     message.hidden = drawn;
     message.textContent = drawn ? '' : list.length ? `None of the ${dataset()} has a value to draw. Choose another variable in the settings.`
       : `There are no ${dataset()} to draw.`;
-    svg.style('display', drawn ? null : 'none');
+    svg.attr('hidden', drawn ? null : '');
     if (!drawn) canZoom = { x: false, y: false };
     armZoom();
   }

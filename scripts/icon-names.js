@@ -8,7 +8,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const ICON_SOURCES = ['index.html', 'src', 'components'];
-// Icons that no scan of the markup finds. main.css draws the section arrow by its code point
+// Icons that no scan of the markup finds. src/css/components/panes.css draws the section arrow by its code point
 // (content: "\F282", which is bi-chevron-down), not by class name. geo_map.js swaps the
 // play and pause classes of one button when it runs, so a helper could name either one; the
 // scan finds both literals today, and they are listed so the font keeps them if that changes.

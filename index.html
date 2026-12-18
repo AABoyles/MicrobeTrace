@@ -26,7 +26,44 @@
   <link rel="mask-icon" href="img/safari-pinned-tab.svg" color="#5bbad5">
   <script src="src/theme.js"></script>
   <link rel="stylesheet" type="text/css" href="dist/bundle.primary.css">
-  <link rel="stylesheet" type="text/css" href="src/main.css">
+  <link rel="stylesheet" type="text/css" href="src/css/settings.css">
+  <link rel="stylesheet" type="text/css" href="src/css/generic.css">
+  <link rel="stylesheet" type="text/css" href="src/css/elements.css">
+  <link rel="stylesheet" type="text/css" href="src/css/objects.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/page.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/navbar.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/search.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/menus.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/controls.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/dialogs.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/global-settings.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/panes.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/dna.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/golden-layout.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/tooltip.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/toasts.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/views.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/legends.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/table.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/network-summary.css">
+  <link rel="stylesheet" type="text/css" href="src/css/components/timeline.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/files.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/aggregation.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/cluster_changes.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/cluster_growth.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/conflicts.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/gantt.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/geo_map.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/graph.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/heatmap.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/network.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/network_statistics.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/phylogenetic_tree.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/sankey_diagram.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/sequences.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/table.css">
+  <link rel="stylesheet" type="text/css" href="src/css/views/waterfall.css">
+  <link rel="stylesheet" type="text/css" href="src/css/utilities.css">
   <link rel="preload" as="script" href="dist/bundle.primary.js">
 </head>
 
@@ -45,34 +82,34 @@
     <button class="navbar-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-menus" aria-controls="navbar-menus" aria-expanded="false" aria-label="Toggle the menus">
       <span class="navbar-toggler-icon"></span>
     </button>
-    <div class="collapse navbar-collapse" id="navbar-menus">
+    <div class="collapse navbar-collapse navbar-menus" id="navbar-menus">
     <ul class="nav me-auto">
       <li class="nav-item dropdown">
         <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">File</button>
         <div class="dropdown-menu">
-          <button type="button" id="NewTab" class="dropdown-item">New</button>
-          <button type="button" id="OpenButton" class="dropdown-item">Open…</button><input type="file" class="d-none" id="OpenTab" tabindex="-1" aria-hidden="true" aria-label="Open a session file">
-          <button type="button" id="SaveDataTab" class="dropdown-item">Save… <span class="shortcut" data-key="S"></span></button>
-          <button type="button" id="SaveAsTab" class="dropdown-item" hidden>Save As…</button>
-          <button type="button" id="ShareDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#share-modal">Share Without Identifiers…</button>
+          <button type="button" id="new-tab" class="dropdown-item">New</button>
+          <button type="button" id="open-button" class="dropdown-item">Open…</button><input type="file" class="d-none" id="open-tab" tabindex="-1" aria-hidden="true" aria-label="Open a session file">
+          <button type="button" id="save-data-tab" class="dropdown-item">Save… <span class="shortcut" data-key="S"></span></button>
+          <button type="button" id="save-as-tab" class="dropdown-item" hidden>Save As…</button>
+          <button type="button" id="share-data-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#share-modal">Share Without Identifiers…</button>
           <div class="dropdown-divider"></div>
-          <button type="button" id="StashDataTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-stash-modal">Stash in Browser…</button>
-          <button type="button" id="RecallDataTab" class="dropdown-item">Recall from Browser…</button>
+          <button type="button" id="stash-data-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#session-stash-modal">Stash in Browser…</button>
+          <button type="button" id="recall-data-tab" class="dropdown-item">Recall from Browser…</button>
           <div class="dropdown-divider"></div>
-          <button type="button" id="AddDataTab" class="dropdown-item">Add Data</button>
+          <button type="button" id="add-data-tab" class="dropdown-item">Add Data</button>
         </div>
       </li>
       <li class="nav-item dropdown">
         <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Edit</button>
         <div class="dropdown-menu">
-          <button type="button" id="UndoButton" class="dropdown-item" disabled>Undo <span class="shortcut" data-key="Z"></span></button>
-          <button type="button" id="RedoButton" class="dropdown-item" disabled>Redo <span class="shortcut" data-key="Shift+Z"></span></button>
+          <button type="button" id="undo-button" class="dropdown-item" disabled>Undo <span class="shortcut" data-key="Z"></span></button>
+          <button type="button" id="redo-button" class="dropdown-item" disabled>Redo <span class="shortcut" data-key="Shift+Z"></span></button>
           <div class="dropdown-divider"></div>
-          <button type="button" id="FindButton" class="dropdown-item">Find <span class="shortcut" data-key="F"></span></button>
+          <button type="button" id="find-button" class="dropdown-item">Find <span class="shortcut" data-key="F"></span></button>
         </div>
       </li>
       <li class="nav-item">
-        <button type="button" id="SettingsTab" class="nav-link py-0" data-bs-toggle="modal" data-bs-target="#global-settings-modal">Settings…</button>
+        <button type="button" id="settings-tab" class="nav-link py-0" data-bs-toggle="modal" data-bs-target="#global-settings-modal">Settings…</button>
       </li>
       <li class="nav-item dropdown">
         <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">View</button>
@@ -98,7 +135,7 @@
             <button type="button" class="dropdown-item viewbutton" data-href="aggregation">Aggregation</button>
             <button type="button" class="dropdown-item viewbutton" data-href="waterfall">Waterfall</button>
             <button type="button" class="dropdown-item viewbutton" data-href="cluster_growth">Cluster Growth</button>
-            <button type="button" class="dropdown-item viewbutton" data-href="conflicts">Conflicts<span class="unavailable-reason small d-block" aria-hidden="true" hidden>No conflicts in the loaded files</span></button>
+            <button type="button" class="dropdown-item viewbutton" data-href="conflicts">Conflicts<span class="unavailable-reason small" aria-hidden="true" hidden>No conflicts in the loaded files</span></button>
             <button type="button" class="dropdown-item viewbutton" data-href="cluster_changes">Cluster Changes</button>
             <button type="button" class="dropdown-item viewbutton" data-href="network_statistics">Network Statistics</button>
             <h6 class="dropdown-header">Maps</h6>
@@ -113,13 +150,13 @@
       <li class="nav-item dropdown">
         <button type="button" class="nav-link dropdown-toggle py-0" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Help</button>
         <div class="dropdown-menu">
-          <button type="button" id="HelpTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#help-modal">Help</button>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="WikiTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Online Help (wiki)</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" id="TroubleshootTab" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Troubleshoot Caching</a>
-          <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item ifOnline" target="_blank" rel="noreferrer noopener">Report Bug</a>
-          <button type="button" id="ShortcutsTab" class="dropdown-item" data-help="help-shortcuts">Keyboard and Mouse Tips</button>
-          <div class="dropdown-divider ifOnline"></div>
-          <button type="button" id="AboutTab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#about-modal">About</button>
+          <button type="button" id="help-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#help-modal">Help</button>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki" id="wiki-tab" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Online Help (wiki)</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Troubleshooting" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Troubleshoot Caching</a>
+          <a href="https://github.com/aaboyles/MicrobeTrace/issues/new" class="dropdown-item if-online" target="_blank" rel="noreferrer noopener" hidden>Report Bug</a>
+          <button type="button" id="shortcuts-tab" class="dropdown-item" data-help="help-shortcuts">Keyboard and Mouse Tips</button>
+          <div class="dropdown-divider if-online" hidden></div>
+          <button type="button" id="about-tab" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#about-modal">About</button>
         </div>
       </li>
 
@@ -127,12 +164,12 @@
 
     </ul>
     <!-- Hidden until Edit > Find or Ctrl+F opens it -->
-    <div id="search-form" class="d-flex align-items-center navbar-form" hidden>
+    <div id="search-form" class="d-flex align-items-center navbar-form search-form" hidden>
       <label for="search" class="visually-hidden">Search nodes</label>
       <div class="autocomplete-wrapper">
-        <input type="search" id="search" class="form-control form-control-sm" placeholder="Search nodes by ID" autocomplete="off" disabled
+        <input type="search" id="search" class="form-control form-control-sm search-input" placeholder="Search nodes by ID" autocomplete="off" disabled
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-activedescendant="">
-        <ul id="search-results" role="listbox" aria-label="Matching values"></ul>
+        <ul id="search-results" class="search-results" role="listbox" hidden aria-label="Matching values"></ul>
       </div>
       <!-- Step through the matches, which the network brings into view (#575) -->
       <span id="search-count" class="search-count" role="status"></span>
@@ -142,15 +179,15 @@
       <button id="casesensitivebutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match case">Aa</button>
       <button id="wholewordbutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match whole words"><span class="whole-word">ab</span></button>
       <button id="regexbutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Use a regular expression">.*</button>
-      <select id="search-field" class="form-select form-select-sm nodeValues" data-setting="search-field" title="The field to search" aria-label="Search field" disabled>
+      <select id="search-field" class="form-select form-select-sm node-values search-field" data-setting="search-field" title="The field to search" aria-label="Search field" disabled>
         <option value="_id">ID</option>
       </select>
-      <button type="button" id="search-close" class="btn-close" aria-label="Close search" title="Close search"></button>
+      <button type="button" id="search-close" class="btn-close search-close" aria-label="Close search" title="Close search"></button>
     </div>
     </div>
   </nav>
 
-  <div id="unsupported-browser">
+  <div id="unsupported-browser" class="unsupported-browser">
     <h1>Sorry!</h1>
     <p>This browser can't run MicrobeTrace Classic<span id="unsupported-features"></span>. To use MicrobeTrace Classic, please switch to one of the following browsers:<br>
     <a href='https://support.google.com/chrome/answer/95346'>Chrome</a>/
@@ -159,11 +196,11 @@
     <a href='https://www.microsoft.com/edge'>Edge</a></p>
   </div>
 
-  <dialog id="licenseAgreement" class="modal fade" aria-labelledby="licenseAgreementLabel">
+  <dialog id="license-agreement" class="modal fade" aria-labelledby="license-agreement-label">
     <div class="modal-dialog modal-lg" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 id="licenseAgreementLabel" class="modal-title h5">License Agreement</h2>
+          <h2 id="license-agreement-label" class="modal-title h5">License Agreement</h2>
         </div>
         <div class="modal-body">
           <p>
@@ -178,8 +215,8 @@
         <div class="modal-footer">
           <!-- Accept is the primary action and takes the focus when the dialog opens (#601): a
                first-time user who presses Enter agrees, and Reject is not a destructive action -->
-          <button id="rejectAgreement" type="button" class="btn btn-secondary">Reject</button>
-          <button id="acceptAgreement" type="button" class="btn btn-primary" data-bs-dismiss="modal" autofocus>Accept</button>
+          <button id="reject-agreement" type="button" class="btn btn-secondary">Reject</button>
+          <button id="accept-agreement" type="button" class="btn btn-primary" data-bs-dismiss="modal" autofocus>Accept</button>
         </div>
       </div><!-- /.modal-content -->
     </div><!-- /.modal-dialog -->
@@ -230,7 +267,7 @@
           <button type="button" class="btn btn-link px-0" data-bs-toggle="collapse" data-bs-target="#loading-information-collapse"
             aria-expanded="true" aria-controls="loading-information-collapse">Details</button>
           <div id="loading-information-collapse" class="show">
-            <div id="loading-information" class="card card-body"></div>
+            <div id="loading-information" class="card card-body loading-information"></div>
           </div>
         </div>
         <div class="modal-footer">
@@ -242,7 +279,7 @@
     </div><!-- /.modal-dialog -->
   </dialog>
 
-  <main id="main-panel" class="pane-container pane-horizontal" tabindex="-1">
+  <main id="main-panel" class="pane-container pane-horizontal main-panel" tabindex="-1">
     <noscript class="container-fluid">
       <div class="p-5 mb-4 bg-body-tertiary rounded-3">
         <h1>Sorry!</h1>
@@ -253,12 +290,12 @@
 
   <!-- Along the bottom of the page, under every view: the timeline's bar, and the network
        summary's one line (#529). The views end above them. -->
-  <div id="page-bottom">
-    <div id="global-timeline-wrapper">
-      <div id="global-timeline">
-        <div id="global-timeline-controls">
-          <button type="button" id="timeline-play-button" class="btn btn-light btn-sm"><span class="bi bi-play-fill me-1" aria-hidden="true"></span>Play</button>
-          <span id="global-timeline-field" contenteditable title="The timeline's title: click to rename it"></span>
+  <div id="page-bottom" class="page-bottom">
+    <div id="global-timeline-wrapper" class="global-timeline-wrapper" hidden>
+      <div id="global-timeline" class="global-timeline">
+        <div id="global-timeline-controls" class="global-timeline-controls">
+          <button type="button" id="timeline-play-button" class="btn btn-light btn-sm timeline-play-button"><span class="bi bi-play-fill me-1" aria-hidden="true"></span>Play</button>
+          <span id="global-timeline-field" class="global-timeline-field" contenteditable title="The timeline's title: click to rename it"></span>
         </div>
       </div>
     </div>
@@ -266,13 +303,13 @@
          a dot before each group: each figure can be turned off in its menu, and the script hides
          the separators that would start a group or the line (#529) -->
     <footer id="network-statistics" class="network-summary small" aria-label="Network summary" tabindex="0" title="Right-click, or press Shift+F10, to hide the summary or choose what it shows" hidden>
-      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-nodes"><span class="stat-sep">, </span><span id="numberOfTotalNodes"></span> total nodes</span><span class="stat" data-stat="visible-nodes"><span class="stat-sep">, </span><span id="numberOfNodes"></span> visible nodes</span><span class="stat" data-stat="singletons"><span class="stat-sep">, </span><span id="numberOfSingletonNodes"></span> singletons</span><span class="stat" data-stat="selected"><span class="stat-sep">, </span><span id="numberOfSelectedNodes"></span> selected</span></span>
-      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-links"><span class="stat-sep">, </span><span id="numberOfTotalLinks"></span> total links</span><span class="stat" data-stat="visible-links"><span class="stat-sep">, </span><span id="numberOfVisibleLinks"></span> visible links</span></span>
-      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="clusters"><span class="stat-sep">, </span><span id="numberOfDisjointComponents"></span> clusters</span></span>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-nodes"><span class="stat-sep">, </span><span id="number-of-total-nodes"></span> total nodes</span><span class="stat" data-stat="visible-nodes"><span class="stat-sep">, </span><span id="number-of-nodes"></span> visible nodes</span><span class="stat" data-stat="singletons"><span class="stat-sep">, </span><span id="number-of-singleton-nodes"></span> singletons</span><span class="stat" data-stat="selected"><span class="stat-sep">, </span><span id="number-of-selected-nodes"></span> selected</span></span>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="total-links"><span class="stat-sep">, </span><span id="number-of-total-links"></span> total links</span><span class="stat" data-stat="visible-links"><span class="stat-sep">, </span><span id="number-of-visible-links"></span> visible links</span></span>
+      <span class="stat-group"><span class="group-sep" aria-hidden="true"> · </span><span class="stat" data-stat="clusters"><span class="stat-sep">, </span><span id="number-of-disjoint-components"></span> clusters</span></span>
     </footer>
   </div>
 
-  <div id="link-color-table-wrapper" class="floater">
+  <div id="link-color-table-wrapper" class="floater link-color-table-wrapper">
     <div class="legend-body"><table id="link-color-table" class="legend-table"></table></div>
   </div>
 
@@ -286,7 +323,7 @@
     <button type="button" class="dropdown-item" data-action="hide">Hide</button>
   </div>
 
-  <div id="node-color-table-wrapper" class="floater">
+  <div id="node-color-table-wrapper" class="floater node-color-table-wrapper">
     <div class="legend-body"><table id="node-color-table" class="legend-table"></table></div>
   </div>
 
@@ -301,7 +338,7 @@
     <button type="button" class="dropdown-item" data-action="hide">Hide</button>
   </div>
 
-  <div id="network-statistics-context" class="dropdown-menu" role="menu" aria-label="Network summary options">
+  <div id="network-statistics-context" class="dropdown-menu network-statistics-context" role="menu" aria-label="Network summary options">
     <button type="button" class="dropdown-item" role="menuitem" data-action="hide">Hide the Summary</button>
     <div class="dropdown-divider"></div>
     <h6 class="dropdown-header">Show</h6>
@@ -314,9 +351,9 @@
     <button type="button" class="dropdown-item" role="menuitemcheckbox" aria-checked="true" data-stat="clusters"><span class="bi bi-check2 me-1" aria-hidden="true"></span>Clusters</button>
   </div>
 
-  <span id="tooltip"></span>
+  <span id="tooltip" class="mt-tooltip"></span>
 
-  <dialog id="global-settings-modal" class="modal fade" aria-labelledby="global-settings-modal-title" data-nonmodal>
+  <dialog id="global-settings-modal" class="modal fade global-settings-modal" aria-labelledby="global-settings-modal-title" data-nonmodal>
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
@@ -340,7 +377,7 @@
           </ul>
           <div class="tab-content">
             <div class="tab-pane fade show active" id="node-filtering-config" role="tabpanel" aria-labelledby="node-filtering-tab">
-              <div id="node-filters" class="form-group row" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
+              <div id="node-filters" class="row mb-3 align-items-baseline" title="Show only the nodes whose values pass these rules, in every view and export. The data isn't changed.">
                 <div class="col-4">
                   <span id="node-filters-heading">Filter Nodes</span>
                 </div>
@@ -441,7 +478,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="What's the minimum number of nodes a cluster must have in order to be visible?">
+              <div class="row mb-3 align-items-baseline" title="What's the minimum number of nodes a cluster must have in order to be visible?">
                 <div class="col-4">
                   <label for="cluster-minimum-size">Minimum Cluster Size</label>
                 </div>
@@ -449,28 +486,28 @@
                   <input type="number" class="form-control form-control-sm" id="cluster-minimum-size" data-setting="cluster-minimum-size" data-setting-on="change" min="1" value="1" step="1">
                 </div>
               </div>
-              <div class="form-group row" title="Which node date field the timeline slider runs along. None turns the timeline off.">
+              <div class="row mb-3 align-items-baseline" title="Which node date field the timeline slider runs along. None turns the timeline off.">
                 <div class="col-4"><label for="node-timeline-variable">Timeline By</label></div>
                 <div class="col-8">
-                  <select id="node-timeline-variable" class="form-select form-select-sm nodeVariables" data-setting="node-timeline-variable">
+                  <select id="node-timeline-variable" class="form-select form-select-sm node-variables" data-setting="node-timeline-variable">
                     <option>None</option>
                   </select>
                 </div>
               </div>
             </div>
             <div class="tab-pane fade" id="link-filtering-config" role="tabpanel" aria-labelledby="link-filtering-tab">
-              <div class="form-group row" title="By what variable would you like to prune links from the network?">
+              <div class="row mb-3 align-items-baseline" title="By what variable would you like to prune links from the network?">
                 <div class="col-4"><label for="link-sort-variable">Filter Links on</label></div>
                 <div class="col-8">
-                  <select id="link-sort-variable" data-setting="link-sort-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-sort-variable" data-setting="link-sort-variable" class="form-select form-select-sm link-variables">
                     <option value="tn93" selected>TN93</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
+              <div class="row mb-3 align-items-baseline" title="The largest distance that still counts as a link. Same setting as Link Threshold when loading files.">
                 <div class="col-4"><label for="link-threshold">Link Threshold</label></div>
                 <div class="col-8">
-                  <svg id="link-threshold-sparkline" title="Click or drag to set the threshold"></svg>
+                  <svg id="link-threshold-sparkline" class="link-threshold-sparkline" title="Click or drag to set the threshold"></svg>
                   <input type="number" class="form-control form-control-sm" id="link-threshold" data-setting="link-threshold" data-setting-on="change" value="0.015" step="0.001" aria-describedby="link-threshold-unit">
                   <div id="link-threshold-unit" class="form-text small"></div>
                   <div id="link-threshold-note" class="form-text small" hidden></div>
@@ -486,19 +523,19 @@
                 <div class="row g-2 mb-2">
                   <div class="col-4">
                     <label for="threshold-sweep-from" class="form-label small mb-0">From</label>
-                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0">
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-from" data-setting="threshold-sweep-from" data-setting-on="change" step="any" min="0" aria-describedby="threshold-sweep-range-help">
                   </div>
                   <div class="col-4">
                     <label for="threshold-sweep-to" class="form-label small mb-0">To</label>
-                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0">
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-to" data-setting="threshold-sweep-to" data-setting-on="change" step="any" min="0" aria-describedby="threshold-sweep-range-help">
                   </div>
                   <div class="col-4">
                     <label for="threshold-sweep-step" class="form-label small mb-0">Step</label>
-                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0">
+                    <input type="number" class="form-control form-control-sm" id="threshold-sweep-step" data-setting="threshold-sweep-step" data-setting-on="change" step="any" min="0" aria-describedby="threshold-sweep-range-help">
                   </div>
                 </div>
                 <div id="threshold-sweep-range-help" class="form-text small">Leave a box empty for the range shown in it.</div>
-                <svg id="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
+                <svg id="threshold-sweep-chart" class="threshold-sweep-chart" role="img" aria-label="Threshold sweep chart"></svg>
                 <ul class="threshold-sweep-legend list-inline small mb-1" aria-hidden="true">
                   <li class="list-inline-item"><span class="threshold-sweep-key sweep-clusters"></span> Clusters</li>
                   <li class="list-inline-item"><span class="threshold-sweep-key sweep-largest"></span> Largest Cluster</li>
@@ -515,7 +552,7 @@
                 </div>
                 <button type="button" class="btn btn-light btn-sm" id="threshold-sweep-export">Export CSV</button>
               </details>
-              <div class="form-group row" title="By what algorithm would you like to prune links from the network?">
+              <div class="row mb-3 align-items-baseline" title="By what algorithm would you like to prune links from the network?">
                 <div class="col-4">Prune With</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -531,7 +568,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row filtering-epsilon-row" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
+              <div class="row filtering-epsilon-row mb-3 align-items-baseline" title="How close two distances must be to count as a tie when pruning: within this fraction of each other (10 to this power)">
                 <div class="col-4"><label for="filtering-epsilon">Tie Tolerance</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="filtering-epsilon" data-setting="filtering-epsilon" data-setting-on="change" min="-10" max="2" step=".01" value="-8">
@@ -562,15 +599,15 @@
               </details>
             </div>
             <div class="tab-pane fade" id="style-config" role="tabpanel" aria-labelledby="style-tab">
-              <div class="form-group row" title="Which variable should color the nodes?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should color the nodes?">
                 <div class="col-4"><label for="node-color-variable">Color Nodes By</label></div>
                 <div class="col-8">
-                  <select id="node-color-variable" class="form-select form-select-sm nodeVariables" data-setting="node-color-variable">
+                  <select id="node-color-variable" class="form-select form-select-sm node-variables" data-setting="node-color-variable">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-numeric-row" title="Color a numeric field with a ramp, or give each number a color of its own, as for codes" hidden>
+              <div class="row node-color-numeric-row mb-3 align-items-baseline" title="Color a numeric field with a ramp, or give each number a color of its own, as for codes" hidden>
                 <div class="col-4"><label for="node-color-numeric">Numbers As</label></div>
                 <div class="col-8">
                   <select id="node-color-numeric" class="form-select form-select-sm" data-setting="node-color-numeric">
@@ -579,7 +616,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="Which colors should the ramp run through?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="Which colors should the ramp run through?" hidden>
                 <div class="col-4"><label for="node-color-scheme">Color Ramp</label></div>
                 <div class="col-8">
                   <select id="node-color-scheme" class="form-select form-select-sm" data-setting="node-color-scheme">
@@ -591,7 +628,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="How are values placed on the ramp?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="How are values placed on the ramp?" hidden>
                 <div class="col-4"><label for="node-color-ramp-scale">Ramp Scale</label></div>
                 <div class="col-8">
                   <select id="node-color-ramp-scale" class="form-select form-select-sm" data-setting="node-color-ramp-scale" aria-describedby="node-color-ramp-scale-help">
@@ -602,31 +639,31 @@
                   <div id="node-color-ramp-scale-help" class="form-text small">By rank spreads skewed values evenly; log suits values spanning several orders of magnitude.</div>
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-low">Lowest</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-low" data-setting="node-color-low" class="form-control form-control-sm" value="#313695">
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-medium">Middle</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-medium" data-setting="node-color-medium" class="form-control form-control-sm" value="#ffffbf">
                 </div>
               </div>
-              <div class="form-group row node-color-stops-row" hidden>
+              <div class="row node-color-stops-row mb-3 align-items-baseline" hidden>
                 <div class="col-4"><label for="node-color-high">Highest</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-high" data-setting="node-color-high" class="form-control form-control-sm" value="#a50026">
                 </div>
               </div>
-              <div class="form-group row node-color-ramp-row" title="What color should nodes with no value be?" hidden>
+              <div class="row node-color-ramp-row mb-3 align-items-baseline" title="What color should nodes with no value be?" hidden>
                 <div class="col-4"><label for="node-color-missing">No Value</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color-missing" data-setting="node-color-missing" class="form-control form-control-sm" value="#bdbdbd">
                 </div>
               </div>
-              <div class="form-group row node-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
+              <div class="row node-color-table-row mb-3 align-items-baseline" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Node Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -641,21 +678,21 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row node-color-value-row" title="What color should the nodes be?">
+              <div class="row node-color-value-row mb-3 align-items-baseline" title="What color should the nodes be?">
                 <div class="col-4"><label for="node-color">Nodes</label></div>
                 <div class="col-8">
                   <input type="color" id="node-color" data-setting="node-color" class="form-control form-control-sm" value="#1f77b4">
                 </div>
               </div>
-              <div class="form-group row" title="By what variable should links be colored?">
+              <div class="row mb-3 align-items-baseline" title="By what variable should links be colored?">
                 <div class="col-4"><label for="link-color-variable">Color Links By</label></div>
                 <div class="col-8">
-                  <select id="link-color-variable" class="form-select form-select-sm linkVariables" data-setting="link-color-variable">
+                  <select id="link-color-variable" class="form-select form-select-sm link-variables" data-setting="link-color-variable">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row link-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
+              <div class="row link-color-table-row mb-3 align-items-baseline" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Link Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -670,23 +707,23 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row link-color-value-row" title="What color should the links be?">
+              <div class="row link-color-value-row mb-3 align-items-baseline" title="What color should the links be?">
                 <div class="col-4"><label for="link-color">Links</label></div>
                 <div class="col-8">
                   <input type="color" id="link-color" data-setting="link-color" class="form-control form-control-sm" value="#8c8c8c">
                 </div>
               </div>
-              <div class="form-group row link-opacity-value-row" title="How transparent should the links be when they are all one color?">
+              <div class="row link-opacity-value-row mb-3 align-items-baseline" title="How transparent should the links be when they are all one color?">
                 <div class="col-4"><label for="link-opacity-style">Link Transparency</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-opacity-style" data-setting="link-opacity" min="0" max="1" value="0" step="0.01"></div>
               </div>
-              <div class="form-group row" title="What color should denote selection?">
+              <div class="row mb-3 align-items-baseline" title="What color should denote selection?">
                 <div class="col-4"><label for="selected-color">Selected</label></div>
                 <div class="col-8">
                   <input type="color" id="selected-color" data-setting="selected-color" class="form-control form-control-sm" value="#ff8300">
                 </div>
               </div>
-              <div class="form-group row" title="What color should the background be?">
+              <div class="row mb-3 align-items-baseline" title="What color should the background be?">
                 <div class="col-4"><label for="background-color">Background</label></div>
                 <div class="col-8">
                   <input type="color" id="background-color" data-setting="background-color" class="form-control form-control-sm" value="#ffffff">
@@ -696,7 +733,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="Should MicrobeTrace Classic look light or dark? System follows your device. This is kept in this browser, not in sessions.">
+              <div class="row mb-3 align-items-baseline" title="Should MicrobeTrace Classic look light or dark? System follows your device. This is kept in this browser, not in sessions.">
                 <div class="col-4"><label for="theme-choice">Theme</label></div>
                 <div class="col-8">
                   <select id="theme-choice" class="form-select form-select-sm">
@@ -729,11 +766,11 @@
     </div><!-- /.modal-dialog -->
   </dialog>
 
-  <dialog class="modal fade" id="about-modal" aria-labelledby="aboutModalLabel">
+  <dialog class="modal fade" id="about-modal" aria-labelledby="about-modal-label">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="aboutModalLabel">About MicrobeTrace Classic</h2>
+          <h2 class="modal-title h5" id="about-modal-label">About MicrobeTrace Classic</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -747,22 +784,22 @@
             patients (nodes). MicrobeTrace Classic can be deployed on laptops to locations without any Internet access, thereby
             reducing both the startup cost and analysis time and effort.
           </p>
-          <p class="ifOnline">
+          <p class="if-online" hidden>
             <a href="https://github.com/aaboyles/MicrobeTrace/wiki" target="_blank" rel="noreferrer noopener">Read the MicrobeTrace wiki</a>
           </p>
           <p>
             MicrobeTrace was originally built by the Molecular Epidemiology and Bioinformatics Team at the US Centers
             for Disease Control and Prevention (CDC) in Atlanta. This copy is maintained independently at
-            <a href="https://aaboyles.github.io/MicrobeTrace/" target="_blank" rel="noreferrer noopener" class="ifOnline">aaboyles.github.io/MicrobeTrace</a>;
+            <a href="https://aaboyles.github.io/MicrobeTrace/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>aaboyles.github.io/MicrobeTrace</a>;
             CDC does not operate or endorse it. Report problems at
-            <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="ifOnline">GitHub Issues</a>.
+            <a href="https://github.com/AABoyles/MicrobeTrace/issues" target="_blank" rel="noreferrer noopener" class="if-online" hidden>GitHub Issues</a>.
           </p>
           <p>
             To cite MicrobeTrace, cite its paper in PLOS Computational Biology (2021) by DOI:
-            <a href="https://doi.org/10.1371/journal.pcbi.1009300" target="_blank" rel="noreferrer noopener" class="ifOnline">10.1371/journal.pcbi.1009300</a>.
+            <a href="https://doi.org/10.1371/journal.pcbi.1009300" target="_blank" rel="noreferrer noopener" class="if-online" hidden>10.1371/journal.pcbi.1009300</a>.
             This copy and CDC's MicrobeTrace share an origin, so cite the DOI for either.
           </p>
-          <p>Map data: made with Natural Earth. Free vector and raster map data @ <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="ifOnline">naturalearthdata.com</a>. Cities and postcodes from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="ifOnline">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer noopener" class="ifOnline">CC BY 4.0</a>. District boundaries from <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer noopener" class="ifOnline">geoBoundaries</a> (Runfola et al., 2020), under each country's own licence, which is listed with its source in <code>data/districts.json</code>.</p>
+          <p>Map data: made with Natural Earth. Free vector and raster map data @ <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>naturalearthdata.com</a>. Cities and postcodes from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>CC BY 4.0</a>. District boundaries from <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer noopener" class="if-online" hidden>geoBoundaries</a> (Runfola et al., 2020), under each country's own licence, which is listed with its source in <code>data/districts.json</code>.</p>
           <h4 id="privacy-heading" class="h5">Privacy</h4>
           <ul id="privacy-statement" aria-labelledby="privacy-heading">
             <li><strong>Your data stays in this browser.</strong> Files you load are processed on this computer and are never uploaded.</li>

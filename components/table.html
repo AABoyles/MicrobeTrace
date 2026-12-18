@@ -1,4 +1,4 @@
-<div class="mt-overflow-auto table-grid"></div>
+<div class="table-grid overflow-auto"></div>
 
 <div class="view-controls">
   <button type="button" class="btn btn-light btn-sm settings-toggle" title="Table Settings">
@@ -9,7 +9,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <a href="#table-settings" id="table-tab" class="nav-link active" role="tab" data-bs-toggle="tab" aria-controls="table-settings" aria-selected="true">Table</a>
@@ -17,7 +17,7 @@
   </ul>
   <div class="tab-content">
     <div id="table-settings" class="tab-pane fade show active" role="tabpanel" aria-labelledby="table-tab">
-      <fieldset class="form-group row" title="What dataset would you like to view?">
+      <fieldset class="row mb-3 align-items-baseline" title="What dataset would you like to view?">
         <legend class="col-3 col-form-label pt-0">Dataset</legend>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -33,7 +33,7 @@
           </div>
         </div>
       </fieldset>
-      <fieldset class="form-group row" title="What columns would you like to see?">
+      <fieldset class="row mb-3 align-items-baseline" title="What columns would you like to see?">
         <legend class="col-3 col-form-label pt-0">Columns</legend>
         <div class="col-9">
           <div class="d-flex gap-2 align-items-center mb-2">
@@ -60,7 +60,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>
@@ -72,7 +72,7 @@
             </select>
           </div>
         </div>
-        <div class="form-group row mt-2">
+        <div class="row mt-2 mb-3">
           <div class="col-6">
             <label for="table-export-columns" class="form-label small mb-1">Columns</label>
             <select id="table-export-columns" name="export-columns" class="form-select form-select-sm">

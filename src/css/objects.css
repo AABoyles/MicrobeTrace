@@ -1,0 +1,129 @@
+/* Objects (#699): layout with no look of its own: the main panel, the bar along the bottom, a
+   view's settings pane, its panel dock and its toolbar, and how they fit a narrow view. */
+/* The views end above what's along the bottom of the page (.page-bottom) */
+.main-panel {
+  align-self: flex-start;
+  width: 100%;
+  height: calc(100% - var(--bottom-height, 0px));
+  transition: all 0.5s ease;
+}
+.main-panel:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .main-panel {
+    transition: none;
+  }
+  /* A 0.01ms transition is still a transition: Golden Layout reads a panel's
+     size right after setting it and got the old one, so a panel never followed
+     its window once the layout was resized (#505) */
+  .main-panel *,
+  .lm_goldenlayout,
+  .lm_goldenlayout * {
+    transition: none !important;
+  }
+}
+/* Along the bottom of the page: the timeline's bar and the network summary.
+   The views end above them (src/index.js measures them, #529). */
+.page-bottom {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 1001;
+}
+.left-pane {
+  position: absolute;
+  top: 0px;
+  left: -400px;
+  width: min(400px, 100%);
+  max-width: 100%;
+  padding: 10px;
+  background: var(--mt-pane);
+  border-right: 1px solid var(--mt-border-soft);
+  border-bottom: 1px solid var(--mt-border-soft);
+  border-bottom-right-radius: 0.375rem;
+  box-shadow: 0.25rem 0.25rem 1rem rgba(0, 0, 0, 0.12);
+  z-index: 1000;
+}
+.left-pane .pane-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.pane-pushed {
+  padding-left: 410px !important;
+}
+/* Beside the pane, in a view wide enough (MT.paneToggle's `beside`) */
+.pane-beside {
+  margin-left: 410px !important;
+  width: calc(100% - 410px) !important;
+}
+.left-pane .nav {
+  /* Below the view's toolbar (MT.paneToggle measures it), which sits 10px
+     above the pane's padding */
+  padding-top: max(40px, var(--controls-height, 0px) + 10px);
+}
+.left-pane .nav .active {
+  background: var(--mt-surface);
+  border-width: 2px;
+  border-color: var(--mt-surface) var(--mt-surface) transparent var(--mt-surface);
+}
+.left-pane .tab-content {
+  background: var(--mt-surface);
+}
+/* A view's panel dock (MT.panelDock): its floating tables stacked down the
+   right-hand side, shrinking to fit rather than overlapping */
+.panel-dock {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 999;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.panel-dock > * {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.view-controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1001;
+}
+@container view (max-width: 40rem) {
+  .left-pane {
+    width: 100%;
+    border-right: none;
+  }
+  .floater {
+    max-width: 100%;
+  }
+  /* The legends are as wide as the view here, so they start below the view's
+     toolbar (one row of buttons, 10px down) instead of under it (#428) */
+  .panel-dock {
+    top: 56px;
+  }
+}
+@container view (max-width: 30rem) {
+  /* The toolbar wraps to a second row inside the view instead of running past
+     its edge, and its groups of buttons wrap with it. It takes only the width
+     its buttons need (no right edge), so a pane's Close beside it isn't under
+     an empty toolbar (#603) */
+  .view-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .view-controls > .btn-group {
+    flex-wrap: wrap;
+  }
+}

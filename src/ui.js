@@ -105,7 +105,8 @@ MT.checkList = (container, { name, max, findFrom = 8, onChange }) => {
   find.id = 'check-list-find-' + (++checkListCount);
   findLabel.htmlFor = find.id;
   const findRow = document.createElement('div');
-  findRow.className = 'd-flex gap-2 align-items-center mb-2';
+  // (Not d-flex: its !important would beat [hidden], and a short list would show the box, #694)
+  findRow.className = 'check-list-find gap-2 align-items-center mb-2';
   findRow.hidden = true;
   findRow.append(findLabel, find);
   const boxesList = document.createElement('div');
@@ -556,9 +557,8 @@ MT.tooltip = (content, event) => {
 };
 
 // Shows the parts of a page that need the internet
-MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
-  el.style.display = el.classList.contains("row") ? "flex" : "block";
-});
+// (They start hidden, and the stylesheet says how each is laid out when shown, #694)
+MT.showOnline = element => element.querySelectorAll(".if-online").forEach(el => { el.hidden = false; });
 
 (function () {
 
@@ -735,6 +735,7 @@ MT.showOnline = element => element.querySelectorAll(".ifOnline").forEach(el => {
     if (!tip) {
       tip = document.createElement('div');
       tip.id = 'mt-focus-tip';
+      tip.className = 'mt-focus-tip';
       tip.setAttribute('role', 'tooltip');
       document.body.appendChild(tip);
     }

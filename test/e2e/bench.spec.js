@@ -95,7 +95,7 @@ async function load() {
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 1);
   const start = Date.now();
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => temp.network && temp.network.points.length > 0, null, { timeout: 60000 });
   return Date.now() - start;
 }

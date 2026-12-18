@@ -61,7 +61,7 @@ test('links that stay visible and in their cluster keep their objects, and the l
       some: now.some(l => was.get(l.index) === l),
       shrank: now.length < kept.length,
       fresh: now.every(l => JSON.stringify(l) === JSON.stringify(MT.linkObject(l.index, true))),
-      statistics: document.getElementById('numberOfVisibleLinks').textContent === now.length.toLocaleString()
+      statistics: document.getElementById('number-of-visible-links').textContent === now.length.toLocaleString()
     };
   });
   expect(result).toEqual({ listed: true, reused: true, some: true, shrank: true, fresh: true, statistics: true });

@@ -20,7 +20,7 @@ async function launch(page, storage) {
     MT.settings.set('link-threshold', 2);
   }, storage);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 // The links with an allele distance at or under `threshold`

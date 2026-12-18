@@ -1,4 +1,4 @@
-<div class="sankey-plot"></div>
+<div class="sankey-plot h-100"></div>
 
 <div class="view-controls">
   <button type="button" class="btn btn-light btn-sm settings-toggle" title="Sankey Diagram Settings">
@@ -9,7 +9,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item active" role="presentation">
       <a href="#sankey-configurations" id="sankey-tab" class="nav-link active" role="tab" data-bs-toggle="tab" aria-controls="sankey-configurations" aria-selected="true">Sankey Diagram</a>
@@ -17,7 +17,7 @@
   </ul>
   <div class="tab-content">
     <div class="tab-pane fade show active" id="sankey-configurations" role="tabpanel" aria-labelledby="sankey-tab">
-      <div class="form-group row" title="Should the Sankey Diagram show Node or Link Variables?">
+      <div class="row mb-3 align-items-baseline" title="Should the Sankey Diagram show Node or Link Variables?">
         <div class="col-3">Dataset</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -30,7 +30,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Which variables, in what order, would you like to see in the Sankey Diagram?">
+      <div class="row mb-3 align-items-baseline" title="Which variables, in what order, would you like to see in the Sankey Diagram?">
         <div class="col-3">Variables</div>
         <div class="col-9">
           <ul class="sankey-variables"></ul>
@@ -49,7 +49,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>
@@ -62,14 +62,14 @@
             </select>
           </div>
         </div>
-        <div class="form-group row mb-0">
+        <div class="row mb-0">
           <div class="col-3 offset-9">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#sankey-export-advanced" aria-expanded="false" aria-controls="sankey-export-advanced">Advanced</button>
           </div>
         </div>
-        <div class="mt-top-gap collapse" id="sankey-export-advanced">
+        <div class="collapse mt-2" id="sankey-export-advanced">
           <div class="card card-body">
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">
                 <label for="sankey-export-scale">Scale</label>
               </div>
@@ -78,7 +78,7 @@
                 <div class="form-text">Multiplies the size of the picture as shown. 1 = as shown; 2 = twice as wide and tall.</div>
               </div>
             </div>
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">Resolution</div>
               <div class="col-9 text-end"><span class="export-dimensions"></span><div class="form-text">Size of the image in pixels (width x height).</div></div>
             </div>

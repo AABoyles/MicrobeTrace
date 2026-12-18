@@ -10,11 +10,11 @@ test.beforeAll(async ({ browser }) => {
   errors = watchErrors(page);
   await page.goto('/index.html#demo');
   await page.waitForFunction(() => window.session && session.data.nodes.length > 10 && session.data.clusters.length > 0, null, { timeout: 120000 });
-  const accept = page.locator('#acceptAgreement');
+  const accept = page.locator('#accept-agreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) {
     await accept.click();
-    await page.locator('dialog#licenseAgreement').waitFor({ state: 'hidden' });
+    await page.locator('dialog#license-agreement').waitFor({ state: 'hidden' });
   }
 });
 test.afterAll(() => page.close());
@@ -51,7 +51,7 @@ test('links with no distance get a dismissible note beside the link threshold, n
   await p.click('#launch');
   await p.waitForFunction(() => session.data.nodes.length === 3 && session.data.clusters.length > 0, null, { timeout: 60000 });
   await expect(p.locator('.toast:visible', { hasText: 'no distance' })).toHaveCount(0);
-  await p.click('#SettingsTab');
+  await p.click('#settings-tab');
   await waitForModal(p, '#global-settings-modal');
   await p.locator('#link-filtering-tab').click();
   const note = p.locator('#unmeasured-links-note');

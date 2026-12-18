@@ -55,7 +55,7 @@ test('generated sequences name their true parent and generation (#472)', async (
   await page.evaluate(() => { document.querySelector('.generate-number').value = 40; document.querySelector('.generate-sequences').click(); });
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(2);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   const nodes = await page.evaluate(() => session.data.nodes.map(d => ({ id: d._id, parent: d.parent, generation: Number(d.generation), seq: d.seq })));
   const byId = new Map(nodes.map(d => [d.id, d]));
   const roots = nodes.filter(d => !d.parent);

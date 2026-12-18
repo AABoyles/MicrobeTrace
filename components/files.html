@@ -1,5 +1,5 @@
 <div class="container-fluid file-panel">
-  <div id="file-table" class="container">
+  <div id="file-table" class="container file-table">
     <div class="drop-zone-group">
       <label for="data-files" class="drop-zone">
         <span class="bi bi-cloud-arrow-up" aria-hidden="true"></span>
@@ -21,7 +21,7 @@
 </div>
 
 <div class="file-footer">
-  <div class="mt-pad-15 container">
+  <div class="container p-3">
     <div class="row">
       <div class="col">
         <input type="file" id="data-files" class="d-none" multiple="true">
@@ -41,7 +41,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <a class="nav-link active" id="files-tab" data-bs-toggle="tab" href="#file-settings" role="tab" aria-controls="file-settings" aria-selected="true">Files</a>
@@ -52,7 +52,7 @@
   </ul>
   <div class="tab-content">
     <div id="file-settings" class="tab-pane fade active show" role="tabpanel" aria-labelledby="files-tab">
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="default-distance-metric" class="me-2" title="Which genetic distance metric should MicrobeTrace Classic use to build the network from sequences?">
             Distance Metric
@@ -84,7 +84,7 @@
           <div id="distance-metric-help" class="form-text small"></div>
         </div>
       </div>
-      <div class="form-group row distance-metrics-also-row" title="Which other metrics should MicrobeTrace Classic compute for the same sequences? Each is kept on the links beside the distance metric, to filter links on, color or plot by.">
+      <div class="row distance-metrics-also-row mb-3 align-items-baseline" title="Which other metrics should MicrobeTrace Classic compute for the same sequences? Each is kept on the links beside the distance metric, to filter links on, color or plot by.">
         <div class="col-5">
           <span id="distance-metrics-also-label" class="me-2">Also Compute</span>
         </div>
@@ -93,7 +93,7 @@
           <div class="form-text small">Extra metrics kept on each link, to filter or color by later.</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="ambiguity-resolution-strategy" class="me-2" title="What Strategy should MicrobeTrace Classic use to handle ambiguities?">
             Ambiguities
@@ -110,7 +110,7 @@
           <div id="ambiguity-help" class="form-text small"></div>
         </div>
       </div>
-      <div class="form-group row ambiguity-threshold-row">
+      <div class="row ambiguity-threshold-row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="ambiguity-threshold" class="me-2" title="HIV-TRACE -g only: the fraction of ambiguous sites in a pair above which they are averaged instead of resolved.">
             Ambiguity Threshold
@@ -121,7 +121,7 @@
           <div id="ambiguity-threshold-help" class="form-text small">Fraction of ambiguous sites in a pair (0.015 = 1.5%).</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="default-distance-threshold" class="me-2" title="The largest distance that still counts as a link. It can be changed later.">
             Link Threshold
@@ -132,7 +132,7 @@
           <div id="default-distance-threshold-unit" class="form-text small">Same setting as Link Threshold in Settings.</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="link-storage" class="me-2" title="Which pairs of sequences should become links? Keeping only links within the Link Threshold uses far less memory; every distance is then stored in this browser, where it can be, so raising the threshold later still reveals more links.">
             Keep Links
@@ -147,7 +147,7 @@
           <div class="form-text small">Automatic keeps every pair unless there are too many. Within Link Threshold uses less memory.</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="allele-missing" class="me-2">Missing Alleles</label>
         </div>
@@ -159,7 +159,7 @@
           <div id="allele-missing-help" class="form-text small">For allele profiles: a locus with no call (0, -, LNF, PLOT3...) in either isolate is left out of their comparison, or counts as a difference when the other has a call.</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="allele-min-shared" class="me-2">Minimum Shared Loci</label>
         </div>
@@ -168,7 +168,7 @@
           <div id="allele-min-shared-help" class="form-text small">For allele profiles: two isolates compared over fewer loci than this get no distance, and so no link.</div>
         </div>
       </div>
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-5">
           <label for="default-view">View to Launch</label>
         </div>
@@ -180,7 +180,7 @@
           </select>
         </div>
       </div>
-      <div class="form-group row"
+      <div class="row mb-3 align-items-baseline"
         title="Should MicrobeTrace keep a recovery copy of your session in this browser, so you can restore it if your computer or the browser crashes?
 Please note that this causes MicrobeTrace Classic to store data on your computer's hard drive, which may have implications for PII.">
         <div class="col-5" id="stash-auto-label">Session Recovery</div>
@@ -200,7 +200,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
       </div>
     </div>
     <div id="experimental-settings" class="tab-pane fade" role="tabpanel" aria-labelledby="experimental-tab">
-      <div class="form-group row">
+      <div class="row mb-3 align-items-baseline">
         <div class="col-12">
           <div class="alert alert-warning alert-dismissible" role="alert">
             <p>These settings are experimental and may change or misbehave. <strong>Generate</strong> adds random, made-up sequences to your data, so do not use it with real data you will report. The sequences come as FASTA, in <code>generatedSequences.fasta</code>, and the rest about each case as a node list, in <code>generatedNodes.csv</code>. Each made-up sequence descends from an earlier one, and the node list's <code>parent</code> and <code>generation</code> columns record that true family tree, to compare with the tree or network you infer. It can also make up who each case is, where they live and when they were exposed, diagnosed and treated, in more columns of the node list: cases mostly live where the case that infected them does, and are exposed after them.</p>
@@ -208,7 +208,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Would you like to generate a network based on random data?">
+      <div class="row mb-3 align-items-baseline" title="Would you like to generate a network based on random data?">
         <div class="col-4">Generate</div>
         <div class="col">
           <input type="number" class="form-control form-control-sm generate-number" min="1" max="250000" step="1" value="100">
@@ -217,7 +217,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
           <button type="button" class="btn btn-light btn-sm col generate-sequences">Sequences</button>
         </div>
       </div>
-      <div class="form-group row generate-data" role="group" aria-labelledby="generate-data-label">
+      <div class="row generate-data mb-3 align-items-baseline" role="group" aria-labelledby="generate-data-label">
         <div class="col-4" id="generate-data-label">With made-up</div>
         <div class="col-8">
           <div class="form-check form-check-inline">
@@ -234,7 +234,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Would you like to attempt to infer the direction of your links?">
+      <div class="row mb-3 align-items-baseline" title="Would you like to attempt to infer the direction of your links?">
         <div class="col-4">Directionality</div>
         <div class="col-8">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -259,7 +259,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <ul class="nav nav-tabs" id="sequence-controls-tab" role="tablist">
+        <ul class="nav nav-tabs" role="tablist">
           <li class="nav-item" role="presentation">
             <a class="nav-link active" id="sequence-alignment-tab" data-bs-toggle="tab" href="#sequence-alignment" role="tab" aria-controls="sequence-alignment" aria-selected="true">Alignment</a>
           </li>
@@ -269,7 +269,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
         </ul>
         <div class="tab-content">
           <div class="tab-pane fade show active" id="sequence-alignment" role="tabpanel" aria-labelledby="sequence-alignment-tab">
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-12">
                 <div class="alert alert-warning alert-dismissible" role="alert">
                   <p>
@@ -277,13 +277,13 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                     For best results, please align your sequences using
                     <a href="https://en.wikipedia.org/wiki/List_of_sequence_alignment_software" class="alert-link" target="_blank" rel="noreferrer noopener">an external tool</a>
                     before loading them into MicrobeTrace Classic.
-                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link ifOnline" target="_blank" rel="noreferrer noopener">Read more about alignment in MicrobeTrace Classic.</a>
+                    <a href="https://github.com/aaboyles/MicrobeTrace/wiki/Alignment" class="alert-link if-online" target="_blank" rel="noreferrer noopener" hidden>Read more about alignment in MicrobeTrace Classic.</a>
                   </p>
                   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
               </div>
             </div>
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-2" title="Should MicrobeTrace Classic align your sequences?">Align</div>
               <div class="col-10">
                 <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -299,10 +299,10 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="align-help" class="form-text small">Smith-Waterman lines every sequence up against the reference before distances are computed.</div>
               </div>
             </div>
-            <div class="form-group row align-config-row">
+            <div class="row align-config-row mb-3">
               <div class="col-2" title="What should MicrobeTrace Classic use as a reference to align your sequences?">Reference Source</div>
               <div class="col-10">
-                <div class="btn-group btn-group-toggle btn-group-sm w-100">
+                <div class="btn-group btn-group-toggle btn-group-sm w-100" role="group" aria-label="Reference source" aria-describedby="reference-source-help">
                   <label class="btn btn-light col" title="Load Reference from FASTA: pick one of its sequences">
                     <input type="radio" name="reference-source" value="file" autocomplete="off">
                     Load From FASTA
@@ -319,10 +319,10 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="reference-source-help" class="form-text small">The sequence the others are aligned to. Consensus is built from your sequences: a provisional reference is chosen by k-mer similarity, every sequence is aligned to it, and the majority base at each site is kept (sites where most sequences have a gap are dropped).</div>
               </div>
             </div>
-            <div class="form-group row reference-file-row">
+            <div class="row reference-file-row mb-3">
               <div class="col-2" title="Against what sequence should MicrobeTrace Classic align your sequences?">Reference</div>
               <div class="col-5">
-                <label class="mt-overflow-hidden form-label small mb-1 reference-file-name">No file chosen</label>
+                <label class="form-label overflow-hidden small mb-1 reference-file-name">No file chosen</label>
                 <input type="file" class="form-control form-control-sm reference-file">
               </div>
               <div class="col-5">
@@ -330,33 +330,33 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
               </div>
             </div>
             <div class="row align-config-row">
-              <div class="form-group col offset-2" title="How much should MicrobeTrace Classic reward matching bases?">
+              <div class="col offset-2 mb-3" title="How much should MicrobeTrace Classic reward matching bases?">
                 <label>Match Reward</label>
                 <input type="number" class="form-control aligner-match" value="1" min="0" aria-describedby="aligner-match-help"><div id="aligner-match-help" class="form-text small">Score added for each matching base.</div>
               </div>
-              <div class="form-group col" title="How much should MicrobeTrace Classic penalize non-matching bases?">
+              <div class="col mb-3" title="How much should MicrobeTrace Classic penalize non-matching bases?">
                 <label>Mismatch Cost</label>
                 <input type="number" class="form-control aligner-mismatch" value="1" min="0" aria-describedby="aligner-mismatch-help"><div id="aligner-mismatch-help" class="form-text small">Score taken off for each mismatched base.</div>
               </div>
             </div>
             <div class="row align-config-row">
-              <div class="form-group col offset-2" title="How much should MicrobeTrace Classic Penalize opening a gap?">
+              <div class="col offset-2 mb-3" title="How much should MicrobeTrace Classic Penalize opening a gap?">
                 <label>Gap Opening Cost</label>
                 <input type="number" class="form-control aligner-gap-open" value="5" min="0" aria-describedby="aligner-gap-open-help"><div id="aligner-gap-open-help" class="form-text small">Score taken off for starting a gap.</div>
               </div>
-              <div class="form-group col" title="How much should MicrobeTrace Classic Penalize extending a gap?">
+              <div class="col mb-3" title="How much should MicrobeTrace Classic Penalize extending a gap?">
                 <label>Gap Extension Cost</label>
                 <input type="number" class="form-control aligner-gap-extend" value="2" min="0" aria-describedby="aligner-gap-extend-help"><div id="aligner-gap-extend-help" class="form-text small">Score taken off for each further position in a gap.</div>
               </div>
             </div>
             <div class="row align-config-row">
-              <div class="form-group col offset-2" title="How far may a gap shift a sequence against the reference?">
+              <div class="col offset-2 mb-3" title="How far may a gap shift a sequence against the reference?">
                 <label for="aligner-band">Band Width</label>
                 <input type="number" id="aligner-band" class="form-control aligner-band" value="100" min="0" step="1" aria-describedby="aligner-band-help"><div id="aligner-band-help" class="form-text small">How many bases a gap may shift a sequence, beyond the difference in length from the reference. 0 is fastest; wider places more gaps correctly but is slower. Leave it blank for no limit (slowest).</div>
               </div>
               <div class="col"></div>
             </div>
-            <div class="row alignPreviewRow">
+            <div class="row align-preview-row">
               <div class="w-100 text-center alignment-preview"></div>
             </div>
           </div>
@@ -377,11 +377,11 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="audit-gaps-help" class="form-text small">Sequences made only of gap characters (-).</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if sequence contains any characters that are RNA instead of DNA.">
-                <input class="form-check-input" type="checkbox" id="audit-RNA" name="audit-RNA" checked aria-describedby="audit-RNA-help">
-                <label class="form-check-label" for="audit-RNA">
+                <input class="form-check-input" type="checkbox" id="audit-rna" name="audit-RNA" checked aria-describedby="audit-rna-help">
+                <label class="form-check-label" for="audit-rna">
                   RNA
                 </label>
-                <div id="audit-RNA-help" class="form-text small">Sequences with a U, which DNA does not have.</div>
+                <div id="audit-rna-help" class="form-text small">Sequences with a U, which DNA does not have.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters that represent Amino Acids.">
                 <input class="form-check-input" type="checkbox" id="audit-amino-acids" name="audit-amino-acids" checked aria-describedby="audit-amino-acids-help">
@@ -391,11 +391,11 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
                 <div id="audit-amino-acids-help" class="form-text small">Sequences that read as protein, not DNA.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters describing an alignment.">
-                <input class="form-check-input" type="checkbox" id="audit-CIGAR" name="audit-CIGAR" checked aria-describedby="audit-CIGAR-help">
-                <label class="form-check-label" for="audit-CIGAR">
+                <input class="form-check-input" type="checkbox" id="audit-cigar" name="audit-CIGAR" checked aria-describedby="audit-cigar-help">
+                <label class="form-check-label" for="audit-cigar">
                   CIGAR
                 </label>
-                <div id="audit-CIGAR-help" class="form-text small">Sequences that are an alignment code (like 12M2I8M), not bases.</div>
+                <div id="audit-cigar-help" class="form-text small">Sequences that are an alignment code (like 12M2I8M), not bases.</div>
               </div>
               <div class="form-check col-6 mb-2" title="Check to see if Sequence contains any characters that are illegal in any genomic or proteomic alphabet.">
                 <input class="form-check-input" type="checkbox" id="audit-malformed" name="audit-malformed" checked aria-describedby="audit-malformed-help">
@@ -416,7 +416,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
               </div>
             </div>
             <div class="row audited-sequences"></div>
-            <div class="mt-pad-right-21 row flex-row-reverse">
+            <div class="row flex-row-reverse pe-4">
               <button type="button" class="btn btn-danger btn-sm audit-toggle-all">Toggle All</button>
             </div>
           </div>

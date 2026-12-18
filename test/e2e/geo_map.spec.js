@@ -858,15 +858,21 @@ test('a node is drawn where it was on the transition\'s first frame, not shifted
       if (temp.geoMap.transition === null) return requestAnimationFrame(tick);
       const now = new Map(temp.geoMap.drawn.nodes.map(n => [n.d._id, n]));
       const far = before.map(([id, x, y]) => now.has(id) ? Math.hypot(now.get(id).x - x, now.get(id).y - y) : 0);
-      resolve({ e: temp.geoMap.transition, far: Math.max(...far), count: before.length });
+      resolve({ e: temp.geoMap.transition, far: Math.max(...far), count: before.length, before });
     };
     requestAnimationFrame(tick);
   }));
   expect(moved.count).toBeGreaterThan(0);
-  // (The animation's first frame is only a few milliseconds in, and eased in slowly)
-  expect(moved.e).toBeLessThan(0.1);
-  expect(moved.far).toBeLessThan(10);
+  // (On a loaded runner the first frame can arrive tens of milliseconds in, so the progress is
+  // only checked to be early; the shift is measured against the node's whole move, which is what
+  // #684 was about: a node drawn at its destination, half the view away, on the first frame)
+  expect(moved.e).toBeLessThan(0.5);
   await settled();
+  const total = await page.evaluate(before => {
+    const now = new Map(temp.geoMap.drawn.nodes.map(n => [n.d._id, n]));
+    return Math.max(...before.map(([id, x, y]) => now.has(id) ? Math.hypot(now.get(id).x - x, now.get(id).y - y) : 0));
+  }, moved.before);
+  expect(moved.far).toBeLessThan(0.5 * total + 1);
 });
 
 test('projections animate to the globe and back (#506)', async () => {

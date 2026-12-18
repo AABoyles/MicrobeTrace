@@ -17,7 +17,7 @@ async function bomb() {
 test('opening a zip that declares a huge size is refused before it is read', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await page.setInputFiles('#OpenTab', { name: 'bomb.zip', mimeType: 'application/zip', buffer: await bomb() });
+  await page.setInputFiles('#open-tab', { name: 'bomb.zip', mimeType: 'application/zip', buffer: await bomb() });
   const toast = page.locator('.toast-body', { hasText: 'bomb.zip' });
   await expect(toast).toContainText('was not opened');
   await expect(toast).toContainText('1024 MB');

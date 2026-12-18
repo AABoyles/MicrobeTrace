@@ -25,9 +25,9 @@ test.describe('with a network', () => {
     expect(s.views.length).toBeGreaterThan(0);
 
     const st = await call(page, 'get_statistics');
-    expect(st.nodes).toBe(await page.evaluate(() => +document.getElementById('numberOfNodes').textContent.replace(/,/g, '')));
-    expect(st.visibleLinks).toBe(await page.evaluate(() => +document.getElementById('numberOfVisibleLinks').textContent.replace(/,/g, '')));
-    expect(st.disjointClusters).toBe(await page.evaluate(() => +document.getElementById('numberOfDisjointComponents').textContent.replace(/,/g, '')));
+    expect(st.nodes).toBe(await page.evaluate(() => +document.getElementById('number-of-nodes').textContent.replace(/,/g, '')));
+    expect(st.visibleLinks).toBe(await page.evaluate(() => +document.getElementById('number-of-visible-links').textContent.replace(/,/g, '')));
+    expect(st.disjointClusters).toBe(await page.evaluate(() => +document.getElementById('number-of-disjoint-components').textContent.replace(/,/g, '')));
 
     const f = await call(page, 'list_fields');
     const byName = Object.fromEntries(f.fields.map(x => [x.field, x]));

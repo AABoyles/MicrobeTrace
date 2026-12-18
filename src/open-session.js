@@ -17,14 +17,14 @@ export function installOpenSession(MT, env) {
 
   // File > Open: a button (it can take focus) that opens the browser's file picker, which
   // gives the file to save to again (#493), or else the file input's
-  on("OpenButton", "click", () => {
-    if (!canPickOpen(env)) return byId("OpenTab").click();
+  on("open-button", "click", () => {
+    if (!canPickOpen(env)) return byId("open-tab").click();
     pickOpenFile().then(picked => { if (picked) openSessionFile(picked.file, picked.handle); }, error => {
       console.error(error);
       MT.toast.error("The file couldn't be opened: " + (error && error.message ? error.message : error));
     });
   });
-  on("OpenTab", "change", e => {
+  on("open-tab", "change", e => {
     const [file] = e.target.files;
     // (So choosing the same file again, after cancelling, is a change)
     e.target.value = "";

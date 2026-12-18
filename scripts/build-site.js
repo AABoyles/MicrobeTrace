@@ -151,7 +151,7 @@ function publishedIndex(html, manifest) {
 // so the modules, their import paths and the preloads above stay as they are, and development
 // serves the source as it is. Names are kept: renaming them saves about 4% more, and would
 // change what a stack trace or a function's name says. Unlike a bundle, nothing is left out.
-// src/main.css is minified too: it blocks the first paint. Nothing is lowered for older browsers.
+// The stylesheets in src/css/ are minified too: they block the first paint. Nothing is lowered for older browsers.
 const MINIFIED = /^(src|components|workers)\/.+\.(m?js|css)$/;
 function minifyFile(code, file) {
   const options = file.endsWith(".css")

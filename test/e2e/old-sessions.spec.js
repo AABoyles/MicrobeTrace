@@ -22,7 +22,7 @@ const SESSIONS = {
 };
 const VIEWS = ['table', 'heatmap', 'graph', 'sankey_diagram', 'aggregation', 'phylogenetic_tree', 'geo_map', 'bubbles', 'gantt', 'waterfall', 'cluster_growth', 'sequences', 'conflicts'];
 
-const stats = page => page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent));
+const stats = page => page.evaluate(() => ['number-of-nodes', 'number-of-visible-links', 'number-of-singleton-nodes', 'number-of-disjoint-components'].map(id => document.getElementById(id).textContent));
 // A node's values as text, so that a date read back as a Date compares with the text it was saved as.
 // IDs are read trimmed today, and the 2019 session has one with a space after it
 const valuesOf = (nodes, fields) => Object.fromEntries(nodes.map(d => [String(d._id ?? d.id).trim(), fields.map(f => {
@@ -32,9 +32,9 @@ const valuesOf = (nodes, fields) => Object.fromEntries(nodes.map(d => [String(d.
 
 // (Over a session already open, it asks first)
 async function openSession(page, file, replacing) {
-  await page.setInputFiles('#OpenTab', file);
+  await page.setInputFiles('#open-tab', file);
   if (replacing) await confirmReplace(page);
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
 }
 
 for (const [name, { format, stats: shown }] of Object.entries(SESSIONS)) {

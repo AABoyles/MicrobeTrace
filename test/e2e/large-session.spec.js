@@ -18,7 +18,7 @@ async function generate(page, n) {
   }, n);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 2); // (the FASTA and the node list, #549)
   await page.click('#launch');
-  await page.waitForFunction(count => session.data.nodes.length >= count && session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', n, { timeout: 600000 });
+  await page.waitForFunction(count => session.data.nodes.length >= count && session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', n, { timeout: 600000 });
 }
 
 // What should be the same after reopening: the links, the visible ones, and the
@@ -54,9 +54,9 @@ test('a session of computed distances saves from the dialog compactly and reopen
   expect(saved.data.links).toHaveLength(0);
   expect(saved.data.distances.ids).toHaveLength(300);
 
-  await page.setInputFiles('#OpenTab', file);
+  await page.setInputFiles('#open-tab', file);
   await confirmReplace(page);
-  await page.waitForFunction(() => session.data.graph.edgeCount > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.graph.edgeCount > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   await expect.poll(() => state(page)).toEqual(before);
   expect(errors).toEqual([]);
 });
@@ -88,7 +88,7 @@ test('a session of 5,000 sequences saves, stashes and reopens', { tag: '@slow' }
   // the sequences, in the nodes and in the files), not about 200 a pair as before
   expect(size).toBeLessThan(150e6);
   await page.evaluate(() => { MT.applySession(JSON.parse(window.savedText)); window.savedText = null; });
-  await page.waitForFunction(n => session.data.graph.edgeCount === n && document.getElementById('numberOfNodes').textContent !== '', before.links, { timeout: 300000 });
+  await page.waitForFunction(n => session.data.graph.edgeCount === n && document.getElementById('number-of-nodes').textContent !== '', before.links, { timeout: 300000 });
   await expect.poll(() => state(page), { timeout: 60000 }).toEqual(before);
   expect(errors).toEqual([]);
 });

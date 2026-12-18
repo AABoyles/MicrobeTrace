@@ -74,7 +74,7 @@ export function counts() {
 const typeOf = v => v === null || v === undefined ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 
 function labelFor(el) {
-  const row = el.closest('.form-group, .row');
+  const row = el.closest('.row > div.col, .row');
   let text = '';
   if (row) {
     const label = row.querySelector('label[for]:not(.btn), label:not(.btn)');

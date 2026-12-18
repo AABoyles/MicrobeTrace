@@ -1,0 +1,16 @@
+/* The table view (components/table.html). */
+.table-grid {
+  height: 100% !important;
+  padding-top: 50px;
+  border: none;
+}
+
+/* The Table view's column checkboxes, down two columns to save the pane's height */
+.table-columns {
+  columns: 2;
+  column-gap: 1rem;
+}
+.table-columns .form-check {
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}

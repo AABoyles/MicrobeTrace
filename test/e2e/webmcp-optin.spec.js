@@ -21,7 +21,7 @@ const registered = page => page.evaluate(() => registeredTools.size);
 const toolCount = page => page.evaluate(() => MTWebMCP.list().length);
 
 async function agentsTab(page) {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.click('#agents-tab');
   await expect(page.locator('#webmcp-enabled')).toBeVisible();

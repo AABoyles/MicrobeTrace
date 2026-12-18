@@ -32,11 +32,11 @@ async function loadSequences(page) {
   await page.setInputFiles('#data-files', [seqs]);
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 }
 async function stash(page, name) {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#StashDataTab');
+  await page.click('#stash-data-tab');
   await waitForModal(page, '#session-stash-modal');
   await page.fill('#stash-name', name);
   await page.click('#stash-data');
@@ -45,7 +45,7 @@ async function stash(page, name) {
 }
 async function newSession(page) {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   await page.click('#exit-button');
   await page.waitForFunction(() => session.data.nodes.length === 0);
@@ -54,7 +54,7 @@ const recallDialog = page => page.locator('#session-recall-modal');
 const recallRow = (page, name) => recallDialog(page).locator('tbody tr', { hasText: name });
 async function openRecall(page) {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
 }
 
@@ -82,7 +82,7 @@ test('stashes share one copy of the sequences, and recall them', async ({ page }
   await openRecall(page);
   await recallRow(page, 'first').click();
   await page.click('#recall-load-stash');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await sequences(page)).toBe(before);
   // A file saved from it still holds its sequences
   const saved = await page.evaluate(() => MT.sessionText('microbetrace'));
@@ -137,7 +137,7 @@ test('autostash keeps the sequences apart, and recovery brings them back', async
   await page.waitForSelector('#data-files', { state: 'attached' });
   await waitForModal(page, '#recover-modal');
   await page.click('#recover-restore');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   expect(await sequences(page)).toBe(before);
   await expect.poll(async () => Object.keys(await stashTexts(page))).toEqual(['Recovered session']);
   expect(await blobs(page)).toEqual(files);
@@ -166,7 +166,7 @@ test('Delete everything removes the stashed sequences', async ({ page }) => {
   await stash(page, 'private');
   expect(await blobs(page)).toHaveLength(1);
   await page.click('button.nav-link:text-is("Help")');
-  await page.click('#AboutTab');
+  await page.click('#about-tab');
   await waitForModal(page, '#about-modal');
   await page.click('#delete-everything');
   await waitForModal(page, '#delete-everything-modal');
@@ -202,7 +202,7 @@ test('a stash is stored as gzip when that helps, and a stash from before is stil
   await openRecall(page);
   await recallRow(page, 'legacy').click();
   await page.click('#recall-load-stash');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await sequences(page)).toBe(before);
   expect(errors).toEqual([]);
 });

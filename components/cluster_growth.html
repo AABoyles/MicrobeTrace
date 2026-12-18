@@ -1,4 +1,4 @@
-<div class="cluster-growth-root cluster-growth">
+<div class="cluster-growth d-flex flex-column h-100 p-2">
   <div class="cluster-growth-controls d-flex flex-wrap align-items-end gap-2 mb-2">
     <div>
       <label for="cluster-growth-field" class="form-label small mb-0">Date field</label>
@@ -50,7 +50,7 @@
   </p>
   <p class="small mb-1 cluster-growth-summary" role="status"></p>
   <p class="view-message cluster-growth-message" hidden></p>
-  <div class="cluster-growth-scroll cluster-growth-grid"></div>
+  <div class="cluster-growth-grid flex-fill overflow-auto"></div>
 </div>
 
 <dialog id="cluster-growth-export-modal" class="modal fade" aria-labelledby="cluster-growth-export-modal-title">
@@ -61,7 +61,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>

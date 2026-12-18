@@ -94,7 +94,7 @@ test('a file that can’t be read as a link list says so, and Launch waits', asy
 
 test('File › New asks to start a new session, says what goes, and offers to save first', async () => {
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   const dialog = page.locator('#exit-modal');
   await expect(dialog.locator('.modal-title')).toHaveText('Start a new session?');
@@ -121,7 +121,7 @@ test('hover text reads right', async () => {
     expect([typo, all.includes(typo)]).toEqual([typo, false]);
   }
   await opened('network');
-  const row = label => page.locator('.lm_content:has(.network-view) .left-pane .form-group.row', { has: page.locator('.col-4', { hasText: new RegExp('^' + label + '$') }) }).first().getAttribute('title');
+  const row = label => page.locator('.lm_content:has(.network-view) .left-pane .row', { has: page.locator('.col-4', { hasText: new RegExp('^' + label + '$') }) }).first().getAttribute('title');
   expect(await row('Gridlines')).toMatch(/gridlines/i);
   expect(await row('Polygons')).toMatch(/shape|polygon/i);
 });
@@ -204,11 +204,11 @@ test('the force-layout and sequence settings explain themselves in visible text 
   await waitForModal(page, '#sequence-controls-modal');
   await expect(page.locator('#align-help')).toBeVisible();
   await page.locator('#sequence-auditor-tab').click();
-  await expect(page.locator('#audit-CIGAR-help')).toBeVisible();
-  await expect(page.locator('#audit-CIGAR-help')).toContainText('alignment code');
+  await expect(page.locator('#audit-cigar-help')).toBeVisible();
+  await expect(page.locator('#audit-cigar-help')).toContainText('alignment code');
   await expect(page.locator('#audit-gaps-help')).toContainText('gap characters');
   await expect(page.locator('#audit-malformed-help')).toBeVisible();
-  expect(await page.locator('#audit-CIGAR').getAttribute('aria-describedby')).toBe('audit-CIGAR-help');
+  expect(await page.locator('#audit-cigar').getAttribute('aria-describedby')).toBe('audit-cigar-help');
   await page.locator('#sequence-controls-modal .modal-footer button', { hasText: 'Close' }).click();
   await expect(page.locator('#sequence-controls-modal')).toBeHidden();
   // The network's Physics settings

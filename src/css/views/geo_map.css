@@ -1,0 +1,177 @@
+/* The map view (components/geo_map.html): the map, its marks, notes and legend, dark and narrow. */
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #e3e7ea;
+  cursor: grab;
+  touch-action: none;
+}
+/* In the dark theme the map is drawn dark (#558, components/geo_map/palette.js), and so is what
+   shows under it before it draws, and under an exported image */
+[data-bs-theme="dark"] .map-canvas {
+  background: #1b2026;
+}
+.map-canvas:active {
+  cursor: grabbing;
+}
+.map-canvas:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: -2px;
+}
+/* The jitter slider's distances (#530), each under its place on the slider: the thumb's centre
+   runs from half its width (1rem, Bootstrap's) in from one end to as far in from the other, and
+   the slider goes from 10 m (-2) to 1,000 km (3), so each power of ten is a fifth of the way.
+   (Not 1,000 km at the end, which has no room in a narrow pane: the value says it there.) */
+.jitter-ticks {
+  position: relative;
+  height: 1rem;
+  margin: -0.25rem 0.5rem 0;
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+}
+.jitter-ticks span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.jitter-ticks span:nth-child(1) { left: 20%; }
+.jitter-ticks span:nth-child(2) { left: 40%; }
+.jitter-ticks span:nth-child(3) { left: 60%; }
+.jitter-ticks span:nth-child(4) { left: 80%; }
+.jitter-value {
+  font-weight: 600;
+}
+
+/* The nodes and links, on a canvas of their own over the map's (#528): the pointer goes
+   through to the map */
+.map-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* A map with no places to draw is blank, not a live world map under its note (#605) */
+.view-needed .map-canvas,
+.view-needed .map-marks {
+  visibility: hidden;
+}
+/* The map's shading legend, over the map at the bottom left */
+.map-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  width: 14rem;
+  max-width: 100%;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.map-legend .legend-title {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.map-legend .legend-ramp {
+  height: 0.75rem;
+  border-radius: 2px;
+}
+.map-legend .legend-ends {
+  display: flex;
+  justify-content: space-between;
+}
+/* What the per-person shading counts and where the populations come from (#525) */
+.map-legend .legend-note {
+  max-width: 16rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #495057;
+}
+
+/* How many nodes the map couldn't place (#410), over the map at the top */
+.map-unplaced {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.map-unplaced:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* Its close button, dark on the note's light background (light on the dark theme's, below) */
+.map-unplaced-close {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  filter: none;
+}
+
+/* The notes over the map are dark on the dark theme's map (#558), as the exported legend is,
+   in the theme's own text color; the note's close button turns light to match */
+[data-bs-theme="dark"] .map-legend,
+[data-bs-theme="dark"] .map-unplaced,
+[data-bs-theme="dark"] .map-detail-note {
+  color: #dee2e6;
+  background: rgba(33, 37, 41, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+[data-bs-theme="dark"] .map-legend .legend-note {
+  color: #adb5bd;
+}
+[data-bs-theme="dark"] .map-unplaced-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* The map's word that its detailed data isn't installed (#504), at the bottom right */
+.map-detail-note {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  max-width: min(28rem, calc(100% - 20px));
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  color: #212529;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+@container view (max-width: 30rem) {
+  /* Notes and keys that sit over the view stay inside it, at its bottom, clear
+     of the toolbar (the map's note is no longer in the middle of its top) */
+  .map-unplaced {
+    top: auto;
+    bottom: 5px;
+    left: 5px;
+    width: calc(100% - 10px);
+    max-width: none;
+    transform: none;
+  }
+  .map-detail-note {
+    right: 5px;
+    bottom: 5px;
+    max-width: calc(100% - 10px);
+  }
+  .map-legend {
+    width: 10rem;
+    bottom: 3rem;
+    left: 5px;
+  }
+}

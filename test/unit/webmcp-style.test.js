@@ -822,13 +822,13 @@ test('set_link_directed shows or hides arrowheads', withEnabled(async () => {
 
 test('show_panels shows and hides the floating panels, and reports what is displayed', withEnabled(async () => {
   // The colour table's wrapper is hidden on the page; the network summary is shown
-  elements.set('node-color-table-wrapper', fakeElement({ style: { display: 'none' } }));
+  elements.set('node-color-table-wrapper', fakeElement({ hidden: true }));
   elements.set('network-statistics', fakeElement({ style: {}, computedDisplay: 'block' }));
   const r = ok(await call('show_panels', { nodeColorTable: true, statistics: false }));
   assert.strictEqual(widget('node-color-table-show'), true);
   assert.strictEqual(widget('network-statistics-show'), false);
   assert.strictEqual(r.settings['network-statistics-show'], false);
-  assert.strictEqual(r.displayed.nodeColorTable, false, 'a wrapper hidden with display none is not shown');
+  assert.strictEqual(r.displayed.nodeColorTable, false, 'a hidden wrapper is not shown');
   assert.strictEqual(r.displayed.statistics, true);
   await fails('show_panels', {}, /Give at least one panel/);
 }));

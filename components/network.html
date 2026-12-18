@@ -1,14 +1,14 @@
 <!-- The network takes the keyboard itself (see "Keyboard and screen readers"
      below): the graph has no element per node, so a node's description is
      spoken through the status region after it -->
-<div class="network-view-box network-view" tabindex="0" role="application" aria-label="Network" aria-describedby="network-keys-summary">
-  <canvas class="network-layer-passive network-underlay"></canvas>
-  <div class="network-layer-fill network-cosmos"></div>
-  <canvas class="network-layer-passive network-overlay"></canvas>
-  <div class="network-brush-layer network-brush">
-    <div class="network-brush-box network-brush-rect"></div>
+<div class="network-view position-relative overflow-hidden" tabindex="0" role="application" aria-label="Network" aria-describedby="network-keys-summary">
+  <canvas class="network-underlay position-absolute top-0 start-0 pe-none"></canvas>
+  <div class="network-cosmos position-absolute top-0 start-0 w-100 h-100"></div>
+  <canvas class="network-overlay position-absolute top-0 start-0 pe-none"></canvas>
+  <div class="network-brush position-absolute top-0 start-0 w-100 h-100">
+    <div class="network-brush-rect position-absolute" hidden></div>
   </div>
-  <div class="network-no-links-pos network-no-links alert alert-warning small py-2 px-3 mb-0" role="status" hidden>
+  <div class="network-no-links position-absolute start-50 translate-middle-x alert alert-warning small py-2 px-3 mb-0" role="status" hidden>
     <span class="network-no-links-text"></span>
     <button type="button" class="btn btn-light btn-sm ms-2 network-no-links-tree" hidden>Open the Phylogenetic Tree view</button>
   </div>
@@ -60,7 +60,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <a class="nav-link active" id="nodes-tab" data-bs-toggle="tab" href="#network-node-settings" role="tab" aria-controls="network-node-settings" aria-selected="true">Nodes</a>
@@ -78,25 +78,25 @@
   <div class="tab-content">
     <div class="tab-pane fade show active" id="network-node-settings" role="tabpanel" aria-labelledby="nodes-tab">
       <div class="accordion" id="node-controls-accordion">
-        <div class="mt-overflow-visible card">
+        <div class="card overflow-visible">
           <div class="card-header p-0">
             <button class="mt-muted-strong bg-transparent border-0 w-100" type="button" data-bs-toggle="collapse" data-bs-target="#node-controls-labels" aria-expanded="true" aria-controls="node-controls-labels">Labels and Tooltips</button>
           </div>
           <div id="node-controls-labels" class="collapse show" data-bs-parent="#node-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="What field should be displayed as a label for the node?">
+              <div class="row mb-3 align-items-baseline" title="What field should be displayed as a label for the node?">
                 <div class="col-4"><label for="node-label-variable">Label</label></div>
                 <div class="col-8">
-                  <select id="node-label-variable" data-setting="node-label-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-label-variable" data-setting="node-label-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-label-row" title="How big should node labels be?">
+              <div class="row node-label-row mb-3 align-items-baseline" title="How big should node labels be?">
                 <div class="col-4"><label for="node-label-size">Label Size</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="node-label-size" data-setting="node-label-size" min="6" value="16" max="72"></div>
               </div>
-              <div class="form-group row node-label-row" title="How should the labels be oriented relative to their nodes?">
+              <div class="row node-label-row mb-3 align-items-baseline" title="How should the labels be oriented relative to their nodes?">
                 <div class="col-4"><label for="node-label-orientation">Orientation</label></div>
                 <div class="col-8">
                   <select id="node-label-orientation" data-setting="node-label-orientation" class="form-select form-select-sm">
@@ -108,7 +108,7 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="What node data should be displayed as a tooltip for the node?">
+              <div class="row mb-3 align-items-baseline" title="What node data should be displayed as a tooltip for the node?">
                 <div class="col-4"><span id="node-tooltip-variable-label">Tooltip</span></div>
                 <div class="col-8">
                   <div id="node-tooltip-variable" class="node-tooltip-variable check-list" role="group" aria-labelledby="node-tooltip-variable-label"></div>
@@ -123,15 +123,15 @@
           </div>
           <div id="node-controls-shapes" class="collapse" data-bs-parent="#node-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="Which variable should determine the shape of the node?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should determine the shape of the node?">
                 <div class="col-4"><label for="node-symbol-variable">Shape By</label></div>
                 <div class="col-8">
-                  <select id="node-symbol-variable" data-setting="node-symbol-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-symbol-variable" data-setting="node-symbol-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-symbol-table-row" title="What shape should the nodes be?">
+              <div class="row node-symbol-table-row mb-3 align-items-baseline" title="What shape should the nodes be?">
                 <div class="col-4">Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -145,7 +145,7 @@
                   </div>
                 </div>
               </div>
-              <div class="form-group row node-symbol-row" title="What shape should the nodes be?">
+              <div class="row node-symbol-row mb-3 align-items-baseline" title="What shape should the nodes be?">
                 <div class="col-4"><label for="node-symbol">Shape</label></div>
                 <div class="col-8">
                   <select id="node-symbol" data-setting="node-symbol" class="form-select form-select-sm">
@@ -170,23 +170,23 @@
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="Which variable should determine the size of the node?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should determine the size of the node?">
                 <div class="col-4"><label for="node-radius-variable">Size By</label></div>
                 <div class="col-8">
-                  <select id="node-radius-variable" data-setting="node-radius-variable" class="form-select form-select-sm nodeVariables">
+                  <select id="node-radius-variable" data-setting="node-radius-variable" class="form-select form-select-sm node-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row node-max-radius-row" title="Should node max radius to this variable?">
+              <div class="row node-max-radius-row mb-3 align-items-baseline" title="Should node max radius to this variable?">
                 <div class="col-4"><label for="node-radius-max">Max Size</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="node-radius-max" data-setting="node-radius-max" min="100" value="4500" step="1" max="5000"></div>
               </div>
-              <div class="form-group row node-min-radius-row" title="Should node min radius to this variable?">
+              <div class="row node-min-radius-row mb-3 align-items-baseline" title="Should node min radius to this variable?">
                 <div class="col-4"><label for="node-radius-min">Min Size</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="node-radius-min" data-setting="node-radius-min" min="100" value="250" step="1" max="5000"></div>
               </div>
-              <div class="form-group row node-radius-row" title="How big should the nodes be?">
+              <div class="row node-radius-row mb-3 align-items-baseline" title="How big should the nodes be?">
                 <div class="col-4"><label for="node-radius">Size</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="node-radius" data-setting="node-radius" min="100" value="250" step="1" max="5000">
                 </div>
@@ -209,18 +209,18 @@
           </div>
           <div id="link-controls-labels" class="collapse show" data-bs-parent="#link-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="What data should be displayed when you hover over a link?">
+              <div class="row mb-3 align-items-baseline" title="What data should be displayed when you hover over a link?">
                 <div class="col-4"><label for="link-tooltip-variable">Tooltip</label></div>
                 <div class="col-8">
-                  <select id="link-tooltip-variable" data-setting="link-tooltip-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-tooltip-variable" data-setting="link-tooltip-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="Which variable should label each link?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should label each link?">
                 <div class="col-4"><label for="link-label-variable">Label</label></div>
                 <div class="col-8">
-                  <select id="link-label-variable" data-setting="link-label-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-label-variable" data-setting="link-label-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
@@ -234,43 +234,43 @@
           </div>
           <div id="link-controls-shapes" class="collapse" data-bs-parent="#link-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="How transparent should the links be?">
+              <div class="row mb-3 align-items-baseline" title="How transparent should the links be?">
                 <div class="col-4"><label for="link-opacity">Transparency</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-opacity" data-setting="link-opacity" min="0" max="1" value="0" step="0.01"></div>
               </div>
-              <div class="form-group row" title="Which variable should determine the width of a link?">
+              <div class="row mb-3 align-items-baseline" title="Which variable should determine the width of a link?">
                 <div class="col-4"><label for="link-width-variable">Width By</label></div>
                 <div class="col-8">
-                  <select id="link-width-variable" data-setting="link-width-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-width-variable" data-setting="link-width-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row" title="Which variable should determine the dash pattern of a link? Solid, dashed and dotted links tell values apart without colour.">
+              <div class="row mb-3 align-items-baseline" title="Which variable should determine the dash pattern of a link? Solid, dashed and dotted links tell values apart without colour.">
                 <div class="col-4"><label for="link-dash-variable">Dash By</label></div>
                 <div class="col-8">
-                  <select id="link-dash-variable" data-setting="link-dash-variable" class="form-select form-select-sm linkVariables">
+                  <select id="link-dash-variable" data-setting="link-dash-variable" class="form-select form-select-sm link-variables">
                     <option>None</option>
                   </select>
                 </div>
               </div>
-              <div class="form-group row link-max-width-row" title="Should link max widths to this variable?">
+              <div class="row link-max-width-row mb-3 align-items-baseline" title="Should link max widths to this variable?">
                 <div class="col-4"><label for="link-width-max">Max Width</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-width-max" data-setting="link-width-max" min="0.3" max="30" step=".3" value="27"></div>
               </div>
-              <div class="form-group row link-min-width-row" title="Should link min widths to this variable?">
+              <div class="row link-min-width-row mb-3 align-items-baseline" title="Should link min widths to this variable?">
                 <div class="col-4"><label for="link-width-min">Min Width</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-width-min" data-setting="link-width-min" min="0.3" max="30" step=".3" value="3"></div>
               </div>
-              <div class="form-group row link-width-row" title="How thick should the links be?">
+              <div class="row link-width-row mb-3 align-items-baseline" title="How thick should the links be?">
                 <div class="col-4"><label for="link-width">Width</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-width" data-setting="link-width" min="0.3" max="30" step=".3" value="3"></div>
               </div>
-              <div class="form-group row" title="How long should links be?">
+              <div class="row mb-3 align-items-baseline" title="How long should links be?">
                 <div class="col-4"><label for="link-length">Length</label></div>
                 <div class="col-8"><input type="range" class="form-range" id="link-length" data-setting="link-length" min="0" max="200" value="0" aria-describedby="link-length-help"><div id="link-length-help" class="form-text small">How far apart linked nodes settle.</div></div>
               </div>
-              <div class="form-group row hideForHIVTrace" title="Should links show arrowheads pointing to their targets?">
+              <div class="row mb-3 align-items-baseline" title="Should links show arrowheads pointing to their targets?">
                 <div class="col-4">Arrows</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -304,7 +304,7 @@
           <div id="network-controls-labels" class="collapse show" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
               <p class="small text-body-secondary network-gesture-hint">Tip: Ctrl + drag on the network selects the nodes in a rectangle, and Ctrl + click adds a node to the selection. Right-click a node for its menu, which also finds the shortest path to another node or shows how many links away the others are. From the keyboard, focus the network and press ? for the keys.</p>
-              <div class="form-group row" title="Should MicrobeTrace Classic highlight a node's neighbors when you hover over it?">
+              <div class="row mb-3 align-items-baseline" title="Should MicrobeTrace Classic highlight a node's neighbors when you hover over it?">
                 <div class="col-4">Neighbors</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -321,7 +321,7 @@ Note that this may cause slow performance on larger networks.">
                   </div>
                 </div>
               </div>
-              <div class="form-group row" title="Should MicrobeTrace Classic draw gridlines behind the network?">
+              <div class="row mb-3 align-items-baseline" title="Should MicrobeTrace Classic draw gridlines behind the network?">
                 <div class="col-4">Gridlines</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -345,7 +345,7 @@ Note that this may cause slow performance on larger networks.">
           </div>
           <div id="network-controls-physics" class="collapse" data-bs-parent="#network-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="How should the network be arranged?">
+              <div class="row mb-3 align-items-baseline" title="How should the network be arranged?">
                 <div class="col-4"><label for="network-layout">Layout</label></div>
                 <div class="col-8">
                   <select id="network-layout" data-setting="network-layout" class="form-select form-select-sm" aria-describedby="network-layout-help">
@@ -355,25 +355,25 @@ Note that this may cause slow performance on larger networks.">
                   <div id="network-layout-help" class="form-text small">Clusters by size lays out each cluster on its own, largest first, with clusters of the same size together and single nodes at the bottom.</div>
                 </div>
               </div>
-              <div class="form-group row" title="How strongly are the nodes repulsed by each other?">
+              <div class="row mb-3 align-items-baseline" title="How strongly are the nodes repulsed by each other?">
                 <div class="col-4"><label for="node-charge">Charge</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="node-charge" data-setting="node-charge" min="0" max="400" value="200" aria-describedby="node-charge-help"><div id="node-charge-help" class="form-text small">How hard nodes push each other apart. Higher spreads the network out.</div>
                 </div>
               </div>
-              <div class="form-group row" title="How attractive is the mass of the graph?">
+              <div class="row mb-3 align-items-baseline" title="How attractive is the mass of the graph?">
                 <div class="col-4"><label for="network-gravity">Gravity</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="network-gravity" data-setting="network-gravity" min="0.025" max="1" value="0.05" step="0.025" aria-describedby="network-gravity-help"><div id="network-gravity-help" class="form-text small">How hard nodes are pulled toward the center. Higher packs the network tighter.</div>
                 </div>
               </div>
-              <div class="form-group row" title="How quickly should moving nodes lose their momentum?">
+              <div class="row mb-3 align-items-baseline" title="How quickly should moving nodes lose their momentum?">
                 <div class="col-4"><label for="network-friction">Friction</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="network-friction" data-setting="network-friction" min="0" max="1" value="0.4" step="0.025" aria-describedby="network-friction-help"><div id="network-friction-help" class="form-text small">How fast moving nodes slow down. Higher settles the layout sooner.</div>
                 </div>
               </div>
-              <div class="form-group row" title="How strong is the link?">
+              <div class="row mb-3 align-items-baseline" title="How strong is the link?">
                 <div class="col-4"><label for="network-link-strength">Link Strength</label></div>
                 <div class="col-8">
                   <input type="range" class="form-range" id="network-link-strength" data-setting="network-link-strength" min="0" max="1" value="0.125" step="0.025" aria-describedby="network-link-strength-help"><div id="network-link-strength-help" class="form-text small">How hard a link pulls its two nodes together. Higher makes links stiffer.</div>
@@ -397,7 +397,7 @@ Note that this may cause slow performance on larger networks.">
           </div>
           <div id="polygons-controls-labels" class="collapse show" data-bs-parent="#polygons-controls-accordion">
             <div class="card-body">
-              <div class="form-group row" title="Should MicrobeTrace Classic draw a shape around each group of nodes?">
+              <div class="row mb-3 align-items-baseline" title="Should MicrobeTrace Classic draw a shape around each group of nodes?">
                 <div class="col-4">Polygons</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -412,15 +412,15 @@ Note that this may cause slow performance on larger networks.">
                   </div>
                 </div>
               </div>
-              <div class="form-group row polygons-settings-row" title="What Foci should be used when creating convex hulls?">
+              <div class="row polygons-settings-row mb-3 align-items-baseline" title="What Foci should be used when creating convex hulls?">
                 <div class="col-4"><label for="polygons-foci">Center</label></div>
                 <div class="col-8">
-                  <select id="polygons-foci" data-setting="polygons-foci" class="form-select form-select-sm nodeVariables" aria-describedby="polygons-foci-help">
+                  <select id="polygons-foci" data-setting="polygons-foci" class="form-select form-select-sm node-variables" aria-describedby="polygons-foci-help">
                     <option>None</option>
                   </select><div id="polygons-foci-help" class="form-text small">Nodes that share a value of this field are grouped into one shape.</div>
                 </div>
               </div>
-              <div class="form-group row polygons-settings-row" title="What amount of gather force should be used?">
+              <div class="row polygons-settings-row mb-3 align-items-baseline" title="What amount of gather force should be used?">
                 <div class="col-4">
                   <label for="polygons-gather-force">Gather</label>
                 </div>
@@ -428,8 +428,8 @@ Note that this may cause slow performance on larger networks.">
                   <input type="range" class="form-range" id="polygons-gather-force" data-setting="polygons-gather-force" min="0" max=".02" value="0" step="0.0001" aria-describedby="polygons-gather-help"><div id="polygons-gather-help" class="form-text small">Pulls the nodes of one shape together. 0 is off.</div>
                 </div>
               </div>
-              <div class="form-group row polygons-settings-row" title="Show polygons colored?">
-                <div class="col-4">Color Polygons</label></div>
+              <div class="row polygons-settings-row mb-3 align-items-baseline" title="Show polygons colored?">
+                <div class="col-4">Color Polygons</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
                     <label class="btn btn-light col" title="Show convex hull under the network.">
@@ -443,7 +443,7 @@ Note that this may cause slow performance on larger networks.">
                   </div>                  
                 </div>
               </div>
-              <div class="form-group row polygon-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
+              <div class="row polygon-color-table-row mb-3 align-items-baseline" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Polygon Color Table</div>
                 <div class="col-8">
                   <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -458,7 +458,7 @@ Note that this may cause slow performance on larger networks.">
                   </div>
                 </div>
               </div>
-              <div class="form-group row polygon-color-value-row" title="What color should the polygons be?">
+              <div class="row polygon-color-value-row mb-3 align-items-baseline" title="What color should the polygons be?">
                 <div class="col-4"><label for="polygon-color">Polygons</label></div>
                 <div class="col-8">
                   <input type="color" id="polygon-color" data-setting="polygon-color" class="form-control form-control-sm" value="#bbccee">
@@ -526,7 +526,7 @@ Note that this may cause slow performance on larger networks.">
         <h2 id="network-attribute-modal-title" class="modal-title h5">Node Attributes</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="mt-overflow-auto modal-body">
+      <div class="modal-body overflow-auto">
         <table class="table table-striped">
           <tbody></tbody>
         </table>
@@ -546,7 +546,7 @@ Note that this may cause slow performance on larger networks.">
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>
@@ -573,14 +573,14 @@ Note that this may cause slow performance on larger networks.">
             <div class="form-text">Adds each node's sequence. This can make the file very large.</div>
           </div>
         </fieldset>
-        <div class="form-group row mb-0">
+        <div class="row mb-0">
           <div class="col-3 offset-9">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#network-export-advanced" aria-expanded="false" aria-controls="network-export-advanced">Advanced</button>
           </div>
         </div>
-        <div class="mt-top-gap collapse" id="network-export-advanced">
+        <div class="collapse mt-2" id="network-export-advanced">
           <div class="card card-body">
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">
                 <label for="network-export-scale">Scale</label>
               </div>
@@ -589,7 +589,7 @@ Note that this may cause slow performance on larger networks.">
                 <div class="form-text">Multiplies the size of the picture as shown. 1 = as shown; 2 = twice as wide and tall.</div>
               </div>
             </div>
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">Resolution</div>
               <div class="col-9 text-end"><span class="export-dimensions"></span><div class="form-text">Size of the image in pixels (width x height).</div></div>
             </div>

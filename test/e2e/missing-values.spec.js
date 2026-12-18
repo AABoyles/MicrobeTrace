@@ -29,7 +29,7 @@ async function load(page, nodeFile) {
   await page.setInputFiles('#data-files', [nodeFile]);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 2);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 }
 
 // The nodes' values for the edited rows

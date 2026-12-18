@@ -71,7 +71,7 @@ test('in dark, the menu bar, tabs, toolbar and settings pane are dark', async ()
 });
 
 test('in dark, dialogs, the threshold histogram and table views are dark', async () => {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   const dialog = page.locator('#global-settings-modal');
   await dark(dialog.locator('.modal-title'), 'dialog');
@@ -140,7 +140,7 @@ test('a color the user chose stays, and an old session’s white loads as white'
 
 test('Settings chooses Light, Dark or System, kept in this browser and not in the session', async () => {
   await ensureTree();
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   const dialog = page.locator('#global-settings-modal');
   await dialog.locator('#style-tab').click();
@@ -154,7 +154,7 @@ test('Settings chooses Light, Dark or System, kept in this browser and not in th
   // A reload keeps it, though the system is dark
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#global-settings-modal #style-tab').click();
   await page.locator('#theme-choice').selectOption('dark');
@@ -202,7 +202,7 @@ test('in dark, the default drawing background is pure black, on a page the menu 
 // Dialogs and menus are a dark gray, so they stand off the black views (#543). Bootstrap
 // paints them with --bs-body-bg, which must not be the views' black
 test('in dark, an open dialog is dark gray while the views are black', async () => {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   const modal = page.locator('#global-settings-modal');
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#global-settings-modal .modal-content')).backgroundColor)).not.toBe('rgb(0, 0, 0)');

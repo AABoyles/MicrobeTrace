@@ -332,7 +332,7 @@ test('clusters can be drawn, lone nodes not among them', async () => {
   await pane().getByLabel('Type').selectOption('histogram');
   await pane().getByLabel('X Variable').selectOption('nodes');
   await expect.poll(async () => (await graph()).y).toBe('Number of Clusters');
-  expect((await graph()).total).toBe(+(await page.locator('#numberOfDisjointComponents').textContent()));
+  expect((await graph()).total).toBe(+(await page.locator('#number-of-disjoint-components').textContent()));
 });
 
 test('reopening the view restores its settings', async () => {

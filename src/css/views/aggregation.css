@@ -1,0 +1,15 @@
+/* The aggregation view (components/aggregation.html). */
+.aggregation-grid {
+  height: calc(100% - 60px) !important;
+  width: calc(100% - 20px);
+  margin: 50px 10px 10px 10px;
+}
+/* The totals, a step heavier than the counts they add up, as the row headings are */
+.aggregation-grid .mt-table :is(td.aggregation-total, tfoot td) {
+  font-weight: 500;
+}
+/* (The aggregation's row headings: the value's own weight, as a legend's values have, a step up
+   so they read as headings) */
+.aggregation-grid .mt-table td.aggregation-row {
+  font-weight: 500;
+}

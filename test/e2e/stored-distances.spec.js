@@ -14,7 +14,7 @@ async function launch(page, storage) {
   await page.setInputFiles('#data-files', [seqs]);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 1);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 // The links with a TN93 distance at or under `threshold`

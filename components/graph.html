@@ -1,4 +1,4 @@
-<div class="graph-plot"></div>
+<div class="graph-plot h-100"></div>
 <p class="view-message" hidden></p>
 
 <div class="view-controls">
@@ -19,7 +19,7 @@
   </button>
 </div>
 
-<div class="left-pane">
+<div class="left-pane" hidden>
   <ul class="nav nav-tabs" role="tablist">
     <li class="nav-item active" role="presentation">
       <a href="#graph-settings" id="graph-tab" class="nav-link active" role="tab" data-bs-toggle="tab" aria-controls="graph-settings" aria-selected="true">Graph</a>
@@ -27,7 +27,7 @@
   </ul>
   <div class="tab-content">
     <div class="tab-pane fade show active" id="graph-settings" role="tabpanel" aria-labelledby="graph-tab">
-      <div class="form-group row" title="What kind of graph to draw">
+      <div class="row mb-3 align-items-baseline" title="What kind of graph to draw">
         <div class="col-3"><label for="graph-type">Type</label></div>
         <div class="col-9">
           <select id="graph-type" class="form-select form-select-sm" data-setting="graph-type">
@@ -39,7 +39,7 @@
           </select>
         </div>
       </div>
-      <div class="form-group row" title="Should the graph show nodes, links or clusters?">
+      <div class="row mb-3 align-items-baseline" title="Should the graph show nodes, links or clusters?">
         <div class="col-3">Dataset</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -55,19 +55,19 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Which variable should the graph be drawn along?">
+      <div class="row mb-3 align-items-baseline" title="Which variable should the graph be drawn along?">
         <div class="col-3"><label for="graph-x">X Variable</label></div>
         <div class="col-9">
           <select id="graph-x" class="form-select form-select-sm" data-setting="graph-x"></select>
         </div>
       </div>
-      <div class="form-group row" title="Which variable should the points be placed by, up the graph?" data-graph-types="scatter">
+      <div class="row mb-3 align-items-baseline" title="Which variable should the points be placed by, up the graph?" data-graph-types="scatter">
         <div class="col-3"><label for="graph-y">Y Variable</label></div>
         <div class="col-9">
           <select id="graph-y" class="form-select form-select-sm" data-setting="graph-y"></select>
         </div>
       </div>
-      <div class="form-group row graph-bin-row" title="How long a period of the dates each bar counts" data-graph-types="histogram bar line rose">
+      <div class="row graph-bin-row mb-3 align-items-baseline" title="How long a period of the dates each bar counts" data-graph-types="histogram bar line rose">
         <div class="col-3"><label for="graph-bin">Dates By</label></div>
         <div class="col-9">
           <select id="graph-bin" class="form-select form-select-sm" data-setting="graph-bin">
@@ -79,13 +79,13 @@
           </select>
         </div>
       </div>
-      <div class="form-group row" title="Draw a graph for each value of this variable" data-graph-types="rose">
+      <div class="row mb-3 align-items-baseline" title="Draw a graph for each value of this variable" data-graph-types="rose">
         <div class="col-3"><label for="graph-stratify">Stratify By</label></div>
         <div class="col-9">
           <select id="graph-stratify" class="form-select form-select-sm" data-setting="graph-stratify"></select>
         </div>
       </div>
-      <div class="form-group row" title="Should the bars run up the graph, or across it?" data-graph-types="histogram bar">
+      <div class="row mb-3 align-items-baseline" title="Should the bars run up the graph, or across it?" data-graph-types="histogram bar">
         <div class="col-3">Direction</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -98,7 +98,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Should each count include those before it?" data-graph-types="histogram line">
+      <div class="row mb-3 align-items-baseline" title="Should each count include those before it?" data-graph-types="histogram line">
         <div class="col-3">Counts</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -111,7 +111,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="Should the Y axis (or the counts) be on a linear or a logarithmic scale?" data-graph-types="histogram bar line scatter">
+      <div class="row mb-3 align-items-baseline" title="Should the Y axis (or the counts) be on a linear or a logarithmic scale?" data-graph-types="histogram bar line scatter">
         <div class="col-3">Scale</div>
         <div class="col-9">
           <div class="btn-group btn-group-toggle btn-group-sm w-100">
@@ -124,7 +124,7 @@
           </div>
         </div>
       </div>
-      <div class="form-group row" title="What color should the graph be?">
+      <div class="row mb-3 align-items-baseline" title="What color should the graph be?">
         <div class="col-3">Color</div>
         <div class="col-9">
           <button type="button" class="btn btn-sm btn-light w-100 launch-color-options">Color Options</button>
@@ -142,7 +142,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="form-group row">
+        <div class="row mb-3">
           <div class="col-9">
             <input type="text" name="export-filename" aria-label="Filename" class="form-control form-control-sm" placeholder="Filename">
           </div>
@@ -155,14 +155,14 @@
             </select>
           </div>
         </div>
-        <div class="form-group row mb-0">
+        <div class="row mb-0">
           <div class="col-3 offset-9">
             <button class="btn btn-link btn-sm w-100 text-end export-advanced-button" type="button" data-bs-toggle="collapse" data-bs-target="#graph-export-advanced" aria-expanded="false" aria-controls="graph-export-advanced">Advanced</button>
           </div>
         </div>
-        <div class="mt-top-gap collapse" id="graph-export-advanced">
+        <div class="collapse mt-2" id="graph-export-advanced">
           <div class="card card-body">
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">
                 <label for="graph-export-scale">Scale</label>
               </div>
@@ -171,7 +171,7 @@
                 <div class="form-text">Multiplies the size of the picture as shown. 1 = as shown; 2 = twice as wide and tall.</div>
               </div>
             </div>
-            <div class="form-group row">
+            <div class="row mb-3">
               <div class="col-3">Resolution</div>
               <div class="col-9 text-end"><span class="export-dimensions"></span><div class="form-text">Size of the image in pixels (width x height).</div></div>
             </div>

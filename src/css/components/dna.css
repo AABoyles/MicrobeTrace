@@ -1,0 +1,66 @@
+/* The turning helix on the loading dialog. */
+.dna {
+  --dna-strand-a: deepskyblue;
+  --dna-strand-b: #1f5fa8;
+  /* The bases in the Sequences view's colors (#514) */
+  --dna-a: #8dd38d;
+  --dna-c: #7fb3e6;
+  --dna-g: #ffd54f;
+  --dna-t: #f28482;
+  display: block;
+  margin: 40px auto;
+  width: 360px;
+  max-width: 100%;
+  height: 70px;
+  overflow: hidden;
+}
+[data-bs-theme="dark"] .dna {
+  --dna-strand-b: #8fb8f0;
+}
+.dna path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dna-strand-a {
+  stroke-width: 5;
+  stroke: var(--dna-strand-a);
+}
+.dna-strand-b {
+  stroke-width: 5;
+  stroke: var(--dna-strand-b);
+}
+.dna-bases line {
+  stroke-width: 3;
+}
+.dna-base-a {
+  stroke: var(--dna-a);
+}
+.dna-base-c {
+  stroke: var(--dna-c);
+}
+.dna-base-g {
+  stroke: var(--dna-g);
+}
+.dna-base-t {
+  stroke: var(--dna-t);
+}
+/* The backbone behind the base pairs is fainter, so the eye reads depth */
+.dna-back {
+  opacity: 0.4;
+}
+.dna-helix {
+  animation: dna-turn 2s linear infinite;
+}
+
+/* One turn is 120 units long, so sliding by one turn loops without a seam */
+@keyframes dna-turn {
+  to {
+    transform: translateX(-120px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dna-helix {
+    animation: none;
+  }
+}

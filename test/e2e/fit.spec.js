@@ -28,7 +28,7 @@ const settled = locator => locator.evaluate(el => Promise.allSettled(el.getAnima
 async function launched() {
   if (await page.evaluate(() => session.data.clusters.length > 0)) return;
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 async function openPane(name) {

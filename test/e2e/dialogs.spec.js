@@ -11,9 +11,9 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, '#licenseAgreement');
-  await page.click('#acceptAgreement');
-  await expect(page.locator('#licenseAgreement')).toBeHidden();
+  await waitForModal(page, '#license-agreement');
+  await page.click('#accept-agreement');
+  await expect(page.locator('#license-agreement')).toBeHidden();
 });
 test.afterAll(() => page.close());
 
@@ -26,11 +26,11 @@ test('the license is modal and stays open on Escape', async ({ browser }) => {
   const page = await browser.newPage();
   const pageErrors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, '#licenseAgreement');
-  const license = page.locator('#licenseAgreement');
+  await waitForModal(page, '#license-agreement');
+  const license = page.locator('#license-agreement');
   expect(await license.evaluate(el => el.tagName === 'DIALOG' && el.matches(':modal'))).toBe(true);
   // Accept has the focus, so Enter on first load agrees rather than rejects (#601)
-  expect(await page.evaluate(() => document.activeElement.id)).toBe('acceptAgreement');
+  expect(await page.evaluate(() => document.activeElement.id)).toBe('accept-agreement');
   // (Twice: a browser may close a dialog on a second Escape it couldn't cancel)
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
@@ -38,7 +38,7 @@ test('the license is modal and stays open on Escape', async ({ browser }) => {
   // Nor does a click on the dimmed page close it
   await page.mouse.click(5, 5);
   await expect(license).toBeVisible();
-  await page.click('#acceptAgreement');
+  await page.click('#accept-agreement');
   await expect(license).toBeHidden();
   expect(pageErrors).toEqual([]);
   await page.close();
@@ -46,13 +46,13 @@ test('the license is modal and stays open on Escape', async ({ browser }) => {
 
 // The dialogs the menus open: each one's item, and the menu's button gets the focus back
 const fromMenus = [
-  ['File', '#ShareDataTab', '#share-modal'],
-  ['File', '#StashDataTab', '#session-stash-modal'],
-  ['File', '#RecallDataTab', '#session-recall-modal'],
-  ['File', '#SaveDataTab', '#session-save-modal'],
-  ['File', '#NewTab', '#exit-modal'],
-  ['Help', '#HelpTab', '#help-modal'],
-  ['Help', '#AboutTab', '#about-modal']
+  ['File', '#share-data-tab', '#share-modal'],
+  ['File', '#stash-data-tab', '#session-stash-modal'],
+  ['File', '#recall-data-tab', '#session-recall-modal'],
+  ['File', '#save-data-tab', '#session-save-modal'],
+  ['File', '#new-tab', '#exit-modal'],
+  ['Help', '#help-tab', '#help-modal'],
+  ['Help', '#about-tab', '#about-modal']
 ];
 for (const [menu, item, dialog] of fromMenus) {
   test(`${dialog} closes on Escape, and the ${menu} menu's button has the focus back`, async () => {
@@ -79,7 +79,7 @@ test('a click on the dimmed page closes an action dialog', async () => {
 });
 
 test('Settings leaves the page in use, closes on Escape and gives the focus back', async () => {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   const settings = page.locator('#global-settings-modal');
   expect(await settings.evaluate(d => d.open && !d.matches(':modal'))).toBe(true);
@@ -92,7 +92,7 @@ test('Settings leaves the page in use, closes on Escape and gives the focus back
   await settings.locator('.modal-header .btn-close').focus();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
-  await expect(page.locator('#SettingsTab')).toBeFocused();
+  await expect(page.locator('#settings-tab')).toBeFocused();
 });
 
 test('a view\'s export dialog closes on Escape, and its button has the focus back', async () => {
@@ -129,18 +129,18 @@ test('the menus open as popovers under their buttons, and keep Bootstrap\'s keys
   await file.focus();
   await page.keyboard.press('ArrowDown');
   await expect(menu).toBeVisible();
-  expect(await focusedId()).toBe('NewTab');
+  expect(await focusedId()).toBe('new-tab');
   await page.keyboard.press('ArrowUp');
-  expect(await focusedId()).toBe('NewTab');
+  expect(await focusedId()).toBe('new-tab');
   await page.keyboard.press('ArrowDown');
-  expect(await focusedId()).toBe('OpenButton');
+  expect(await focusedId()).toBe('open-button');
   // Escape closes it and gives the focus back to the button
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(file).toBeFocused();
   // Up opens it at the last item
   await page.keyboard.press('ArrowUp');
-  expect(await focusedId()).toBe('AddDataTab');
+  expect(await focusedId()).toBe('add-data-tab');
   // Tabbing out closes it
   await page.keyboard.press('Tab');
   await expect(menu).toBeHidden();
@@ -158,7 +158,7 @@ test('the menus open as popovers under their buttons, and keep Bootstrap\'s keys
 test('a dialog opened from the keyboard takes the menu away, and closing it gives the focus back', async () => {
   await toggle('Help').focus();
   await page.keyboard.press('ArrowDown');
-  expect(await focusedId()).toBe('HelpTab');
+  expect(await focusedId()).toBe('help-tab');
   await page.keyboard.press('Enter');
   await waitForModal(page, '#help-modal');
   await expect(menuOf('Help')).toBeHidden();

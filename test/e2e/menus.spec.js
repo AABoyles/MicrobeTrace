@@ -9,9 +9,9 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   errors = watchErrors(page);
   await page.goto('/index.html');
-  await waitForModal(page, 'dialog#licenseAgreement');
-  await page.click('#acceptAgreement');
-  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
+  await waitForModal(page, 'dialog#license-agreement');
+  await page.click('#accept-agreement');
+  await expect(page.locator('dialog#license-agreement')).toBeHidden();
 });
 test.afterAll(() => page.close());
 
@@ -32,8 +32,8 @@ const dropZone = () => page.locator('#file-table .drop-zone');
 // Settings opens a dialog rather than a menu, and its label says so with an ellipsis, as the
 // other items that open a dialog do (#605)
 test('the Settings button says it opens a dialog (#605)', async () => {
-  await expect(page.locator('#SettingsTab')).toHaveText('Settings\u2026');
-  await page.click('#SettingsTab');
+  await expect(page.locator('#settings-tab')).toHaveText('Settings\u2026');
+  await page.click('#settings-tab');
   await expect(page.locator('#global-settings-modal')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#global-settings-modal')).toBeHidden();
@@ -46,7 +46,7 @@ const ensureData = async () => {
   await page.setInputFiles('#data-files', fixtures);
   await expect(rows()).toHaveCount(3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 };
 
@@ -54,15 +54,15 @@ test('the license reads as text, and its dialog has one id', async ({ browser })
   // Its own page, since the shared one has accepted the license already
   const page = await browser.newPage();
   await page.goto('/index.html');
-  await waitForModal(page, 'dialog#licenseAgreement');
-  const body = page.locator('#licenseAgreement .modal-body');
+  await waitForModal(page, 'dialog#license-agreement');
+  const body = page.locator('#license-agreement .modal-body');
   await expect(body.locator('pre')).toHaveCount(0);
   await expect(body.locator('p').first()).toContainText('provided "as is"');
   await expect(body).toContainText('Accept to agree to these terms.');
-  expect(await page.locator('[id="licenseAgreement"]').count()).toBe(1);
-  await expect(page.locator('#licenseAgreement')).toHaveAttribute('aria-labelledby', 'licenseAgreementLabel');
-  await page.click('#acceptAgreement');
-  await expect(page.locator('dialog#licenseAgreement')).toBeHidden();
+  expect(await page.locator('[id="license-agreement"]').count()).toBe(1);
+  await expect(page.locator('#license-agreement')).toHaveAttribute('aria-labelledby', 'license-agreement-label');
+  await page.click('#accept-agreement');
+  await expect(page.locator('dialog#license-agreement')).toBeHidden();
   await page.close();
 });
 
@@ -164,7 +164,7 @@ test('the loading dialog counts the files, and its log reads as text', async () 
   });
   expect(log.size).toBeGreaterThanOrEqual(12);
   expect(log.family).not.toMatch(/Courier|monospace/);
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 });
 
@@ -205,7 +205,7 @@ test('the File menu starts with New, says where stashes go, and shows its shortc
   const items = await openMenu('File');
   const labels = await items.locator('.dropdown-item').allInnerTexts();
   expect(labels.map(l => l.replace(/\s+/g, ' ').trim())).toEqual(['New', 'Open…', 'Save… Ctrl+S', ...(await page.evaluate(() => 'showSaveFilePicker' in self) ? ['Save As…'] : []), 'Share Without Identifiers…', 'Stash in Browser…', 'Recall from Browser…', 'Add Data']);
-  await expect(items.locator('#SaveDataTab .shortcut')).toHaveText('Ctrl+S');
+  await expect(items.locator('#save-data-tab .shortcut')).toHaveText('Ctrl+S');
   await closeMenu();
 });
 
@@ -265,7 +265,7 @@ test("exports suggest the view's name and the date", async () => {
 test('the stash dialogs speak plainly, and say where stashes are kept', async () => {
   await ensureData();
   await openMenu('File');
-  await page.click('#StashDataTab');
+  await page.click('#stash-data-tab');
   await waitForModal(page, '#session-stash-modal');
   const dialog = page.locator('#session-stash-modal');
   await expect(dialog.locator('.modal-title')).toHaveText('Stash in Browser');
@@ -276,7 +276,7 @@ test('the stash dialogs speak plainly, and say where stashes are kept', async ()
   await dialog.locator('.modal-header .btn-close').click();
   await expect(dialog).toBeHidden();
   await openMenu('File');
-  await page.click('#RecallDataTab');
+  await page.click('#recall-data-tab');
   await waitForModal(page, '#session-recall-modal');
   await expect(page.locator('#session-recall-modal .modal-title')).toHaveText('Recall from Browser');
   await page.locator('#session-recall-modal .modal-header .btn-close').click();
@@ -286,7 +286,7 @@ test('the stash dialogs speak plainly, and say where stashes are kept', async ()
 test('a new session puts search away again', async () => {
   await ensureData();
   await openMenu('File');
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   await page.click('#exit-button');
   await expect(page.locator('#search')).toBeDisabled();

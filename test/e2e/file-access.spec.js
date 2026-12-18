@@ -58,7 +58,7 @@ const saveDialog = async (page, name, compress) => {
   await page.locator('#save-data').click();
 };
 
-const fileMenu = page => page.locator('.nav-item.dropdown', { has: page.locator('#SaveDataTab') });
+const fileMenu = page => page.locator('.nav-item.dropdown', { has: page.locator('#save-data-tab') });
 
 test.describe('where the browser can save in place', () => {
   let page, errors, sessionText, downloads = 0;
@@ -74,8 +74,8 @@ test.describe('where the browser can save in place', () => {
   test.afterAll(() => page.close());
 
   test('the Save dialog asks where to save, and File > Save then writes that file again', async () => {
-    await expect(page.locator('#SaveAsTab')).toBeAttached();
-    expect(await page.locator('#SaveAsTab').evaluate(el => el.hidden)).toBe(false);
+    await expect(page.locator('#save-as-tab')).toBeAttached();
+    expect(await page.locator('#save-as-tab').evaluate(el => el.hidden)).toBe(false);
     await saveDialog(page, 'mine', false);
     await expect(page.locator('body')).toContainText('Saved as mine.microbetrace');
     expect(await page.evaluate(() => self.fileAccess.saves.map(o => o.suggestedName))).toEqual(['mine.microbetrace']);
@@ -85,8 +85,8 @@ test.describe('where the browser can save in place', () => {
     // Change something, then File > Save: no dialog, no picker, the same file written again
     await page.evaluate(() => MT.settings.set('node-radius', 37));
     await fileMenu(page).locator('.dropdown-toggle').click();
-    await expect(page.locator('#SaveDataTab')).toHaveText(/^Save\s/);
-    await page.locator('#SaveDataTab').click();
+    await expect(page.locator('#save-data-tab')).toHaveText(/^Save\s/);
+    await page.locator('#save-data-tab').click();
     await expect(page.locator('body')).toContainText('Saved to mine.microbetrace');
     await expect(page.locator('#session-save-modal')).toBeHidden();
     expect(await page.evaluate(() => [self.fileAccess.saves.length, self.fileAccess.handles[0].writes])).toEqual([1, 2]);
@@ -137,9 +137,9 @@ test.describe('where the browser can save in place', () => {
       self.fileAccess.permission = 'prompt'; // (a file that was opened is written only once allowed)
     }, text);
     await fileMenu(page).locator('.dropdown-toggle').click();
-    await page.locator('#OpenButton').click();
+    await page.locator('#open-button').click();
     await confirmReplace(page);
-    await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+    await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
     expect(await page.evaluate(() => self.fileAccess.opens)).toBe(1);
     await page.keyboard.press('Control+s');
     await page.waitForFunction(() => self.fileAccess.toOpen.writes === 1);
@@ -185,7 +185,7 @@ test.describe('where it can\'t (Firefox, Safari)', () => {
   test.afterAll(() => page.close());
 
   test('File > Save opens the dialog and downloads, every time, and there is no Save As', async () => {
-    expect(await page.locator('#SaveAsTab').evaluate(el => el.hidden)).toBe(true);
+    expect(await page.locator('#save-as-tab').evaluate(el => el.hidden)).toBe(true);
     for (const name of ['first', 'second']) {
       await page.keyboard.press('Control+s');
       await waitForModal(page, '#session-save-modal');
@@ -200,8 +200,8 @@ test.describe('where it can\'t (Firefox, Safari)', () => {
   });
 
   test('File > Open uses the file input', async () => {
-    await page.locator('.nav-item.dropdown', { has: page.locator('#OpenButton') }).locator('.dropdown-toggle').click();
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#OpenButton').click()]);
+    await page.locator('.nav-item.dropdown', { has: page.locator('#open-button') }).locator('.dropdown-toggle').click();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#open-button').click()]);
     expect(chooser.isMultiple()).toBe(false);
   });
 });

@@ -39,7 +39,7 @@ test('a map of 10,000 nodes and 70,000 links pans at several frames a second (#5
   await page.setInputFiles('#data-files', [nodesFile, linksFile]);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length === 2);
   await page.click('#launch');
-  await page.waitForFunction(n => session.data.nodes.length >= n && document.getElementById('numberOfNodes').textContent !== '', N, { timeout: 120000 });
+  await page.waitForFunction(n => session.data.nodes.length >= n && document.getElementById('number-of-nodes').textContent !== '', N, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
   // The map alone, so no other view's drawing shares the frames
   await page.evaluate(() => layout.contentItems.slice().forEach(i => i.remove()));

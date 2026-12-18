@@ -95,7 +95,7 @@ test('a 14 MB link list is added without holding the page, and parsed from its F
 
   await page.evaluate(() => { self.workerMessages = []; });
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 90000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 90000 });
   expect(await page.evaluate(() => self.workerMessages.filter(m => m.worker === 'parse-links.js'))).toEqual([{ worker: 'parse-links.js', file: true }]);
   expect(await page.evaluate(() => session.data.nodes.some(d => d._id === 'nœud-é'))).toBe(true);
   expect(errors).toEqual([]);
@@ -115,7 +115,7 @@ test('a 5 MB FASTA file is found to be one in a worker and its sequences parsed 
   expect(await page.evaluate(() => self.workerMessages)).toEqual([{ worker: 'detect-format.js', file: true }]);
   await page.evaluate(() => { self.workerMessages = []; });
   await page.click('#launch');
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', SEQS, { timeout: 90000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', SEQS, { timeout: 90000 });
   expect(await page.evaluate(() => self.workerMessages.filter(m => m.worker === 'parse-fasta.js'))).toEqual([{ worker: 'parse-fasta.js', file: true }]);
   expect(await page.evaluate(() => session.data.nodes[0].seq.length)).toBe(25000);
   expect(errors).toEqual([]);
@@ -129,7 +129,7 @@ test('a small file is told apart on the page, and its parser still gets the File
   await expect(page.locator('#file-table .file-table-row label:has(> input:checked)')).toHaveText('FASTA');
   expect(await page.evaluate(() => self.workerMessages)).toEqual([]);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   expect(await page.evaluate(() => self.workerMessages.filter(m => m.worker === 'parse-fasta.js'))).toEqual([{ worker: 'parse-fasta.js', file: true }]);
   expect(errors).toEqual([]);
 });
@@ -143,7 +143,7 @@ test('a large file\'s text is let go after a launch, and read from its File to s
   await page.setInputFiles('#data-files', fastaFile);
   await expect(page.locator('#file-table .file-table-row label:has(> input:checked)')).toHaveText('FASTA');
   await page.click('#launch');
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', SEQS, { timeout: 90000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', SEQS, { timeout: 90000 });
   await page.waitForFunction(() => session.files[0].contents === undefined);
   const text = fs.readFileSync(fastaFile, 'utf8');
 
@@ -172,7 +172,7 @@ test('a large file\'s text is let go after a launch, and read from its File to s
   // The saved file opens as any session does, with its text inline
   await page.goto('/index.html');
   await page.waitForFunction(() => self.MT && document.querySelector('#file-table'));
-  await page.setInputFiles('#OpenTab', savedPath);
+  await page.setInputFiles('#open-tab', savedPath);
   await page.waitForFunction(n => session.data.nodes.length === n, SEQS, { timeout: 90000 });
   expect(await pageSha()).toBe(sha(text));
   expect(errors).toEqual([]);

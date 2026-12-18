@@ -28,15 +28,15 @@ const input = ['seqs.fasta', 'links.csv', 'nodes.csv'].map(f => path.join(__dirn
   await page.addInitScript(() => { delete self.showSaveFilePicker; delete self.showOpenFilePicker; });
   await page.goto(url);
   await page.waitForSelector('#data-files', { state: 'attached' });
-  const accept = page.locator('#acceptAgreement');
+  const accept = page.locator('#accept-agreement');
   await accept.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await accept.isVisible()) await accept.click();
   await page.setInputFiles('#data-files', input);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => self.session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => self.session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   // The statistics are read once they stop changing as the layout settles
-  const stats = await untilStill(page, () => page.evaluate(() => ['numberOfNodes', 'numberOfVisibleLinks', 'numberOfSingletonNodes', 'numberOfDisjointComponents'].map(id => document.getElementById(id).textContent)));
+  const stats = await untilStill(page, () => page.evaluate(() => ['number-of-nodes', 'number-of-visible-links', 'number-of-singleton-nodes', 'number-of-disjoint-components'].map(id => document.getElementById(id).textContent)));
   console.log('Nodes, visible links, singletons, components:', JSON.stringify(stats));
   await page.keyboard.press('Control+s');
   await page.waitForSelector('#session-save-modal.show');

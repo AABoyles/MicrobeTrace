@@ -1,0 +1,30 @@
+/* The network summary along the bottom of the page, and its menu. */
+/* The network summary: one line along the bottom of the page, under every
+   view, rather than a box over the network (#529). It is the menu bar's color, so the views sit
+   between two bars of one color */
+.network-summary {
+  padding: 0.125rem 0.75rem;
+  color: var(--mt-text);
+  background: var(--bs-tertiary-bg);
+  border-top: 1px solid var(--mt-rule);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The dot between its groups */
+.network-summary .group-sep {
+  white-space: pre;
+  color: var(--mt-muted);
+}
+.network-statistics-context {
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+}
+/* The network summary along the bottom wraps its figures on a phone rather than
+   cutting them off ("0 s…", #603). Its groups keep their dots, and the menu can
+   still hide figures */
+@media (max-width: 575.98px) {
+  .network-summary {
+    white-space: normal;
+  }
+}

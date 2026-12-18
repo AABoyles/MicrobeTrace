@@ -200,7 +200,7 @@ const text = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 const isOff = (el, root) => {
   for (let e = el; e && e !== root; e = e.parentElement) {
     if (e.matches('.left-pane, .tab-pane, .collapse, .modal')) continue;
-    if (e.hidden || e.style.display === 'none' || e.classList.contains('d-none') || getComputedStyle(e).display === 'none') return true;
+    if (e.hidden || getComputedStyle(e).display === 'none') return true;
   }
   return false;
 };
@@ -216,7 +216,7 @@ function labelOf(el, root) {
   // checkboxes share a fieldset with its Find box)
   const wrapping = el.closest('label');
   if (wrapping && text(wrapping)) return text(wrapping);
-  const group = el.closest('.form-group, .row');
+  const group = el.closest('.row > div.col, .row');
   if (group) {
     const l = group.querySelector('label, .col-3, .col-4, .col-5');
     if (l && !l.contains(el) && text(l)) return text(l);

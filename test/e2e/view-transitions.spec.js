@@ -16,7 +16,7 @@ test.afterAll(() => page.close());
 // Opens the Styling tab unless the theme choice is already showing, so each test can run alone
 const showThemeChoice = async () => {
   if (await page.locator('#theme-choice').isVisible()) return;
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await page.locator('#global-settings-modal #style-tab').click();
 };

@@ -16,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
   await page.setInputFiles('#data-files', fixtures);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
 });
 test.afterAll(() => page.close());
 
@@ -64,16 +64,16 @@ test('a compressed save is a gzip that opens directly, without loading SheetJS, 
   expect(bytes.length).toBeLessThan(plain);
   expect(await page.evaluate(() => typeof XLSX !== 'undefined')).toBe(hadSheets);
   const before = await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }));
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', before.nodes, { timeout: 60000 });
   expect(await page.evaluate(() => ({ nodes: session.data.nodes.length, links: session.data.links.length, seq: session.data.nodes[0].seq }))).toEqual(before);
   // Opened by its bytes, whatever it is called
   const renamed = path.join(os.tmpdir(), 'renamed-' + Date.now() + '.bin');
   fs.copyFileSync(copy, renamed);
-  await page.setInputFiles('#OpenTab', renamed);
+  await page.setInputFiles('#open-tab', renamed);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', before.nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', before.nodes, { timeout: 60000 });
 });
 
 test('a gzip that inflates past the limit is refused with a plain message, quickly (#483)', { tag: '@slow' }, async () => {
@@ -84,7 +84,7 @@ test('a gzip that inflates past the limit is refused with a plain message, quick
     return Array.from(new Uint8Array(out));
   });
   const nodes = await page.evaluate(() => session.data.nodes.length);
-  await page.setInputFiles('#OpenTab', { name: 'bomb.microbetrace.gz', mimeType: 'application/gzip', buffer: Buffer.from(bomb) });
+  await page.setInputFiles('#open-tab', { name: 'bomb.microbetrace.gz', mimeType: 'application/gzip', buffer: Buffer.from(bomb) });
   await confirmReplace(page).catch(() => {});
   await expect(page.locator('body')).toContainText('more than 256 MB once unzipped');
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(nodes);
@@ -100,9 +100,9 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
   fs.writeFileSync(d, Buffer.from(session));
   const copy = d;
   const nodes = await page.evaluate(() => session.data.nodes.length);
-  await page.setInputFiles('#OpenTab', copy);
+  await page.setInputFiles('#open-tab', copy);
   await confirmReplace(page);
-  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('numberOfNodes').textContent !== '', nodes, { timeout: 60000 });
+  await page.waitForFunction(n => session.data.nodes.length === n && document.getElementById('number-of-nodes').textContent !== '', nodes, { timeout: 60000 });
 
   const bytes = await page.evaluate(async () => {
     const { makeZip } = await import('/src/zip.js');
@@ -110,7 +110,7 @@ test('a .zip saved by an earlier version still opens, and a .zip without a sessi
   });
   const bad = path.join(os.tmpdir(), 'bad-' + Date.now() + '.zip');
   fs.writeFileSync(bad, Buffer.from(bytes));
-  await page.setInputFiles('#OpenTab', bad);
+  await page.setInputFiles('#open-tab', bad);
   await confirmReplace(page).catch(() => {});
   await expect(page.locator('body')).toContainText('has no MicrobeTrace session in it');
 });
@@ -130,6 +130,66 @@ test('image export has no watermark control, explains Scale and Resolution, and 
   const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('.export-button').click()]);
   expect(download.suggestedFilename()).toBe('figure.png');
   await closeView(page, 'graph');
+});
+
+// Adds `rules` to the page's own stylesheet and an SVG of two 10px squares, .mt693-a and
+// .mt693-b, inside a div of class mt693-host; exports it both ways, and gives the SVG file's
+// markup and the colour of each square in the PNG. Then takes the rules and the SVG out (#693).
+const exportBothWays = (page, rules) => page.evaluate(async rules => {
+  const sheet = Array.from(document.styleSheets).find(s => s.href && s.href.endsWith('/src/css/utilities.css'));
+  const ns = 'http://www.w3.org/2000/svg';
+  const host = document.createElement('div');
+  host.className = 'mt693-host';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '10');
+  for (const [name, x] of [['mt693-a', 0], ['mt693-b', 10]]) {
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('class', name);
+    rect.setAttribute('x', String(x));
+    rect.setAttribute('width', '10');
+    rect.setAttribute('height', '10');
+    svg.append(rect);
+  }
+  host.append(svg);
+  document.body.append(host);
+  const added = rules.map(rule => sheet.insertRule(rule, sheet.cssRules.length));
+  try {
+    const markup = MT.unparseSVG(svg);
+    const bitmap = await createImageBitmap(await MT.svgImage(svg, { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const colour = x => Array.from(context.getImageData(x, 5, 1, 1).data.slice(0, 3)).join(',');
+    return { markup, a: colour(5), b: colour(15) };
+  } finally {
+    for (const index of added.reverse()) sheet.deleteRule(index);
+    host.remove();
+  }
+}, rules);
+
+test('a rule inside @media reaches both a PNG and an SVG export (#693)', async () => {
+  const { markup, a, b } = await exportBothWays(page, [
+    '@media all { .mt693-a { fill: rgb(10, 20, 30); } }',
+    '@media not all { .mt693-b { fill: rgb(1, 2, 3); } }'
+  ]);
+  expect(markup).toMatch(/@media all \{\s*\.mt693-a \{ fill: rgb\(10, 20, 30\); \}\s*\}/);
+  expect(a).toBe('10,20,30');
+  expect(b).toBe('0,0,0');
+});
+
+test('a rule inside an @scope the SVG is in reaches both exports, unwrapped; one it is not in reaches neither (#693)', async () => {
+  const { markup, a, b } = await exportBothWays(page, [
+    '@scope (.mt693-host) { .mt693-a { fill: rgb(40, 50, 60); } }',
+    '@scope (.mt693-elsewhere) { .mt693-b { fill: rgb(70, 80, 90); } }'
+  ]);
+  expect(markup).toContain('.mt693-a { fill: rgb(40, 50, 60); }');
+  expect(markup).not.toContain('@scope');
+  expect(markup).not.toContain('70, 80, 90');
+  expect(a).toBe('40,50,60');
+  expect(b).toBe('0,0,0');
 });
 
 test('a non-GeoJSON file is refused with a message, not an alert', async () => {

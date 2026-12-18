@@ -214,7 +214,7 @@ test('legend rows move with Alt+Arrow and by dragging', async () => {
 
 test('the tips are in the Help (from the Help menu) and the network settings', async () => {
   await page.locator('.nav-link.dropdown-toggle', { hasText: 'Help' }).click();
-  await page.locator('#ShortcutsTab').click();
+  await page.locator('#shortcuts-tab').click();
   await waitForModal(page, '#help-modal');
   await expect(page.locator('#help-shortcuts-table')).toBeInViewport();
   await expect(page.locator('#help-shortcuts-table')).toContainText('Ctrl + drag');

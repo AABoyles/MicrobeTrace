@@ -20,7 +20,7 @@ const primary = () => page.evaluate(() => getComputedStyle(document.body).getPro
 const rgb = hex => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
 const settings = () => page.locator('#global-settings-modal');
 async function openSettings(tab) {
-  await page.click('#SettingsTab');
+  await page.click('#settings-tab');
   await waitForModal(page, '#global-settings-modal');
   await settings().locator('.nav-link', { hasText: tab }).click();
 }
@@ -32,7 +32,7 @@ async function closeSettings() {
 
 test('links look like links, and say where they go', async () => {
   await page.locator('nav .dropdown-toggle', { hasText: 'Help' }).click();
-  await page.click('#AboutTab');
+  await page.click('#about-tab');
   await waitForModal(page, '#about-modal');
   const link = page.locator('#about-modal a', { hasText: 'Read the MicrobeTrace wiki' });
   await expect(link).toBeVisible();
@@ -96,7 +96,7 @@ test('primary buttons use one blue in every state, and secondary actions are not
   await button.blur();
   // Leave Session's Cancel isn't styled as the main action
   await page.locator('nav .dropdown-toggle', { hasText: 'File' }).click();
-  await page.click('#NewTab');
+  await page.click('#new-tab');
   await waitForModal(page, '#exit-modal');
   await expect(page.locator('#exit-modal button', { hasText: 'Cancel' })).not.toHaveClass(/btn-primary/);
   await page.locator('#exit-modal button', { hasText: 'Cancel' }).click();

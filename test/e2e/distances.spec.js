@@ -34,7 +34,7 @@ async function launch(page) {
   await page.setInputFiles('#data-files', fixtures);
   await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 3);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 120000 });
+  await page.waitForFunction(() => session.data.clusters.length > 0 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 120000 });
   await page.waitForFunction(() => !layout.contentItems.some(i => i.componentType === 'files'));
 }
 // Launches with SNPs and K2P also computed, unless the network is already up, so that a test
@@ -177,9 +177,9 @@ test('the metrics, and the one filtered on, are saved with the session', async (
 
   // (Until the file is read, the session open is the one saved)
   await page.evaluate(() => { window.before = session.style.widgets; });
-  await page.setInputFiles('#OpenTab', saved);
+  await page.setInputFiles('#open-tab', saved);
   await confirmReplace(page);
-  await page.waitForFunction(() => session.style.widgets !== window.before && document.getElementById('numberOfNodes').textContent !== '' && session.data.graph.edgeCount > 0, null, { timeout: 60000 });
+  await page.waitForFunction(() => session.style.widgets !== window.before && document.getElementById('number-of-nodes').textContent !== '' && session.data.graph.edgeCount > 0, null, { timeout: 60000 });
   const after = await total(page, 'k2p');
   expect(after.count).toBe(before.count);
   expect(after.sum).toBeCloseTo(before.sum, 3);
@@ -216,7 +216,7 @@ test('a session from before keeps filtering on its distances', async () => {
   old.style.widgets['link-threshold'] = 0.015;
   const file = path.join(path.dirname(saved), 'before.microbetrace');
   fs.writeFileSync(file, JSON.stringify(old));
-  await page.setInputFiles('#OpenTab', file);
+  await page.setInputFiles('#open-tab', file);
   await confirmReplace(page);
   await expect.poll(() => get('link-sort-variable')).toBe('distance');
   const within = await page.evaluate(() => {

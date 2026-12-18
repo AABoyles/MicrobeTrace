@@ -66,7 +66,22 @@ const widgetSelectors = [
     message: "Write settings through MT.settings.set (src/settings.js), not a widgets object directly (#327)",
   },
 ];
-const noDirectWidgets = { "no-restricted-syntax": ["error", ...widgetSelectors], "mt/no-direct-data": "error", "mt/no-html-sinks": "error" };
+// Elements are shown and hidden with the hidden attribute (or a state class such as a dropdown
+// menu's .show), which Bootstrap's [hidden] rule backs, not with style.display (#694): that copies
+// layout into script, and "" falls back to whatever the stylesheet says. These catch el.style.display
+// (read or written), d3's .style('display', ...), setProperty('display', ...) and a display key in
+// Object.assign(el.style, {...}).
+const displayMessage = "Show and hide with the hidden attribute or a state class, not style.display (#694)";
+const displaySelectors = [
+  { selector: "MemberExpression[object.property.name='style'][property.name='display']", message: displayMessage },
+  { selector: "MemberExpression[object.property.name='style'][property.value='display']", message: displayMessage },
+  { selector: "CallExpression[callee.property.name=/^(style|setProperty)$/][arguments.0.value='display']", message: displayMessage },
+  {
+    selector: "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.property.name='style'] > ObjectExpression > Property[key.name='display']",
+    message: displayMessage,
+  },
+];
+const noDirectWidgets = { "no-restricted-syntax": ["error", ...widgetSelectors, ...displaySelectors], "mt/no-direct-data": "error", "mt/no-html-sinks": "error" };
 
 const common = { ecmaVersion: "latest" };
 

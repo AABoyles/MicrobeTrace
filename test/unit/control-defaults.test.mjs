@@ -53,7 +53,7 @@ function controls(file) {
       const body = html.slice(m.index, html.indexOf('</select>', m.index));
       const options = [...body.matchAll(/<option\b([^>]*)>([^<]*)/gi)].map(o => ({ a: attributes(o[1]), text: o[2].trim() }));
       // Filled with the data's variables (MT.fillSelect) or the view's own choices as it opens
-      control.filled = /\b(node|link)Variables\b/.test(a.class || '') || !options.length;
+      control.filled = /\b(node|link)-variables\b/.test(a.class || '') || !options.length;
       const chosen = options.find(o => 'selected' in o.a) || options[0];
       control.value = chosen ? (chosen.a.value ?? chosen.text) : '';
     } else if (tag === 'textarea') {

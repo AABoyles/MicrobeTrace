@@ -138,7 +138,7 @@ test('the globe zooms to the nodes, has a Fit button, and calls its countries Bo
   const whole = await root.evaluate(el => Math.min(el.clientWidth, el.clientHeight) / 2 - 50);
   await expect.poll(scale).toBeGreaterThan(whole * 1.5);
   await expect(root.locator('button[title="Fit to the Nodes"]')).toBeVisible();
-  await expect(root.locator('.left-pane .form-group', { hasText: 'Borders' })).toHaveCount(1);
+  await expect(root.locator('.left-pane .row', { hasText: 'Borders' })).toHaveCount(1);
   await set('map-projection', 'mercator');
 });
 

@@ -79,7 +79,7 @@ test('opening a zipped session fetches no spreadsheet bundle', async ({ page }) 
   const { makeZip } = await import('../../src/zip.js');
   const session = fs.readFileSync(path.join(root, 'demo', 'Demo_outbreak_session.microbetrace'), 'utf8');
   const zip = Buffer.from(await (await makeZip([['demo.microbetrace', session]])).arrayBuffer());
-  await page.setInputFiles('#OpenTab', { name: 'demo.zip', mimeType: 'application/zip', buffer: zip });
+  await page.setInputFiles('#open-tab', { name: 'demo.zip', mimeType: 'application/zip', buffer: zip });
   await confirmReplace(page).catch(() => {});
   await page.waitForFunction(() => session.data.nodes.length > 0, null, { timeout: 60000 });
   expect(requested).not.toContain('xlsx');

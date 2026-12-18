@@ -288,7 +288,7 @@ test('each leaf is drawn in its node color at its depth in the tree, rerooted to
   await page.evaluate(() => { document.querySelector('.generate-number').value = 60; document.querySelector('.generate-sequences').click(); });
   await expect(page.locator('#file-table .file-table-row')).toHaveCount(2);
   await page.click('#launch');
-  await page.waitForFunction(() => session.data.nodes.length === 60 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
+  await page.waitForFunction(() => session.data.nodes.length === 60 && document.getElementById('number-of-nodes').textContent !== '', null, { timeout: 60000 });
   await page.evaluate(() => { MT.settings.set('tree-animation-on', false); MT.settings.set('tree-type', 'tree'); MT.settings.set('node-color-variable', 'generation'); });
   await launchView(page, 'phylogenetic_tree');
   const view = page.locator('.lm_content:has(button[title="Export Phylogenetic Tree"])');
