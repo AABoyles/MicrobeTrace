@@ -1,7 +1,6 @@
 # MicrobeTrace server image (#198). The base images are pinned by digest (#406);
 # Dependabot's docker ecosystem proposes newer ones. No `# syntax=` line: the
-# Dockerfile frontend built into BuildKit has everything this file uses (cache
-# mounts included), and fetching docker/dockerfile from Docker Hub was the build's
+# Dockerfile frontend built into BuildKit has everything this file uses, and fetching docker/dockerfile from Docker Hub was the build's
 # one pull from there, which failed CI with Docker Hub's sign-in errors.
 #
 #   docker build -t microbetrace .
@@ -13,10 +12,11 @@
 # Bundle dist/, vendor/ and fonts/ and the service worker (none of them are
 # committed, #325), then build the published site (exactly the files the app
 # needs, as on GitHub Pages). The bundles need the dev dependencies (esbuild and
-# the libraries), so the build stage installs everything once (#344). The cache
-# mount keeps npm's download cache between builds without putting it in the
-# image. The build stage runs as root, so npm's cache is /root/.npm (npm config get
-# cache). The -dev image has npm; the runtime image does not need it, nor any
+# the libraries), so the build stage installs everything once (#344). There is no
+# cache mount for npm's downloads: Railway refuses one whose id lacks its own
+# prefix, which names the service, so no id works both there and elsewhere. The
+# install has a layer of its own, which is reused until the lockfile changes, and
+# npm's cache stays in the build stage, not the image. The -dev image has npm; the runtime image does not need it, nor any
 # node_modules: server.js uses only Node's own modules (#566).
 FROM dhi.io/node:26-alpine-dev@sha256:f0d811ce1426cf48a31495a9ea7e09fbbe202c4d885cc367af572edd774b9dc6 AS build
 WORKDIR /build
@@ -24,7 +24,7 @@ WORKDIR /build
 # An edit to the app no longer reinstalls the packages or refetches the map data, and one outside
 # index.html, src/ and components/ (which the bundles scan for icon names) doesn't rebuild the bundles.
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,id=npm,target=/root/.npm npm ci
+RUN npm ci
 COPY scripts/ ./scripts/
 # The map's detailed data (geodata/, #504) is made only by the release workflow; the image takes it
 # from this version's release archive, checked against GitHub's SHA-256 digest. With no release for
