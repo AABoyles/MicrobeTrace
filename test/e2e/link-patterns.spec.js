@@ -79,7 +79,8 @@ test('the link legend can be hidden, and comes back with its variable', async ()
 const hint = () => page.locator('.toast:visible', { hasText: 'hard to tell apart by color alone' });
 
 test('a categorical node color with more than a few values is offered as shapes, once', async () => {
-  await page.evaluate(() => MT.settings.set('node-color-variable', 'state'));
+  // Latitude's numbers are taken as categories here; as a ramp they aren't offered (#571, below)
+  await page.evaluate(() => { MT.settings.set('node-color-numeric', 'categories'); MT.settings.set('node-color-variable', 'state'); });
   // Six values (five states, and (Empty) for the node the file doesn't give one): no suggestion
   await expect(hint()).toHaveCount(0);
   // Latitude has 18 values: the suggestion is a toast with a button that shows them as shapes
@@ -99,6 +100,19 @@ test('a categorical node color with more than a few values is offered as shapes,
   await page.evaluate(() => MT.settings.set('node-symbol-variable', 'None'));
   await page.evaluate(() => MT.settings.set('node-color-variable', 'lat'));
   await expect(hint()).toHaveCount(0);
+  await page.evaluate(() => { MT.settings.set('node-color-variable', 'None'); MT.settings.set('node-color-numeric', 'ramp'); });
+  expect(errors).toEqual([]);
+});
+
+test('a numeric node color on a ramp is not offered as shapes (#571)', async () => {
+  await page.evaluate(() => {
+    MT.settings.set('node-symbol-variable', 'None');
+    MT.settings.set('node-color-numeric', 'ramp');
+    MT.settings.set('node-color-variable', 'lon');
+  });
+  await expect(page.locator('#node-color-table .legend-ramp')).toHaveCount(1);
+  await expect(hint()).toHaveCount(0);
+  await page.evaluate(() => MT.settings.set('node-color-variable', 'None'));
   expect(errors).toEqual([]);
 });
 

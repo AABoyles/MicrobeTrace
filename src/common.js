@@ -235,6 +235,7 @@ MT.defaultWidgets = {
   "map-states-show": true, // the US states, and zoomed in where geodata/ is installed, every country's provinces
   "network-friction": 0.4,
   "network-gravity": 0.05,
+  "network-layout": "force", // or "components": the clusters arranged by size, singletons at the bottom (#574)
   "network-link-strength": 0.125,
   "node-charge": 200,
   "node-color": "#1f77b4",
@@ -243,6 +244,17 @@ MT.defaultWidgets = {
   "node-color-table-counts": true,
   "node-color-table-frequencies": false,
   "node-color-variable": "None",
+  // A numeric node field is colored with a ramp (#571), unless its numbers are codes
+  // ("categories"); the ramp's scheme ("viridis", "cividis", "plasma", "inferno", or "stops":
+  // the low, medium and high colors below), its scale ("linear", "quantile" or "log"), and the
+  // color of nodes with no value
+  "node-color-numeric": "ramp",
+  "node-color-scheme": "viridis",
+  "node-color-ramp-scale": "linear",
+  "node-color-low": "#313695",
+  "node-color-medium": "#ffffbf",
+  "node-color-high": "#a50026",
+  "node-color-missing": "#bdbdbd",
   // Rules on node values and the network's structure that hide the nodes failing them, or select
   // those passing (#456, #588; see src/node-filters.js)
   "node-filters": { match: "all", rules: [], action: "filter" },

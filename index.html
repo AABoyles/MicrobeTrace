@@ -548,6 +548,62 @@
                   </select>
                 </div>
               </div>
+              <div class="form-group row node-color-numeric-row" title="Color a numeric field with a ramp, or give each number a color of its own, as for codes" hidden>
+                <div class="col-4"><label for="node-color-numeric">Numbers As</label></div>
+                <div class="col-8">
+                  <select id="node-color-numeric" class="form-select form-select-sm" data-setting="node-color-numeric">
+                    <option value="ramp">A color ramp</option>
+                    <option value="categories">Categories</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group row node-color-ramp-row" title="Which colors should the ramp run through?" hidden>
+                <div class="col-4"><label for="node-color-scheme">Color Ramp</label></div>
+                <div class="col-8">
+                  <select id="node-color-scheme" class="form-select form-select-sm" data-setting="node-color-scheme">
+                    <option value="viridis">Viridis</option>
+                    <option value="cividis">Cividis</option>
+                    <option value="plasma">Plasma</option>
+                    <option value="inferno">Inferno</option>
+                    <option value="stops">Low, medium and high colors</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group row node-color-ramp-row" title="How are values placed on the ramp?" hidden>
+                <div class="col-4"><label for="node-color-ramp-scale">Ramp Scale</label></div>
+                <div class="col-8">
+                  <select id="node-color-ramp-scale" class="form-select form-select-sm" data-setting="node-color-ramp-scale" aria-describedby="node-color-ramp-scale-help">
+                    <option value="linear">Linear</option>
+                    <option value="quantile">By rank</option>
+                    <option value="log">Log</option>
+                  </select>
+                  <div id="node-color-ramp-scale-help" class="form-text small">By rank spreads skewed values evenly; log suits values spanning several orders of magnitude.</div>
+                </div>
+              </div>
+              <div class="form-group row node-color-stops-row" hidden>
+                <div class="col-4"><label for="node-color-low">Lowest</label></div>
+                <div class="col-8">
+                  <input type="color" id="node-color-low" data-setting="node-color-low" class="form-control form-control-sm" value="#313695">
+                </div>
+              </div>
+              <div class="form-group row node-color-stops-row" hidden>
+                <div class="col-4"><label for="node-color-medium">Middle</label></div>
+                <div class="col-8">
+                  <input type="color" id="node-color-medium" data-setting="node-color-medium" class="form-control form-control-sm" value="#ffffbf">
+                </div>
+              </div>
+              <div class="form-group row node-color-stops-row" hidden>
+                <div class="col-4"><label for="node-color-high">Highest</label></div>
+                <div class="col-8">
+                  <input type="color" id="node-color-high" data-setting="node-color-high" class="form-control form-control-sm" value="#a50026">
+                </div>
+              </div>
+              <div class="form-group row node-color-ramp-row" title="What color should nodes with no value be?" hidden>
+                <div class="col-4"><label for="node-color-missing">No Value</label></div>
+                <div class="col-8">
+                  <input type="color" id="node-color-missing" data-setting="node-color-missing" class="form-control form-control-sm" value="#bdbdbd">
+                </div>
+              </div>
               <div class="form-group row node-color-table-row" title="Should MicrobeTrace Classic display the table of colors?">
                 <div class="col-4">Node Color Table</div>
                 <div class="col-8">

@@ -8,7 +8,7 @@ import { scriptURL } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
 import { dashStyles, linkColor, linkPattern, linkWidths, nodeAreas, nodeColor, nodeSymbol, redrawNodes, scaleLinkWidth, setLinkOpacity, updateArrows, updateLinkColor, updateNodeColors, updateSelection, useStyling } from './network/styling.js';
 import { bindBrush, bindHover, hideTooltip, showLinkTooltip, tooltipVariables, useInteraction } from './network/interaction.js';
-import { initialPositions, SPACE } from './network/positions.js';
+import { arrangeComponents, initialPositions, SPACE } from './network/positions.js';
 import { bindControls as bindIn, showRows, subscribeSettings as subscribeIn } from './network/controls.js';
 import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './network/keyboard.js';
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
@@ -89,6 +89,8 @@ function createViewState(root, settings, events) {
     layoutStart: 0, steps: 0, lastFit: 0, watch: null, warming: false, lastSeen: null, seen: null,
     menuNode: null,
     dragging: false,  // a node is being dragged, with the layout kept warm (#556)
+    // The clusters-by-size arrangement (#574), and whether the nodes are pulled to it on the GPU
+    arrangement: null, attracting: false,
     // The search's node and its halo (#575): its ID, whether it pulses, since when, its frame,
     // and whether it waits for the view to be shown to be brought into view
     haloId: null, haloAnimating: false, haloStart: 0, haloFrame: 0, haloPending: false,
@@ -135,15 +137,29 @@ function rgba(color, alpha) {
 
 // Layout and simulation ---------------------------------------------------------
 
+// Whether the clusters are arranged by size (#574), rather than left where the forces put them
+const byComponents = view => view.get('network-layout') === 'components';
+
+// How hard each node is pulled towards its component's place when the clusters are arranged by
+// size (#574): enough to hold the packing against the repulsion between neighbouring components
+const COMPONENT_PULL = 0.05;
+
+// The distance between linked nodes, in simulation space
+const linkDistance = view => 50 + 1.4 * parseFloat(view.get('link-length'));
+
 // The settings were made for d3-force. These scales give about the same
 // layout at their defaults (spread, link lengths) with cosmos.gl's forces.
+// With the clusters arranged by size, each component's own pull takes the place of gravity,
+// which would draw them all to the middle (#574).
 function physics(view) {
+  const components = byComponents(view);
   return {
     simulationRepulsion: view.get('node-charge') * 0.08,
-    simulationGravity: view.get('network-gravity'),
+    simulationGravity: components ? 0 : view.get('network-gravity'),
+    simulationAttractor: components ? COMPONENT_PULL : 0,
     simulationFriction: 1 - view.get('network-friction') * 0.375,
     simulationLinkSpring: view.get('network-link-strength') * 2.4,
-    simulationLinkDistance: 50 + 1.4 * parseFloat(view.get('link-length')),
+    simulationLinkDistance: linkDistance(view),
     simulationCluster: view.get('polygons-show') ? view.get('polygons-gather-force') * 50 : 0
   };
 }
@@ -438,10 +454,14 @@ function render(view) {
     pairs[2 * i + 1] = view.pointIndex.get(l.target);
   });
 
+  // With the clusters arranged by size, the components are found and packed again for the new
+  // links: the nodes keep their places and are pulled to their components' new ones (#574)
+  view.arrangement = byComponents(view) ? arrangeComponents(view.points.length, pairs, linkDistance(view)) : null;
   if (!same) {
-    view.graph.setPointPositions(initialPositions(view));
+    view.graph.setPointPositions(initialPositions(view, view.arrangement));
     view.snapPositions = true;
   }
+  setAttractors(view);
   view.graph.setLinks(pairs);
   describeView(view);
   redrawNodes(view);
@@ -454,6 +474,61 @@ function render(view) {
   updateTracking(view);
   refresh(view).then(() => view.graph && startLayout(view, 0.3));
   app.MT.time('Network render', start);
+}
+
+// Each node's pull towards its component's place, or none (#574). (cosmos.gl takes one pair a
+// point, so this follows setPointPositions.)
+function setAttractors(view) {
+  if (view.arrangement) {
+    view.graph.setPointAttractors(view.arrangement.attractors);
+    view.attracting = true;
+  } else if (view.attracting) {
+    view.graph.setPointAttractors(new Float32Array(2 * view.points.length).fill(NaN));
+    view.attracting = false;
+  }
+}
+
+// The layout mode changed (#574). Arranged by size, every node that isn't pinned starts again in
+// its component's place, so the arrangement shows at once, even with reduced motion (where the
+// layout is held still after a moment); the forces then lay out each component on its own. Back
+// to the force layout, the nodes stay where they are and the forces take over.
+function rearrange(view) {
+  if (!view.graph || view.hidden) {
+    view.stale = true;
+    return;
+  }
+  if (!view.points.length) return;
+  const pairs = new Float32Array(view.links.length * 2);
+  view.links.forEach((l, i) => {
+    pairs[2 * i] = view.pointIndex.get(l.source);
+    pairs[2 * i + 1] = view.pointIndex.get(l.target);
+  });
+  view.arrangement = byComponents(view) ? arrangeComponents(view.points.length, pairs, linkDistance(view)) : null;
+  let pos = null;
+  if (view.arrangement) {
+    syncPositions(view);
+    const starts = view.arrangement.starts;
+    pos = new Float32Array(2 * view.points.length);
+    view.points.forEach((d, i) => {
+      const keep = d.fixed && typeof d.fx === 'number';
+      pos[2 * i] = keep ? d.fx : starts[2 * i];
+      pos[2 * i + 1] = keep ? d.fy : starts[2 * i + 1];
+      if (!keep) {
+        d.x = pos[2 * i];
+        d.y = pos[2 * i + 1];
+      }
+    });
+    view.graph.setPointPositions(pos);
+    view.snapPositions = true;
+    view.autoFit = true;
+  }
+  setAttractors(view);
+  view.graph.setConfigPartial(physics(view));
+  refresh(view).then(() => {
+    if (!view.graph) return;
+    startLayout(view, 0.3);
+    if (pos) fit(view, app.MT.reducedMotion() ? 0 : 500, pos);
+  });
 }
 
 // Fits the network to the view, leaving the docked tables at the right
@@ -499,7 +574,7 @@ function clickHandler(view, index, position, event) {
 }
 
 // What the controls and the settings wiring need of the view, given to them rather than imported (#614)
-const controlOps = () => ({ app, tooltipVariables, showPinned, pinAll, fit, fitSoon, buildExportSVG, exportGraphML, redrawLabels, redrawNodes, showSymbolTable, reheat,
+const controlOps = () => ({ app, rearrange, tooltipVariables, showPinned, pinAll, fit, fitSoon, buildExportSVG, exportGraphML, redrawLabels, redrawNodes, showSymbolTable, reheat,
   updateArrows, updateLinkColor, showDashTable, drawOverlays, setLinkOpacity, scaleLinkWidth, regroup, showPolygonTable, setBackground, updateNodeColors, updateSelection, renderSoon });
 const bindControls = view => bindIn(view, controlOps());
 const subscribeSettings = (view, floaters) => subscribeIn(view, floaters, controlOps());
@@ -721,6 +796,8 @@ export function mount(root, ctx) {
     get halo() { return { id: view.haloId, index: haloIndex(view), animating: view.haloAnimating, colors: (halo(view) || {}).colors }; },
     // Whether a drag keeps the layout warm (for tests, #556)
     get dragging() { return view.dragging; },
+    // The clusters-by-size arrangement, when it's on (for tests, #574)
+    get arrangement() { return view.arrangement; },
     focus: i => focusPoint(view, i),
     drawn: view.drawn,
     render: () => render(view),
