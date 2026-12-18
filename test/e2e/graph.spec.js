@@ -235,9 +235,12 @@ test('a scatterplot zooms with the wheel, pans by dragging, by keys, and resets 
   await page.keyboard.press('-');
   await expect.poll(span).toBeGreaterThan(zoomedSpan / 1.5);
   // A redraw for another setting keeps where it was
-  // (The zoom from the key may still be easing: wait for the ticks to stop changing)
+  // (The zoom from the key may still be easing. Equal ticks on two reads don't prove it has stopped,
+  // as a loaded machine can skip frames between them (#686): wait for d3 to report no transition
+  // under way on the SVG, and the ticks to hold still across that)
+  const easing = () => svg.evaluate(el => d3.active(el) !== null);
   let kept = await span();
-  await expect.poll(async () => { const was = kept; kept = await span(); return was === kept; }).toBe(true);
+  await expect.poll(async () => { const was = kept; kept = await span(); return !(await easing()) && was === kept; }).toBe(true);
   await set({ 'graph-horizontal': true });
   await expect.poll(span).toBeCloseTo(kept, 5);
   await set({ 'graph-horizontal': false });
