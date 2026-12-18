@@ -181,9 +181,10 @@ test('M opens the node menu, whose items take the arrows, and Escape returns to 
   await expect(menu.locator('.pin-node')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.locator('.copy-id')).toBeFocused();
+  // (Up from the first goes round to the last)
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await expect(menu.locator('.view-attributes')).toBeFocused();
+  await expect(menu.locator('.links-away')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(network()).toBeFocused();
@@ -198,7 +199,9 @@ test('M opens the node menu, whose items take the arrows, and Escape returns to 
   expect(await page.evaluate(() => temp.network.points[0].fixed)).toBe(false);
   // ...from the attributes dialog too
   await page.keyboard.press('m');
-  await page.keyboard.press('ArrowUp');
+  // (View Attributes is three up from the first, past the path tools)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.network-context-menu .view-attributes')).toBeFocused();
   await page.keyboard.press(' ');
   await waitForModal(page, '.network-attribute-modal');
   await expect(page.locator('.network-attribute-modal tbody')).toContainText(await focusedId());

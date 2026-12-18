@@ -16,6 +16,7 @@ import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable,
 import { buildExportSVG as buildSVG, exportGraphML as buildGraphMLFile } from './network/export.js';
 import { bindSearchHalo, halo, haloIndex, showPending } from './network/search-halo.js';
 import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
+import { analysisPoints, analysisResult, bindAnalysis, clearAnalysis, pickClick } from './network/analysis.js';
 let app;
 // (Re-exported for its unit test, #434.)
 export { initialPositions };
@@ -195,7 +196,7 @@ function createGraph(view) {
     onLinkMouseOver: index => showLinkTooltip(view, index),
     onLinkMouseOut: () => hideTooltip(view),
     onPointClick: (index, position, event) => clickHandler(view, index, position, event),
-    onBackgroundClick: () => hideContextMenu(view),
+    onBackgroundClick: () => { hideContextMenu(view); clearAnalysis(view); },
     onPointContextMenu: (index, position, event) => showContextMenu(view, index, position, event),
     // A drag warms the layout so the node's neighbours follow it (#556). (Its new places are
     // read back when something asks for them.)
@@ -561,7 +562,7 @@ function fit(view, duration = 750, p = view.positions.get(), padding = 0.05) {
 // Clicking a node selects it alone (with Ctrl, adds or removes it)
 function clickHandler(view, index, position, event) {
   const n = view.points[index];
-  if (!n) return;
+  if (!n || pickClick(view, index)) return;
   const node = app.MT.nodeById(n._id);
   if (!node) return;
   app.MT.clickSelect(node, !!(event && event.ctrlKey));
@@ -713,7 +714,7 @@ function updateTracking(view) {
   if (!view.graph) return;
   const needAll = view.get('polygons-show') || (view.get('node-label-variable') !== 'None' && view.points.length <= 2000);
   // (and the keyboard's, for its ring, and the search's, for its halo)
-  const some = [view.focused, haloIndex(view)].filter(i => i !== undefined);
+  const some = [view.focused, haloIndex(view), ...analysisPoints(view)].filter(i => i !== undefined);
   view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : some);
 }
 
@@ -763,6 +764,7 @@ export function mount(root, ctx) {
   bindHover(view);
   const unbindKeyboard = bindKeyboard(view);
   const { floaters, stopTooltip } = bindControls(view);
+  const unbindAnalysis = bindAnalysis(view, { app, rgba, updateNodeColors, updateLinkColor, updateTracking, drawOverlays });
   const unbindHalo = bindSearchHalo(view, { app, nodeColor, zoomScale, updateTracking, drawOverlays });
   const stop = subscribeSettings(view, floaters);
   showRows(view);
@@ -794,6 +796,13 @@ export function mount(root, ctx) {
     get focused() { return view.focused; },
     // The search's node and whether its halo pulses (for tests, #575)
     get halo() { return { id: view.haloId, index: haloIndex(view), animating: view.haloAnimating, colors: (halo(view) || {}).colors }; },
+    // The path tools' result, for tests (#589): its kind, ends, path and distances by node ID
+    get analysis() {
+      const a = view.analysis, r = analysisResult(view);
+      if (!a || !r) return { picking: view.pathFrom };
+      return r.onPath ? { kind: a.kind, from: a.from, to: a.to, found: r.found, links: r.links, distance: r.distance, ties: r.ties, path: r.path.map(i => view.points[i]._id) }
+        : { kind: a.kind, from: a.from, max: r.max, reached: r.reached, away: Object.fromEntries(view.points.map((d, i) => [d._id, r.dist[i]])) };
+    },
     // Whether a drag keeps the layout warm (for tests, #556)
     get dragging() { return view.dragging; },
     // The clusters-by-size arrangement, when it's on (for tests, #574)
@@ -832,6 +841,7 @@ export function mount(root, ctx) {
       clearTimeout(view.fitTimer);
       unbindKeyboard();
       unbindHalo();
+      unbindAnalysis();
       stopTooltip();
       hideTooltip(view);
       if (view.graph) view.graph.destroy();
