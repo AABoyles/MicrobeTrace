@@ -32,6 +32,10 @@ import { dialogById, installDialogs, openDialog, whenDialog } from './dialogs.js
 import { installTabs } from './tabs.js';
 import { installCollapse } from './collapse.js';
 import { installHelix } from './dna.js';
+import { installCspReport } from './csp-report.js';
+
+// Policy violations go to the loading log, which reads the session when one happens (#670)
+installCspReport(line => session.messages.push(line));
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";

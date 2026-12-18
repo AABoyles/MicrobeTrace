@@ -40,6 +40,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 - Under the hood: the largest files are split by feature (`src/index.js` from 1,914 lines to 481, the network view from 2,050 to 702, and the Files view, the map and `src/links-clusters.js` likewise), the WebMCP tools no longer form an import cycle with the core and a unit test keeps cycles out (Fixes #613), the state modules are checked for nulls and the worker messages have types (Fixes #612), shared helpers replace copied ones (Refs #615), and more of the UI code has unit tests while the E2E specs wait on conditions, not fixed times (Refs #616). The startup download grows by about 18 KB gzipped (3%) for the extra modules (Fixes #614)
 - Reopening the Files view no longer adds another Cancel handler to the loading dialog, so one Cancel stops the load and says so once, not once per reopening (Fixes #681)
 - File > Share Without Identifiers suggests the file name (`microbetrace-<date>`) the first time it opens, not only from the second time (Fixes #683)
+- A content security policy violation is written to the loading log (shown in the loading dialog and kept in the analysis report), so a break of the policy in Firefox or Safari is visible. The line names the directive and the blocked source's kind or origin, and nothing is sent anywhere (Refs #670)
 
 ## 0.10.2 (2026-12-17)
 

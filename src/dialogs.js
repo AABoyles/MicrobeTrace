@@ -14,9 +14,10 @@
 //   dialog-show (cancelable), dialog-shown (once faded in), dialog-hide (cancelable),
 //   dialog-hidden (once gone).
 // A click on [data-bs-toggle="modal"][data-bs-target] opens one, and on
-// [data-bs-dismiss="modal"] closes the one it is in: the attributes Bootstrap used, kept
-// because the views rename data-bs-target with their IDs (views.js) and the remaining
-// Bootstrap parts (tabs, collapses) use the same vocabulary. Clicking the dimmed page
+// [data-bs-dismiss="modal"] closes the one it is in. Bootstrap's JavaScript is gone, so this
+// file is the code reading those attributes: they keep Bootstrap's names because the markup and
+// the views (views.js rename data-bs-target with their IDs) were written for it, and the
+// remaining parts (tabs, collapses) use the same names. Clicking the dimmed page
 // closes an action dialog unless its backdrop is 'static'; keyboard: false keeps it open
 // on Escape. Closing gives the focus back to what opened the dialog (to a menu's button
 // when that was one of its items).
