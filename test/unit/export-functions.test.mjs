@@ -299,8 +299,9 @@ test('toCSV of no rows is an empty table', () => {
 
 // A fake SVG element with the parts unparseSVG reads: its id, classes and tag, its
 // descendants (each a fake element too, with the id the code reads), what it inserts, and
-// matches(selector), which says whether the element matches a selector with :not (default: no)
-function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', matches = () => false } = {}) {
+// matches(selector), which says whether the element matches a selector with :not (default: no),
+// and closest(selector), the ancestor an @scope rule's root is looked up with (default: none)
+function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', matches = () => false, closest = () => null } = {}) {
   const inserted = [];
   // Every descendant, at any depth, as getElementsByTagName("*") gives them
   const descendants = nodes => nodes.flatMap(n => [n, ...descendants(n.children)]);
@@ -309,6 +310,7 @@ function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', 
     localName,
     classList: classes,
     matches,
+    closest,
     children,
     hasChildNodes: () => children.length > 0,
     setAttribute() {},
@@ -318,7 +320,7 @@ function fakeSVG({ id = 'plot', classes = [], children = [], localName = 'svg', 
     // The copy unparseSVG puts its <style> in, so the one on screen is left alone (#488)
     copies: [],
     cloneNode() {
-      const copy = fakeSVG({ id, classes, children, localName, matches });
+      const copy = fakeSVG({ id, classes, children, localName, matches, closest });
       this.copies.push(copy);
       return copy;
     }
@@ -550,6 +552,57 @@ test('unparseSVG does not copy the page body\'s rules onto the body of a foreign
   }], { body: BODY });
   MT.unparseSVG(svg);
   assert.doesNotMatch(cssOf(svg), /display: flex/, 'the page body\'s layout would lay out the wrapper (#383)');
+});
+
+test('unparseSVG follows an @import into its sheet, in its media, supports and layer (#693)', t => {
+  const { MT } = loadApp();
+  const svg = withSheets(t, fakeSVG({ id: 'plot' }), [{
+    cssRules: [
+      { styleSheet: { cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: red;' } }] }, media: { mediaText: '' } },
+      {
+        styleSheet: { cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: blue;' } }] },
+        media: { mediaText: 'print' }, supportsText: '(display: grid)', layerName: 'base'
+      },
+      { styleSheet: { cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: green;' } }] }, media: { mediaText: '' }, layerName: '' },
+      { styleSheet: { cssRules: [{ selectorText: '#gone', style: { cssText: 'fill: pink;' } }] }, media: { mediaText: 'print' } },
+      { styleSheet: { get cssRules() { throw new Error('another origin'); } }, media: { mediaText: '' } }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  assert.match(css, /^#plot \{ fill: red; \}$/m, 'a plain @import adds its rules as they are');
+  assert.match(css, /@layer base \{\n@supports \(display: grid\) \{\n@media print \{\n#plot \{ fill: blue; \}\n\}\n\}\n\}/);
+  assert.match(css, /@layer \{\n#plot \{ fill: green; \}\n\}/, 'an anonymous layer stays a layer');
+  assert.doesNotMatch(css, /pink|@media print \{\n\}/, 'an import with nothing that applies adds nothing');
+});
+
+test('unparseSVG unwraps an @scope the SVG is inside, and drops one it is not (#693)', t => {
+  const { MT } = loadApp();
+  const host = { contains: () => true };
+  const svg = withSheets(t, fakeSVG({ id: 'plot', closest: s => s === '.host' ? host : null }), [{
+    cssRules: [
+      { cssText: '@scope (.host) { #plot { fill: red; } }', start: '.host', end: null, cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: red;' } }] },
+      { cssText: '@scope (.elsewhere) { #plot { fill: blue; } }', start: '.elsewhere', end: null, cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: blue;' } }] },
+      { cssText: '@scope (.host) to (.legend) { #plot { fill: green; } }', start: '.host', end: '.legend', cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: green;' } }] }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  const css = cssOf(svg);
+  assert.match(css, /^#plot \{ fill: red; \}$/m, 'the rule is copied without its wrapper, which would match nothing in the file');
+  assert.doesNotMatch(css, /blue|\.host|\.elsewhere/, 'a scope the SVG is outside is dropped');
+  assert.match(css, /@scope \(:root\) to \(\.legend\) \{\n#plot \{ fill: green; \}\n\}/, 'a lower limit is kept, from the file\'s root');
+});
+
+test('unparseSVG drops an @scope when the SVG is past its lower limit (#693)', t => {
+  const { MT } = loadApp();
+  const limit = {}, host = { contains: el => el === limit };
+  const svg = withSheets(t, fakeSVG({ id: 'plot', closest: s => s === '.host' ? host : s === '.legend' ? limit : null }), [{
+    cssRules: [
+      { cssText: '@scope (.host) to (.legend) { #plot { fill: green; } }', start: '.host', end: '.legend', cssRules: [{ selectorText: '#plot', style: { cssText: 'fill: green;' } }] }
+    ]
+  }], { body: BODY });
+  MT.unparseSVG(svg);
+  assert.doesNotMatch(cssOf(svg), /green/);
 });
 
 // HIVTRACE: the network as the HIV-TRACE file format reads it
