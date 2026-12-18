@@ -1,6 +1,7 @@
 // @ts-check
 import { requireData } from '../core.js';
-import { RO, round, scopeSchema, adjacency, quantile } from './helpers.js';
+import { degreeSummary } from '../../network-algorithms.js';
+import { RO, round, scopeSchema, adjacency } from './helpers.js';
 
 export default {
   name: 'get_degree_distribution',
@@ -17,14 +18,12 @@ export default {
     const { nbr, g } = adjacency(scope);
     const nodes = d.nodes.filter(n => !visibleOnly || n.visible);
     const deg = nodes.map(n => ({ n, k: nbr[g.index.get('' + n._id)].length }));
-    const ks = deg.map(x => x.k).sort((a, b) => a - b);
-    const hist = new Map();
-    ks.forEach(k => hist.set(k, (hist.get(k) || 0) + 1));
+    const sum = degreeSummary(deg.map(x => x.k));
     return {
       scope, nodes: nodes.length,
-      mean: ks.length ? round(ks.reduce((a, b) => a + b, 0) / ks.length, 4) : null, median: quantile(ks, 0.5), max: ks.length ? ks[ks.length - 1] : null,
-      singletons: ks.filter(k => k === 0).length,
-      distribution: Array.from(hist, ([degree, count]) => ({ degree, count })).sort((a, b) => a.degree - b.degree),
+      mean: sum.mean === null ? null : round(sum.mean, 4), median: sum.median, max: sum.max,
+      singletons: sum.singletons,
+      distribution: sum.distribution,
       hubs: deg.sort((a, b) => b.k - a.k).slice(0, topHubs).map(x => ({ id: x.n._id, degree: x.k, cluster: x.n.cluster }))
     };
   }

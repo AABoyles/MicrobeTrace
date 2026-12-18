@@ -24,6 +24,7 @@ import { installColorTables } from './color-table.js';
 import { installSessionSave } from './session-save.js';
 import { canPickSave, fileOf } from './file-access.js';
 import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
+import { installCommunitiesPanel } from './communities-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { scriptURL } from './trusted.js';
 import { dialog as dialogOf, installDialogs } from './dialogs.js';
@@ -465,6 +466,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   MTBind(byId("global-settings-modal"), settings);
   installThresholdSweepPanel(MT, self);
+  installCommunitiesPanel(MT, self);
   MTBind(byId("search-form"), settings);
   showRows();
   if (navigator.onLine) MT.showOnline(document);

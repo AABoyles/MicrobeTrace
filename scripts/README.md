@@ -137,8 +137,8 @@ _A directory for build scripts_
   published a release, its archive is attached a few minutes later, so a Docker build started in
   between fails under `--strict` until the archive is there; run it again. A `GITHUB_TOKEN` or
   `GH_TOKEN` in the environment goes with the API call (not the download), so shared CI runners don't
-  hit the limit on anonymous calls; the Docker build takes it as the optional build secret
-  `github_token`, which CI passes.
+  hit the limit on anonymous calls; the Docker build takes it as the optional build argument
+  `GITHUB_TOKEN`, which CI passes.
 - [`build-geodata.js`](https://github.com/aaboyles/MicrobeTrace/blob/master/scripts/build-geodata.js) -
   Builds the map's detailed data (#504) into `geodata/` (not committed, like `dist/`): provinces and
   states worldwide, cities, rivers, lakes, highways, railways, built-up areas, airports, ports, and finer land, coasts and borders,

@@ -2,7 +2,8 @@
 // dates, lists, hostile field names, and what a saved session may hold.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateFilters, normalizeFilters, normalizeRule, compileRule, describeRule, MAX_RULES } from '../../src/node-filters.js';
+import { evaluateFilters, normalizeFilters, normalizeRule, compileRule, describeRule, describeFilters, normalizePresets, savePreset, MAX_RULES, MAX_DEPTH, MAX_PRESETS } from '../../src/node-filters.js';
+import { buildNetwork } from '../../src/network-algorithms.js';
 
 const nodes = [
   { _id: 'a', state: 'Georgia', age: 30, date: '2020-03-01', tags: ['urgent', 'new'], note: 'Cough and Fever' },
@@ -128,4 +129,107 @@ test('each rule reads as words', () => {
   assert.equal(describeRule({ field: 'd', op: 'before', value: '2020-01-01' }), 'd on or before 2020-01-01');
   assert.equal(describeRule({ field: 'd', op: 'after', value: '2020-01-01' }), 'd on or after 2020-01-01');
   assert.equal(describeRule({ field: 'n', op: 'contains', value: '<b>' }), 'n contains "<b>"');
+});
+
+// Rules on the network's structure (#588). Two clusters: a triangle a-b-c with a tail c-d (cluster
+// 0), and a pair e-f (cluster 1); g is alone (cluster 2).
+const net = (() => {
+  const pairs = [[0, 1], [1, 2], [2, 0], [2, 3], [4, 5]];
+  return buildNetwork(7, pairs.keys(), e => pairs[e][0], e => pairs[e][1]);
+})();
+const graphNodes = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => ({ _id: id, cluster: [0, 0, 0, 0, 1, 1, 2][i], state: i < 3 ? 'GA' : 'TX' }));
+const keptIn = (filters, network = net) => {
+  const r = evaluateFilters(graphNodes, filters, { network });
+  return r ? graphNodes.filter((d, i) => r.pass[i]).map(d => d._id) : graphNodes.map(d => d._id);
+};
+const rule = r => keptIn({ rules: [r] });
+
+test('ego keeps the nodes within some links of the ones it names, which outlast the selection', () => {
+  assert.deepEqual(rule({ op: 'ego', ids: ['d'], depth: 1 }), ['c', 'd']);
+  assert.deepEqual(rule({ op: 'ego', ids: ['d'], depth: 2 }), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(rule({ op: 'ego', ids: ['d', 'e'], depth: 0 }), ['d', 'e']);
+  assert.deepEqual(rule({ op: 'ego', ids: ['d'] }), ['c', 'd'], 'one link by default');
+  // An ID no node has keeps nothing
+  assert.deepEqual(rule({ op: 'ego', ids: ['zz'], depth: 3 }), []);
+});
+
+test('degree, k-core, the largest cluster and cluster size', () => {
+  assert.deepEqual(rule({ op: 'degree', min: 2, max: null }), ['a', 'b', 'c']);
+  assert.deepEqual(rule({ op: 'degree', min: null, max: 0 }), ['g']);
+  assert.deepEqual(rule({ op: 'degree', min: 1, max: 1 }), ['d', 'e', 'f']);
+  assert.deepEqual(rule({ op: 'k-core', k: 2 }), ['a', 'b', 'c']);
+  assert.deepEqual(rule({ op: 'k-core', k: 1 }), ['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.deepEqual(rule({ op: 'giant-component' }), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(rule({ op: 'cluster-size', min: 2, max: 3 }), ['e', 'f']);
+  assert.deepEqual(rule({ op: 'cluster-size', min: null, max: 1 }), ['g']);
+  // A node with no cluster is one of its own, and never the largest
+  const loose = [{ _id: 'x' }, { _id: 'y', cluster: 4 }, { _id: 'z', cluster: 4 }];
+  const r = evaluateFilters(loose, { rules: [{ op: 'cluster-size', min: null, max: 1 }] });
+  assert.deepEqual(Array.from(r.pass), [1, 0, 0]);
+  assert.deepEqual(Array.from(evaluateFilters(loose, { rules: [{ op: 'giant-component' }] }).pass), [0, 1, 1]);
+});
+
+test('rules on the structure combine with rules on values, by AND or OR', () => {
+  assert.deepEqual(keptIn({ match: 'all', rules: [{ field: 'state', op: 'equals', value: 'TX' }, { op: 'degree', min: 1, max: null }] }), ['d', 'e', 'f']);
+  assert.deepEqual(keptIn({ match: 'any', rules: [{ field: 'state', op: 'equals', value: 'GA' }, { op: 'degree', min: null, max: 0 }] }), ['a', 'b', 'c', 'g']);
+});
+
+test('the network is built only when a rule needs it, and without one no node has a link', () => {
+  let built = 0;
+  const lazy = () => { built++; return net; };
+  evaluateFilters(graphNodes, { rules: [{ field: 'state', op: 'equals', value: 'GA' }] }, { network: lazy });
+  assert.equal(built, 0);
+  evaluateFilters(graphNodes, { rules: [{ op: 'degree', min: 1, max: null }, { op: 'k-core', k: 2 }] }, { network: lazy });
+  assert.equal(built, 1);
+  assert.equal(evaluateFilters(graphNodes, { rules: [{ op: 'degree', min: null, max: 0 }] }).kept, graphNodes.length);
+});
+
+test('filters that select keep their action, and the default is to hide', () => {
+  assert.equal(evaluateFilters(graphNodes, { rules: [{ op: 'giant-component' }], action: 'select' }).action, 'select');
+  assert.equal(evaluateFilters(graphNodes, { rules: [{ op: 'giant-component' }] }).action, 'filter');
+  assert.equal(normalizeFilters({ action: 'explode' }).action, 'filter');
+});
+
+test('a stored rule on the structure is checked like any other', () => {
+  assert.deepEqual(normalizeRule({ op: 'ego', ids: ['a', 'a', 3, { x: 1 }], depth: '2' }), { op: 'ego', ids: ['a', '3'], depth: 2 });
+  assert.equal(normalizeRule({ op: 'ego', ids: [] }), null);
+  assert.equal(normalizeRule({ op: 'ego', ids: ['a'], depth: 1.5 }), null);
+  assert.equal(normalizeRule({ op: 'ego', ids: ['a'], depth: MAX_DEPTH + 1 }), null);
+  assert.equal(normalizeRule({ op: 'ego', ids: 'a' }), null);
+  assert.deepEqual(normalizeRule({ op: 'k-core', k: '3', field: 'ignored' }), { op: 'k-core', k: 3 });
+  assert.equal(normalizeRule({ op: 'k-core', k: 0 }), null);
+  assert.equal(normalizeRule({ op: 'degree' }), null);
+  assert.equal(normalizeRule({ op: 'degree', min: 5, max: 1 }), null);
+  assert.deepEqual(normalizeRule({ op: 'giant-component', extra: 1 }), { op: 'giant-component' });
+  assert.equal(normalizeRule(Object.create({ op: 'giant-component' })), null);
+});
+
+test('rules on the structure, and the whole combination, read as words', () => {
+  assert.equal(describeRule({ op: 'ego', ids: ['a'], depth: 1 }), 'within 1 link of "a"');
+  assert.equal(describeRule({ op: 'ego', ids: ['a', 'b'], depth: 2 }), 'within 2 links of "a", "b"');
+  assert.equal(describeRule({ op: 'ego', ids: ['a', 'b', 'c', 'd'], depth: 2 }), 'within 2 links of 4 chosen nodes');
+  assert.equal(describeRule({ op: 'degree', min: 2, max: 5 }), 'has 2 to 5 links');
+  assert.equal(describeRule({ op: 'degree', min: 2, max: null }), 'has at least 2 links');
+  assert.equal(describeRule({ op: 'degree', min: null, max: 0 }), 'has at most 0 links');
+  assert.equal(describeRule({ op: 'k-core', k: 3 }), 'in the 3-core (at least 3 links among its nodes)');
+  assert.equal(describeRule({ op: 'giant-component' }), 'in the largest cluster');
+  assert.equal(describeRule({ op: 'cluster-size', min: 3, max: null }), 'in a cluster of at least 3 nodes');
+  assert.equal(describeFilters({ match: 'any', rules: [{ field: 's', op: 'equals', value: 'GA' }, { op: 'giant-component' }] }), 'Show nodes: s is "GA" or in the largest cluster');
+  assert.equal(describeFilters({ rules: [{ op: 'giant-component' }, { op: 'k-core', k: 2 }], action: 'select' }), 'Select nodes: in the largest cluster and in the 2-core (at least 2 links among its nodes)');
+  assert.equal(describeFilters({ rules: [] }), '');
+});
+
+test('saved combinations: by unique name, checked as stored, capped', () => {
+  const gaOnly = { rules: [{ field: 's', op: 'equals', value: 'GA' }] };
+  let list = savePreset([], ' GA ', gaOnly);
+  assert.deepEqual(list, [{ name: 'GA', filters: { match: 'all', rules: [{ field: 's', op: 'equals', value: 'GA' }], action: 'filter' } }]);
+  list = savePreset(list, 'GA', { rules: [{ op: 'giant-component' }], action: 'select' });
+  assert.equal(list.length, 1);
+  assert.equal(list[0].filters.action, 'select');
+  assert.equal(savePreset(list, '  ', gaOnly), null);
+  assert.deepEqual(normalizePresets([{ name: '__proto__', filters: gaOnly }, { name: '__proto__' }, null, { name: 3 }, 'x']).map(p => p.name), ['__proto__']);
+  assert.deepEqual(normalizePresets('nonsense'), []);
+  const full = Array.from({ length: MAX_PRESETS }, (_, i) => ({ name: 'p' + i, filters: gaOnly }));
+  assert.equal(savePreset(full, 'one more', gaOnly), null);
+  assert.equal(savePreset(full, 'p3', gaOnly).length, MAX_PRESETS);
 });

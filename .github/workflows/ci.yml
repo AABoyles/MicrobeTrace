@@ -128,7 +128,7 @@ jobs:
       - name: Build the image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: docker build --secret id=github_token,env=GH_TOKEN --tag microbetrace-ci .
+        run: docker build --build-arg GITHUB_TOKEN="$GH_TOKEN" --tag microbetrace-ci .
       - name: Run it
         run: docker run --detach --name microbetrace-ci --publish 5000:5000 microbetrace-ci
       - name: Wait for /health

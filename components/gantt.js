@@ -5,6 +5,7 @@ import { MTBind } from '../src/binder.js';
 import { MTDates } from '../src/dates.js';
 import { html } from '../src/trusted.js';
 import { paintBackground } from '../src/view-background.js';
+import { onSearchMatch, hideRingForExport } from '../src/view-search.js';
 
 // The settings each open copy of this view keeps to itself (#365)
 export const settingsPrefix = 'gantt-';
@@ -114,11 +115,21 @@ export function mount(root, ctx) {
     placeAxis();
     yAxis.call(d3.axisLeft(y).tickSize(0));
 
+    // The search's current match (#654): its row is marked, under its bars, and its label is bold
+    rowAt = row => rows.includes(row) ? margin.top + /** @type {number} */ (y(row)) + y.bandwidth() / 2 : null;
+    const matched = matchId !== null && rows.includes(matchId) && MT.nodeById(matchId)?.selected ? [matchId] : [];
+    chart.selectAll('rect.gantt-search-match').data(matched)
+      .join(enter => enter.insert('rect', ':first-child').attr('class', 'gantt-search-match search-halo'))
+      .attr('x', -4).attr('width', width + 8)
+      .attr('y', row => /** @type {number} */ (y(row)) - y.step() * y.paddingInner() / 2).attr('height', y.step())
+      .style('color', settings.get('background-color-contrast'));
+    yAxis.selectAll('.tick text').attr('font-weight', row => matched.includes(row) ? 'bold' : null);
+
     const list = dates();
     // A single day is a dot, a span a bar
     const band = y.bandwidth();
     const dot = b => x(b.end) - x(b.start) < band;
-    chart.selectAll('rect')
+    chart.selectAll('rect:not(.gantt-search-match)')
       .data(all, b => b.id)
       .join(enter => enter.append('rect').call(rect => rect.append('title')))
       .attr('class', b => 'date-' + b.date + (dot(b) ? ' dot' : ''))
@@ -147,6 +158,28 @@ export function mount(root, ctx) {
         hoverDate.attr('x', Math.min(Math.max(sx, 60), width + margin.left - 40)).text(tickFormat(x.invert(px)));
       });
     setBackground();
+  }
+
+  // The search's current match (#654): its row is scrolled to the middle of the view (smoothly,
+  // unless reduced motion is preferred) and marked. A node without a date has no row, and a
+  // hidden view scrolls once it is shown.
+  let matchId = null, revealPending = false;
+  /** @type {(row: string) => number | null} the middle of a node's row, down the chart */
+  let rowAt = () => null;
+  function reveal() {
+    revealPending = false;
+    if (matchId === null) return;
+    if (!scroller.clientHeight) return void (revealPending = true);
+    const middle = rowAt(matchId);
+    if (middle === null) return;
+    const top = Math.max(0, middle - scroller.clientHeight / 2);
+    if (Math.abs(top - scroller.scrollTop) < 1) return;
+    scroller.scrollTo({ top, behavior: MT.reducedMotion() ? 'instant' : 'smooth' });
+  }
+  function showMatch(id) {
+    matchId = id;
+    draw();
+    reveal();
   }
 
   // The key (#555): a card in the view's panel dock, in the style of the node color table, with
@@ -315,6 +348,7 @@ export function mount(root, ctx) {
   // bottom once the copy is made)
   MT.svgExport(root, () => {
     placeAxis(true);
+    hideRingForExport(svg.node());
     const removeKey = exportKey();
     setTimeout(() => { placeAxis(); removeKey(); });
     return svg.node();
@@ -335,13 +369,19 @@ export function mount(root, ctx) {
     settings.subscribe(['gantt-key-show', 'gantt-key-counts'], () => showKey(bars())),
     MT.onDockChange(root, draw),
     events.on('background-color-change', setBackground),
-    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, draw))
+    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, draw)),
+    // (The row is marked only while its node is selected)
+    events.on('node-selection-change', () => { if (matchId !== null) draw(); }),
+    onSearchMatch(events, showMatch)
   ];
   showDates();
   draw();
 
   return {
-    resize: draw,
+    resize() {
+      draw();
+      if (revealPending) reveal();
+    },
     destroy: () => stop.forEach(fn => fn())
   };
 }

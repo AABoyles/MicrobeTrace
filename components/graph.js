@@ -6,6 +6,7 @@
 import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { readColumn, binColumn, countGroups, labelOf, natural } from '../src/charts.js';
+import { onSearchMatch, placeRing, hideRingForExport } from '../src/view-search.js';
 
 export const settingsPrefix = 'graph-';
 
@@ -430,6 +431,28 @@ export function mount(root, ctx) {
 
   // A point per item. (`hover` finds the one at the pointer)
   let hover = null;
+  // The search's current match (#654), and the scatterplot's nodes and points it is found among
+  let matchId = null, scattered = null;
+  const matchPoint = () => {
+    if (matchId === null || !scattered) return null;
+    const i = scattered.list.findIndex(d => String(d._id) === matchId);
+    return i < 0 || !scattered.list[i].selected ? null : scattered.points.find(p => p.i === i) || null;
+  };
+  // The scatterplot is drawn again with the match ringed, and if it is zoomed so that the match is
+  // out of the plot, panned to put it in the middle (gliding unless reduced motion is preferred)
+  function showMatch(id) {
+    matchId = id;
+    const match = type() === 'scatter' ? matchPoint() : null;
+    if (match && zoomed() && (match.x < 0 || match.x > frame.width || match.y < 0 || match.y > frame.height)) {
+      // (Where to, from where the plot is now, so a glide still under way doesn't throw it off)
+      // (Kept within the plot's range, as the pointer's moves are)
+      const room = [[frame.left, frame.top], [frame.left + frame.width, frame.top + frame.height]];
+      const to = zoom.constrain()(d3.zoomIdentity.translate(transform.x + frame.width / 2 - match.x, transform.y + frame.height / 2 - match.y).scale(transform.k), room, room);
+      if (MT.reducedMotion()) svg.interrupt().call(zoom.transform, to);
+      else svg.transition().duration(500).call(zoom.transform, to);
+    }
+    redraw();
+  }
   function drawScatter(list) {
     showControls(false);
     const xVar = settings.get('graph-x'), yVar = settings.get('graph-y');
@@ -479,6 +502,11 @@ export function mount(root, ctx) {
         .attr('href', picture(points, colors, darker));
     }
 
+    // The search's current match, in a scatterplot of nodes (#654): ringed where it is drawn
+    scattered = dataset() === 'nodes' ? { list, points } : null;
+    const match = matchPoint();
+    if (match && match.x >= 0 && match.x <= frame.width && match.y >= 0 && match.y <= frame.height) placeRing(g.node(), match.x, match.y, 4);
+
     let tree = null;
     const value = (c, i) => c.kind === 'date' ? d3.timeFormat('%Y-%m-%d')(new Date(c.values[i])) : c.kind === 'number' ? +c.values[i].toPrecision(6) : c.values[i];
     hover = points.length > HOVER_POINTS ? null : (mx, my) => {
@@ -527,6 +555,7 @@ export function mount(root, ctx) {
     // A view in a background tab has no size; it draws when it's shown
     if (!width || !height) return;
     hover = null;
+    scattered = null;
     canZoom = { x: false, y: false };
     MT.tooltip(null);
     svg.selectAll('*').remove();
@@ -552,7 +581,10 @@ export function mount(root, ctx) {
   }).on('pointerleave', () => MT.tooltip(null));
 
   MT.paneToggle($('.settings-toggle'), pane, false, { beside: plot, resize: draw });
-  MT.svgExport(root, () => svg.node(), settings);
+  MT.svgExport(root, () => {
+    hideRingForExport(svg.node());
+    return svg.node();
+  }, settings);
 
   showFields();
   // (A change of dataset may change the variables too: one redraw for them all)
@@ -577,6 +609,9 @@ export function mount(root, ctx) {
     settings.subscribe(['graph-type', 'graph-data', 'graph-x', 'graph-y', 'graph-horizontal', 'graph-log', 'graph-bin', 'graph-cumulative', 'graph-stratify'], redraw),
     ...['node-color-change', 'link-color-change', 'background-color-change', 'node-visibility-change', 'link-visibility-change', 'cluster-visibility-change']
       .map(name => events.on(name, redraw)),
+    // (The scatterplot rings the match only while it is selected)
+    events.on('node-selection-change', () => { if (matchId !== null) redraw(); }),
+    onSearchMatch(events, showMatch),
     // Clear of the color table docked at the right
     MT.onDockChange(root, redraw)
   ];

@@ -107,6 +107,7 @@ export function subscribeSettings(view, floaters, ops) {
     settings.subscribe(['node-symbol-variable', 'node-symbol-table-counts', 'node-symbol-table-frequencies'], () => ops.showSymbolTable(view)),
     settings.subscribe('node-symbol-table-show', show => { symbolWrapper.hidden = !show || view.get('node-symbol-variable') === 'None'; }),
     settings.subscribe(['node-charge', 'network-gravity', 'network-friction', 'network-link-strength', 'link-length'], () => ops.reheat(view)),
+    settings.subscribe('network-layout', () => ops.rearrange(view)),
     settings.subscribe('link-directed', () => ops.updateArrows(view)),
     settings.subscribe('link-dash-variable', () => ops.updateLinkColor(view)),
     settings.subscribe('link-dash-table-show', () => ops.showDashTable(view)),

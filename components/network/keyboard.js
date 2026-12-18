@@ -7,6 +7,8 @@
 
 import * as intl from '../../src/format.js';
 import { plural } from '../../src/format.js';
+import { announce } from './announce.js';
+import { clearAnalysis, finishPath, showLinksAway, startPath } from './analysis.js';
 
 const isNumber = a => typeof a === 'number';
 /** @type {any} */
@@ -27,12 +29,6 @@ export function describeView(view) {
   view.points.forEach(d => { if (d.cluster != null) clusters.add(d.cluster); });
   view.container.setAttribute('aria-label', `Network of ${plural(view.points.length, 'node')} and ${plural(view.links.length, 'link')}` +
     (clusters.size ? ` in ${plural(clusters.size, 'cluster')}` : ''));
-}
-
-function announce(view, text) {
-  // (The same words again are still spoken)
-  view.spoken = text === view.spoken.trim() ? text + ' ' : text;
-  view.live.textContent = view.spoken;
 }
 
 function neighbours(view, i) {
@@ -78,11 +74,11 @@ export function focusPoint(view, i, where, before) {
   view.ring = null;
   view.keyed = true;
   host.updateTracking(view);
-  // Off screen, the view pans to it (keeping its zoom)
+  // Off screen, the view pans to it (keeping its zoom), at once with reduced motion preferred
   const [x, y] = screenOf(view, i), margin = 30;
   if (x < margin || y < margin || x > view.container.clientWidth - margin || y > view.container.clientHeight - margin) {
     view.autoFit = false;
-    view.graph.zoomToPointByIndex(i, 400, view.graph.getZoomLevel(), true);
+    view.graph.zoomToPointByIndex(i, host.app.MT.reducedMotion() ? 0 : 400, view.graph.getZoomLevel(), true);
   }
   host.drawOverlays(view);
   announce(view, (before ? before + ' ' : '') + describe(view, i, where));
@@ -205,6 +201,10 @@ function onKey(view, e) {
     selectGroup(view, new Set(view.points.map(p => p._id)), false);
     announce(view, `All ${plural(view.points.length, 'node')} selected.`);
   };
+  // The path tools (#589): S picks a shortest path's first node, then (on another node) shows the
+  // path; H colours the nodes by how many links away from this one they are
+  else if (key === 's' && !ctrl) action = needsFocus(() => view.pathFrom == null ? startPath(view, view.focused) : finishPath(view, view.focused));
+  else if (key === 'h' && !ctrl) action = needsFocus(() => showLinksAway(view, view.focused));
   else if (key === 'i' && !ctrl) action = needsFocus(() => announce(view, describe(view, view.focused)));
   else if (key === '?') action = () => toggleKeys(view);
   if (!action) return;
@@ -215,7 +215,7 @@ function onKey(view, e) {
   else action();
 }
 
-// Escape clears the selection, then the focus; in the node menu, the
+// Escape clears a path tool's colouring (#589), then the selection, then the focus; in the node menu, the
 // arrows move between its items, Space or Enter chooses one, and Escape or
 // Tab go back to the network. (These are taken before the page's own:
 // its Escape would close the settings pane.)
@@ -228,6 +228,7 @@ function onKeyFirst(view, e) {
     else return;
   } else if (e.key !== 'Escape' || e.target !== view.container) return;
   else if (!view.keysPanel.hidden) toggleKeys(view, false);
+  else if (clearAnalysis(view)) { /* (it says what it cleared) */ }
   else if (host.app.session.data.nodes.some(d => d.selected)) {
     host.app.session.data.nodes.forEach(d => { d.selected = false; });
     view.events.emit('node-selection-change', 'network');

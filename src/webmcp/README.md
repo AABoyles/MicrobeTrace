@@ -277,12 +277,12 @@ A typical session loads files, builds the network, then looks at it:
 
 ## Tool reference
 
-There are 104 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
+There are 107 tools. Each file below is one group. "Read-only?" is the `readOnlyHint` annotation.
 Tools marked "consequential" carry `consequentialHint`: they replace or delete data or state, or
 download a file, so a client may want to confirm first. Those that also ask the user in the page are
 listed under [Consequential tools ask the user first](#consequential-tools-ask-the-user-first).
 
-### Session and data loading (`src/webmcp/session/`, 25 tools)
+### Session and data loading (`src/webmcp/session/`, 26 tools)
 
 | Tool | Read-only? | What it does |
 |---|---|---|
@@ -307,6 +307,7 @@ listed under [Consequential tools ask the user first](#consequential-tools-ask-t
 | `recall_stash` | No (consequential) | Loads a stashed session by key or name, replacing current data. |
 | `delete_stash` | No (consequential) | Permanently deletes a stashed session. |
 | `compare_clusters` | No | Compares the current clusters with a stash's (at its saved threshold or the current one), without replacing the session; sets the node field `cluster_change`. |
+| `find_communities` | No | Finds communities inside clusters by modularity (the Leiden method) on the visible network, at a resolution, with links weighted by closeness or equally; sets the node field `community` (3a, 3b, ... in cluster 3) and returns the count and the modularity. |
 | `get_autostash` | Yes | Says whether autostash is on. When on, the session is stashed each minute after it loads. |
 | `set_autostash` | No | Turns autostash on or off. |
 | `audit_sequences` | Yes | Checks pending sequences (or the loaded ones) for empty, all-gap, RNA, amino acid, CIGAR and illegal entries. |
@@ -354,8 +355,10 @@ All of these are read-only.
 | `set_link_filter` | No | Sets the link filter variable and threshold. Links at or below the threshold are visible. |
 | `set_cluster_minimum_size` | No | Hides clusters with fewer nodes than the given size. |
 | `reveal_all` | No | Sets the minimum cluster size to 1, clears the node filters, and makes every cluster, node and link visible. |
-| `set_node_filters` | No | Hides the nodes whose values fail rules (equals, one of, range, before, after, contains), combined with all or any, in every view. Returns each rule's count. |
+| `set_node_filters` | No | Hides the nodes that fail rules on their values (equals, one of, range, before, after, contains) or the network's structure (ego, degree, k-core, giant component, cluster size), combined with all or any, in every view; or selects the nodes that pass. Returns each rule's count. |
 | `clear_node_filters` | No | Removes every node filter. |
+| `save_node_filters` | No | Saves the current node filters under a name, with the session, or removes a saved combination. |
+| `use_node_filters` | No | Applies node filters saved under a name. |
 | `set_timeline` | No | Turns on the global timeline for a node date field, and/or moves its handle. |
 | `clear_timeline` | No | Turns the global timeline off. |
 | `get_timeline` | Yes | Reports the timeline variable, dates, handle position, whether it is playing, and node counts. |

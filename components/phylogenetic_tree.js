@@ -6,6 +6,7 @@ import { MTBind } from '../src/binder.js';
 import * as intl from '../src/format.js';
 import { parse as readNexus, writeTree as nexusTree, describeChanges as nexusChanges } from '../src/formats/nexus.js';
 import { paintBackground } from '../src/view-background.js';
+import { onSearchMatch, placeRing, removeRing, hideRingForExport } from '../src/view-search.js';
 export const libraries = ['tree'];
 
 // The settings each open copy of this view keeps to itself (#365)
@@ -86,6 +87,8 @@ export function mount(root, ctx) {
       hidetooltip: () => MT.tooltip(null)
     });
     tree.setAnimation(settings.get('tree-animation-on') ? 1200 : 0);
+    // (A tree drawn afresh is centred on its root: the search's match is brought back into view)
+    if (matchId != null) revealPending = true;
     style();
   }
 
@@ -130,6 +133,49 @@ export function mount(root, ctx) {
         .style('font-size', settings.get('tree-leaf-label-size') + 'px');
     });
     styleBranchDistances();
+    ringMatch();
+    if (revealPending) reveal();
+  }
+
+  // The search's current match (#654): its leaf is brought to the middle of the view and ringed.
+  // The ring goes in the group the zoom moves, so it follows the leaf as the tree is panned.
+  let matchId = null, revealPending = false, ringTimer = 0;
+  const leafOf = id => id == null ? null : leafCircles().find(c => String(d3.select(c).datum().data.id) === id) || null;
+  function ringMatch() {
+    removeRing(container);
+    clearTimeout(ringTimer);
+    const circle = leafOf(matchId), node = matchId == null ? null : nodeOf(matchId);
+    const svg = container.querySelector('svg'), g = svg && svg.querySelector(':scope > g');
+    // (Only while the node is still selected: a click elsewhere takes the ring away, as in the network)
+    if (!circle || !g || !node || !node.selected) return;
+    const from = /** @type {SVGGraphicsElement} */ (g).getCTM(), to = /** @type {SVGGraphicsElement} */ (/** @type {unknown} */ (circle)).getCTM();
+    if (!from || !to) return;
+    const m = from.inverse().multiply(to);
+    const cx = parseFloat(circle.getAttribute('cx') || '0') || 0, cy = parseFloat(circle.getAttribute('cy') || '0') || 0;
+    placeRing(g, m.a * cx + m.c * cy + m.e, m.b * cx + m.d * cy + m.f, parseFloat(circle.getAttribute('r') || '0') || 0);
+    // An animated change moves the leaf after this: the ring follows once it has
+    if (tree && tree.animation) ringTimer = setTimeout(ringMatch, tree.animation + 50);
+  }
+  // Pans the leaf to the middle of the view, gliding unless reduced motion is preferred (#191).
+  // A view not shown, or a tree not yet drawn, does it once it is.
+  function reveal() {
+    revealPending = false;
+    if (matchId == null) return;
+    const circle = leafOf(matchId), svg = container.querySelector('svg');
+    // (A leaf not drawn yet may be once the tree is: a node not in the tree never is, and waits harmlessly)
+    if (!tree || !svg || !circle || !root.clientWidth || !root.clientHeight) return void (revealPending = true);
+    const at = circle.getBoundingClientRect(), box = svg.getBoundingClientRect();
+    const dx = box.left + box.width / 2 - (at.left + at.width / 2), dy = box.top + box.height / 2 - (at.top + at.height / 2);
+    // (Where to, from where the tree is now: a glide to the match before, still under way, ends
+    // wherever it is when this one starts)
+    const t = /** @type {any} */ (svg).__zoom || d3.zoomIdentity, to = d3.zoomIdentity.translate(t.x + dx, t.y + dy).scale(t.k), target = d3.select(svg);
+    if (MT.reducedMotion()) target.interrupt().call(tree.zoom.transform, to);
+    else target.transition().duration(500).call(tree.zoom.transform, to);
+  }
+  function showMatch(id) {
+    matchId = id;
+    ringMatch();
+    reveal();
   }
 
   // The branch distances, rounded or not, at their size. Only what differs
@@ -336,7 +382,10 @@ export function mount(root, ctx) {
   const setBackground = () => { paintBackground(container, settings.get('background-color')); };
 
   MT.paneToggle($('.settings-toggle'), pane);
-  MT.svgExport(root, () => container.querySelector('svg'), settings, {
+  MT.svgExport(root, () => {
+    hideRingForExport(container);
+    return container.querySelector('svg');
+  }, settings, {
     nwk: filename => MT.exportBlob(data.toNewick(), 'application/newick', filename + '.nwk'),
     // TAXA and TREES blocks, the tips numbered through a TRANSLATE table, as FigTree opens (#315)
     nexus: filename => {
@@ -365,6 +414,7 @@ export function mount(root, ctx) {
       'tree-leaf-node-radius-variable', 'tree-leaf-label-variable', 'tree-leaf-tooltip-variable'], style),
     ...['node-color-change', 'selected-color-change', 'node-selection-change'].map(type => events.on(type, style)),
     events.on('background-color-change', setBackground),
+    onSearchMatch(events, showMatch),
     // Laid out again when the docked table comes, goes or grows
     MT.onDockChange(root, draw)
   ];
@@ -400,11 +450,14 @@ export function mount(root, ctx) {
     // TidyTree lays the tree out for the size it's drawn at
     resize() {
       if (!size || size[0] !== root.clientWidth || size[1] !== root.clientHeight) draw();
+      // (A match found while the view was hidden is brought into view now it is shown)
+      else if (revealPending) reveal();
     },
     destroy() {
       destroyed = true;
       computing.destroy();
       labelWatcher.disconnect();
+      clearTimeout(ringTimer);
       stop.forEach(fn => fn());
       window.removeEventListener('keydown', menuKeys, true);
       MT.tooltip(null);

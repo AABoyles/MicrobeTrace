@@ -18,6 +18,7 @@ import { ramp, showLegend } from './geo_map/legend.js';
 import { makeGeoJSON, image } from './geo_map/export.js';
 import { paletteNow, onThemeChange } from './geo_map/palette.js';
 import { distance, inBounds, regionTip } from './geo_map/pointing.js';
+import { onSearchMatch } from '../src/view-search.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
@@ -116,6 +117,8 @@ export function mount(root, ctx) {
       fit();
     }
     schedule();
+    // (A match found before its place was known is brought into view now)
+    if (revealPending) reveal();
   }
 
   // Says how many of the visible nodes have no place on the map, once a location
@@ -206,12 +209,16 @@ export function mount(root, ctx) {
   // and the zoom buttons zoom
   // While the map moves (a drag, the wheel, a zoom's transition, autorotation), the globe
   // draws its outlines simplified to under a pixel; the frame after it stops draws them in
-  // full (#508). An animation of the view (a projection's transition, say) counts as a
-  // gesture too: gestures++ as it starts, and gestures-- and schedule() as it ends.
-  let gestures = 0;
-  const moving = () => gestures > 0 || !!spinner;
-  const zoom = d3.zoom().on('start', () => { gestures++; }).on('end', () => {
-    gestures = Math.max(0, gestures - 1);
+  // full (#508). A projection's transition (blend) counts as moving too.
+  // Whether a zoom gesture is under way is d3's own record of it (canvas.__zooming), read as each
+  // ends, not a count of starts and ends: d3-zoom loses an end when gestures overlap (a wheel's
+  // end, which comes 150 ms after it turns, clears the record of a zoom button's transition begun
+  // after a click in the meantime, whose own end is then never sent), and a count stayed above
+  // zero, so the map drew at low detail ever after (#657).
+  let zooming = false;
+  const moving = () => zooming || !!blend || !!spinner || turning;
+  const zoom = d3.zoom().on('start', () => { zooming = true; }).on('end', () => {
+    zooming = !!(/** @type {any} */ (canvas).__zooming);
     recenterWorld();
     schedule();
   }).on('zoom', e => {
@@ -275,7 +282,6 @@ export function mount(root, ctx) {
     if (!blend) return;
     cancelAnimationFrame(blend.raf);
     blend = null;
-    gestures = Math.max(0, gestures - 1);
     schedule();
   };
   // Where a projection puts a place, and what it is for the blend
@@ -300,7 +306,6 @@ export function mount(root, ctx) {
     const mixed = mutate(0).scale(1).translate([0, 0]).precision(1);
     blend = { from, to, projection: mixed, e: 0, angle: Math.PI, facing: null, raf: 0,
       scale: Math.max(from.scale, to.scale) };
-    gestures++;
     const set = e => {
       blend.e = e;
       state.rotation = from.globe ? from.rotation : to.globe ? projection.rotate() : [0, 0, 0];
@@ -840,12 +845,77 @@ export function mount(root, ctx) {
       });
       c.globalAlpha = 1;
     }
+    // The search's current match is ringed on the screen, while it is selected (#654): dark
+    // inside light, so it shows on any color. (Not in an exported image.)
+    const match = screen && matchId !== null ? frame.nodes.find(n => String(n.d._id) === matchId && n.d.selected) : null;
+    if (match) {
+      for (const [color, lineWidth] of [['#ffffff', 5], ['#000000', 2]]) {
+        c.beginPath();
+        c.arc(match.x, match.y, RADIUS + 4, 0, 2 * Math.PI);
+        c.lineWidth = /** @type {number} */ (lineWidth);
+        c.strokeStyle = /** @type {string} */ (color);
+        c.stroke();
+      }
+      frame.halo = { id: matchId, x: match.x, y: match.y };
+    }
     return frame;
   }
 
   // Draws a frame on the screen, at the screen's resolution. Whatever asks for frames, there's
   // at most one an animation frame.
   let pending = 0;
+
+  // The search's current match (#654): the map pans to the node's place (the globe turns to face
+  // it), gliding unless reduced motion is preferred (#191), and rings it. A node with no place
+  // isn't drawn, and nothing moves; a map not shown yet, or still placing its nodes, moves once
+  // it can.
+  let matchId = null, revealPending = false, turning = false;
+  function reveal() {
+    revealPending = false;
+    if (matchId === null) return;
+    if (!width || !height || !framed || !positions.has(matchId)) return void (revealPending = true);
+    const place = lonLat(matchId);
+    if (globe()) return turnTo(place);
+    const p = screenOf()(place);
+    if (!p) return;
+    // (The middle of the room clear of the tables docked at the right)
+    const dx = (width - MT.dockRoom(root)) / 2 - p[0], dy = height / 2 - p[1];
+    if (Math.hypot(dx, dy) < 1) return;
+    // (Where to, from where the map is now: a glide to the match before, still under way, ends
+    // wherever it is when this one starts)
+    const to = d3.zoomIdentity.translate(transform.x + dx, transform.y + dy).scale(transform.k);
+    if (MT.reducedMotion()) selection.interrupt().call(zoom.transform, to);
+    else selection.transition().duration(500).call(zoom.transform, to);
+  }
+  // Turns the globe to face a place, the short way round
+  function turnTo(place) {
+    const [lon, lat] = place;
+    stopSpinning();
+    const from = projection.rotate(), target = projection;
+    let l = -lon;
+    while (l - from[0] > 180) l -= 360;
+    while (l - from[0] < -180) l += 360;
+    const to = [l, Math.max(-90, Math.min(90, -lat)), from[2]];
+    selection.interrupt('search');
+    if (MT.reducedMotion()) {
+      projection.rotate(to);
+      return schedule();
+    }
+    const turn = t => from.map((r, i) => r + (to[i] - r) * t);
+    turning = true;
+    selection.transition('search').duration(600)
+      // (Not once the projection has been replaced, by a switch to the flat map)
+      .tween('turn', () => t => { if (projection === target) projection.rotate(turn(t)); schedule(); })
+      .on('end interrupt', () => { turning = false; schedule(); });
+  }
+  // The user's hand on the map stops a turn under way
+  for (const type of ['pointerdown', 'wheel']) canvas.addEventListener(type, () => selection.interrupt('search'), { passive: true });
+  function showMatch(id) {
+    matchId = id;
+    schedule();
+    reveal();
+  }
+
   function draw() {
     pending = 0;
     if (!width || !height || destroyed) return;
@@ -881,6 +951,7 @@ export function mount(root, ctx) {
     if (fitPending || !framed) fit();
     else capZoom();
     schedule();
+    if (revealPending) reveal();
   }
 
   // Pointing at things ---------------------------------------------------------
@@ -1051,7 +1122,8 @@ export function mount(root, ctx) {
     events.on('node-visibility-change', replace),
     // The map takes the theme's colors as it changes (#558)
     onThemeChange(invalidate),
-    ...['node-selection-change', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility-change'].map(type => events.on(type, schedule))
+    ...['node-selection-change', 'node-color-change', 'selected-color-change', 'link-color-change', 'link-visibility-change'].map(type => events.on(type, schedule)),
+    onSearchMatch(events, showMatch)
   ];
   loadMaps();
   replace();
@@ -1079,7 +1151,7 @@ export function mount(root, ctx) {
       destroyed = true;
       stop.forEach(fn => fn());
       stopSpinning();
-      selection.interrupt().on('.zoom', null);
+      selection.interrupt().interrupt('search').on('.zoom', null);
       if (pending) cancelAnimationFrame(pending);
       MT.tooltip(null);
       if (ctx.temp.geoMap === handle) delete ctx.temp.geoMap;

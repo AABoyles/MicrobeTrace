@@ -239,6 +239,27 @@ test('made-up dates follow the genealogy: exposed after the case that infected t
   assert.ok(ended / rows.length > 0.3 && ended / rows.length < 0.4);
 });
 
+// A deep genealogy used to date its later cases years in the future (#656): 100,000 cases ran to
+// 2038. The gaps are shrunk to fit instead, the same seed still giving the same dates.
+test('made-up dates stay in the past for large counts, and the same seed gives the same dates (#656)', () => {
+  const g = spawnGenealogy(100000, 10, 0.01, random(3));
+  const parts = spawnData({ parents: g.parents, dates: true, seed: 3 });
+  const { rows } = dataRows(parts);
+  const day = text => Date.parse(text + 'T00:00:00Z');
+  const end = Date.UTC(2026, 0, 1);
+  let latest = 0;
+  rows.forEach((r, i) => {
+    for (const f of DATA_COLUMNS.dates) if (r[f]) latest = Math.max(latest, day(r[f]));
+    if (i) assert.ok(day(r.exposureDate) > day(rows[g.parents[i]].exposureDate), r.id);
+  });
+  assert.ok(latest < end, 'the latest date is ' + new Date(latest).toISOString().slice(0, 10));
+  assert.strictEqual(rows[0].exposureDate, '2015-01-01');
+  assert.deepStrictEqual(spawnData({ parents: g.parents, dates: true, seed: 3 }), parts);
+  // A small run keeps the full gaps, and its dates end in the past too
+  const small = dataRows(spawnData({ parents: spawnGenealogy(200, 10, 0.01, random(3)).parents, dates: true, seed: 3 })).rows;
+  assert.ok(small.every(r => DATA_COLUMNS.dates.every(f => !r[f] || day(r[f]) < end)));
+});
+
 test('the worker adds the data when asked, and not otherwise', async () => {
   const run = message => { const replies = []; handle({ idPrefix: 'w-', count: 50, length: 30, rate: 0.01, seed: 2, ...message }, r => replies.push(r)); return replies.pop(); };
   assert.deepStrictEqual(dataRows([await run({}).nodes.text()]).header, ['id', 'parent', 'generation']);

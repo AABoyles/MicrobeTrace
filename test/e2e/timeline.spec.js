@@ -85,6 +85,11 @@ test('playing moves the handle on every frame, and shows the network only when t
     self.visibilityCalls = 0;
     const set = self.setNodeVisibility = MT.setNodeVisibility;
     MT.setNodeVisibility = (...args) => { self.visibilityCalls++; return set(...args); };
+    // The frames that pass while it plays, counted in the page: the round trips below take longer
+    // on a slow runner, and more frames (and dates) pass in them, so a fixed limit fails there (#660)
+    self.playFrames = 0;
+    const count = () => { self.playFrames++; self.playFrame = requestAnimationFrame(count); };
+    self.playFrame = requestAnimationFrame(count);
   });
   const play = page.locator('#timeline-play-button');
   await play.click();
@@ -105,9 +110,13 @@ test('playing moves the handle on every frame, and shows the network only when t
   await frames(page, 5);
   expect(await cx()).toBe(stopped);
   // Fewer network updates than frames: those that pass no node's date show nothing new
-  const calls = await page.evaluate(() => { MT.setNodeVisibility = self.setNodeVisibility; return self.visibilityCalls; });
+  const { calls, played } = await page.evaluate(() => {
+    MT.setNodeVisibility = self.setNodeVisibility;
+    cancelAnimationFrame(self.playFrame);
+    return { calls: self.visibilityCalls, played: self.playFrames };
+  });
   expect(calls).toBeGreaterThan(0);
-  expect(calls).toBeLessThan(20);
+  expect(calls).toBeLessThan(played / 2);
 });
 
 test('a field of numbers that are not dates is refused for the timeline, not read as 1970', async () => {

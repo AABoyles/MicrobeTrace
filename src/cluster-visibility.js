@@ -4,6 +4,7 @@
 // so that the diff of the move stays small.
 import { MTDates } from './dates.js';
 import { evaluateFilters } from './node-filters.js';
+import { networkFromGraph, networkOfNodes } from './network-algorithms.js';
 
 export function installClusterVisibility(MT, env) {
 
@@ -99,20 +100,39 @@ MT.nodeTimes = field => {
 
 // The node filters (Settings > Node Filtering > Filter Nodes, #456) over the
 // nodes: null when there are none. Kept in temp for the chips' counts, the
-// Table and the visible links, with the IDs of the nodes they hide.
+// Table and the visible links, with the IDs of the nodes they hide (none when
+// they select instead, #588). Rules on the structure read the visible links,
+// built only when there is such a rule.
 MT.applyNodeFilters = () => {
   const nodes = env.session.data.nodes;
-  const result = evaluateFilters(nodes, MT.settings.get("node-filters"));
+  const g = env.session.data.graph;
+  const network = () => g ? networkOfNodes(nodes, networkFromGraph(g), d => g.index.get('' + d._id)) : undefined;
+  const result = evaluateFilters(nodes, MT.settings.get("node-filters"), { network });
   if (result) {
     result.hidden = new Set();
     nodes.forEach((d, i) => {
-      if (result.pass[i]) return;
+      if (result.pass[i] || result.action === "select") return;
       result.hidden.add('' + d._id);
       if (d.id != null) result.hidden.add('' + d.id);
     });
   }
   env.temp.nodeFilter = result;
   return result;
+};
+
+// With action "select" (#588), selects the nodes that pass the node filters
+// (and only them), as of the last MT.applyNodeFilters. Nothing when they hide
+// instead, or there are none.
+MT.selectByNodeFilters = () => {
+  const f = env.temp.nodeFilter;
+  if (!f || f.action !== "select") return;
+  const nodes = env.session.data.nodes;
+  let changed = false;
+  nodes.forEach((d, i) => {
+    const on = !!f.pass[i];
+    if (!!d.selected !== on) { d.selected = on; changed = true; }
+  });
+  if (changed) MT.events.emit("node-selection-change");
 };
 
 // Whether the node filters keep a node (by its ID, which outlasts its place in the list)
@@ -143,7 +163,7 @@ MT.setNodeVisibility = silent => {
     }
     // Nodes after the timeline's date are hidden; undated ones stay
     if (timeEnd) node.visible = node.visible && !(times[i] > until);
-    if (filter && !filter.pass[i]) node.visible = false;
+    if (filter && filter.action !== "select" && !filter.pass[i]) node.visible = false;
   }
   if (!silent) MT.events.emit("node-visibility-change");
   MT.time('Node Visibility Setting', start);

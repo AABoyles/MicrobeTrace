@@ -152,6 +152,20 @@ export function makeSession(MT, root) {
     MT.events.emit('node-visibility-change');
   };
 
+  // Takes computed node fields away again (the Network Statistics view's measures, #572): each
+  // node loses its value and the field is no longer listed. Says so only when one was listed.
+  S.removeNodeFields = (...names) => {
+    const list = data().nodeFields;
+    const gone = names.filter(name => list.includes(name));
+    if (!gone.length) return;
+    data().nodes.forEach(node => { gone.forEach(name => { delete node[name]; }); });
+    gone.forEach(name => list.splice(list.indexOf(name), 1));
+    changed('fields');
+    if (!MT.events) return;
+    gone.forEach(name => MT.events.emit('node-values-change', name));
+    MT.events.emit('node-visibility-change');
+  };
+
   // Which nodes are left out of what is loaded next (by ID), as a list or by one ID
   S.excludeNodes = ids => {
     if (addNew(data().nodeExclusions, [].concat(ids).map(String))) changed('exclusions');

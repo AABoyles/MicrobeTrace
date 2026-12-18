@@ -33,7 +33,7 @@ async function axe(page, context = null, rules) {
 }
 const set = (key, value) => page.evaluate(([key, value]) => MT.settings.set(key, value), [key, value]);
 const views = ['table', 'aggregation', 'graph', 'heatmap', 'gantt', 'bubbles',
-  'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'cluster_growth', 'sequences'];
+  'sankey_diagram', 'geo_map', 'phylogenetic_tree', 'waterfall', 'cluster_growth', 'sequences', 'network_statistics'];
 async function opened(view) {
   if (!(await page.evaluate(view => layout.contentItems.some(i => i.componentType === view), view))) await launchView(page, view);
   await page.evaluate(view => { const item = layout.contentItems.find(i => i.componentType === view); item.parent.setActiveComponentItem(item, true); }, view);

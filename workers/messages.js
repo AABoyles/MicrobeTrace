@@ -62,6 +62,7 @@
  *   'workers/compute-consensus.js': { request: any[], reply: { consensus: string } & Timed };
  *   'workers/compute-ambiguity-counts.js': { request: string[], reply: { counts: ArrayBuffer } & Timed };
  *   'workers/pick-reference.js': { request: { seqs: string[], k?: number, sample?: number }, reply: { index: number } & Timed };
+ *   'workers/communities.js': { request: { n: number, src: Int32Array, tgt: Int32Array, weight: Float64Array | null, resolution: number, seed: number }, reply: { community: Int32Array, count: number, modularity: number, quality: number } & Timed };
  *   'workers/heatmap-order.js': { request: { matrix: Float32Array | Float64Array, n: number }, reply: { order: Int32Array } };
  *   'workers/render-alignment.js': { request: { seqs: string[], width: number, height: number, colors: Record<string, string>, showChar: boolean }, reply: { image: { width: number, height: number, pixels: ArrayBuffer } | null } & Timed };
  *   'workers/detect-format.js': { request: { file: TextOrFile, name: string }, reply: { kind: string | null, delimiter: string } };
@@ -71,6 +72,7 @@
  *   'workers/parse-profiles.js': { request: { text: TextOrFile, delimiter: string, idColumn?: string }, reply: { [more: string]: any } };
  *   'workers/parse-vcf.js': { request: TextOrFile, reply: { [more: string]: any } };
  *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], nodes: Blob } };
+ *   'workers/network-statistics.js': { request: { offsets: Uint32Array, targets: Uint32Array, sample?: number, seed?: number }, reply: { betweenness: Float64Array, closeness: Float64Array, eccentricity: Int32Array, eigenvector: Float64Array, pageRank: Float64Array, clustering: Float64Array, averageClustering: number | null, diameter: number | null, averagePathLength: number | null, sources: number, connected: number, exact: boolean } };
  *   'workers/threshold-sweep.js': { request: { [more: string]: any }, reply: { thresholds: Float64Array, links: Float64Array, clusters: Uint32Array, largest: Uint32Array, singletons: Uint32Array, nodes: number, unmeasured: number } };
  * }} WorkerProtocol
  */
