@@ -195,6 +195,10 @@ MT.defaultWidgets = {
   "threshold-sweep-from": null,
   "threshold-sweep-to": null,
   "threshold-sweep-step": null,
+  // Communities inside clusters (#586), in Settings > Link Filtering: the resolution (higher
+  // finds more, smaller communities) and how links are weighted ("closeness" or "none")
+  "community-resolution": 1,
+  "community-weights": "closeness",
   // The detailed layers, drawn where geodata/ is installed (#504)
   "map-cities-show": true,
   "map-urban-show": true, // built-up areas (#526)

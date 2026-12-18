@@ -538,6 +538,27 @@
                   <div id="filtering-epsilon-help" class="form-text small">Distances within this fraction of each other count as tied when pruning. The slider sets a power of ten; the box shows the value used.</div>
                 </div>
               </div>
+              <details id="communities" class="communities mb-3">
+                <summary>Communities</summary>
+                <p class="form-text small mt-1">Finds groups of nodes more tightly linked to each other than to the rest of their cluster (by modularity, with the Leiden method), on the visible network. Each node's community goes in the column <code>community</code>: cluster 3's are 3a, 3b and so on. Color, filter or tabulate by it. Run it again after changing the network.</p>
+                <div class="row g-2 mb-2">
+                  <div class="col-4">
+                    <label for="community-resolution" class="form-label small mb-0">Resolution</label>
+                    <input type="number" class="form-control form-control-sm" id="community-resolution" data-setting="community-resolution" data-setting-on="change" min="0" step="0.1" value="1" aria-describedby="community-resolution-help">
+                  </div>
+                  <div class="col-8">
+                    <label for="community-weights" class="form-label small mb-0">Weigh Links By</label>
+                    <select id="community-weights" class="form-select form-select-sm" data-setting="community-weights" aria-describedby="community-weights-help">
+                      <option value="closeness">Closeness (shorter is stronger)</option>
+                      <option value="none">Nothing (all equal)</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="community-resolution-help" class="form-text small">Higher finds more, smaller communities; 1 is the usual modularity.</div>
+                <div id="community-weights-help" class="form-text small">By closeness, a link weighs 1 / (1 + distance / threshold), by the distance links are filtered on: 1 at a distance of 0, 0.5 at the threshold. A link with no distance weighs 0.5, and one at an infinite distance 0.</div>
+                <button type="button" class="btn btn-light btn-sm mt-2" id="communities-run">Find Communities</button>
+                <p id="communities-status" class="form-text small mt-1 mb-0" role="status" aria-live="polite"></p>
+              </details>
             </div>
             <div class="tab-pane fade" id="style-config" role="tabpanel" aria-labelledby="style-tab">
               <div class="form-group row" title="Which variable should color the nodes?">
@@ -904,6 +925,7 @@
           <p>Nodes are linked when their distance is at or below the <strong>Link Threshold</strong> (in the global settings, with a sparkline of the distances you can click or drag). Lowering it keeps only closer links; raising it adds more. Clusters are the groups of nodes that are connected, so they change with the threshold. The link settings also choose which distance metric to use, and how to prune links.</p>
           <p>With <strong>Keep Links: Within Link Threshold</strong> (or more pairs than fit in memory), only the links within the threshold are kept at first. Every pair's distance is then stored in this browser's private file storage, in the background, so raising the threshold later loads the new links from there, and loading the same sequences (or allele profiles) again with the same settings skips computing the distances. If the browser has no room for them, or has cleared them, raising the threshold past the one the links were kept at shows no more links until the data is loaded again.</p>
           <p>To see what a threshold does before choosing it, open <strong>Threshold Sweep</strong> under the Link Threshold. It charts and lists the links, the clusters (two or more nodes), the largest cluster and the singletons at each threshold in a range (by default 0 to twice the metric&rsquo;s usual threshold: 0 to 0.03 for TN93), and marks the current threshold. Click the chart or a threshold in the table to use it, and <strong>Export CSV</strong> to save the table. It counts by the variable links are filtered on and the pruning, but not the minimum cluster size or the timeline.</p>
+          <p>A large cluster can hold several sub-outbreaks joined by a link or two. To find them without changing the threshold, open <strong>Communities</strong> under Link Filtering and click <strong>Find Communities</strong>: it groups the nodes of each cluster that are more tightly linked to each other than to the rest (by modularity, with the Leiden method) and writes each node's group to the column <code>community</code> (3a, 3b and so on in cluster 3), which you can color, filter or tabulate by. A higher <strong>Resolution</strong> finds more, smaller communities. Links weigh by closeness, 1 / (1 + distance / threshold), unless you choose to weigh them all the same. Running it again after a small change keeps the names.</p>
           <p><strong>Filter Nodes</strong> (Settings, Node Filtering) shows only the nodes whose values pass rules you add: a value, one of several values, a range of numbers, a date on or before or after a day, or text a value contains. Choose Pass All to keep the nodes that pass every rule, or Pass Any for those that pass one. Each rule is a chip that says how many nodes it removes (or, with Pass Any, keeps); its button removes it. Filtered nodes are hidden in every view, the Table and exports, as the timeline hides nodes: clusters stay as they are, and the data isn't changed. The filters are saved with the session. Clear Filters removes them all.</p>
 
           <h3 id="help-saving" class="h6">Saving, stashing and exporting</h3>
