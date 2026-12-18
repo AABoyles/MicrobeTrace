@@ -16,6 +16,8 @@ This is where we're developing MicrobeTrace's unit tests.
 
 `formats-lazy.test.mjs` checks that each format descriptor (`src/formats/NAME-file.js`) agrees with the reader it loads, and that the readers, writers, allele distances and stash store are not in the app shell (Refs #421).
 
+`geo-map.test.mjs` checks the map view's parts that run without a page (#667): the projection arithmetic in `components/geo_map/projection.js` (turning and facing the globe, the flat map's wrapping, fitting either, and the blend between them), the shading in `components/geo_map/shading.js` (counts, rates per 100,000, the legend's range and title, the note on unplaced nodes), and the nodes and links `components/geo_map/marks.js` draws on a fake canvas.
+
 `menus.test.js` checks `MT.fillSelect`, which builds the variable menus as elements so a field name from a loaded session or HIV-TRACE file can't be markup (#204), with the files in `test/security/`.
 `workers.test.js` checks that every worker is a module worker: no `importScripts`, an exported `handle`, and nothing started on import.
 `webmcp.test.js` checks the shared helpers of `src/webmcp.js` for WebMCP tools: the filter, sort and paging language, the bounds on regexes, `define` and `call`, turning WebMCP on and off, and asking the user.
