@@ -153,3 +153,25 @@ test('MT.session.removeNodeFields takes a computed field off the nodes and the f
   S.removeNodeFields('network_degree');
   assert.deepEqual(emitted, []);
 });
+
+// The fields kept current while the view is closed (#662)
+import { shouldRecompute, visibleNetwork } from '../../src/network-statistics-fields.js';
+test('fields are recomputed only for a changed network, with fields written and the view closed (#662)', () => {
+  const base = { fields: ['network_betweenness'], viewOpen: false, key: 'b', lastKey: 'a' };
+  assert.equal(shouldRecompute(base), true);
+  assert.equal(shouldRecompute({ ...base, lastKey: 'b' }), false);
+  assert.equal(shouldRecompute({ ...base, lastKey: null }), true);
+  assert.equal(shouldRecompute({ ...base, viewOpen: true }), false);
+  assert.equal(shouldRecompute({ ...base, fields: [] }), false);
+  assert.equal(shouldRecompute({ ...base, fields: ['some_file_field'] }), false);
+});
+test('the visible network key changes with the links and the shown nodes (#662)', () => {
+  const make = (visibleCount, hidden) => ({ data: {
+    graph: { index: new Map([['1', 0], ['2', 1]]), edgeCount: 3, visibleVersion: 1, visibleCount },
+    nodes: [{ _id: 1 }, { _id: 2, visible: !hidden }]
+  } });
+  const a = visibleNetwork(make(2, false)).key;
+  assert.equal(visibleNetwork(make(2, false)).key, a);
+  assert.notEqual(visibleNetwork(make(1, false)).key, a);
+  assert.notEqual(visibleNetwork(make(2, true)).key, a);
+});

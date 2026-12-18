@@ -94,3 +94,32 @@ test('every section is exported to one workbook, a sheet each', async () => {
   expect(nodes.length).toBe((await visible()).nodes);
   expect(Object.keys(nodes[0])).toEqual(expect.arrayContaining(['ID', 'Degree', 'Betweenness', 'Closeness', 'Eigenvector', 'PageRank']));
 });
+
+test('a field written by the view is recomputed when the threshold changes with the view closed (#662)', async () => {
+  await done();
+  await view().getByRole('checkbox', { name: 'Betweenness' }).check();
+  await expect.poll(() => page.evaluate(() => session.data.nodeFields.includes('network_betweenness'))).toBe(true);
+  // Close the view
+  await page.evaluate(() => self.layout.contentItems.filter(i => i.componentType === 'network_statistics').forEach(i => i.remove()));
+  await expect(page.locator('.network-statistics-view')).toHaveCount(0);
+  const snapshot = () => page.evaluate(() => session.data.nodes.map(d => d.network_betweenness ?? null));
+  const before = await snapshot();
+  const threshold = await page.evaluate(() => MT.settings.get('link-threshold'));
+  try {
+    await page.evaluate(t => MT.settings.set('link-threshold', parseFloat(t) / 3), threshold);
+    // What the fields should hold, worked out here from the same network
+    await expect.poll(snapshot, { timeout: 30000 }).not.toEqual(before);
+    // Wait for the write to settle, then compare with the measure worked out here from the shown network
+    await expect.poll(async () => page.evaluate(async () => {
+      const { networkFromGraph, networkOfNodes } = await import('/src/network-algorithms.js');
+      const { heavyStatistics } = await import('/workers/network-statistics.js');
+      const g = session.data.graph, shown = session.data.nodes.filter(d => d.visible !== false);
+      const net = networkOfNodes(shown, networkFromGraph(g), d => g.index.get('' + d._id));
+      const want = heavyStatistics(net, { sample: 0 }).betweenness;
+      return shown.every((d, i) => Math.abs(d.network_betweenness - want[i]) < 1e-7);
+    }), { timeout: 30000 }).toBe(true);
+  } finally {
+    await page.evaluate(t => MT.settings.set('link-threshold', t), threshold);
+    await page.evaluate(() => MT.settings.set('network-statistics-fields', []));
+  }
+});
