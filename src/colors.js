@@ -15,6 +15,7 @@
 
 
 import { sortColorValues } from './color-order.js';
+import { colorRamp } from './color-ramp.js';
 
 // A color (or transparency) for each value, as the color tables list them.
 // Their values are text ("0", "null"), so a value is looked up as text too:
@@ -69,13 +70,48 @@ MT.extendPalette = (colors, n, kind, variable) => {
   return out;
 };
 
+// A ramp from a domain and a scheme (src/color-ramp.js), for code that reads MT rather than
+// importing the module: colorRamp({ domain: [0, 4], scheme: 'viridis' })(2) is a color (#571)
+MT.colorRamp = colorRamp;
+
+// Whether a node field is colored with a continuous ramp (#571): it's a field of measurements as
+// the views choose them (MT.numericFields: numbers, at least three of them, not cluster IDs), and
+// the user hasn't asked for its numbers to be treated as categories, as codes are.
+MT.nodeColorRamped = variable => variable !== "None" && MT.settings.get("node-color-numeric") !== "categories" &&
+  MT.numericFields(env.session.data.nodes, [variable]).length === 1;
+
+// The ramp the nodes are colored with, from the settings. Its range is all the nodes' values,
+// hidden ones too, so that filtering nodes or playing the timeline doesn't move the colors.
+MT.nodeColorRamp = variable => colorRamp({
+  values: env.session.data.nodes.map(d => d[variable]),
+  scheme: MT.settings.get("node-color-scheme"),
+  scale: MT.settings.get("node-color-ramp-scale"),
+  missing: MT.settings.get("node-color-missing"),
+  stops: ["low", "medium", "high"].map(level => MT.settings.get("node-color-" + level))
+});
+
 MT.createNodeColorMap = () => {
   let variable = MT.settings.get("node-color-variable");
+  env.temp.style.nodeColorRamp = null;
   if (variable === "None") {
     env.temp.style.nodeColorMap = () => MT.settings.get("node-color");
     return [];
   }
-  
+
+  if (MT.nodeColorRamped(variable)) {
+    // The views look colors up through nodeColorMap as they do for categories, so they need
+    // nothing of their own for a ramp. Its transparency is the nodes' own.
+    env.temp.style.nodeColorRamp = env.temp.style.nodeColorMap = MT.nodeColorRamp(variable);
+    env.temp.style.nodeAlphaMap = () => 1;
+    const counts = Object.create(null); // no inherited keys (#403)
+    for (const d of env.session.data.nodes) {
+      if (!d.visible) continue;
+      const dv = d[variable];
+      counts[dv] = (counts[dv] || 0) + 1;
+    }
+    return Object.fromEntries(Object.entries(counts)); // a plain object again (#403)
+  }
+
   let nodeColors;
   if(env.session.style.nodeColorsTable[variable]) {
     nodeColors = env.session.style.nodeColorsTable[variable];

@@ -378,7 +378,11 @@ export function legend(kind) {
     color: ctx.temp.style[cfg.colorMap](value),
     opacity: ctx.temp.style[cfg.alphaMap](value)
   }));
-  return { kind, variable, total, valueCount: values.length, values };
+  const out = { kind, variable, total, valueCount: values.length, values };
+  // A numeric field colored with a ramp (#571): the values' colors come from it
+  const ramp = kind === 'node' && ctx.temp.style.nodeColorRamp;
+  if (ramp) out.ramp = { scheme: ramp.scheme, scale: ramp.scale, domain: ramp.domain, missing: ramp.missing };
+  return out;
 }
 
 export function refreshTable(kind) {
@@ -393,6 +397,7 @@ export function result(changes, warnings, extra) {
 export const STYLE_KEYS = {
   nodes: ['node-color-variable', 'node-color', 'node-radius-variable', 'node-radius', 'node-radius-min', 'node-radius-max',
     'node-symbol-variable', 'node-symbol', 'node-label-variable', 'node-label-size', 'node-label-orientation', 'node-tooltip-variable', 'node-highlight',
+    'node-color-numeric', 'node-color-scheme', 'node-color-ramp-scale', 'node-color-low', 'node-color-medium', 'node-color-high', 'node-color-missing',
     'node-color-table-show', 'node-color-table-counts', 'node-color-table-frequencies', 'node-color-table-name-sort', 'node-color-table-counts-sort',
     'node-symbol-table-show', 'node-symbol-table-counts', 'node-symbol-table-frequencies'],
   links: ['link-color-variable', 'link-color', 'link-opacity', 'link-width-variable', 'link-width', 'link-width-min', 'link-width-max', 'link-label-variable',

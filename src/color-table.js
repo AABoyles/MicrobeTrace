@@ -4,6 +4,7 @@
 // many-valued color as shapes too. Moved out of src/index.js (#614). MT.showColorTable draws one.
 import * as intl from './format.js';
 import { html } from './trusted.js';
+import { RAMP_SCHEMES } from './color-ramp.js';
 
 /**
  * @param {any} MT
@@ -118,6 +119,15 @@ export function installColorTables(MT, env) {
     const names = env.session.style[kind + "ValueNames"] = env.session.style[kind + "ValueNames"] || {};
     const aggregates = kind === "node" ? MT.createNodeColorMap() : MT.createLinkColorMap();
     const total = (kind === "node" ? MT.getVisibleNodes() : MT.getVisibleLinks()).length;
+    if (kind === "node") showRampRows();
+    const ramp = kind === "node" && env.temp.style.nodeColorRamp;
+    if (ramp) {
+      table.replaceChildren(rampLegend(ramp, aggregates, { total, counts, frequencies }));
+      MT.legendHead(wrapper, colorTableTitle(kind, variable), Object.keys(aggregates).length);
+      wrapper.style.display = get(widget("show")) ? "" : "none";
+      events.emit(kind + "-color-change");
+      return;
+    }
     // The colors and transparencies are kept in the order the map gives (order); the table lists them sorted (#623)
     const order = Object.keys(aggregates);
     const values = MT.sortColorValues(order.slice(), aggregates, get(widget("name-sort")), get(widget("counts-sort")));
@@ -133,6 +143,86 @@ export function installColorTables(MT, env) {
   }
 
   MT.showColorTable = showColorTable;
+
+  // The legend of a ramp (#571): the ramp as a gradient with its values labelled beneath, and a
+  // row for the nodes with no value, whose swatch sets their color. Its rows are the nodes with
+  // a value and those without, counted as the table's rows are.
+  function rampLegend(ramp, aggregates, { total, counts, frequencies }) {
+    const fragment = html`<thead><tr></tr></thead><tbody></tbody>`;
+    const header = fragment.querySelector("tr"), body = fragment.querySelector("tbody");
+    header.append(html`<th scope="col" class="legend-mark"><span class="visually-hidden">Color</span></th><th scope="col">Value</th>`);
+    if (counts) header.append(html`<th scope="col" class="legend-number">Count</th>`);
+    if (frequencies) header.append(html`<th scope="col" class="legend-number">Frequency</th>`);
+    let present = 0, missing = 0;
+    for (const value of Object.keys(aggregates)) {
+      if (Number.isNaN(ramp.position(value))) missing += aggregates[value];
+      else present += aggregates[value];
+    }
+    const cells = (row, n) => {
+      if (counts) row.append(html`<td class="legend-number">${intl.count(n)}</td>`);
+      if (frequencies) row.append(html`<td class="legend-number">${intl.count(total ? n / total : 0)}</td>`);
+    };
+
+    const row = body.appendChild(document.createElement("tr"));
+    row.className = "legend-ramp-row";
+    const cell = row.appendChild(document.createElement("td"));
+    cell.colSpan = 2;
+    const ticks = ramp.ticks();
+    const bar = cell.appendChild(document.createElement("div"));
+    bar.className = "legend-ramp";
+    bar.setAttribute("role", "img");
+    const ends = ramp.domain ? `from ${tickLabel(ramp.domain[0])} to ${tickLabel(ramp.domain[1])}` : "with no values";
+    bar.setAttribute("aria-label", `${RAMP_NAMES[ramp.scheme] || "Color"} ramp, ${RAMP_SCALE_NAMES[ramp.scale]}, ${ends}`);
+    // (Set as a property: the CSP allows it, as it would not a style attribute)
+    bar.style.backgroundImage = ramp.gradient();
+    const labels = cell.appendChild(document.createElement("div"));
+    labels.className = "legend-ramp-ticks";
+    labels.setAttribute("aria-hidden", "true");
+    for (const tick of ticks) {
+      const label = labels.appendChild(document.createElement("span"));
+      label.textContent = tickLabel(tick.value);
+      label.style.left = tick.position * 100 + "%";
+      if (tick.position <= 0) label.classList.add("legend-ramp-first");
+      else if (tick.position >= 1) label.classList.add("legend-ramp-last");
+    }
+    cells(row, present);
+
+    if (missing) {
+      const empty = body.appendChild(document.createElement("tr"));
+      const mark = empty.appendChild(document.createElement("td"));
+      mark.className = "legend-mark";
+      mark.append(MT.legendSwatch({
+        value: "(Empty)",
+        color: () => get("node-color-missing"),
+        alpha: () => 1,
+        palette: () => env.session.style.nodeColors || MT.COLOR_BLIND_SAFE,
+        onColor: color => settings.set("node-color-missing", color),
+        onAlpha: () => {}
+      }));
+      empty.append(html`<td>(Empty)</td>`);
+      cells(empty, missing);
+    }
+    return fragment;
+  }
+
+  // The scheme and scale as the legend's description names them
+  const RAMP_NAMES = Object.fromEntries(Object.entries(RAMP_SCHEMES).map(([key, scheme]) => [key, key === "stops" ? "Low, medium and high" : scheme.label]));
+  const RAMP_SCALE_NAMES = { linear: "linear", quantile: "by rank", log: "log scale" };
+  // A ramp's value as its legend labels it: few digits, as the ends of a range need no more
+  const tickLabel = value => intl.number(value, { maximumSignificantDigits: 4 });
+
+  // The ramp's settings show only for a numeric field, and its colors only for its scheme
+  function showRampRows() {
+    const variable = get("node-color-variable");
+    const numeric = variable !== "None" && MT.numericFields(env.session.data.nodes, [variable]).length === 1;
+    const ramped = numeric && get("node-color-numeric") !== "categories";
+    document.querySelectorAll(".node-color-numeric-row").forEach(row => { /** @type {HTMLElement} */ (row).hidden = !numeric; });
+    document.querySelectorAll(".node-color-ramp-row").forEach(row => { /** @type {HTMLElement} */ (row).hidden = !ramped; });
+    document.querySelectorAll(".node-color-stops-row").forEach(row => { /** @type {HTMLElement} */ (row).hidden = !ramped || get("node-color-scheme") !== "stops"; });
+  }
+  settings.subscribe(["node-color-numeric", "node-color-scheme", "node-color-ramp-scale", "node-color-low", "node-color-medium", "node-color-high", "node-color-missing"],
+    () => showColorTable("node"));
+  showRampRows();
 
   ["node", "link"].forEach(kind => {
     const wrapper = byId(kind + "-color-table-wrapper");
@@ -180,6 +270,8 @@ export function installColorTables(MT, env) {
   const shapeSuggested = new Set();
   settings.subscribe("node-color-variable", variable => {
     if (variable === "None" || shapeSuggested.has(variable) || get("node-symbol-variable") !== "None") return;
+    // (A ramp tells its values apart by their place on it, so shapes would not help, #571)
+    if (MT.nodeColorRamped(variable)) return;
     const values = new Set(env.session.data.nodes.filter(d => d.visible).map(d => String(d[variable]))).size;
     // (Up to six values, or seven with (Empty), are still told apart by color)
     if (values <= 6) return;
