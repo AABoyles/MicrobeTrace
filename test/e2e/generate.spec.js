@@ -87,8 +87,8 @@ test('generated sequences come as FASTA with a node list, which the data check a
   await expect(rows.filter({ hasText: 'generatedSequences.fasta' }).locator('label:has(> input:checked)')).toHaveText('FASTA');
   await expect(rows.filter({ hasText: 'generatedNodes.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
   const findings = await fresh.evaluate(() => MT.filesView.dataCheck());
-  // (Made-up dates follow the genealogy from 2015, so a deep one can pass today, #656)
-  expect(findings.map(f => f.key).filter(key => !key.startsWith('future-dates:'))).toEqual([]);
+  // (Including no future dates: the made-up dates end in the past whatever the count, #656)
+  expect(findings.map(f => f.key)).toEqual([]);
   expect(freshErrors).toEqual([]);
   await fresh.close();
 });
