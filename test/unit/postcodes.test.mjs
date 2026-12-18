@@ -1,5 +1,5 @@
 // Unit tests for placing nodes by postcode outside the US (#521): MT.getPostcodes and
-// MT.placeFinders' find.postcode (src/loading.js) against handmade manifest and postcode files,
+// MT.placeFinders' find.postcode (src/locations.js) against handmade manifest and postcode files,
 // the country-specific fallbacks for codes the files hold only part of, MT.locateNodes' choice of
 // the most precise place, MT.detectLocationFields, and readManifest's list of postcodes
 // (src/geodata.js). No network: fetch is a stub. Run with: npm test

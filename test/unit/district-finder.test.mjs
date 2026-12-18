@@ -1,5 +1,5 @@
 // Unit tests for placing nodes by district outside the US (#522), against the real files of
-// data/districts/: MT.placeFinders' find.district (src/loading.js) finds a row of a country's
+// data/districts/: MT.placeFinders' find.district (src/locations.js) finds a row of a country's
 // districts by name or geoBoundaries id, narrowed by the node's state; MT.locateNodes ranks it
 // between state and city; and data/districts.json lists only what may be published. Run with: npm test
 import test from 'node:test';
