@@ -25,12 +25,28 @@ session replaces them. A unit test that loads tools sets `globalThis.self` first
 scripts and the E2E specs call `MTWebMCP.call`, `list` and `setEnabled` from outside the module
 graph. Code in `src/` imports `MTWebMCP` from `src/webmcp.js` rather than reading the global.
 
+`src/webmcp.js` itself keeps only the registry (`define`, `call`, `list`, ...), whether WebMCP is
+on, and loading the tools. Its other concerns are modules in `src/webmcp/core/` (#667), which it
+imports at startup; each does one job, and most are pure, so `test/unit/webmcp-core.test.js` tests
+them in Node without a page. A part never imports `src/webmcp.js` or the tools, and the tools reach
+the parts only through `MTWebMCP` (`core.js` and `ctx.W`), so `MTWebMCP`'s shape is the one interface.
+
 ```
 src/webmcp/
   index.js        defines every tool, in the order MTWebMCP.list() gives; imported when WebMCP is turned on
   tool-index.js   the static index of the tools, which list() gives while WebMCP is off (generated, #351)
   context.js      `ctx`: the page's MT, session, temp and layout, and the MTWebMCP registry (`ctx.W`) (#613)
   core.js         the MTWebMCP helpers the tools use (fail, requireData, filter, ...), as named exports
+  core/           the core's own parts, imported by src/webmcp.js at startup (#667); tools don't import them
+    errors.js     ToolError and fail
+    args.js       checkArgs and validate: a call's arguments against the tool's inputSchema
+    results.js    the result as content blocks: image, the untrusted envelope (#405), errors
+    tool.js       prepareTool: what define checks and adds (the notes in descriptions), and list()'s entry
+    browser.js    registering tools with the browser's modelContext, and taking them back
+    confirm.js    the dialog that asks the user to allow a call, one request at a time
+    opt-in.js     the tab's on/off choice (sessionStorage), the user-gesture rule, the Settings switch
+    helpers.js    waitFor, nextEvent, requireData, nodeById, pick
+    filters.js    the filter, sort and paging language, and the guard on agents' regexes
   schema.js       JSON Schema builders (obj, str, num, bool) and `same`
   <group>/        session, query, style and views
     index.js      the group's tools, in order
@@ -213,7 +229,7 @@ Arguments are checked against the tool's `inputSchema` before anything else happ
 user's confirmation: a wrong type, a value outside `enum`, `minimum` or `maximum`, a missing required
 field, or a field the schema does not declare gets the error `Invalid arguments for <tool>: ...`, and
 the tool does not run. The checker handles the subset of JSON Schema the tools use (see `checkArgs`
-in `src/webmcp.js`). An object schema that declares no `properties` takes any fields, and a `null`
+in `src/webmcp/core/args.js`). An object schema that declares no `properties` takes any fields, and a `null`
 optional field counts as left out. Declare every field a tool reads, or it will refuse them.
 
 ## The filter, sort and paging language

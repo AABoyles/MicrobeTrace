@@ -8,25 +8,32 @@
 // the links and nodes. It replaced three views drawn with Leaflet and d3: the map, the
 // choropleth and the globe. Everything it draws comes with MicrobeTrace, so it works offline
 // and asks nothing of any other server.
+//
+// This file keeps the view's state and wiring: what is loaded and placed, the projection and
+// the zoom, the frames, pointing and the settings. Its parts by feature are in geo_map/ (#614,
+// #667): projection.js (fitting, turning and blending projections), geography.js (the layers,
+// the sea and the light), marks.js (the nodes and links), shading.js (the choropleth's numbers),
+// labels.js, legend.js, palette.js, pointing.js and export.js.
 import { MTBind } from '../src/binder.js';
-import * as intl from '../src/format.js';
-import { SHADE_FIELDS, MEASURED_BY_POPULATION, MIN_POPULATION, ratePer100k, rewind, jitterText, midway, naturalCurve, within } from '../src/geo.js';
+import { SHADE_FIELDS, rewind, jitterText, within } from '../src/geo.js';
 import { createGeodata, viewOf, idealLevel } from '../src/geodata.js';
 import { MapLayer, levelFor, globeView } from '../src/map-layers.js';
 import { SPOTS, LABELS, cityPoints, drawLabels, drawSpots, drawCities } from './geo_map/labels.js';
-import { ramp, showLegend } from './geo_map/legend.js';
+import { showLegend } from './geo_map/legend.js';
 import { makeGeoJSON, image } from './geo_map/export.js';
 import { paletteNow, onThemeChange } from './geo_map/palette.js';
 import { distance, inBounds, regionTip } from './geo_map/pointing.js';
+import { TRANSITION, newProjection, turned, facing, wrapX, fitSphere, fitGlobe, fitFlat, padded, whole, globeReach, fillsView, endOf, makeBlend, ease } from './geo_map/projection.js';
+import { shadeRegions, unplacedMessage } from './geo_map/shading.js';
+import { geographyLayers, drawLayer, drawBlendedSea, paintSphere, paintLight, blit, pictureCache } from './geo_map/geography.js';
+import { strokeCache, drawMarks } from './geo_map/marks.js';
 import { onSearchMatch } from '../src/view-search.js';
 
 // d3-geo (and d3.now and d3.timer) are a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['geo'];
 
-// A projection's change takes this long to show, in milliseconds (#506)
-const TRANSITION = 750;
-// A node's radius, and how near (in pixels) the pointer must be to a node or a link to point at it
-const RADIUS = 5, NEAR = 8, NEAR_LINK = 4;
+// How near (in pixels) the pointer must be to a node or a link to point at it
+const NEAR = 8, NEAR_LINK = 4;
 const MARGIN = 20;
 // The detailed layers (#504), each shown by its setting (map-NAME-show)
 const DETAIL_SETTINGS = ['map-cities-show', 'map-rivers-show', 'map-roads-show', 'map-railways-show', 'map-urban-show', 'map-airports-show', 'map-ports-show'];
@@ -127,10 +134,7 @@ export function mount(root, ctx) {
   // It can be dismissed, and stays so until what it says changes.
   let dismissed = '';
   function showUnplaced(missing, total) {
-    const chosen = [...MT.locationKinds, 'lat'].some(kind => field(kind));
-    const nodes = n => intl.count(n) + (n === 1 ? ' node' : ' nodes');
-    const text = !chosen || missing === 0 ? '' : missing === total && total > 1 ? `None of the ${nodes(total)} could be placed on the map. Check the location fields under Data.` :
-      `${intl.count(missing)} of ${nodes(total)} couldn't be placed on the map: their locations are missing or not ones the map knows.`;
+    const text = unplacedMessage([...MT.locationKinds, 'lat'].some(kind => field(kind)), missing, total);
     if (text && text !== dismissed) dismissed = '';
     unplaced.hidden = !text || text === dismissed;
     unplacedText.textContent = text;
@@ -159,40 +163,22 @@ export function mount(root, ctx) {
       const region = by(d);
       if (region) counts.set(region, (counts.get(region) || 0) + 1);
     });
-    // Per 100,000 people only where regions have populations (#525)
-    const perPerson = settings.get('map-shade-measure') === 'per100k' && MEASURED_BY_POPULATION.includes(kind);
-    const list = data.features.map(feature => {
-      const count = counts.get(feature) || 0, population = feature.properties.population;
-      return { feature, count, population: typeof population === 'number' ? population : null, year: feature.properties.populationYear || null,
-        rate: ratePer100k(count, population), value: perPerson ? ratePer100k(count, population) : count };
-    });
-    const values = list.map(r => r.value).filter(v => v != null);
-    const name = field(SHADE_FIELDS[kind]);
-    regions = { kind, data, list, perPerson, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0,
-      title: !name ? 'Choose the ' + MT.titleize(SHADE_FIELDS[kind]) + ' field (Data)' : perPerson ? 'Cases per 100,000 people' : 'Nodes by ' + MT.titleize(name),
-      note: perPerson ? `Each node counted as one case. Populations estimated about 2019 for countries and 2025 for US states; regions with no estimate or under ${intl.count(MIN_POPULATION)} people are not shaded.` : '' };
+    regions = shadeRegions(kind, data, counts, { measure: settings.get('map-shade-measure'), name: field(SHADE_FIELDS[kind]), titleize: MT.titleize });
     showLegend(legend, regions, settings);
     // Waits for a shading that holds nodes: one computed before the nodes are located has
     // none, and fitting to it would leave out the regions that come next (#443)
-    if (fitShading && values.some(Boolean)) {
+    if (fitShading && regions.list.some(r => r.value)) {
       fitShading = false;
       fit();
     }
     invalidate();
   }
-  // (Null where a region has no value to shade, so it gets no fill)
-  const regionColor = (color, value) => value == null ? null : regions.max > regions.min ? color((value - regions.min) / (regions.max - regions.min)) : color(0);
   // The projection. A flat one is fitted to the data (base), and zooming and
   // panning scale and move that fit (transform); the globe is fitted to the
   // view (baseScale), zooming scales it and dragging turns it.
-  const sphere = { type: 'Sphere' }, graticule = d3.geoGraticule10();
   let projection, base = { scale: 1, translate: [0, 0] }, baseScale = 1, transform = d3.zoomIdentity;
   // Counts the projections made, so a frame knows when the one it drew under was replaced (#508)
   let projectionVersion = 0, currentKind = null;
-  const newProjection = kind => kind === 'globe' ? d3.geoOrthographic().clipAngle(90).precision(0.3)
-    // A flat map draws straight lines between the outlines' points, which are
-    // close enough together; only the globe needs d3 to add points along its curves
-    : d3.geoMercator().precision(0);
   function makeProjection() {
     const kind = currentKind = settings.get('map-projection');
     projection = newProjection(kind);
@@ -225,8 +211,7 @@ export function mount(root, ctx) {
     const t = e.transform, source = e.sourceEvent;
     if (globe() && source && source.type !== 'wheel' && source.type !== 'dblclick') {
       // Turning the globe as far as the pointer moves over its surface
-      const r = projection.rotate(), degrees = 180 / Math.PI / projection.scale();
-      projection.rotate([r[0] + (t.x - transform.x) * degrees, Math.max(-90, Math.min(90, r[1] - (t.y - transform.y) * degrees)), r[2]]);
+      projection.rotate(turned(projection.rotate(), t.x - transform.x, t.y - transform.y, projection.scale()));
     }
     transform = t;
     applyTransform();
@@ -242,12 +227,6 @@ export function mount(root, ctx) {
   // where its copy is in view. Zooming out stops when the world is as wide as the view, so no
   // place can be in view twice.
   const worldWidth = () => 2 * Math.PI * projection.scale();
-  // The x of a place on the flat map, moved by whole worlds into the band centred on the view
-  // that is one world wide
-  const wrapX = x => {
-    const world = worldWidth(), left = (width - world) / 2;
-    return left + ((((x - left) % world) + world) % world);
-  };
   // The fewest the zoom may go to: the world as wide as the view
   const flatMinimum = () => width / (2 * Math.PI * base.scale);
   // Limits zooming, and zooms in if the view (made wider, say) now shows more than one world
@@ -270,70 +249,27 @@ export function mount(root, ctx) {
     if (n) setTransform(d3.zoomIdentity.translate(transform.x + n * world, transform.y).scale(transform.k));
   }
 
-  // Switching projections (#506): for TRANSITION ms each place is drawn between where the old
-  // projection put it and where the new one does (as in Observable's "projection transitions"),
-  // through a d3 projection of its own whose raw function blends the two in pixels. A globe's far side is clipped by a circle that grows from a hemisphere to the
-  // whole sphere (or shrinks back) as the globe goes (or comes). The animation counts as a
-  // gesture, so its frames are simplified, and the frame after it is drawn in full, under the
-  // real projection, so it ends just where an instant switch does.
+  // Switching projections (#506, see geo_map/projection.js): the animation counts as a gesture, so
+  // its frames are simplified, and the frame after it is drawn in full, under the real
+  // projection, so it ends just where an instant switch does.
   let blend = null;
-  const DEGREES = 180 / Math.PI;
   const dropTransition = () => {
     if (!blend) return;
     cancelAnimationFrame(blend.raf);
     blend = null;
     schedule();
   };
-  // Where a projection puts a place, and what it is for the blend
-  const endOf = (project, isGlobe) => ({ at: project, globe: isGlobe, scale: project.scale ? project.scale() : 1,
-    rotation: isGlobe ? project.rotate() : null });
   function startTransition(from) {
-    const to = endOf(projection, globe());
-    const state = { rotation: [0, 0, 0] };
-    const mix = t => (lambda, phi) => {
-      // The blend's own rotation is the globe's, so the places the end projections need are
-      // the ones before it
-      const place = d3.geoRotation(state.rotation).invert([lambda * DEGREES, phi * DEGREES]);
-      // (Mercator's poles are out at infinity)
-      const at = end => end.at(end.globe ? place : [place[0], Math.max(-85, Math.min(85, place[1]))]);
-      let a = at(from), b = at(to);
-      const fine = p => p && isFinite(p[0]) && isFinite(p[1]);
-      if (!fine(a)) a = b;
-      if (!fine(b)) b = a;
-      return fine(a) ? [a[0] + t * (b[0] - a[0]), -(a[1] + t * (b[1] - a[1]))] : [NaN, NaN];
-    };
-    const mutate = d3.geoProjectionMutator(mix);
-    const mixed = mutate(0).scale(1).translate([0, 0]).precision(1);
-    blend = { from, to, projection: mixed, e: 0, angle: Math.PI, facing: null, raf: 0,
-      scale: Math.max(from.scale, to.scale) };
-    const set = e => {
-      blend.e = e;
-      state.rotation = from.globe ? from.rotation : to.globe ? projection.rotate() : [0, 0, 0];
-      mutate(e);
-      mixed.rotate(state.rotation);
-      const round = from.globe ? 1 - e : to.globe ? e : null;
-      // From a hemisphere to nearly all of the sphere
-      if (round === null) {
-        mixed.clipAngle(null);
-        blend.angle = Math.PI;
-        blend.facing = null;
-      } else {
-        const degrees = 90 + 89 * (1 - round);
-        mixed.clipAngle(degrees);
-        blend.angle = degrees / DEGREES;
-        blend.facing = [-state.rotation[0], -state.rotation[1]];
-      }
-    };
+    blend = makeBlend(from, endOf(projection, globe()));
     const begin = performance.now();
     const step = () => {
       if (!blend || destroyed) return;
       const e = Math.min(1, (performance.now() - begin) / TRANSITION);
       if (e >= 1) return dropTransition();
-      set(e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2);
+      blend.set(ease(e));
       schedule();
       blend.raf = requestAnimationFrame(step);
     };
-    set(0);
     schedule();
     blend.raf = requestAnimationFrame(step);
   }
@@ -348,43 +284,17 @@ export function mount(root, ctx) {
     const counted = regions ? regions.list.filter(r => r.count).map(r => r.feature) : [];
     const room = MT.dockRoom(root);
     if (globe()) {
-      // Turns the globe to face them, and zooms until they fill most of the
-      // view (no closer than the whole globe, no further than 50 times that)
-      projection.rotate([0, 0, 0]).fitExtent([[50, 50], [width - 50, height - 50]], sphere);
-      baseScale = projection.scale();
+      // Turns the globe to face them, and zooms until they fill most of the view
+      const fitted = fitGlobe(projection, width, height, points.concat(counted.map(f => d3.geoCentroid(f))));
+      baseScale = fitted.baseScale;
       zoom.scaleExtent([0.5, 50]);
-      const spots = points.concat(counted.map(f => d3.geoCentroid(f)));
-      let k = 1;
-      if (spots.length) {
-        const center = d3.geoCentroid({ type: 'MultiPoint', coordinates: spots });
-        projection.rotate([-center[0], -center[1], 0]);
-        // A point at angle a from the center sits sin(a) of the radius from it
-        const spread = d3.max(spots, p => d3.geoDistance(center, p));
-        const reach = spread < Math.PI / 2 ? Math.sin(spread) : 1;
-        k = Math.max(1, Math.min(50, 0.4 * Math.min(width, height) / (baseScale * Math.max(reach, 0.001))));
-      }
-      setTransform(d3.zoomIdentity.scale(k));
+      setTransform(d3.zoomIdentity.scale(fitted.k));
     } else {
       const features = counted.slice();
       if (points.length) features.push({ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: padded(points) } });
       const extent = [[MARGIN, MARGIN + 40], [Math.max(MARGIN + 1, width - MARGIN - room), height - MARGIN]];
       const target = features.length ? { type: 'FeatureCollection', features } : whole();
-      // Fitted turned to face the middle of what it fits, so places either side of the
-      // antimeridian (Fiji and Samoa) are fitted together, the short way; then the same fit
-      // unturned, the map looping to show them side by side
-      const [[west], [east]] = d3.geoBounds(target);
-      const middle = east >= west ? (west + east) / 2 : (west + east + 360) / 2;
-      projection.rotate([-middle, 0, 0]).fitExtent(extent, target);
-      let scale = projection.scale(), [tx, ty] = projection.translate();
-      tx -= scale * middle / DEGREES;
-      // No narrower than the view, zoomed about the middle of the fit
-      const least = width / (2 * Math.PI);
-      if (scale < least) {
-        const cx = (extent[0][0] + extent[1][0]) / 2, cy = (extent[0][1] + extent[1][1]) / 2, f = least / scale;
-        [scale, tx, ty] = [least, cx + (tx - cx) * f, cy + (ty - cy) * f];
-      }
-      projection.rotate([0, 0, 0]).scale(scale).translate([tx, ty]);
-      base = { scale, translate: [tx, ty] };
+      base = fitFlat(projection, extent, target, width);
       // Out to the whole world, in to a street
       zoom.scaleExtent([flatMinimum(), Math.max(1, 1e7 / base.scale)]);
       setTransform(d3.zoomIdentity);
@@ -392,55 +302,17 @@ export function mount(root, ctx) {
     }
     schedule();
   }
-  // Points spread over at least a degree, so one place doesn't fit as a dot
-  function padded(points) {
-    const [[x0, y0], [x1, y1]] = [[d3.min(points, p => p[0]), d3.min(points, p => p[1])], [d3.max(points, p => p[0]), d3.max(points, p => p[1])]];
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = Math.max(0.5, (x1 - x0) / 2), dy = Math.max(0.5, (y1 - y0) / 2);
-    return points.concat([[cx - dx, cy - dy], [cx + dx, cy + dy]]);
-  }
-  // What a flat projection shows with nothing to fit: the inhabited world
-  const whole = () => ({ type: 'MultiPoint', coordinates: [[-170, 72], [180, -56]] });
 
   // Drawing --------------------------------------------------------------------
 
   // What the last frame drew: for pointing at things, and for the tests
   let drawn = { nodes: [], links: [] }, quadtree = null;
 
-  // The layers of geography, bottom to top (#508). Each names the GeoJSON it draws (data,
-  // which returns null to draw nothing, or a list of GeoJSON objects, as the tiles of the
-  // detailed layers are) and how: `fill` and `stroke` return colors, `alpha` the fill's
-  // opacity, and `width` is the line's in pixels, or `widthOf` gives each feature's (each then
-  // stroked on its own); `each` colors each feature by its index instead (the shading).
-  // `flag` names what the frame reports it drew, for the tests.
-  //
-  // Each GeoJSON object is drawn as a MapLayer (src/map-layers.js), which keeps its projected
-  // paths, its features' caps for culling and its simplified copies. The detailed layers
-  // (#504) list their tiles for the view, so each tile is a MapLayer of its own: a flat map
-  // keeps a tile's paths while it's in view, and the globe culls and simplifies it as it does
-  // the outlines. To add geography, add an entry, or have an entry's data return other GeoJSON
-  // (a MapLayer can also swap its data with setData); then call invalidate(), since the map
-  // keeps its last picture of the geography (see render) until a setting, the data or the
-  // projection changes.
+  // The layers of geography, bottom to top (#508; see geo_map/geography.js). To add geography,
+  // add an entry there, then call invalidate(), since the map keeps its last picture of the
+  // geography (see render) until a setting, the data or the projection changes.
   /** @type {any[]} */
-  const layers = [
-    { id: 'land', data: () => !fine('land') && maps.countries, fill: () => palette.land },
-    { id: 'land tiles', data: () => tiles('land'), fill: () => palette.land },
-    // Built-up areas (#526) on the land, under the lakes and every line
-    { id: 'urban', data: () => tiles('urban'), fill: () => palette.urban },
-    { id: 'lakes', data: () => tiles('lakes'), fill: () => palette.ocean },
-    { id: 'regions', data: () => regions && regions.data, alpha: () => 1 - settings.get('map-shade-transparency'), flag: 'regions',
-      each: () => { const color = ramp(settings); return i => regionColor(color, regions.list[i].value); } },
-    { id: 'states', data: () => settings.get('map-states-show') && !fineStates() && maps.states, stroke: () => palette.outline, width: 0.5, flag: 'states' },
-    { id: 'borders', data: () => settings.get('map-countries-show') && !fineCoasts() && maps.countries, stroke: () => palette.border, width: 0.8, flag: 'borders' },
-    { id: 'coastline', data: () => fineCoasts() && maps.countries && tiles('coastline'), stroke: () => palette.border, width: 0.8, flag: 'borders' },
-    { id: 'border tiles', data: () => fineCoasts() && maps.countries && tiles('borders'), stroke: () => palette.border, width: 0.8 },
-    { id: 'admin1', data: () => fineStates() && tiles('admin1'), stroke: () => palette.outline, width: 0.5, flag: 'provinces' },
-    { id: 'rivers', data: () => tiles('rivers'), stroke: () => palette.river, widthOf: f => [1.6, 1.2, 0.8][(f.properties.rank || 3) - 1] || 0.8 },
-    { id: 'railways', data: () => tiles('railways'), stroke: () => palette.rail, width: 0.7 },
-    { id: 'roads', data: () => tiles('roads'), stroke: () => palette.road, widthOf: f => f.properties.rank === 1 ? 1.2 : 0.7 },
-    { id: 'graticule', data: () => settings.get('map-graticule-show') && graticule, stroke: () => palette.graticule, width: 0.5, flag: 'graticule' }
-    // (and the user's GeoJSON files, added below)
-  ];
+  const layers = geographyLayers({ settings, maps, tiles, fine, fineCoasts, fineStates, regions: () => regions, palette: () => palette });
   // Each GeoJSON object's MapLayer. Each open copy of the view keeps its own, since their
   // paths follow its projection.
   const mapLayers = new WeakMap();
@@ -462,13 +334,9 @@ export function mount(root, ctx) {
       if (!atFit || atFit.key !== key) atFit = { key, projection: newProjection(settings.get('map-projection')).scale(base.scale).translate(base.translate) };
       return { key, level: 0, projection: atFit.projection, globe: null };
     }
-    // How far from the point it faces the globe shows: to the edge of the disc, or to the
-    // farthest corner of the view when zoomed in past it (with a few pixels to spare, for lines)
-    const [cx, cy] = projection.translate(), radius = projection.scale();
-    const corner = Math.max(...[[0, 0], [width, 0], [0, height], [width, height]].map(([x, y]) => Math.hypot(x - cx, y - cy))) + 4;
-    const reach = corner >= radius ? Math.PI / 2 : Math.asin(corner / radius);
-    return { key: 'globe ' + (++frameCount), level: moving() ? levelFor(MOVING_DETAIL / radius) : 0,
-      projection, globe: globeView(projection, reach) };
+    // (As far from the point it faces as the view shows)
+    return { key: 'globe ' + (++frameCount), level: moving() ? levelFor(MOVING_DETAIL / projection.scale()) : 0,
+      projection, globe: globeView(projection, globeReach(projection, width, height)) };
   }
 
   // Draws the layers, the sea under them and (on the globe) the light over them
@@ -485,52 +353,19 @@ export function mount(root, ctx) {
     // The sea, and the land on it. The globe stands off the page on its shadow;
     // a flat map is sea to its edges.
     c.fillStyle = palette.ocean;
-    if (blend) drawBlendedSea(c, w, h);
+    if (blend) drawBlendedSea(c, w, h, blend, palette);
     else if (frame.globe) drawSphere(c, w, h, screen);
     else c.fillRect(0, 0, w, h);
 
     const flat = !frame.globe && !blend, k = flat ? transform.k : 1;
-    const draw = (spec, layer) => {
-      if (spec.flag) frame[spec.flag] = spec.flag === 'regions' ? layer.size : true;
-      if (spec.alpha) c.globalAlpha = spec.alpha();
-      if (spec.each) {
-        // Each feature filled in its own color
-        const color = spec.each();
-        for (let i = 0; i < layer.size; i++) {
-          const shape = layer.featurePath(i, view);
-          if (!shape) continue;
-          const fill = color(i);
-          if (!fill) continue;
-          c.fillStyle = fill;
-          c.fill(shape);
-        }
-      } else if (spec.fill) {
-        c.fillStyle = spec.fill();
-        c.fill(layer.path(view));
-      }
-      c.globalAlpha = 1;
-      if (spec.stroke && spec.widthOf) {
-        c.strokeStyle = spec.stroke();
-        for (let i = 0; i < layer.size; i++) {
-          const shape = layer.featurePath(i, view);
-          if (!shape) continue;
-          c.lineWidth = spec.widthOf(layer.data.features[i]) / k;
-          c.stroke(shape);
-        }
-      } else if (spec.stroke) {
-        c.strokeStyle = spec.stroke();
-        c.lineWidth = spec.width / k;
-        c.stroke(layer.path(view));
-      }
-    };
     const drawLayers = () => layers.forEach(spec => {
       const data = spec.data();
       if (!data) return;
       if (Array.isArray(data)) {
         if (spec.flag) frame[spec.flag] = true;
-        data.forEach(tile => draw(spec, layerOf(tile)));
+        data.forEach(tile => drawLayer(c, spec, layerOf(tile), view, k, frame));
       }
-      else draw(spec, layerOf(data));
+      else drawLayer(c, spec, layerOf(data), view, k, frame);
     });
     if (flat) {
       // Each world that is in view: the one under the projection, and the one beside it
@@ -562,37 +397,10 @@ export function mount(root, ctx) {
     // 5 ms to fill, so while the globe moves it's a picture, kept until the globe's size or
     // place changes; still, it's drawn as it always was (#508).
     if (frame.globe) {
-      const radius = projection.scale(), [cx, cy] = projection.translate();
-      const paint = target => {
-        target.beginPath();
-        d3.geoPath(projection, target)(sphere);
-        const light = target.createRadialGradient(cx - radius / 3, cy - radius / 3, 0, cx, cy, radius * 1.25);
-        light.addColorStop(0, palette.light[0]);
-        light.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-        light.addColorStop(1, palette.light[1]);
-        target.fillStyle = light;
-        target.fill();
-      };
-      if (screen && moving()) picture('light', c, w, h, paint);
+      const paint = target => paintLight(target, projection, palette);
+      if (screen && moving()) picture('light', pictureKey(w, h), c, w, h, paint);
       else paint(c);
     }
-  }
-
-  // The sea between a globe and a flat map: space fades out (or in) as the globe goes (or
-  // comes), and the sphere's outline, as the blend draws it, holds the sea (#506)
-  function drawBlendedSea(c, w, h) {
-    const space = blend.from.globe ? 1 - blend.e : blend.to.globe ? blend.e : 0;
-    c.fillStyle = palette.ocean;
-    c.fillRect(0, 0, w, h);
-    if (!space) return;
-    c.globalAlpha = space;
-    c.fillStyle = palette.space;
-    c.fillRect(0, 0, w, h);
-    c.globalAlpha = 1;
-    c.fillStyle = palette.ocean;
-    c.beginPath();
-    d3.geoPath(blend.projection, c)(sphere);
-    c.fill();
   }
 
   // The globe's sea, on its shadow. The shadow's blur is slow to draw (14 ms a frame on a
@@ -601,49 +409,15 @@ export function mount(root, ctx) {
   // the canvas's own by a shade at the view's corners, so a still globe draws it afresh.)
   // Zoomed in so far that the globe fills the view, there's no shadow to see.
   function drawSphere(c, w, h, screen) {
-    const [cx, cy] = projection.translate(), radius = projection.scale();
-    if ([[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => Math.hypot(x - cx, y - cy) < radius - 1)) return void c.fillRect(0, 0, w, h);
-    const paint = target => {
-      target.save();
-      // Space, with the globe in it under a faint glow of atmosphere (a shadow would not
-      // show on black) (#507)
-      target.fillStyle = palette.space;
-      target.fillRect(0, 0, w, h);
-      target.fillStyle = palette.ocean;
-      target.shadowColor = 'rgba(120, 170, 255, 0.45)';
-      target.shadowBlur = Math.min(40, radius / 8);
-      target.beginPath();
-      d3.geoPath(projection, target)(sphere);
-      target.fill();
-      target.restore();
-    };
-    if (screen && moving()) picture('sphere', c, w, h, paint);
+    if (fillsView(projection, w, h)) return void c.fillRect(0, 0, w, h);
+    const paint = target => paintSphere(target, projection, palette, w, h);
+    if (screen && moving()) picture('sphere', pictureKey(w, h), c, w, h, paint);
     else paint(c);
   }
-  // Pictures of what the globe draws under and over its geography, by name: each the size of
-  // the screen's canvas, painted again when the globe's size or place changes
-  const pictures = {};
-  function picture(name, c, w, h, paint) {
-    const key = [palette.name, canvas.width, canvas.height, w, h, projection.scale(), projection.translate()].join(' ');
-    let kept = pictures[name];
-    if (!kept || kept.key !== key) {
-      const copy = kept ? kept.canvas : document.createElement('canvas');
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      const target = copy.getContext('2d', { willReadFrequently: true });
-      target.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-      paint(target);
-      kept = pictures[name] = { key, canvas: copy };
-    }
-    blit(c, kept.canvas);
-  }
-  // Copies a picture the size of the screen's canvas onto it, pixel for pixel
-  function blit(c, picture) {
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(picture, 0, 0);
-    c.restore();
-  }
+  // The pictures of the globe's sea and light (see geo_map/geography.js), painted again when the
+  // globe's size or place changes
+  const picture = pictureCache(canvas);
+  const pictureKey = (w, h) => [palette.name, canvas.width, canvas.height, w, h, projection.scale(), projection.translate()].join(' ');
 
   // Where a place is on screen, or null when it's out of sight (behind the globe). On the flat
   // map, the copy of it that's in view, or (if none is) the one nearest.
@@ -655,10 +429,13 @@ export function mount(root, ctx) {
       const seen = facing && within(facing, angle);
       return point => (seen && !seen(point)) ? null : mixed(point);
     }
-    if (!globe()) return point => {
-      const p = projection(point);
-      return p && [wrapX(p[0]), p[1]];
-    };
+    if (!globe()) {
+      const world = worldWidth();
+      return point => {
+        const p = projection(point);
+        return p && [wrapX(p[0], width, world), p[1]];
+      };
+    }
     const seen = within([-projection.rotate()[0], -projection.rotate()[1]], Math.PI / 2);
     return point => seen(point) ? projection(point) : null;
   }
@@ -666,26 +443,14 @@ export function mount(root, ctx) {
   // The screen's last picture of the geography (see render), and what it was drawn under
   let geographyCache = null, geographyVersion = 0;
 
+  // A link's stroke, parsed once for each color and alpha (see geo_map/marks.js)
+  const strokeOf = strokeCache();
+
   // Draws the map into a 2D context w by h pixels. The screen's frames (screen true) reuse
   // the last picture of the geography while nothing it shows has changed: selecting or
   // recoloring nodes, and the nodes' and links' settings, redraw only those over it (#508).
   // Its key holds what moves the geography (the projection, the zoom, the size); everything
   // else that changes it calls invalidate().
-  // A link's stroke: its color at the alpha it's drawn with. There are few colors and many links,
-  // so each stroke is parsed once.
-  const strokes = new Map();
-  function strokeOf(color, alpha) {
-    const key = color + '|' + alpha;
-    let stroke = strokes.get(key);
-    if (stroke === undefined) {
-      const parsed = d3.color(color);
-      if (parsed) parsed.opacity = alpha;
-      stroke = parsed ? parsed.toString() : color;
-      strokes.set(key, stroke);
-    }
-    return stroke;
-  }
-
   function render(c, w, h, screen = false) {
     palette = paletteNow();
     const frame = { theme: palette.name,  nodes: [], links: [], borders: false, graticule: false, states: false, provinces: false, labels: {}, spots: {}, regions: 0, worlds: 0, layers: userLayers.length, globe: globe() && !blend, transition: blend ? blend.e : 0, detail: {}, lod: 0, named: 0 };
@@ -719,145 +484,9 @@ export function mount(root, ctx) {
       c.setTransform(marks.width / w, 0, 0, marks.height / h, 0, 0);
       c.clearRect(0, 0, w, h);
     }
-    const path = d3.geoPath(blend ? blend.projection : projection, c);
-
-    const screenAt = screenOf();
-    // Each node's place and its point on the screen, worked out once a frame, not again for
-    // each of its links (#528)
-    /** @type {Map<string, { place: [number, number], p: [number, number] | null }>} */
-    const located = new Map();
-    const locate = id => {
-      let found = located.get(id);
-      if (!found) {
-        const place = /** @type {[number, number]} */ (lonLat(id));
-        located.set(id, found = { place, p: screenAt(place) });
-      }
-      return found;
-    };
-
-    if (settings.get('map-link-show')) {
-      const colorVariable = settings.get('link-color-variable'), linkColor = settings.get('link-color');
-      // The links' transparency in Styling (link-opacity, shared with the network), times each
-      // value's alpha: as the network draws them (#546)
-      const linkOpacity = 1 - settings.get('link-opacity');
-      const groups = new Map();
-      // On the flat map, straight, the short way round: to the copy of the far end nearest the
-      // near one
-      const world = worldWidth(), flat = !frame.globe && !blend;
-      MT.getVisibleLinks().forEach(d => {
-        if (!positions.has(d.source) || !positions.has(d.target)) return;
-        const from = locate(d.source), to = locate(d.target), s = from.place, t = to.place, a = from.p, b = to.p;
-        if (frame.globe && (!a || !b)) return;
-        const color = colorVariable === 'None' ? linkColor : ctx.temp.style.linkColorMap(MT.linkColorValue(d, colorVariable));
-        const alpha = colorVariable === 'None' ? 1 : ctx.temp.style.linkAlphaMap(MT.linkColorValue(d, colorVariable)) ?? 1;
-        const stroke = strokeOf(color, alpha * linkOpacity);
-        let group = groups.get(stroke);
-        if (!group) groups.set(stroke, group = []);
-        // (On the globe, an arc through the middle of the great circle, or a straight line if
-        // that's out of sight, as it can be for ends almost opposite each other)
-        const points = frame.globe ? [a, screenAt(midway(s, t)) || [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]
-          : flat ? [a, [b[0] + Math.round((a[0] - b[0]) / world) * world, b[1]]] : [a, b];
-        const link = { d, s, t, stroke, points };
-        group.push(link);
-        frame.links.push(link);
-      });
-      c.globalAlpha = frame.linkAlpha = 1 - settings.get('map-link-transparency');
-      if (frame.globe) {
-        // Each an arc over the surface, under a casing that contrasts with the sea (dark on the
-        // light theme's, light on the dark theme's, #558), so links of any color stand out. One path for the casing and one for each color, unlike the flat map's
-        // straight links (#528): a CPU strokes a curve at a time far slower than many at once.
-        // (The curve is d3.curveNatural's, drawn without d3.line, #533.)
-        c.beginPath();
-        frame.links.forEach(({ points: [a, m, b] }) => naturalCurve(c, a, m, b));
-        c.lineWidth = 3.5;
-        c.strokeStyle = palette.casing;
-        c.stroke();
-        c.lineWidth = 2;
-        groups.forEach((links, color) => {
-          c.beginPath();
-          links.forEach(({ points: [a, m, b] }) => naturalCurve(c, a, m, b));
-          c.strokeStyle = color;
-          c.stroke();
-        });
-      } else if (blend) {
-        // Between projections, each link a curve through where the blend puts its ends and the
-        // middle of its great circle (#534): d3's geoPath bent each through the blend point by
-        // point, which took most of a second a frame with 70,000 links. One whose ends are more
-        // than half the view apart (crossing the antimeridian as the map flattens) still goes
-        // through geoPath, which cuts it there.
-        c.lineWidth = 1.5;
-        groups.forEach((links, color) => {
-          c.beginPath();
-          links.forEach(l => {
-            const [a, b] = l.points;
-            const m = a && b && Math.abs(a[0] - b[0]) < w / 2 ? screenAt(midway(l.s, l.t)) : null;
-            if (m) naturalCurve(c, a, m, b);
-            else path({ type: 'LineString', coordinates: [l.s, l.t] });
-          });
-          c.strokeStyle = color;
-          c.stroke();
-        });
-      } else {
-        // A link that runs off an edge of the view goes on from the other, so it is drawn a
-        // world over too. Each is stroked on its own: a canvas the CPU draws (where the GPU
-        // isn't used, and in Firefox) took ten times as long to fill one path of every link of a
-        // color, whose edges cross each row of pixels thousands of times, as to draw them one
-        // by one; the GPU draws either about as fast (#528).
-        const shifts = [0, -world, world];
-        c.lineWidth = 1.5;
-        groups.forEach((links, color) => {
-          c.strokeStyle = color;
-          links.forEach(({ points: [a, b] }) => {
-            for (const shift of shifts) {
-              if (Math.max(a[0], b[0]) + shift < 0 || Math.min(a[0], b[0]) + shift > w) continue;
-              c.beginPath();
-              c.moveTo(a[0] + shift, a[1]);
-              c.lineTo(b[0] + shift, b[1]);
-              c.stroke();
-            }
-          });
-        });
-      }
-      c.globalAlpha = 1;
-    }
-
-    if (settings.get('map-node-show')) {
-      const colorVariable = settings.get('node-color-variable'), nodeColor = settings.get('node-color');
-      const selected = settings.get('selected-color');
-      c.globalAlpha = frame.nodeAlpha = 1 - settings.get('map-node-transparency');
-      // The context parses a color each time one is set, so a color is set only when it
-      // differs from the last node's (#508)
-      let lastFill = null, lastStroke = null, lastWidth = null;
-      MT.getVisibleNodes().forEach(d => {
-        if (!positions.has(d._id)) return;
-        const p = locate(d._id).p;
-        if (!p) return;
-        const fill = colorVariable === 'None' ? nodeColor : ctx.temp.style.nodeColorMap(d[colorVariable]);
-        const edge = d.selected ? selected : '#000000', lineWidth = d.selected ? 2.5 : 1;
-        c.beginPath();
-        c.arc(p[0], p[1], RADIUS, 0, 2 * Math.PI);
-        if (fill !== lastFill) c.fillStyle = lastFill = fill;
-        c.fill();
-        if (lineWidth !== lastWidth) c.lineWidth = lastWidth = lineWidth;
-        if (edge !== lastStroke) c.strokeStyle = lastStroke = edge;
-        c.stroke();
-        frame.nodes.push({ d, x: p[0], y: p[1], fill, stroke: edge });
-      });
-      c.globalAlpha = 1;
-    }
-    // The search's current match is ringed on the screen, while it is selected (#654): dark
-    // inside light, so it shows on any color. (Not in an exported image.)
-    const match = screen && matchId !== null ? frame.nodes.find(n => String(n.d._id) === matchId && n.d.selected) : null;
-    if (match) {
-      for (const [color, lineWidth] of [['#ffffff', 5], ['#000000', 2]]) {
-        c.beginPath();
-        c.arc(match.x, match.y, RADIUS + 4, 0, 2 * Math.PI);
-        c.lineWidth = /** @type {number} */ (lineWidth);
-        c.strokeStyle = /** @type {string} */ (color);
-        c.stroke();
-      }
-      frame.halo = { id: matchId, x: match.x, y: match.y };
-    }
+    // The search's current match is ringed on the screen (not in an exported image)
+    drawMarks(c, w, frame, { MT, temp: ctx.temp, settings, positions, lonLat, screenAt: screenOf(), projection: blend ? blend.projection : projection,
+      blending: !!blend, world: worldWidth(), palette, strokeOf, matchId: screen ? matchId : null });
     return frame;
   }
 
@@ -889,13 +518,9 @@ export function mount(root, ctx) {
   }
   // Turns the globe to face a place, the short way round
   function turnTo(place) {
-    const [lon, lat] = place;
     stopSpinning();
     const from = projection.rotate(), target = projection;
-    let l = -lon;
-    while (l - from[0] > 180) l -= 360;
-    while (l - from[0] < -180) l += 360;
-    const to = [l, Math.max(-90, Math.min(90, -lat)), from[2]];
+    const to = facing(from, place);
     selection.interrupt('search');
     if (MT.reducedMotion()) {
       projection.rotate(to);
@@ -942,8 +567,7 @@ export function mount(root, ctx) {
     if (globe()) {
       // The globe stays the same size against the view
       const rotation = projection.rotate();
-      projection.rotate([0, 0, 0]).fitExtent([[50, 50], [width - 50, height - 50]], sphere);
-      baseScale = projection.scale();
+      baseScale = fitSphere(projection, width, height);
       projection.rotate(rotation);
       applyTransform();
     }
@@ -1013,8 +637,7 @@ export function mount(root, ctx) {
     if (moves[e.key]) {
       e.preventDefault();
       if (globe()) {
-        const r = projection.rotate(), degrees = 180 / Math.PI / projection.scale();
-        projection.rotate([r[0] + moves[e.key][0] * degrees, Math.max(-90, Math.min(90, r[1] - moves[e.key][1] * degrees)), r[2]]);
+        projection.rotate(turned(projection.rotate(), moves[e.key][0], moves[e.key][1], projection.scale()));
         schedule();
       } else {
         selection.transition().duration(150).call(zoom.translateBy, moves[e.key][0] / transform.k, moves[e.key][1] / transform.k);
