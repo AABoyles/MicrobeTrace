@@ -7,8 +7,9 @@
 //
 // An ES module (#323) that adds to MT: installX(MT, env), which createMT in common.js calls
 // (#341). It uses these MT names from the other files at run time, through MT:
-//   common.js: debug, events, linkObject, nodeConflicts,
-//     parseDate, progress, progressDone, runWorker, settings, time
+//   common.js: events, parseDate, settings
+//   link-model.js: linkObject, nodeConflicts
+//   work.js: debug, progress, progressDone, runWorker, time
 //   colors.js: countLinkOrigins
 //   field-kinds.js: reportDateColumns
 //   sequences.js: align

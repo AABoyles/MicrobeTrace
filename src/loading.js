@@ -11,7 +11,8 @@
 //
 // An ES module (#323) that adds to MT: installX(MT, env), which createMT in common.js calls
 // (#341). It uses these MT names from the other files at run time, through MT:
-//   common.js: runWorker, settings, time
+//   common.js: settings
+//   work.js: runWorker, time
 //   links-clusters.js: runHamsters
 // It reads the session from env, which is self on the page and a fake in tests; the browser and
 // library globals (document, Worker, d3, ...) it reads bare.
