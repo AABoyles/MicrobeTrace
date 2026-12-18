@@ -429,6 +429,7 @@ export function loadDialog(id) {
       const there = inPage(id);
       if (there) return there;
       const template = doc().createElement('template');
+      // eslint-disable-next-line mt/no-html-sinks -- html is TrustedHTML from fetchFragmentHTML (#486, #666)
       template.innerHTML = html;
       const dialog = /** @type {HTMLElement | null} */ (template.content.querySelector('dialog#' + id));
       if (!dialog) throw new Error('src/fragments/' + id + '.html has no dialog ' + id);

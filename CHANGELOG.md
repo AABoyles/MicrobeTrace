@@ -4,6 +4,7 @@ The version is the `version` in `package.json`. Help > About shows it, with the 
 
 ## Unreleased
 
+- For developers: two ESLint rules, `mt/no-html-sinks` (no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `DOMParser` or `document.write` outside `src/trusted.js`) and `mt/no-dom-in-workers` (no `document` or `window` in `workers/`), catch string sinks in every browser, not only where Trusted Types is enforced (Fixes #666)
 - For developers: CI runs `scripts/measure-startup.js` on every pull request (job "Startup time", 3 runs on Fast 3G) and fails when the median ready time or LCP is above the budget in `test/startup-budget.json` (Fixes #664)
 - The timeline no longer offers text such as "Site 1" or "1-2" as dates: text is a date only with a four-digit year or as numeric parts like 3/4/20 (Refs #551)
 - Network Statistics fields (Betweenness, Closeness, ...) written to the nodes are now recomputed when the visible network changes while the view is closed, instead of keeping stale values (Fixes #662)
