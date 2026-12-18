@@ -4,6 +4,7 @@
 
 import { MTBind } from '../src/binder.js';
 import { paintBackground } from '../src/view-background.js';
+import { onSearchMatch, placeRing, removeRing, hideRingForExport } from '../src/view-search.js';
 
 // d3-force is a lazy bundle, loaded before the view is set up (#354)
 export const libraries = ['force'];
@@ -61,6 +62,7 @@ export function mount(root, ctx) {
       keepInView();
       circles.attr('cx', d => d.x).attr('cy', d => d.y);
       followGroups();
+      ringMatch();
     });
 
   // The view's edges are walls: when the groups need more room than there is, the outer
@@ -132,11 +134,25 @@ export function mount(root, ctx) {
     group();
   }
 
+  // The search's current match (#654): every bubble is in view already, so its bubble is only
+  // ringed, and the ring follows it as the layout moves. A node not drawn (hidden) has none.
+  let matchId = null;
+  function ringMatch() {
+    const b = matchId === null ? null : bubbles.find(b => String(b._id) === matchId);
+    if (!b || !b.node.selected) return removeRing(svg.node());
+    placeRing(svg.node(), b.x, b.y, radius());
+  }
+  function showMatch(id) {
+    matchId = id;
+    ringMatch();
+  }
+
   function setColors() {
     const variable = settings.get('node-color-variable'), color = settings.get('node-color'), selected = settings.get('selected-color');
     circles
       .attr('stroke', b => b.node.selected ? selected : '#ffffff')
       .attr('fill', b => variable === 'None' ? color : ctx.temp.style.nodeColorMap(b.node[variable]));
+    ringMatch();
   }
 
   // The headers of each grouped axis, and their values' places
@@ -237,6 +253,7 @@ export function mount(root, ctx) {
       }
       circles.attr('cx', d => d.x).attr('cy', d => d.y);
       followGroups();
+      ringMatch();
     } else {
       simulation.restart();
     }
@@ -257,7 +274,10 @@ export function mount(root, ctx) {
   }
 
   MT.paneToggle($('.settings-toggle'), pane, false, { beside: svg.node(), resize });
-  MT.svgExport(root, () => svg.node(), settings);
+  MT.svgExport(root, () => {
+    hideRingForExport(svg.node());
+    return svg.node();
+  }, settings);
 
   const stop = [
     MTBind(pane, settings),
@@ -268,7 +288,8 @@ export function mount(root, ctx) {
     }),
     events.on('background-color-change', setBackground),
     ...['node-color-change', 'selected-color-change', 'node-selection-change'].map(type => events.on(type, setColors)),
-    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, update))
+    ...['node-visibility-change', 'cluster-visibility-change'].map(type => events.on(type, update)),
+    onSearchMatch(events, showMatch)
   ];
   width = MT.viewWidth(root);
   height = root.clientHeight;

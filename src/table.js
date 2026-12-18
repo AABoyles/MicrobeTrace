@@ -691,6 +691,29 @@ export function createTable(where, options = {}) {
     tr.focus();
   }
 
+  // Scrolls a row into sight without moving the focus (#654): to the middle of the scroller when
+  // it is out of sight, not at all when it is in sight already. Returns whether it is drawn.
+  function reveal(item) {
+    const index = shown().indexOf(item);
+    if (index < 0) return false;
+    const i = index - pins.length;
+    const above = head.offsetHeight + pinnedBody.offsetHeight;
+    if (i >= 0 && virtual() && (i < range.start || i >= range.end)) {
+      scroller.scrollTop = Math.max(0, i * rowHeight - (scroller.clientHeight - above) / 2);
+      drawBody(false);
+    }
+    const tr = drawnRows().find(r => rowOf.get(r) === item);
+    if (!tr) return false;
+    // (Pinned rows stay in sight below the header)
+    if (i >= 0) {
+      const top = tr.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop, bottom = top + tr.offsetHeight;
+      if (top < scroller.scrollTop + above || bottom > scroller.scrollTop + scroller.clientHeight) {
+        scroller.scrollTop = Math.max(0, top - above - (scroller.clientHeight - above - tr.offsetHeight) / 2);
+      }
+    }
+    return true;
+  }
+
   const api = {
     /** The scrolling element the table is drawn in */
     element: scroller,
@@ -732,6 +755,8 @@ export function createTable(where, options = {}) {
       arrange();
       draw();
     },
+    /** Scrolls a row into sight, if it is shown @param {any} item @returns {boolean} whether it is */
+    reveal,
     /**
      * Shows the rows' pinning, selection and styling again, as they may have changed. The rows
      * drawn are restyled where they are unless the rows pinned have changed, so a row clicked

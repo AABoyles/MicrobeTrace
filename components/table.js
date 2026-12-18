@@ -3,6 +3,7 @@
 // globals; MT, the session and temp come from ctx.
 import { createTable, textOn } from '../src/table.js';
 import { MTBind } from '../src/binder.js';
+import { onSearchMatch } from '../src/view-search.js';
 
 // Each copy keeps its own settings (#365), saved with the session (#553)
 export const settingsPrefix = 'table-';
@@ -57,7 +58,25 @@ export function mount(root, ctx) {
     tr.classList.toggle('mt-table-outlined', !!item.selected);
     if (item.selected) tr.style.setProperty('--mt-table-outline', settings.get('selected-color'));
     else tr.style.removeProperty('--mt-table-outline');
+    // The node the search has moved to is marked (#654)
+    tr.classList.toggle('mt-table-current', isMatch(item));
   };
+  // The search's current match (#654): its row is scrolled into sight and marked, while it is
+  // still selected. Only the nodes have one; a hidden view scrolls to it once it is shown.
+  let matchId = null, revealPending = false;
+  const isMatch = item => matchId !== null && dataset === 'nodes' && !!item.selected && String(item._id) === matchId;
+  function reveal() {
+    revealPending = false;
+    if (matchId === null || dataset !== 'nodes') return;
+    if (!grid.clientHeight) return void (revealPending = true);
+    const item = table.rows.find(isMatch);
+    if (item) table.reveal(item);
+  }
+  function showMatch(id) {
+    matchId = id;
+    table.refresh();
+    reveal();
+  }
 
   // Columns as wide as their contents, the last taking what's left. Clicking a row selects it
   // (or deselects it); selected rows are kept on top, outlined.
@@ -243,13 +262,16 @@ export function mount(root, ctx) {
     events.on('selected-color-change', restyle),
     // (The color maps are made again before these are told)
     events.on('node-color-change', restyle),
-    events.on('link-color-change', restyle)
+    events.on('link-color-change', restyle),
+    onSearchMatch(events, showMatch)
   ];
   showColumns();
   showData();
 
   return {
-    // (The table fits itself to its room as that changes)
+    // (The table fits itself to its room as that changes, and a match found while the view was
+    // hidden is scrolled to once it is shown)
+    resize() { if (revealPending) reveal(); },
     destroy() {
       stop.forEach(fn => fn());
       unsubscribe.forEach(fn => fn());

@@ -2328,6 +2328,12 @@ button.btn.btn-light,
 .mt-table tbody tr.mt-table-outlined > td:only-child {
   --mt-table-edge: inset 0 0 0 3px var(--mt-table-outline);
 }
+/* The node the search has moved to (#654): bold, and edged in the page's strongest text color */
+.mt-table tbody tr.mt-table-current {
+  font-weight: bold;
+  outline: 3px solid var(--bs-emphasis-color);
+  outline-offset: -3px;
+}
 .mt-table [role="grid"] tbody tr:focus-visible {
   outline: 2px solid var(--bs-primary);
   outline-offset: -2px;
@@ -2621,4 +2627,37 @@ a[data-mt-name].icon-action {
    in a short moment, so a change such as the theme doesn't flash */
 ::view-transition-group(root) {
   animation-duration: 0.25s;
+}
+
+/* The ring around the node the search has moved to, in the views other than the network (#654,
+   src/view-search.js): dark inside light, so it shows whatever the node's and the background's
+   colours. It pulses three times, which reduced motion stills (#191). */
+.search-halo {
+  pointer-events: none;
+}
+.search-halo circle {
+  fill: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: search-halo-pulse 1.2s ease-in-out 3;
+}
+.search-halo .search-halo-outer {
+  stroke: #ffffff;
+  stroke-width: 5;
+}
+.search-halo .search-halo-inner {
+  stroke: #000000;
+  stroke-width: 2;
+}
+@keyframes search-halo-pulse {
+  50% {
+    transform: scale(1.5);
+  }
+}
+/* The Gantt chart's row for it */
+.gantt-search-match {
+  fill: color-mix(in srgb, currentColor 15%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  pointer-events: none;
 }
