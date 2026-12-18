@@ -7,8 +7,8 @@ import { timeoutSchema, dataLoaded, filesView, loading, summary, pending } from 
 export default {
   name: 'generate_sequences',
   title: 'Generate random sequences',
-  description: 'Adds a node file of randomly generated sequences that evolve from one another, each row naming its true parent and generation (as the Files view\'s Generate button does) as generatedNodes.csv, or as generatedNodes-1.csv, -2 and so on when there are too many for one file (replacing those generated before), useful for trying MicrobeTrace without data. Link distances are then computed from the sequences at launch; hundreds of thousands take minutes. ' +
-    'demographics, places and dates add generatedData.csv, made-up data about each case that follows the genealogy (cases mostly live where the case that infected them does, and are exposed after them); each defaults to the Files view\'s checkbox. ' +
+  description: 'Adds randomly generated sequences that evolve from one another (as the Files view\'s Generate button does): the sequences as FASTA in generatedSequences.fasta, or in generatedSequences-1.fasta, -2 and so on when there are too many for one file, and a node list, generatedNodes.csv, naming each one\'s true parent and generation (replacing those generated before). Useful for trying MicrobeTrace without data. Link distances are then computed from the sequences at launch; hundreds of thousands take minutes. ' +
+    'demographics, places and dates add columns to generatedNodes.csv, made-up data about each case that follows the genealogy (cases mostly live where the case that infected them does, and are exposed after them); each defaults to the Files view\'s checkbox. ' +
     'With launch true, launches immediately and returns the network summary; otherwise returns the pending files.',
   inputSchema: obj({
     count: { type: 'integer', minimum: 1, maximum: ctx.MT.maxGeneratedSequences, default: 100, description: 'How many sequences to generate (at most ' + ctx.MT.maxGeneratedSequences.toLocaleString('en-US') + ', as the Generate button)' },

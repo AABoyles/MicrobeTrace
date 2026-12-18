@@ -11,6 +11,13 @@
     <p class="file-order-hint" hidden>Where files disagree about a node, the file nearest the top wins. Drag <span class="bi bi-grip-vertical"></span>, or use the move up and move down buttons (Alt+Up and Alt+Down on a file), to reorder them.</p>
     <p class="file-order-live visually-hidden" role="status" aria-live="polite"></p>
   </div>
+  <section class="container data-check" aria-labelledby="data-check-title" hidden>
+    <h2 id="data-check-title" class="h6">Data check</h2>
+    <p class="data-check-status small" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn-outline-primary btn-sm data-check-run" hidden>Check the files</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm data-check-places" hidden>Check the places</button>
+    <ul class="data-check-list"></ul>
+  </section>
 </div>
 
 <div class="file-footer">
@@ -196,7 +203,7 @@ Please note that this causes MicrobeTrace Classic to store data on your computer
       <div class="form-group row">
         <div class="col-12">
           <div class="alert alert-warning alert-dismissible" role="alert">
-            <p>These settings are experimental and may change or misbehave. <strong>Generate</strong> adds random, made-up sequences to your data, so do not use it with real data you will report. Each made-up sequence descends from an earlier one, and its <code>parent</code> and <code>generation</code> columns record that true family tree, to compare with the tree or network you infer. It can also make up who each case is, where they live and when they were exposed, diagnosed and treated, in <code>generatedData.csv</code>: cases mostly live where the case that infected them does, and are exposed after them.</p>
+            <p>These settings are experimental and may change or misbehave. <strong>Generate</strong> adds random, made-up sequences to your data, so do not use it with real data you will report. The sequences come as FASTA, in <code>generatedSequences.fasta</code>, and the rest about each case as a node list, in <code>generatedNodes.csv</code>. Each made-up sequence descends from an earlier one, and the node list's <code>parent</code> and <code>generation</code> columns record that true family tree, to compare with the tree or network you infer. It can also make up who each case is, where they live and when they were exposed, diagnosed and treated, in more columns of the node list: cases mostly live where the case that infected them does, and are exposed after them.</p>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>
         </div>

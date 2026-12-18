@@ -47,9 +47,10 @@ test('generated sequences too many for one file go in several, and all load (#30
   await page.evaluate(() => { MT.generatedFileChars = 5 * (MT.generatedSeedLength + 50); });
   await page.evaluate(() => { document.querySelector('.generate-number').value = 23; document.querySelector('.generate-sequences').click(); });
   const rows = page.locator('#file-table .file-table-row');
-  await expect(rows).toHaveCount(5);
+  // Five FASTA files and the node list (#549)
+  await expect(rows).toHaveCount(6);
   expect(await page.evaluate(() => session.files.map(f => f.name).sort()))
-    .toEqual([1, 2, 3, 4, 5].map(i => `generatedNodes-${i}.csv`));
+    .toEqual(['generatedNodes.csv', ...[1, 2, 3, 4, 5].map(i => `generatedSequences-${i}.fasta`)]);
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length > 0 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   expect(await page.evaluate(() => session.data.nodes.length)).toBe(23);

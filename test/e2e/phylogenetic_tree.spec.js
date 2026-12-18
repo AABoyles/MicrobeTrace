@@ -286,7 +286,7 @@ test('each leaf is drawn in its node color at its depth in the tree, rerooted to
   const page = await browser.newPage(), errors = watchErrors(page);
   await open(page);
   await page.evaluate(() => { document.querySelector('.generate-number').value = 60; document.querySelector('.generate-sequences').click(); });
-  await expect(page.locator('#file-table .file-table-row')).toHaveCount(1);
+  await expect(page.locator('#file-table .file-table-row')).toHaveCount(2);
   await page.click('#launch');
   await page.waitForFunction(() => session.data.nodes.length === 60 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   await page.evaluate(() => { MT.settings.set('tree-animation-on', false); MT.settings.set('tree-type', 'tree'); MT.settings.set('node-color-variable', 'generation'); });

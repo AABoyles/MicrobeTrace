@@ -22,9 +22,6 @@
   --mt-tab-inactive: #e9ecef;
   --mt-panel-border: #cccccc; /* a panel's frame and its tabs, one line round both */
   --mt-tab-inactive-hover: #dee2e6;
-  --mt-track: #000000;
-  --mt-track-inset: #dcdcdc;
-  --mt-handle: #ffffff;
   --mt-ink: #000000;
   /* The drawing background follows this when "Match the theme" is on (MT.themeBackground) */
   --mt-drawing: #ffffff;
@@ -52,9 +49,6 @@
   --mt-tab-inactive: #343a40;
   --mt-panel-border: #495057;
   --mt-tab-inactive-hover: #3d434a;
-  --mt-track: #adb5bd;
-  --mt-track-inset: #495057;
-  --mt-handle: #dee2e6;
   --mt-ink: #ced4da;
 }
 
@@ -110,6 +104,17 @@ body {
 .search-option {
   min-width: 2rem;
   font-weight: 500;
+}
+/* Which match the network shows, and the buttons that step through them (#575) */
+.search-count {
+  min-width: 3.5rem;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.search-step {
+  min-width: 1.75rem;
 }
 .search-option .whole-word {
   text-decoration: underline;
@@ -1101,6 +1106,76 @@ label[for="OpenTab"] {
 .file-table-row .btn:not(.active) {
   background-color: var(--mt-surface);
 }
+/* A file's preview (#552): a box of fixed size that scrolls both ways, its header row kept in
+   view, the rows striped, and each heading a button that sorts by its column */
+.file-preview-body {
+  max-height: 20rem;
+  overflow: auto;
+}
+.file-preview-body table {
+  width: max-content;
+  min-width: 100%;
+}
+.file-preview-body td,
+.file-preview-body th {
+  white-space: nowrap;
+}
+.file-preview-body .table > thead > tr > * {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--mt-surface);
+  box-shadow: inset 0 -1px 0 var(--mt-rule);
+}
+.file-preview-sort {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-align: start;
+}
+.file-preview-sort::after {
+  content: " \2195";
+  color: var(--mt-faint);
+}
+th[aria-sort="ascending"] .file-preview-sort::after {
+  content: " \2191";
+  color: inherit;
+}
+th[aria-sort="descending"] .file-preview-sort::after {
+  content: " \2193";
+  color: inherit;
+}
+.file-preview-controls .form-control,
+.file-preview-controls .form-select {
+  width: auto;
+}
+/* The Files view's data check (#582, #624): each finding opens to its full list */
+.data-check {
+  margin-bottom: 1rem;
+}
+.data-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.data-check-item {
+  border: 1px solid var(--mt-rule);
+  border-left: 4px solid var(--bs-warning);
+  border-radius: 0.25rem;
+  background: var(--mt-panel);
+  padding: 6px 10px;
+  margin: 6px 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.data-check-all {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 6px 0;
+}
 .filename {
   white-space: nowrap;
   overflow: hidden;
@@ -1304,31 +1379,49 @@ button.btn.btn-light,
 #global-timeline .label {
   font-weight: 600;
 }
+/* The slider looks like the app's other range inputs (Bootstrap's form-range): a gray track,
+   filled up to the handle and with a round handle in the theme's primary color (#551). The
+   handle is the slider for the keyboard, and shows the focus ring when it has focus (#651). */
 .track,
 .track-inset,
+.track-fill,
 .track-overlay {
   stroke-linecap: round;
 }
 .track {
-  stroke: var(--mt-track);
-  stroke-opacity: 0.3;
+  stroke: var(--mt-border-control);
   stroke-width: 10px;
 }
 .track-inset {
-  stroke: var(--mt-track-inset);
+  stroke: var(--bs-secondary-bg);
   stroke-width: 8px;
+}
+.track-fill {
+  stroke: var(--bs-primary);
+  stroke-width: 8px;
+  pointer-events: none;
 }
 .track-overlay {
   pointer-events: stroke;
   stroke-width: 50px;
   stroke: transparent;
-  cursor: crosshair;
+  cursor: pointer;
 }
+/* A ring of the page's color sets the handle off the filled track; drawn under the fill
+   (paint-order), so a wider stroke grows it outward */
 .handle {
-  fill: var(--mt-handle);
-  stroke: var(--mt-track);
-  stroke-opacity: 0.5;
-  stroke-width: 1.25px;
+  fill: var(--bs-primary);
+  stroke: var(--mt-page);
+  stroke-width: 4px;
+  paint-order: stroke;
+  transition: stroke 0.15s ease-in-out, stroke-width 0.15s ease-in-out;
+}
+.handle:focus {
+  outline: none;
+}
+.handle:focus-visible {
+  stroke: rgba(var(--bs-primary-rgb), 0.5);
+  stroke-width: 12px;
 }
 
 /* 2D NETWORK */
@@ -1468,6 +1561,11 @@ button.btn.btn-light,
   cursor: grab;
   touch-action: none;
 }
+/* In the dark theme the map is drawn dark (#558, components/geo_map/palette.js), and so is what
+   shows under it before it draws, and under an exported image */
+[data-bs-theme="dark"] .map-canvas {
+  background: #1b2026;
+}
 .map-canvas:active {
   cursor: grabbing;
 }
@@ -1576,6 +1674,13 @@ button.btn.btn-light,
 .gantt {
   height: 100%;
   overflow-y: auto;
+}
+/* The key's word on bars and dots (#555), under its table in the legends' muted type */
+.gantt-key-note {
+  margin: 0;
+  padding: 0.375rem 0.625rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--mt-muted);
 }
 
 /* Waterfall View */
@@ -1718,12 +1823,28 @@ button.btn.btn-light,
   align-items: center;
   gap: 0.5rem;
 }
-/* Its close button, dark on the note's light background in either theme */
+/* Its close button, dark on the note's light background (light on the dark theme's, below) */
 .map-unplaced-close {
   flex: none;
   width: 0.5em;
   height: 0.5em;
   filter: none;
+}
+
+/* The notes over the map are dark on the dark theme's map (#558), as the exported legend is,
+   in the theme's own text color; the note's close button turns light to match */
+[data-bs-theme="dark"] .map-legend,
+[data-bs-theme="dark"] .map-unplaced,
+[data-bs-theme="dark"] .map-detail-note {
+  color: #dee2e6;
+  background: rgba(33, 37, 41, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+[data-bs-theme="dark"] .map-legend .legend-note {
+  color: #adb5bd;
+}
+[data-bs-theme="dark"] .map-unplaced-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
 }
 
 /* The map's word that its detailed data isn't installed (#504), at the bottom right */

@@ -133,6 +133,10 @@
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-activedescendant="">
         <ul id="search-results" role="listbox" aria-label="Matching values"></ul>
       </div>
+      <!-- Step through the matches, which the network brings into view (#575) -->
+      <span id="search-count" class="search-count" role="status"></span>
+      <button id="search-previous" type="button" class="btn btn-light btn-sm search-step" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled>&#8593;</button>
+      <button id="search-next" type="button" class="btn btn-light btn-sm search-step" aria-label="Next match" title="Next match (Enter)" disabled>&#8595;</button>
       <!-- #298 -->
       <button id="casesensitivebutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match case">Aa</button>
       <button id="wholewordbutton" type="button" class="btn btn-light btn-sm search-option" aria-pressed="false" title="Match whole words"><span class="whole-word">ab</span></button>

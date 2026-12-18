@@ -1,5 +1,6 @@
 // Unit tests for workers/spawn-sequences.js, the Generate button's sequences, which evolve
-// from one another (#472) and are written straight to CSV bytes in a worker (#473).
+// from one another (#472) and are written straight to FASTA bytes in a worker (#473), with a
+// CSV node list of their genealogy and made-up data (#513, #549).
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
@@ -7,19 +8,25 @@ import { spawnSequences, spawnGenealogy, poisson, random, randomRoot, handle, sp
 
 const decoder = new TextDecoder();
 
-// The rows of the generated files, as { id, seq, parent, generation }
-function rows(files) {
+// The records of the generated FASTA files, as { id, seq }, in file order
+function records(files) {
   const out = [];
   files.forEach(bytes => {
     const lines = decoder.decode(bytes).split('\n');
     assert.strictEqual(lines.pop(), '', 'each file ends in a line break');
-    assert.strictEqual(lines.shift(), 'id,seq,parent,generation');
-    lines.forEach(line => {
-      const [id, seq, parent, generation] = line.split(',');
-      out.push({ id, seq, parent, generation: Number(generation) });
-    });
+    assert.strictEqual(lines.length % 2, 0, 'a header line and a sequence line each');
+    for (let i = 0; i < lines.length; i += 2) {
+      assert.ok(lines[i].startsWith('>'), lines[i]);
+      out.push({ id: lines[i].slice(1), seq: lines[i + 1] });
+    }
   });
   return out;
+}
+
+// The records with their parent and generation (from the genealogy spawnSequences returns, as
+// spawnData writes it in the node list), as { id, seq, parent, generation }
+function rows(out, idPrefix = 'gen-') {
+  return records(out.files).map((r, i) => ({ ...r, parent: i ? idPrefix + out.parents[i] : '', generation: out.generations[i] }));
 }
 
 const differences = (a, b) => {
@@ -31,8 +38,9 @@ const differences = (a, b) => {
 const root = randomRoot(2100, 7);
 
 test('each sequence names its parent and generation, the true genealogy (#472)', () => {
-  const { files, parents, generations } = spawnSequences({ idPrefix: 'g-', count: 500, reference: root, rate: 0.0045, seed: 3 });
-  const seqs = rows(files);
+  const out = spawnSequences({ idPrefix: 'g-', count: 500, reference: root, rate: 0.0045, seed: 3 });
+  const { parents, generations } = out;
+  const seqs = rows(out, 'g-');
   assert.strictEqual(seqs.length, 500);
   assert.deepStrictEqual(seqs.map(s => s.id), Array.from({ length: 500 }, (_, i) => 'g-' + i));
   assert.deepStrictEqual(seqs[0], { id: 'g-0', seq: root, parent: '', generation: 0 }, 'the first is the root');
@@ -53,8 +61,9 @@ test('each sequence names its parent and generation, the true genealogy (#472)',
 });
 
 test('a sequence differs from its parent by its substitutions, about rate x length of them', () => {
-  const { files, substitutions } = spawnSequences({ count: 2000, reference: root, rate: 0.0045, seed: 11 });
-  const seqs = rows(files), byId = new Map(seqs.map(s => [s.id, s]));
+  const out = spawnSequences({ count: 2000, reference: root, rate: 0.0045, seed: 11 });
+  const { substitutions } = out;
+  const seqs = rows(out), byId = new Map(seqs.map(s => [s.id, s]));
   let total = 0, changed = 0;
   seqs.slice(1).forEach((s, k) => {
     const i = k + 1, n = substitutions[i + 1] - substitutions[i], d = differences(s.seq, byId.get(s.parent).seq);
@@ -70,7 +79,7 @@ test('a sequence differs from its parent by its substitutions, about rate x leng
 
 test('pairwise distances are roughly normal (#472)', () => {
   const { files } = spawnSequences({ count: 1000, reference: root, rate: 0.0045, seed: 5 });
-  const seqs = rows(files).map(s => s.seq), r01 = random(99), d = [];
+  const seqs = records(files).map(s => s.seq), r01 = random(99), d = [];
   for (let k = 0; k < 4000; k++) {
     const a = Math.floor(r01() * 1000), b = Math.floor(r01() * 1000);
     if (a !== b) d.push(differences(seqs[a], seqs[b]));
@@ -88,39 +97,36 @@ test('pairwise distances are roughly normal (#472)', () => {
 });
 
 test('the same seed makes the same sequences, and another seed others', () => {
-  const make = seed => rows(spawnSequences({ count: 50, reference: root, rate: 0.0045, seed }).files);
+  const make = seed => records(spawnSequences({ count: 50, reference: root, rate: 0.0045, seed }).files);
   assert.deepStrictEqual(make(1), make(1));
   assert.notDeepStrictEqual(make(1), make(2));
 });
 
-test('rows split into files of perFile rows, each with its own header', () => {
+test('sequences split into files of perFile sequences', () => {
   const { files } = spawnSequences({ idPrefix: 'x', count: 23, reference: 'ACGT'.repeat(10), rate: 0.05, seed: 4, perFile: 5 });
-  assert.deepStrictEqual(files.map(f => rows([f]).length), [5, 5, 5, 5, 3]);
-  assert.deepStrictEqual(rows(files).map(s => s.id), Array.from({ length: 23 }, (_, i) => 'x' + i));
+  assert.deepStrictEqual(files.map(f => records([f]).length), [5, 5, 5, 5, 3]);
+  assert.deepStrictEqual(records(files).map(s => s.id), Array.from({ length: 23 }, (_, i) => 'x' + i));
 });
 
-test('a reference is used as it is: case kept, other characters never changed, quoted for CSV', () => {
-  const reference = 'acgtNN--ACGT"x,y'.repeat(20);
-  const { files } = spawnSequences({ count: 30, reference, rate: 0.05, seed: 8 });
-  const text = decoder.decode(files[0]);
-  const lines = text.split('\n').slice(1, -1);
-  assert.strictEqual(lines.length, 30);
-  lines.forEach(line => {
-    const quoted = line.slice(line.indexOf(',') + 1, line.lastIndexOf(',', line.lastIndexOf(',') - 1));
-    assert.ok(quoted.startsWith('"') && quoted.endsWith('"'));
-    const seq = quoted.slice(1, -1).replace(/""/g, '"');
+test('a reference is used as it is: case kept, other characters never changed, line breaks dropped', () => {
+  const reference = ('acgtNN--ACGT"x,y').repeat(20);
+  const { files } = spawnSequences({ count: 30, reference: reference.slice(0, 7) + '\r\n' + reference.slice(7), rate: 0.05, seed: 8 });
+  const seqs = records(files);
+  assert.strictEqual(seqs.length, 30);
+  seqs.forEach(({ seq }) => {
     assert.strictEqual(seq.length, reference.length);
     for (let i = 0; i < seq.length; i++) {
       if (!/[ACGTacgt]/.test(reference[i])) assert.strictEqual(seq[i], reference[i]);
       else assert.strictEqual(/[a-z]/.test(seq[i]), /[a-z]/.test(reference[i]), 'case is kept');
     }
   });
-  assert.throws(() => spawnSequences({ idPrefix: 'a,b', count: 2, reference, rate: 0.01 }), /ID prefix/);
+  // (A FASTA ID ends at a space)
+  assert.throws(() => spawnSequences({ idPrefix: 'a b', count: 2, reference, rate: 0.01 }), /ID prefix/);
 });
 
 test('one sequence, or none to change, still works', () => {
-  assert.deepStrictEqual(rows(spawnSequences({ count: 1, reference: 'ACGT', rate: 0.1 }).files), [{ id: 'gen-0', seq: 'ACGT', parent: '', generation: 0 }]);
-  const same = rows(spawnSequences({ count: 4, reference: 'NN--', rate: 0.1 }).files);
+  assert.deepStrictEqual(rows(spawnSequences({ count: 1, reference: 'ACGT', rate: 0.1 })), [{ id: 'gen-0', seq: 'ACGT', parent: '', generation: 0 }]);
+  const same = records(spawnSequences({ count: 4, reference: 'NN--', rate: 0.1 }).files);
   assert.ok(same.every(s => s.seq === 'NN--'));
 });
 
@@ -142,15 +148,22 @@ test('spawnGenealogy makes a tree: every parent earlier, generations one more th
   }
 });
 
-test('the worker replies with a blob per file, after progress', async () => {
+test('the worker replies with a FASTA blob per file and a node list, after progress', async () => {
   const replies = [];
   handle({ idPrefix: 'w-', count: 300, length: 100, rate: 0.01, seed: 1, perFile: 200 }, reply => replies.push(reply));
   const last = replies.pop();
   assert.ok(replies.length > 0 && replies.every(r => typeof r.progress === 'number' && r.progress > 0 && r.progress <= 1));
   assert.strictEqual(last.files.length, 2);
-  const seqs = rows(await Promise.all(last.files.map(async b => new Uint8Array(await b.arrayBuffer()))));
+  const seqs = records(await Promise.all(last.files.map(async b => new Uint8Array(await b.arrayBuffer()))));
   assert.strictEqual(seqs.length, 300);
   assert.strictEqual(seqs[0].seq.length, 100, 'a random root of the length asked for, with no reference');
+  // The node list names every sequence, with its parent (a generated sequence) and generation
+  const { header, rows: nodes } = dataRows([await last.nodes.text()]);
+  assert.deepStrictEqual(header, ['id', 'parent', 'generation']);
+  assert.deepStrictEqual(nodes.map(r => r.id), seqs.map(s => s.id));
+  const generation = new Map(nodes.map(r => [r.id, Number(r.generation)]));
+  assert.deepStrictEqual(nodes[0], { id: 'w-0', parent: '', generation: '0' });
+  nodes.slice(1).forEach(r => assert.strictEqual(Number(r.generation), generation.get(r.parent) + 1, r.id));
 });
 
 // The made-up data about each case (#513), parsed: a header and a row per case
@@ -166,12 +179,12 @@ const dataRows = parts => {
 test('made-up data has the columns asked for, a row per case, with the ids the sequences have (#513)', () => {
   const g = spawnGenealogy(500, 100, 0.01, random(3));
   const all = dataRows(spawnData({ idPrefix: 'gen-', parents: g.parents, demographics: true, places: true, dates: true, seed: 3 }));
-  assert.deepStrictEqual(all.header, ['id', ...DATA_COLUMNS.demographics, ...DATA_COLUMNS.places, ...DATA_COLUMNS.dates]);
+  assert.deepStrictEqual(all.header, ['id', 'parent', 'generation', ...DATA_COLUMNS.demographics, ...DATA_COLUMNS.places, ...DATA_COLUMNS.dates]);
   assert.strictEqual(all.rows.length, 500);
   assert.deepStrictEqual(all.rows.slice(0, 3).map(r => r.id), ['gen-0', 'gen-1', 'gen-2']);
   for (const kind of ['demographics', 'places', 'dates']) {
     const one = dataRows(spawnData({ parents: g.parents, [kind]: true, seed: 3 }));
-    assert.deepStrictEqual(one.header, ['id', ...DATA_COLUMNS[kind]], kind);
+    assert.deepStrictEqual(one.header, ['id', 'parent', 'generation', ...DATA_COLUMNS[kind]], kind);
   }
   // The same seed makes the same data
   assert.deepStrictEqual(spawnData({ parents: g.parents, places: true, seed: 3 }), spawnData({ parents: g.parents, places: true, seed: 3 }));
@@ -228,9 +241,9 @@ test('made-up dates follow the genealogy: exposed after the case that infected t
 
 test('the worker adds the data when asked, and not otherwise', async () => {
   const run = message => { const replies = []; handle({ idPrefix: 'w-', count: 50, length: 30, rate: 0.01, seed: 2, ...message }, r => replies.push(r)); return replies.pop(); };
-  assert.strictEqual(run({}).data, null);
-  assert.strictEqual(run({ data: { demographics: false, places: false, dates: false } }).data, null);
-  const { rows, header } = dataRows([await run({ data: { dates: true } }).data.text()]);
-  assert.deepStrictEqual(header, ['id', ...DATA_COLUMNS.dates]);
+  assert.deepStrictEqual(dataRows([await run({}).nodes.text()]).header, ['id', 'parent', 'generation']);
+  assert.deepStrictEqual(dataRows([await run({ data: { demographics: false, places: false, dates: false } }).nodes.text()]).header, ['id', 'parent', 'generation']);
+  const { rows, header } = dataRows([await run({ data: { dates: true } }).nodes.text()]);
+  assert.deepStrictEqual(header, ['id', 'parent', 'generation', ...DATA_COLUMNS.dates]);
   assert.deepStrictEqual(rows.map(r => r.id), Array.from({ length: 50 }, (_, i) => 'w-' + i));
 });

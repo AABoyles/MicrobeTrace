@@ -63,14 +63,14 @@
  *   'workers/compute-ambiguity-counts.js': { request: string[], reply: { counts: ArrayBuffer } & Timed };
  *   'workers/pick-reference.js': { request: { seqs: string[], k?: number, sample?: number }, reply: { index: number } & Timed };
  *   'workers/heatmap-order.js': { request: { matrix: Float32Array | Float64Array, n: number }, reply: { order: Int32Array } };
- *   'workers/render-alignment.js': { request: { seqs: string[], width: number, height: number, colors: Record<string, string>, showChar: boolean }, reply: { image: ImageBitmap | null } & Timed };
+ *   'workers/render-alignment.js': { request: { seqs: string[], width: number, height: number, colors: Record<string, string>, showChar: boolean }, reply: { image: { width: number, height: number, pixels: ArrayBuffer } | null } & Timed };
  *   'workers/detect-format.js': { request: { file: TextOrFile, name: string }, reply: { kind: string | null, delimiter: string } };
  *   'workers/parse-fasta.js': { request: TextOrFile, reply: ({ nodes: { id?: string, _id?: string, seq: string, [more: string]: any }[] } & Timed) };
  *   'workers/parse-csv-matrix.js': { request: TextOrFile, reply: { data: any } & Timed };
  *   'workers/parse-links.js': { request: { text: TextOrFile, delimiter: string, field1?: string, field2?: string, [more: string]: any }, reply: { [more: string]: any } };
  *   'workers/parse-profiles.js': { request: { text: TextOrFile, delimiter: string, idColumn?: string }, reply: { [more: string]: any } };
  *   'workers/parse-vcf.js': { request: TextOrFile, reply: { [more: string]: any } };
- *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], data: Blob | null } };
+ *   'workers/spawn-sequences.js': { request: { reference?: string, length?: number, seed?: number, idPrefix?: string, data?: { demographics?: boolean, places?: boolean, dates?: boolean }, [more: string]: any }, reply: { files: Blob[], nodes: Blob } };
  *   'workers/threshold-sweep.js': { request: { [more: string]: any }, reply: { thresholds: Float64Array, links: Float64Array, clusters: Uint32Array, largest: Uint32Array, singletons: Uint32Array, nodes: number, unmeasured: number } };
  * }} WorkerProtocol
  */

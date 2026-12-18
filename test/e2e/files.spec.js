@@ -105,13 +105,16 @@ test('sequences can be generated', async () => {
   await pane().locator('.nav-link', { hasText: 'Experimental' }).click();
   await pane().locator('input.generate-number').fill('10');
   await pane().locator('button', { hasText: 'Sequences' }).click();
-  await expect(rows()).toHaveCount(4);
+  // The sequences as FASTA, and their genealogy as a node list (#549)
+  await expect(rows()).toHaveCount(5);
+  await expect(row('generatedSequences.fasta').locator('label:has(> input:checked)')).toHaveText('FASTA');
   await expect(row('generatedNodes.csv').locator('label:has(> input:checked)')).toHaveText('Node');
   await pane().locator('.nav-link', { hasText: 'Files' }).click();
   await view().locator('button[title="Files Settings"]').click();
   await expect(pane()).toBeHidden();
   // ...and removed
   await row('generatedNodes.csv').locator('a[title="Remove this file"]').click();
+  await row('generatedSequences.fasta').locator('a[title="Remove this file"]').click();
   await expect(rows()).toHaveCount(3);
   expect(await page.evaluate(() => session.files.map(f => f.name).sort())).toEqual(['links.csv', 'nodes.csv', 'seqs.fasta']);
 });
@@ -196,7 +199,7 @@ test('generated sequences can come with made-up demographics, places and dates',
   await settings.locator('button', { hasText: 'Sequences' }).click();
   const fileRows = fresh.locator('#file-table .file-table-row');
   await expect(fileRows).toHaveCount(2);
-  await expect(fileRows.filter({ hasText: 'generatedData.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
+  await expect(fileRows.filter({ hasText: 'generatedNodes.csv' }).locator('label:has(> input:checked)')).toHaveText('Node');
   await fresh.click('#launch');
   await fresh.waitForFunction(() => session.data.nodes.length === 40 && document.getElementById('numberOfNodes').textContent !== '', null, { timeout: 60000 });
   const nodes = await fresh.evaluate(() => session.data.nodes.map(d => ({ id: d._id, seq: !!d.seq, state: d.State, lat: d.latitude, sex: d['Sex at Birth'], exposure: d.exposureDate })));

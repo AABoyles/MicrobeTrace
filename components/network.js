@@ -14,6 +14,7 @@ import { bindKeyboard as bindKeys, describeView, focusPoint, ringed } from './ne
 import { drawOverlays as drawIn, labelPositions as labelsIn } from './network/overlays.js';
 import { showDashTable as buildDashTable, showPolygonTable as buildPolygonTable, showSymbolTable as buildSymbolTable } from './network/legends.js';
 import { buildExportSVG as buildSVG, exportGraphML as buildGraphMLFile } from './network/export.js';
+import { bindSearchHalo, halo, haloIndex, showPending } from './network/search-halo.js';
 import { bindContextMenu as bindMenu, hideContextMenu, showContextMenu as openContextMenu } from './network/context-menu.js';
 let app;
 // (Re-exported for its unit test, #434.)
@@ -73,7 +74,7 @@ function createViewState(root, settings, events) {
     autoFit: true,
     destroyed: false,
     // What the last overlay frame drew (for tests)
-    drawn: { labels: 0, polygons: 0, focus: 0 },
+    drawn: { labels: 0, polygons: 0, focus: 0, halo: 0 },
     shapeOf: () => 0,
     refreshQueued: null,
     calmTimer: null, fitTimer: null,
@@ -87,6 +88,10 @@ function createViewState(root, settings, events) {
     positions: null,
     layoutStart: 0, steps: 0, lastFit: 0, watch: null, warming: false, lastSeen: null, seen: null,
     menuNode: null,
+    dragging: false,  // a node is being dragged, with the layout kept warm (#556)
+    // The search's node and its halo (#575): its ID, whether it pulses, since when, its frame,
+    // and whether it waits for the view to be shown to be brought into view
+    haloId: null, haloAnimating: false, haloStart: 0, haloFrame: 0, haloPending: false,
     groups: [],
     exportExtras: [],
     brushStart: null,
@@ -176,8 +181,13 @@ function createGraph(view) {
     onPointClick: (index, position, event) => clickHandler(view, index, position, event),
     onBackgroundClick: () => hideContextMenu(view),
     onPointContextMenu: (index, position, event) => showContextMenu(view, index, position, event),
-    // (A drag's new places are read back when something asks for them)
-    onDragEnd: () => drawOverlays(view)
+    // A drag warms the layout so the node's neighbours follow it (#556). (Its new places are
+    // read back when something asks for them.)
+    onDragStart: () => dragStart(view),
+    onDragEnd: () => {
+      dragEnd(view);
+      drawOverlays(view);
+    }
   }, physics(view)));
   // (The same WebGL2 context cosmos.gl draws with: asking again returns it.
   // cosmos.gl makes its canvas once its device has started, after this.)
@@ -230,6 +240,12 @@ function startLayout(view, alpha) {
 // thousand nodes, and the page was slow all that time (#415).
 function onStep(view, alpha) {
   view.steps++;
+  // While a node is dragged the layout is kept warm, as d3's alphaTarget does, rather than left to
+  // settle under the user's hand (#556)
+  if (view.dragging) {
+    if (alpha < DRAG_ALPHA / 2) view.graph.start(DRAG_ALPHA);
+    return;
+  }
   if (settled(alpha, Date.now() - view.layoutStart)) {
     view.graph.pause();
     settle(view);
@@ -274,6 +290,33 @@ function keepInView(view) {
   // fit, and with the margin a final fit leaves, its edges ran out of a short view in between
   // (#443, #529)
   fit(view, app.MT.reducedMotion() ? 0 : 300, p, 0.12);
+}
+
+// How warm a drag keeps the layout: d3's usual drag sets alphaTarget to 0.3 (#556)
+const DRAG_ALPHA = 0.3;
+
+// Whether a drag may move the other nodes: not when every node is pinned (Pin All, or the
+// timeline, which pins them all), nor with reduced motion preferred, where the layout is held
+// still and only the dragged node moves, as before (#556)
+const layoutHeld = view => !!app.session.network.allPinned || view.points.every(d => d.fixed) || app.MT.reducedMotion();
+
+// A drag starts: the layout runs (again, if it had settled) so the node's neighbours follow it,
+// and stops fitting itself to the view, which would move the canvas under the pointer
+function dragStart(view) {
+  if (!view.graph) return;
+  view.autoFit = false;
+  if (layoutHeld(view)) return;
+  view.dragging = true;
+  view.graph.setConfigPartial(physics(view));
+  if (!view.graph.isSimulationRunning) startLayout(view, DRAG_ALPHA);
+}
+
+// The drag ends: the layout cools and settles as it does after any reheat, with its full time to
+// do so. The dragged node stays where it was dropped; a pinned one stays pinned there.
+function dragEnd(view) {
+  if (!view.dragging) return;
+  view.dragging = false;
+  view.layoutStart = Date.now();
 }
 
 // The layout has stopped (settled, or ended by cosmos.gl): it's fitted to the
@@ -348,6 +391,7 @@ function showView(view) {
     view.layoutStart = Date.now() - (view.hiddenAfter || 0);
     view.graph.unpause();
   }
+  showPending(view);
   drawOverlays(view);
 }
 
@@ -464,7 +508,7 @@ const subscribeSettings = (view, floaters) => subscribeIn(view, floaters, contro
 const bindKeyboard = view => bindKeys(view, { app, clickHandler, togglePin, showContextMenu, hideContextMenu, updateTracking, drawOverlays, tooltipVariables });
 
 // What the overlays need of the view, given to them rather than imported (#614)
-const overlayOps = () => ({ app, zoomScale, ringed });
+const overlayOps = () => ({ app, zoomScale, ringed, halo });
 const drawOverlays = view => drawIn(view, overlayOps());
 const labelPositions = view => labelsIn(view, overlayOps());
 
@@ -593,8 +637,9 @@ const zoomScale = view => view.graph ? view.graph.spaceToScreenRadius(1) : 1;
 function updateTracking(view) {
   if (!view.graph) return;
   const needAll = view.get('polygons-show') || (view.get('node-label-variable') !== 'None' && view.points.length <= 2000);
-  // (and the keyboard's, for its ring)
-  view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : view.focused !== undefined ? [view.focused] : []);
+  // (and the keyboard's, for its ring, and the search's, for its halo)
+  const some = [view.focused, haloIndex(view)].filter(i => i !== undefined);
+  view.graph.trackPointPositionsByIndices(needAll ? view.points.map((d, i) => i) : some);
 }
 
 // Controls ----------------------------------------------------------------------
@@ -643,6 +688,7 @@ export function mount(root, ctx) {
   bindHover(view);
   const unbindKeyboard = bindKeyboard(view);
   const { floaters, stopTooltip } = bindControls(view);
+  const unbindHalo = bindSearchHalo(view, { app, nodeColor, zoomScale, updateTracking, drawOverlays });
   const stop = subscribeSettings(view, floaters);
   showRows(view);
   setBackground(view);
@@ -671,6 +717,10 @@ export function mount(root, ctx) {
     get links() { return view.links; },
     get paused() { return view.hidden; },
     get focused() { return view.focused; },
+    // The search's node and whether its halo pulses (for tests, #575)
+    get halo() { return { id: view.haloId, index: haloIndex(view), animating: view.haloAnimating, colors: (halo(view) || {}).colors }; },
+    // Whether a drag keeps the layout warm (for tests, #556)
+    get dragging() { return view.dragging; },
     focus: i => focusPoint(view, i),
     drawn: view.drawn,
     render: () => render(view),
@@ -704,6 +754,7 @@ export function mount(root, ctx) {
       clearTimeout(view.calmTimer);
       clearTimeout(view.fitTimer);
       unbindKeyboard();
+      unbindHalo();
       stopTooltip();
       hideTooltip(view);
       if (view.graph) view.graph.destroy();

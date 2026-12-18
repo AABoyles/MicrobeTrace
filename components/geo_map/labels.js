@@ -3,21 +3,21 @@
 // ports, and the labels of countries, states and seas. Plain functions that draw into a canvas
 // context; moved out of components/geo_map.js, which had grown too long (#614). The code is as it
 // was, with what it read from the view (the labels' data, the projection's scale and the settings)
-// given as arguments.
-
-const CITY = '#3d4449';
+// given as arguments. Their colors come from the theme's palette (./palette.js, #558), given to
+// each function as its last argument.
 // Airports and ports (#524): a symbol each (a cross for an airport's runways, a square for a
 // port), named where there is room, an airport by its IATA code
 export const SPOTS = [
-  { layer: 'airports', color: '#6a3d9a', shape: 'cross', label: (/** @type {any} */ p) => p.code || p.name },
-  { layer: 'ports', color: '#1f5f8b', shape: 'square', label: (/** @type {any} */ p) => p.name },
+  { layer: 'airports', color: 'airport', shape: 'cross', label: (/** @type {any} */ p) => p.code || p.name },
+  { layer: 'ports', color: 'port', shape: 'square', label: (/** @type {any} */ p) => p.name },
 ];
 // The names written on the map (#523), from data/labels.json, by kind: the setting that shows
-// them, and how they look. Seas are in a lighter italic, so they don't read as places.
+// them, and how they look (their colors by kind in the palette). Seas are in a lighter italic, so
+// they don't read as places.
 export const LABELS = [
-  { kind: 'countries', setting: 'map-labels-countries-show', font: 'bold 12px sans-serif', color: '#3d4449', halo: 'rgba(255, 255, 255, 0.85)' },
-  { kind: 'provinces', setting: 'map-labels-states-show', font: '10px sans-serif', color: '#5d666c', halo: 'rgba(255, 255, 255, 0.85)' },
-  { kind: 'seas', setting: 'map-labels-seas-show', font: 'italic 11px sans-serif', color: '#3f6f8c', halo: 'rgba(198, 215, 225, 0.9)' },
+  { kind: 'countries', setting: 'map-labels-countries-show', font: 'bold 12px sans-serif' },
+  { kind: 'provinces', setting: 'map-labels-states-show', font: '10px sans-serif' },
+  { kind: 'seas', setting: 'map-labels-seas-show', font: 'italic 11px sans-serif' },
 ];
 // The cities of the detailed layers (#504) in view, greater first ({ city, p }: the feature and
 // its point on screen). Natural Earth ranks them (rank: 0 for the greatest).
@@ -38,7 +38,7 @@ export const overlapsAny = (box, taken) => taken.some(t => box[0] < t[2] && box[
 // would overlap a name (or a city's dot) already placed is left out. `taken` gets the boxes of
 // those drawn. Drawn as text on the canvas, never as markup. Returns the names drawn, by kind.
 // `data` is the labels' file, `scale` the projection's, and `settings` the view's.
-export function drawLabels(c, screenAt, w, h, taken, data, scale, settings) {
+export function drawLabels(c, screenAt, w, h, taken, data, scale, settings, palette) {
   /** @type {Record<string, string[]>} */
   const drawn = {};
   if (!data) return drawn;
@@ -62,9 +62,9 @@ export function drawLabels(c, screenAt, w, h, taken, data, scale, settings) {
       if (box[0] < 0 || box[2] > w || overlapsAny(box, taken)) continue;
       taken.push(box);
       names.push(name);
-      c.strokeStyle = style.halo;
+      c.strokeStyle = palette.labels[style.kind].halo;
       c.strokeText(name, p[0], p[1]);
-      c.fillStyle = style.color;
+      c.fillStyle = palette.labels[style.kind].color;
       c.fillText(name, p[0], p[1]);
     }
   }
@@ -76,7 +76,7 @@ export function drawLabels(c, screenAt, w, h, taken, data, scale, settings) {
 // symbol each, and (with labels) its name to the right where that overlaps nothing in `taken`.
 // Names are drawn as text on the canvas, never as markup. Returns, by layer, how many it drew
 // and how many it named.
-export function drawSpots(c, spots, labels, taken) {
+export function drawSpots(c, spots, labels, taken, palette) {
   /** @type {Record<string, { drawn: number, named: number }>} */
   const out = {};
   c.save();
@@ -91,10 +91,10 @@ export function drawSpots(c, spots, labels, taken) {
         c.moveTo(p[0] - 3.5, p[1]); c.lineTo(p[0] + 3.5, p[1]);
         c.moveTo(p[0], p[1] - 3.5); c.lineTo(p[0], p[1] + 3.5);
       } else c.rect(p[0] - 2.5, p[1] - 2.5, 5, 5);
-      c.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      c.strokeStyle = palette.spotHalo;
       c.lineWidth = 4;
       c.stroke();
-      c.strokeStyle = spec.color;
+      c.strokeStyle = palette[spec.color];
       c.lineWidth = 1.8;
       c.stroke();
       const name = String(spec.label(spot.properties) || '');
@@ -103,10 +103,10 @@ export function drawSpots(c, spots, labels, taken) {
       if (overlapsAny(box, taken)) continue;
       taken.push(box);
       counts.named++;
-      c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      c.strokeStyle = palette.labelHalo;
       c.lineWidth = 3;
       c.strokeText(name, p[0] + 6, p[1]);
-      c.fillStyle = spec.color;
+      c.fillStyle = palette[spec.color];
       c.fillText(name, p[0] + 6, p[1]);
     }
   }
@@ -117,7 +117,7 @@ export function drawSpots(c, spots, labels, taken) {
 // Draws the cities (see cityPoints): a dot each, and (with labels) its name beside it where that
 // overlaps no other name, nor a box in `taken`, which gets the names'. Names are drawn as text
 // on the canvas, never as markup. Returns how many it named.
-export function drawCities(c, cities, w, h, labels, taken) {
+export function drawCities(c, cities, w, h, labels, taken, palette) {
   if (!cities.length) return 0;
   let named = 0;
   c.save();
@@ -127,7 +127,7 @@ export function drawCities(c, cities, w, h, labels, taken) {
   for (const { city, p } of cities) {
     c.beginPath();
     c.arc(p[0], p[1], 2.5, 0, 2 * Math.PI);
-    c.fillStyle = CITY;
+    c.fillStyle = palette.city;
     c.fill();
     const name = city.properties.name || '';
     if (!labels || !name) continue;
@@ -135,7 +135,7 @@ export function drawCities(c, cities, w, h, labels, taken) {
     if (overlapsAny(box, taken)) continue;
     taken.push(box);
     named++;
-    c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    c.strokeStyle = palette.labelHalo;
     c.lineWidth = 3;
     c.strokeText(name, p[0] + 6, p[1]);
     c.fillText(name, p[0] + 6, p[1]);

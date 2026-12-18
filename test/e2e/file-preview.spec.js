@@ -60,6 +60,49 @@ test('a file\'s first rows can be previewed, as text', async () => {
   expect(errors).toEqual([]);
 });
 
+test('a preview scrolls under its header, sorts by a column and filters its rows (#552)', async () => {
+  // 150 rows of 30 columns: more than the box holds either way
+  const header = ['id', 'age', ...Array.from({ length: 28 }, (_, i) => 'field' + i)];
+  const lines = Array.from({ length: 150 }, (_, i) => [`n${i}`, String((i * 37) % 101), ...Array.from({ length: 28 }, (_, c) => `v${c}-${i}`)].join(','));
+  await page.setInputFiles('#data-files', [file('wide.csv', header.join(',') + '\n' + lines.join('\n') + '\n')]);
+  const preview = row('wide.csv').locator('.file-preview');
+  await preview.locator('summary').click();
+  const body = preview.locator('.file-preview-body');
+  // The first hundred rows, every column, striped, in a box that scrolls both ways
+  await expect(body.locator('tbody tr')).toHaveCount(100);
+  await expect(body.locator('thead th')).toHaveCount(30);
+  await expect(preview.locator('.file-preview-count')).toHaveText('The first 100 rows.');
+  expect(await body.evaluate(b => b.querySelector('table').classList.contains('table-striped'))).toBe(true);
+  const sizes = await body.evaluate(b => ({ wide: b.scrollWidth > b.clientWidth, tall: b.scrollHeight > b.clientHeight, within: b.getBoundingClientRect().right <= b.closest('.file-table-row').getBoundingClientRect().right }));
+  expect(sizes).toEqual({ wide: true, tall: true, within: true });
+  // Scrolled down, the header stays in view
+  await body.evaluate(b => { b.scrollTop = b.scrollHeight; });
+  const stuck = await body.evaluate(b => Math.abs(b.querySelector('thead th').getBoundingClientRect().top - b.getBoundingClientRect().top) < 2);
+  expect(stuck).toBe(true);
+  // A heading sorts by its column, as numbers, and says so; again, the other way. The keyboard works too.
+  const age = body.locator('thead th').nth(1);
+  await age.getByRole('button', { name: 'age' }).click();
+  await expect(age).toHaveAttribute('aria-sort', 'ascending');
+  const ages = () => body.locator('tbody tr td:nth-child(2)').allTextContents();
+  let shown = (await ages()).map(Number);
+  expect(shown).toEqual(shown.slice().sort((a, b) => a - b));
+  await age.getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  await expect(age).toHaveAttribute('aria-sort', 'descending');
+  shown = (await ages()).map(Number);
+  expect(shown).toEqual(shown.slice().sort((a, b) => b - a));
+  // Filtered, by any column or one
+  await preview.getByLabel('Show rows containing').fill('v3-7');
+  await expect(body.locator('tbody tr')).toHaveCount(11); // (v3-7, v3-70 to v3-79)
+  await expect(preview.locator('.file-preview-count')).toHaveText('11 of 100 rows match.');
+  await preview.getByLabel('in', { exact: true }).selectOption('id');
+  await expect(body.locator('tbody tr')).toHaveCount(0);
+  await preview.getByLabel('Show rows containing').fill('n9');
+  await expect(body.locator('tbody tr')).toHaveCount(11);
+  expect(await axe()).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('a workbook\'s sheet is chosen from a menu, read from, and kept with the session', async () => {
   await page.setInputFiles('#data-files', [file('report.xlsx', workbook())]);
   const r = row('report.xlsx');

@@ -66,6 +66,46 @@ export function playPosition(from, elapsed, width, duration = PLAY_MS) {
   return Math.max(0, Math.min(width, from + elapsed / duration * width));
 }
 
+// Where a key moves the timeline's slider from `date` (#651), as a native range input
+// would: the arrows step to the previous or next date a node has (so each step shows or
+// hides some), Page Up and Page Down by a tenth of the span, Home and End to its ends.
+// Returns null for a key the slider doesn't take.
+/**
+ * @param {string} key the KeyboardEvent's key
+ * @param {number} date the handle's date, in ms
+ * @param {Float64Array} sorted the nodes' times, sorted (the undated, NaN, last)
+ * @param {number} start the first date of the track, in ms
+ * @param {number} end the last date of the track, in ms
+ * @returns {number | null}
+ */
+export function keyStep(key, date, sorted, start, end) {
+  const clamp = t => Math.max(start, Math.min(end, t));
+  switch (key) {
+    case 'Home': return start;
+    case 'End': return end;
+    case 'PageUp': return clamp(date + (end - start) / 10);
+    case 'PageDown': return clamp(date - (end - start) / 10);
+    case 'ArrowRight':
+    case 'ArrowUp': {
+      // The first time after date; past the last, the end of the track
+      const next = sorted[countUpTo(sorted, date)];
+      return next === undefined || isNaN(next) ? end : clamp(next);
+    }
+    case 'ArrowLeft':
+    case 'ArrowDown': {
+      // The last time before date; before the first, the start of the track
+      let lo = 0, hi = sorted.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid] < date) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo === 0 ? start : clamp(sorted[lo - 1]);
+    }
+    default: return null;
+  }
+}
+
 /**
  * @param {any} MT
  * @param {any} env the page's `self`, which supplies the session and temp
@@ -203,7 +243,7 @@ export function installTimeline(MT, env, { fitBottom }) {
         .clamp(true)
         .nice();
     // The handle starts at the end, as the network does, showing every node
-    const tl = { x, field, start: startDate, current: width, target: width, formatHandle: formats.handle, shown: -1, times: null, sorted: null };
+    const tl = { x, field, start: startDate, current: width, target: width, date: +x.invert(width), formatHandle: formats.handle, shown: -1, times: null, sorted: null };
     var slider = svgTimeline.append("g")
         .attr("class", "slider")
         .attr("transform", "translate(" + margin.left + "," + trackY + ")");
@@ -217,6 +257,9 @@ export function installTimeline(MT, env, { fitBottom }) {
         .attr("class", "track-overlay")
         .call(d3.drag()
             .on("start.interrupt", function() { slider.interrupt(); })
+            // Pressing the track focuses the handle, as it would a range input's (#651). (Once
+            // it's let go: the press itself would move the focus on, to the page.)
+            .on("end.focus", function() { tl.handle.node().focus({ preventScroll: true }); })
             .on("start drag", function(event) {
               if (isPlaying()) stopPlaying();
               tl.current = Math.max(0, Math.min(tl.target, event.x));
@@ -233,23 +276,62 @@ export function installTimeline(MT, env, { fitBottom }) {
       .attr("y", 24)
       .attr("text-anchor", "middle")
       .text(function(d, i) { return formats.tick(d, i); });
+    // The part of the track up to the handle, filled as the app's other sliders are (#551)
+    tl.fill = slider.insert("line", ".track-overlay")
+        .attr("class", "track-fill")
+        .attr("x1", 0)
+        .attr("x2", width);
+    // The handle is the slider for the keyboard and screen readers (#651). Its values are
+    // the dates in ms, which its text says as a date.
+    const [first, last] = x.domain().map(Number);
     tl.handle = slider.insert("circle", ".track-overlay")
         .attr("class", "handle")
         .attr("r", 8)
-        .attr("cx", width);
+        .attr("cx", width)
+        .attr("tabindex", 0)
+        .attr("role", "slider")
+        .attr("aria-label", "Timeline date")
+        .attr("aria-orientation", "horizontal")
+        .attr("aria-valuemin", first)
+        .attr("aria-valuemax", last)
+        .on("keydown", function(event) {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          shownAt(tl, tl.date);
+          const to = keyStep(event.key, tl.date, tl.sorted, first, last);
+          if (to === null) return;
+          event.preventDefault();
+          if (isPlaying()) stopPlaying();
+          tl.current = x(to);
+          moveTimeline(tl, new Date(to));
+        });
     tl.label = slider.append("text")
         .attr("class", "label")
         .attr("text-anchor", "middle")
         .attr("x", width)
         .attr("y", -14)
         .text(formats.handle(endDate));
+    // (At the end of the track, the handle says the last date a node has, as its label does)
+    describeHandle(tl, last, endDate);
     return tl;
+  }
+
+  // The date a screen reader says for the slider: the handle's, with its year (#651)
+  const formatFullDate = date => d3.timeFormat("%B %-d, %Y")(date);
+
+  // The slider's value, and the date a screen reader says for it
+  function describeHandle(tl, value, shown) {
+    tl.handle
+      .attr("aria-valuenow", Math.round(value))
+      .attr("aria-valuetext", formatFullDate(shown));
   }
 
   // Puts the timeline's handle and its label at date h
   function placeTimelineHandle(tl, h) {
     const at = tl.x(h);
+    tl.date = +h;
+    tl.fill.attr("x2", at);
     tl.handle.attr("cx", at);
+    describeHandle(tl, tl.date, h);
     tl.label
       .attr("x", at)
       .text(tl.formatHandle(h));

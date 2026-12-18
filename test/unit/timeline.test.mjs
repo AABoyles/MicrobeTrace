@@ -1,7 +1,7 @@
 // Unit tests for the global timeline's logic in src/timeline.js (#551). Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert';
-import { isTimelineDate, isTimelineField, countUpTo, playPosition, PLAY_MS } from '../../src/timeline.js';
+import { isTimelineDate, isTimelineField, countUpTo, playPosition, keyStep, PLAY_MS } from '../../src/timeline.js';
 
 test('dates, years and yyyymmdd days are dates to the timeline', () => {
   for (const value of ['2020-03-14', '3/14/2020', 'March 14, 2020', '2020-03', '2020', 2020, 20200314, '20200314', new Date(2020, 2, 14)]) {
@@ -47,4 +47,33 @@ test('playing moves the handle at a steady pace by the time since it started, an
   assert.strictEqual(playPosition(0, PLAY_MS * 2, 600), 600);
   assert.strictEqual(playPosition(0, -5, 600), 0);
   assert.strictEqual(playPosition(0, 1000, 600, 2000), 300);
+});
+
+test('the slider\'s keys step through the nodes\' dates, by tenths, and to the ends (#651)', () => {
+  // Times 10, 20, 20 and 40 on a track from 0 to 100, and an undated node
+  const sorted = Float64Array.from([10, 20, 20, 40, NaN]);
+  const step = (key, date) => keyStep(key, date, sorted, 0, 100);
+  assert.strictEqual(step('ArrowRight', 0), 10);
+  assert.strictEqual(step('ArrowRight', 10), 20);
+  assert.strictEqual(step('ArrowUp', 15), 20);
+  assert.strictEqual(step('ArrowRight', 20), 40);
+  // Past the last date, the end of the track; the undated aren't a step
+  assert.strictEqual(step('ArrowRight', 40), 100);
+  assert.strictEqual(step('ArrowRight', 100), 100);
+  assert.strictEqual(step('ArrowLeft', 100), 40);
+  assert.strictEqual(step('ArrowLeft', 40), 20);
+  assert.strictEqual(step('ArrowDown', 20), 10);
+  assert.strictEqual(step('ArrowLeft', 10), 0);
+  assert.strictEqual(step('ArrowLeft', 0), 0);
+  assert.strictEqual(step('PageUp', 50), 60);
+  assert.strictEqual(step('PageDown', 50), 40);
+  assert.strictEqual(step('PageUp', 95), 100);
+  assert.strictEqual(step('PageDown', 5), 0);
+  assert.strictEqual(step('Home', 50), 0);
+  assert.strictEqual(step('End', 50), 100);
+  assert.strictEqual(step('a', 50), null);
+  assert.strictEqual(step('Tab', 50), null);
+  // With no dated nodes, the arrows go to the ends
+  assert.strictEqual(keyStep('ArrowRight', 30, new Float64Array([NaN]), 0, 100), 100);
+  assert.strictEqual(keyStep('ArrowLeft', 30, new Float64Array(0), 0, 100), 0);
 });

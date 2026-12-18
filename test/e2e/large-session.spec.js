@@ -16,7 +16,7 @@ async function generate(page, n) {
     document.querySelector('.generate-number').value = count;
     document.querySelector('.generate-sequences').click();
   }, n);
-  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length > 0);
+  await page.waitForFunction(() => document.querySelectorAll('#file-table .file-table-row').length >= 2); // (the FASTA and the node list, #549)
   await page.click('#launch');
   await page.waitForFunction(count => session.data.nodes.length >= count && session.data.clusters.length > 0 && document.getElementById('numberOfNodes').textContent !== '', n, { timeout: 600000 });
 }

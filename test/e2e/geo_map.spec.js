@@ -862,6 +862,75 @@ test('space behind the globe is dark in the light and the dark theme (#507)', as
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
 });
 
+test('the dark theme draws the map, the globe, its notes and its image export dark, and follows the theme as it changes (#558)', async () => {
+  // The canvas's mean brightness (0 to 255), read from a sample of its pixels
+  const brightness = () => canvas().evaluate(c => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < data.length; i += 4 * 97) { sum += (data[i] + data[i + 1] + data[i + 2]) / 3; n++; }
+    return sum / n;
+  });
+  const theme = async scheme => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', scheme);
+    await expect.poll(async () => (await frame()).theme).toBe(scheme);
+    await frames(page, 2);
+  };
+  // The base palette is measured unshaded: the shading ramp is the user's, and earlier tests in
+  // this file change its colours, so it would make the brightness depend on the order they run in
+  await set('map-projection', 'mercator');
+  await set('map-shade', 'none');
+  await page.evaluate(() => temp.geoMap.fit());
+
+  await theme('light');
+  const light = await brightness();
+  expect(light).toBeGreaterThan(150);
+  await theme('dark');
+  const dark = await brightness();
+  expect(dark).toBeLessThan(90);
+  // The names are still written, light on dark halos, and the nodes and links still drawn
+  expect(Object.values((await frame()).labels).flat().length).toBeGreaterThan(0);
+  expect((await frame()).nodes).toBe(await placed());
+  // The shading's legend is a dark card with light text
+  await set('map-shade', 'states');
+  await expect.poll(total).toBe(300);
+  const legend = await view().locator('.map-legend').evaluate(el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
+  const lum = rgb => rgb.match(/[\d.]+/g).slice(0, 3).map(Number).reduce((a, b) => a + b) / 3;
+  expect(lum(legend[0])).toBeGreaterThan(180);
+  expect(lum(legend[1])).toBeLessThan(60);
+
+  // An image export is dark too, as the map shows (unshaded again: see above)
+  await set('map-shade', 'none');
+  await frames(page, 2);
+  const modal = await openExport(page, view(), 'Export Map');
+  await modal.getByPlaceholder('Filename').fill('map-dark');
+  await modal.locator('select').selectOption('png');
+  const [download] = await Promise.all([page.waitForEvent('download'), modal.locator('button', { hasText: 'Export' }).click()]);
+  const exported = await page.evaluate(async data => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]));
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    c.drawImage(bitmap, 0, 0);
+    const pixels = c.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < pixels.length; i += 4 * 97) { sum += (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3; n++; }
+    return sum / n;
+  }, fs.readFileSync(await download.path()).toString('base64'));
+  expect(exported).toBeLessThan(90);
+
+  // The globe takes the dark sea and land too, on black space (#507)
+  await set('map-projection', 'globe');
+  await expect.poll(async () => (await frame()).globe).toBe(true);
+  await frames(page, 2);
+  const centre = await canvas().evaluate(c => Array.from(c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data));
+  expect((centre[0] + centre[1] + centre[2]) / 3).toBeLessThan(90);
+
+  // And back to light, at once
+  await theme('light');
+  expect(await brightness()).toBeGreaterThan(90);
+  await set('map-projection', 'mercator');
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+});
+
 test('asks nothing of any other server, and nothing threw', () => {
   const origin = new URL(page.url()).origin;
   expect(requests.filter(url => !url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:'))).toEqual([]);
