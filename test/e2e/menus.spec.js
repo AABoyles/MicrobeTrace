@@ -103,6 +103,8 @@ test('troubleshooting caching is in the Help menu', async () => {
 // The Help's list of views (#446) and the View menu name the same views, so a
 // view renamed or removed in one place shows up here
 test('the views Help names are the views in the View menu', async () => {
+  // (Help is fetched the first time it opens, #663)
+  await page.evaluate(() => import('/src/dialogs.js').then(m => m.loadDialog('help-modal')));
   const helped = await page.locator('#help-views').locator('xpath=following-sibling::ul[1]//strong').allTextContents();
   // (A view's own text, not the reason Conflicts shows when it is unavailable (#605))
   const viewMenu = await page.locator('.view-menu .viewbutton').evaluateAll(buttons => buttons.map(b => [...b.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('')));

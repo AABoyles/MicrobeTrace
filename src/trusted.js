@@ -9,8 +9,9 @@
 // so nothing else can ask it for anything; what this module exports takes only
 //   - template literals written in the app's source, through the html tag below
 //     (the values put into them become text and attribute values, never markup),
-//   - the views' own HTML, components/NAME.html, which this module fetches itself
-//     from the app's origin by a name that can only be a view's,
+//   - the views' own HTML, components/NAME.html, and the global dialogs' kept out
+//     of index.html, src/fragments/NAME.html (#663), which this module fetches
+//     itself from the app's origin by a name that can only be one of those,
 //   - a document parsed for reading only (DOMParser's documents run no script and
 //     load nothing), which never joins the page, and
 //   - script and worker URLs on the app's own origin, in the folders that hold
@@ -122,6 +123,18 @@ export function html(strings, ...values) {
 const nodesOf = value => value == null || value === false ? [] : value instanceof Node ? [value]
   : Array.isArray(value) ? value.flatMap(nodesOf) : [String(value)];
 
+// Fetches one of the app's own HTML files from its origin, as the HTML the CSP accepts.
+// Rejects if the file can't be fetched or the server answers with a page rather than a
+// piece of one (#486).
+const fetchOwnHTML = url => fetch(url).then(response => {
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.text();
+}).then(text => {
+  // (A server answering an unknown path with the app shell)
+  if (/^\s*<!doctype/i.test(text)) throw new Error('Not a piece of the page: ' + url);
+  return trustHTML(text);
+});
+
 /**
  * Fetches a view's HTML, components/NAME.html, from the app's origin, as the
  * HTML the CSP accepts. A view name is letters, digits and underscores, so it
@@ -132,14 +145,21 @@ const nodesOf = value => value == null || value === false ? [] : value instanceo
  */
 export function fetchViewHTML(view) {
   if (!/^[a-z0-9_]+$/i.test(view)) return Promise.reject(new TypeError('Not a view: ' + view));
-  return fetch('components/' + view + '.html').then(response => {
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    return response.text();
-  }).then(text => {
-    // (A server answering an unknown path with the app shell)
-    if (/^\s*<!doctype/i.test(text)) throw new Error('Not a view');
-    return trustHTML(text);
-  });
+  return fetchOwnHTML('components/' + view + '.html');
+}
+
+/**
+ * Fetches a global dialog's HTML, src/fragments/NAME.html, the same way: the
+ * dialogs that are only needed once opened are kept out of index.html and
+ * fetched the first time they open (src/dialogs.js, #663). A fragment's name
+ * is a dialog's ID, letters, digits and hyphens, so it can only name a file in
+ * src/fragments/.
+ * @param {string} name
+ * @returns {Promise<any>}
+ */
+export function fetchFragmentHTML(name) {
+  if (!/^[a-z0-9-]+$/i.test(name)) return Promise.reject(new TypeError('Not a fragment: ' + name));
+  return fetchOwnHTML('src/fragments/' + name + '.html');
 }
 
 /**
