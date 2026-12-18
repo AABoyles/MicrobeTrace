@@ -354,8 +354,10 @@ All of these are read-only.
 | `set_link_filter` | No | Sets the link filter variable and threshold. Links at or below the threshold are visible. |
 | `set_cluster_minimum_size` | No | Hides clusters with fewer nodes than the given size. |
 | `reveal_all` | No | Sets the minimum cluster size to 1, clears the node filters, and makes every cluster, node and link visible. |
-| `set_node_filters` | No | Hides the nodes whose values fail rules (equals, one of, range, before, after, contains), combined with all or any, in every view. Returns each rule's count. |
+| `set_node_filters` | No | Hides the nodes that fail rules on their values (equals, one of, range, before, after, contains) or the network's structure (ego, degree, k-core, giant component, cluster size), combined with all or any, in every view; or selects the nodes that pass. Returns each rule's count. |
 | `clear_node_filters` | No | Removes every node filter. |
+| `save_node_filters` | No | Saves the current node filters under a name, with the session, or removes a saved combination. |
+| `use_node_filters` | No | Applies node filters saved under a name. |
 | `set_timeline` | No | Turns on the global timeline for a node date field, and/or moves its handle. |
 | `clear_timeline` | No | Turns the global timeline off. |
 | `get_timeline` | Yes | Reports the timeline variable, dates, handle position, whether it is playing, and node counts. |

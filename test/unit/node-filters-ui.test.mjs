@@ -85,3 +85,25 @@ test('chipCountText and filterSummary say what a rule keeps or removes', () => {
   assert.equal(filterSummary(null, 0), 'No filters: every node is shown.');
   assert.equal(filterSummary(null, 2), '');
 });
+
+test('rules on the structure need no field, and say what they lack (#588)', () => {
+  assert.deepEqual(make({ field: '', op: 'giant-component' }), { rule: { op: 'giant-component' } });
+  assert.deepEqual(make({ field: '', op: 'degree', min: '2' }), { rule: { op: 'degree', min: 2, max: null } });
+  assert.deepEqual(make({ field: '', op: 'cluster-size', max: '10' }), { rule: { op: 'cluster-size', min: null, max: 10 } });
+  assert.deepEqual(make({ op: 'cluster-size', min: '10', max: '2' }), { error: 'The first number must not be larger than the second.' });
+  assert.deepEqual(make({ op: 'k-core', k: '3' }), { rule: { op: 'k-core', k: 3 } });
+  assert.deepEqual(make({ op: 'k-core', k: '0' }), { error: 'Give k as a whole number of at least 1.' });
+  assert.deepEqual(make({ op: 'ego', depth: '2' }), { error: 'Select the nodes to start from first.' });
+  assert.deepEqual(make({ op: 'ego', depth: '2', selected: ['a', 'b'] }), { rule: { op: 'ego', ids: ['a', 'b'], depth: 2 } });
+  assert.deepEqual(make({ op: 'ego', depth: '1.5', selected: ['a'] }), { error: 'Give the number of links as a whole number from 0 to 100.' });
+  for (const over of [
+    { op: 'giant-component' }, { op: 'degree', max: '3' }, { op: 'k-core', k: '2' }, { op: 'ego', depth: '0', selected: ['x'] }, { op: 'cluster-size', min: '2' }
+  ]) assert.ok(normalizeRule(make(over).rule), JSON.stringify(over));
+});
+
+test('filters that select say so in their counts and summary (#588)', () => {
+  const c = { matches: 5, fails: 2 };
+  assert.equal(chipCountText('any', c, 'select'), 'matches 5');
+  assert.equal(chipCountText('all', c, 'select'), 'leaves out 2');
+  assert.equal(filterSummary({ kept: 5, total: 9, action: 'select' }, 1), 'The filters select 5 of 9 nodes.');
+});

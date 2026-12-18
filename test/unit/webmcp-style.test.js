@@ -580,6 +580,24 @@ test('color_nodes colours nodes by a field, and reports the legend', withEnabled
   assert.ok(colors.every(c => /^#[0-9a-f]{6}$/i.test(c)));
 }));
 
+test('color_nodes colours a numeric field with a ramp, which the legend reports, and keeps codes as categories (#571)', withEnabled(async () => {
+  let r = ok(await call('color_nodes', { variable: 'age', scheme: 'cividis', scale: 'log', missing: 'red' }));
+  assert.strictEqual(widget('node-color-scheme'), 'cividis');
+  assert.strictEqual(widget('node-color-ramp-scale'), 'log');
+  assert.strictEqual(widget('node-color-missing'), '#ff0000');
+  assert.deepStrictEqual(r.legend.ramp, { scheme: 'cividis', scale: 'log', domain: [4, 100], missing: '#ff0000' });
+  const color = value => r.legend.values.find(v => v.value === value).color;
+  assert.strictEqual(color('4'), d3.color(d3.interpolateCividis(0)).formatHex());
+  assert.strictEqual(color('100'), d3.color(d3.interpolateCividis(1)).formatHex());
+  // A ramp has no per-value colors to set
+  await fails('set_node_value_colors', { values: [{ value: '4', color: 'red' }] }, /color ramp/);
+  r = ok(await call('color_nodes', { numbers: 'categories' }));
+  assert.strictEqual(r.legend.ramp, undefined);
+  assert.strictEqual(new Set(r.legend.values.map(v => v.color)).size, 8);
+  await fails('color_nodes', { scheme: 'rainbow' }, /"scheme" must be one of/);
+  await fails('color_nodes', { scale: 'sqrt' }, /"scale" must be one of/);
+}));
+
 test('color_nodes with variable None gives every node one colour, and needs a variable or a colour', withEnabled(async () => {
   ok(await call('color_nodes', { variable: 'state' }));
   const r = ok(await call('color_nodes', { variable: 'None', color: 'orange' }));

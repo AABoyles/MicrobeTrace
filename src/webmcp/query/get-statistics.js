@@ -1,5 +1,6 @@
 // @ts-check
 import { requireData } from '../core.js';
+import { meanDegree, density } from '../../network-algorithms.js';
 import { RO, MT_, settings, round } from './helpers.js';
 
 export default {
@@ -38,8 +39,8 @@ export default {
       visibleLinks: links,
       singletonNodes: vnodes.filter(x => x.degree === 0).length,
       disjointClusters: clusterCount,
-      meanDegree: n ? round(2 * links / n, 4) : null,
-      density: n > 1 ? round(2 * links / (n * (n - 1)), 6) : null,
+      meanDegree: n ? round(/** @type {number} */ (meanDegree(n, links)), 4) : null,
+      density: n > 1 ? round(/** @type {number} */ (density(n, links)), 6) : null,
       largestCluster: largest ? { id: largest.id, nodes: largest.nodes, links: largest.links } : null,
       linkMetric: metric,
       meanLinkValue: k ? round(sum / k) : null,

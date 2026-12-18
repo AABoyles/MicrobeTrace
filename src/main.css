@@ -237,6 +237,74 @@ body {
   flex: 1;
   min-height: 0;
 }
+/* The Network Statistics view (#572): its sections one after another, scrolling */
+.network-statistics-view {
+  height: 100%;
+  overflow: auto;
+  padding: 0.75rem;
+}
+.network-statistics-controls,
+.network-statistics-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.network-statistics-status,
+.network-statistics-note,
+.network-statistics-fields {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-note {
+  color: var(--mt-muted);
+}
+.network-statistics-fields legend {
+  float: none;
+  width: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-section {
+  margin-top: 1rem;
+}
+.network-statistics-section > * + * {
+  margin-top: 0.5rem;
+}
+.network-statistics-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.network-statistics-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--mt-border-soft);
+}
+.network-statistics-summary dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.network-statistics-degrees {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.network-statistics-degree-table {
+  min-width: 14rem;
+}
+.network-statistics-bar {
+  fill: var(--bs-primary);
+}
+.network-statistics-axis {
+  fill: var(--mt-text);
+  font-size: 11px;
+}
 /* The Conflicts view: a field's choice above the nodes files disagree on */
 .conflicts-view {
   display: flex;
@@ -789,6 +857,40 @@ th[aria-sort="none"] .legend-sort:hover .bi,
 th[aria-sort="none"] .legend-sort:focus-visible .bi {
   visibility: visible;
   opacity: 0.45;
+}
+/* A numeric node color's ramp (#571): the gradient, and its values beneath it. The labels
+   are placed along it; the first and last keep inside its ends. */
+.legend-table td:has(> .legend-ramp) {
+  height: auto;
+  max-width: none;
+  padding-top: 0.375rem;
+  padding-bottom: 0.125rem;
+  overflow: visible;
+}
+.legend-ramp {
+  min-width: 9rem;
+  height: 0.75rem;
+  border-radius: 0.25rem;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.legend-ramp-ticks {
+  position: relative;
+  height: 1.125rem;
+  font-size: 0.71875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--mt-muted);
+}
+.legend-ramp-ticks > span {
+  position: absolute;
+  top: 0.125rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.legend-ramp-ticks > .legend-ramp-first {
+  transform: none;
+}
+.legend-ramp-ticks > .legend-ramp-last {
+  transform: translateX(-100%);
 }
 /* A value's swatch, which opens the color popover, and its shape, which opens the shapes */
 .legend-swatch {
@@ -2487,6 +2589,11 @@ a[data-mt-name].icon-action {
 }
 .node-filter-chip .btn-close {
   font-size: 0.6rem;
+}
+/* "and" or "or" before each chip after the first, so the list reads as the combination (#588) */
+.node-filter-chip-join {
+  color: var(--mt-muted-strong);
+  font-style: italic;
 }
 
 /* Layout and spacing the markup used to carry as style="" attributes, which the CSP

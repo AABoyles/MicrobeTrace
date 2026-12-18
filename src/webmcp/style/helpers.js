@@ -2,7 +2,7 @@
 import { fail } from '../core.js';
 import { same } from '../schema.js';
 import { ctx } from '../context.js';
-import { normalizeFilters, describeRule } from '../../node-filters.js';
+import { normalizeFilters, normalizePresets, describeRule, describeFilters } from '../../node-filters.js';
 
 export const T = ctx.W;
 
@@ -267,7 +267,9 @@ export function filterState(bins) {
 }
 
 // The node filters (#456) with what each does now: the nodes it fails (with
-// match all, the nodes it removes) and matches, and the nodes kept
+// match all, the nodes it removes) and matches, and the nodes kept (or, when
+// they select, the nodes that pass); with the combination in words and the
+// saved combinations (#588)
 export function nodeFilterState() {
   const filters = normalizeFilters(W()['node-filters']);
   const result = ctx.temp && ctx.temp.nodeFilter;
@@ -275,10 +277,13 @@ export function nodeFilterState() {
   return {
     filters: {
       match: filters.match,
+      action: filters.action,
+      description: describeFilters(filters),
       rules: filters.rules.map((rule, i) => Object.assign({}, rule, { description: describeRule(rule) },
         counted ? { fails: counted.counts[i].fails, matches: counted.counts[i].matches } : {})),
       kept: counted ? counted.kept : ctx.session.data.nodes.length
     },
+    saved: normalizePresets(W()['node-filter-presets']).map(p => ({ name: p.name, description: describeFilters(p.filters) })),
     counts: counts()
   };
 }
@@ -378,7 +383,11 @@ export function legend(kind) {
     color: ctx.temp.style[cfg.colorMap](value),
     opacity: ctx.temp.style[cfg.alphaMap](value)
   }));
-  return { kind, variable, total, valueCount: values.length, values };
+  const out = { kind, variable, total, valueCount: values.length, values };
+  // A numeric field colored with a ramp (#571): the values' colors come from it
+  const ramp = kind === 'node' && ctx.temp.style.nodeColorRamp;
+  if (ramp) out.ramp = { scheme: ramp.scheme, scale: ramp.scale, domain: ramp.domain, missing: ramp.missing };
+  return out;
 }
 
 export function refreshTable(kind) {
@@ -393,6 +402,7 @@ export function result(changes, warnings, extra) {
 export const STYLE_KEYS = {
   nodes: ['node-color-variable', 'node-color', 'node-radius-variable', 'node-radius', 'node-radius-min', 'node-radius-max',
     'node-symbol-variable', 'node-symbol', 'node-label-variable', 'node-label-size', 'node-label-orientation', 'node-tooltip-variable', 'node-highlight',
+    'node-color-numeric', 'node-color-scheme', 'node-color-ramp-scale', 'node-color-low', 'node-color-medium', 'node-color-high', 'node-color-missing',
     'node-color-table-show', 'node-color-table-counts', 'node-color-table-frequencies', 'node-color-table-name-sort', 'node-color-table-counts-sort',
     'node-symbol-table-show', 'node-symbol-table-counts', 'node-symbol-table-frequencies'],
   links: ['link-color-variable', 'link-color', 'link-opacity', 'link-width-variable', 'link-width', 'link-width-min', 'link-width-max', 'link-label-variable',
