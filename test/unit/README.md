@@ -5,6 +5,7 @@ Tests of the ES-module files in `src/` are `*.test.mjs` and `import` them (#323)
 This is where we're developing MicrobeTrace's unit tests.
 
 `graph.test.mjs` checks `src/graph.js`, the network store, against the old link-object semantics.
+`graph-index.test.mjs` checks the pure parts split out of it (#667): `src/graph-index.js` (triangle positions, the CSR index, union-find) and `src/float32-base64.js` (saved distances' codec).
 `charts.test.mjs` checks `src/charts.js`: reading and binning the values the Graph view draws, and upgrading sessions from before it (#366).
 `data-check.test.mjs` checks `src/data-check.js`, the Files view's check before Launch (#582, #624): IDs only in the links and nodes with no link, with their files; repeated IDs and IDs differing only by case or spaces; unreadable, ambiguous and future dates; number columns with outliers; sequence lengths and ambiguous bases; and places the map's finders can't place.
 `files-view.test.mjs` checks the pure parts of the Files view's modules in `components/files/` (#614, #667): which names are sessions, a file's tree choice and Tree menu, its sheet note and columns, whether text is a table, the files' order, the loading settings' help, the reference source, and the API's description of a file.
