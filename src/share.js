@@ -10,6 +10,7 @@
 // not anonymisation has one place to be read.
 import { createSharer, keyRows } from './pseudonymise.js';
 import * as intl from './format.js';
+import { whenDialog } from './dialogs.js';
 
 // Fields that always stay, as the data can't be read back without them
 const KEPT = new Set(['_id', 'index', 'source', 'target']);
@@ -31,7 +32,8 @@ async function shareData(MT, options) {
 
 export function installShare(MT, env, { byId, on, modal }) {
   // (The page's session is read through env each time: loading one replaces it, #615)
-  const fieldsBody = byId('share-fields');
+  // (The dialog is fetched the first time it opens, #663, so its parts are looked up when used)
+  const fieldsBody = () => byId('share-fields');
   const dateChoices = [['month', 'Keep the month only'], ['year', 'Keep the year only']];
 
   const fieldNames = () => {
@@ -71,14 +73,14 @@ export function installShare(MT, env, { byId, on, modal }) {
       row.append(cell, choice);
       return row;
     });
-    fieldsBody.replaceChildren(...rows);
+    fieldsBody().replaceChildren(...rows);
     byId('share-no-fields').hidden = rows.length > 0;
   };
 
   // What the dialog's choices say, as options for the transform
   const read = () => {
     const dates = {}, drop = [];
-    Array.from(fieldsBody.querySelectorAll('.share-field')).forEach(select => {
+    Array.from(fieldsBody().querySelectorAll('.share-field')).forEach(select => {
       const field = select.dataset.field, value = select.value;
       if (value === 'drop') drop.push(field);
       else if (value !== 'keep') dates[field] = value;
@@ -130,11 +132,15 @@ export function installShare(MT, env, { byId, on, modal }) {
     return { files: saved, ids: key.length, unreadableDates: made.sharer.stats.unreadableDates };
   };
 
-  byId('share-modal').addEventListener('dialog-show', () => {
-    fillFields();
-    MT.defaultFilename(byId('share-file-name'));
+  whenDialog('share-modal', dialog => {
+    dialog.addEventListener('dialog-show', () => {
+      fillFields();
+      MT.defaultFilename(byId('share-file-name'));
+    });
+    on('share-data', 'click', shareFromDialog);
+    ['share-session', 'share-nodes', 'share-links'].forEach(id => byId(id).addEventListener('change', () => { byId('share-nothing').hidden = true; }));
   });
-  on('share-data', 'click', () => {
+  function shareFromDialog() {
     const options = read();
     if (!options.session && !options.nodes && !options.links) {
       byId('share-nothing').hidden = false;
@@ -148,6 +154,5 @@ export function installShare(MT, env, { byId, on, modal }) {
       console.error(error);
       MT.toast.error(error && error.tooLarge ? error.message : 'The files couldn\'t be made.');
     });
-  });
-  ['share-session', 'share-nodes', 'share-links'].forEach(id => byId(id).addEventListener('change', () => { byId('share-nothing').hidden = true; }));
+  }
 }

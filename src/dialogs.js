@@ -40,7 +40,17 @@
 // closedby="none" (no Escape) is used where supported; a cancelled Escape keydown does
 // the same elsewhere.
 //
-// A leaf module: it touches the document only when installDialogs is called (index.js).
+// Dialogs kept out of index.html (#663). The global dialogs only needed once they are open
+// (Save, Share, Stash, Recall, Help, ...) are files of their own, src/fragments/ID.html, fetched
+// the first time one opens and kept in the page from then on. openDialog(id) opens one, loaded
+// first if it has to be; the [data-bs-toggle="modal"] buttons that name one load it too; and
+// whenDialog(id, wire) runs the code that wires a dialog's controls once it is in the page,
+// at once if it is already there. Their markup is fetched ahead once the page is idle
+// (prefetchDialogs), and the service worker keeps them with the app shell (scripts/build-sw.js),
+// so they open with no connection, as they did in index.html.
+//
+// It touches the document only when installDialogs is called (index.js), or a dialog is loaded.
+import { fetchFragmentHTML } from './trusted.js';
 
 const doc = () => globalThis.document;
 
@@ -153,7 +163,8 @@ export function showDialog(el, options = {}) {
   if (!el.dispatchEvent(new CustomEvent('dialog-show', { cancelable: true }))) return;
   state.backdrop = options.backdrop != null ? options.backdrop : (el.dataset.backdrop || true);
   state.keyboard = options.keyboard != null ? !!options.keyboard : el.dataset.keyboard !== 'false';
-  state.opener = openerOf(doc().activeElement);
+  // (options.opener: what had the focus when the dialog was asked for, before it was fetched)
+  state.opener = openerOf(options.opener || doc().activeElement);
   closeMenu(false);
   if (state.keyboard) el.removeAttribute('closedby');
   else el.setAttribute('closedby', 'none');
@@ -373,10 +384,133 @@ const onMenuFocusout = e => {
 };
 
 // ---------------------------------------------------------------------------------------------
+// Dialogs fetched when first opened (#663)
 
-/** Wires the dialogs' and menus' buttons in env.document (once, from index.js); takes MT like every installer, though it needs none of it (#615) */
+/** The dialogs in src/fragments/, by ID: each file holds the one <dialog> with that ID */
+export const FRAGMENT_DIALOGS = Object.freeze(['session-save-modal', 'share-modal', 'session-stash-modal',
+  'session-recall-modal', 'help-modal', 'delete-everything-modal', 'exit-modal', 'replace-modal', 'recover-modal']);
+
+const loading = new Map(); // id -> the promise of its element
+const markup = new Map(); // id -> the promise of its markup, fetched ahead (prefetchDialogs)
+const wiring = new Map(); // id -> what waits for it to be in the page
+let prepareLoaded = el => el; // what installDialogs does to each dialog it loads
+
+const inPage = id => /** @type {HTMLElement | null} */ (doc().getElementById(id));
+
+/**
+ * Runs wire(dialog) once the dialog with this ID is in the page: now, if it is, or when it
+ * is loaded. For the code that wires a dialog's controls.
+ * @param {string} id
+ * @param {(el: HTMLElement) => void} wire
+ */
+export function whenDialog(id, wire) {
+  const el = inPage(id);
+  if (el) return wire(el);
+  if (!wiring.has(id)) wiring.set(id, []);
+  wiring.get(id).push(wire);
+}
+
+/**
+ * The dialog with this ID, fetched and put in the page first if it is one of
+ * FRAGMENT_DIALOGS that isn't there yet, then wired (whenDialog).
+ * @param {string} id
+ * @returns {Promise<HTMLElement>}
+ */
+export function loadDialog(id) {
+  const el = inPage(id);
+  if (el) return Promise.resolve(el);
+  if (!FRAGMENT_DIALOGS.includes(id)) return Promise.reject(new Error('No dialog ' + id));
+  if (!loading.has(id)) {
+    const fetched = markup.get(id) || fetchFragmentHTML(id);
+    markup.delete(id);
+    const loaded = fetched.then(html => {
+      // (Another copy could have been put in meanwhile, by a test say: that one is kept)
+      const there = inPage(id);
+      if (there) return there;
+      const template = doc().createElement('template');
+      template.innerHTML = html;
+      const dialog = /** @type {HTMLElement | null} */ (template.content.querySelector('dialog#' + id));
+      if (!dialog) throw new Error('src/fragments/' + id + '.html has no dialog ' + id);
+      doc().body.appendChild(dialog);
+      prepareLoaded(dialog);
+      const waiting = wiring.get(id) || [];
+      wiring.delete(id);
+      waiting.forEach(wire => wire(dialog));
+      return dialog;
+    });
+    // (A failed fetch, offline before the app was saved say, is tried again next time)
+    loaded.catch(() => loading.delete(id));
+    loading.set(id, loaded);
+  }
+  return loading.get(id);
+}
+
+/**
+ * Fetches the markup of the dialogs not in the page yet, to keep until they first open, so they
+ * open with no connection, as they did when they were part of index.html, also where there is
+ * no service worker to keep them (#663). Nothing is put in the page. A fetch that fails is
+ * forgotten, and tried again when its dialog opens.
+ */
+export function prefetchDialogs() {
+  for (const id of FRAGMENT_DIALOGS) {
+    if (inPage(id) || loading.has(id) || markup.has(id)) continue;
+    const fetched = fetchFragmentHTML(id);
+    fetched.catch(() => { if (markup.get(id) === fetched) markup.delete(id); });
+    markup.set(id, fetched);
+  }
+}
+
+/** Loads every dialog in src/fragments/ (for the specs that check every dialog) */
+export const loadAllDialogs = () => Promise.all(FRAGMENT_DIALOGS.map(loadDialog));
+
+let failed = error => { console.error(error); };
+
+/**
+ * Opens the dialog with this ID, loading it first if it has to be (loadDialog). prepare(el)
+ * runs just before it opens, to fill it in. A dialog that is in the page opens at once, as
+ * showDialog does; one that isn't opens once it is loaded, with the focus going back on close
+ * to what had it when it was asked for. Resolves to the dialog.
+ * @param {string} id
+ * @param {any} [options] showDialog's
+ * @param {(el: HTMLElement) => void} [prepare]
+ * @returns {Promise<HTMLElement | void>}
+ */
+export function openDialog(id, options = {}, prepare) {
+  const open = (el, opener) => {
+    if (prepare) prepare(el);
+    showDialog(el, opener ? { ...options, opener } : options);
+    return el;
+  };
+  const el = inPage(id);
+  if (el) return Promise.resolve(open(el));
+  // (The focus may have moved on while it was fetched: a menu's item, say, gives it back to the menu's button)
+  const opener = options.opener || doc().activeElement;
+  return loadDialog(id).then(loaded => open(loaded, opener), failed);
+}
+
+/** An object like dialog(), for a dialog named by its ID, which may not be loaded yet */
+export const dialogById = (id, options) => ({
+  show: () => openDialog(id, options),
+  hide: () => hideDialog(inPage(id)),
+  toggle: () => (isDialogOpen(inPage(id)) ? hideDialog(inPage(id)) : openDialog(id, options))
+});
+
+// ---------------------------------------------------------------------------------------------
+
+/** Wires the dialogs' and menus' buttons in env.document (once, from index.js); takes MT like every installer (#615) */
 export function installDialogs(MT, env) {
   const document = env.document;
+  // A dialog loaded later gets what the page's own got at startup: its links that need the
+  // internet shown (MT.showOnline), and its icon buttons named (MT.nameIconButtons)
+  prepareLoaded = el => {
+    if (env.navigator && env.navigator.onLine && MT.showOnline) MT.showOnline(el);
+    if (MT.nameIconButtons) MT.nameIconButtons(el);
+    return el;
+  };
+  failed = error => {
+    console.error(error);
+    if (MT.toast) MT.toast.error("This dialog couldn't be loaded. Check your connection and try again.");
+  };
   document.addEventListener('click', e => {
     const target = e.target;
     if (!target.closest) return;
@@ -386,6 +520,7 @@ export function installDialogs(MT, env) {
       const selector = opener.getAttribute('data-bs-target') || opener.getAttribute('href');
       const el = selector && document.querySelector(selector);
       if (el) showDialog(el);
+      else if (selector && selector.startsWith('#') && FRAGMENT_DIALOGS.includes(selector.slice(1))) openDialog(selector.slice(1));
       return;
     }
     const dismiss = target.closest('[data-bs-dismiss="modal"]');
@@ -395,4 +530,7 @@ export function installDialogs(MT, env) {
   document.addEventListener('keydown', onMenuKeydown);
   document.addEventListener('focusout', onMenuFocusout);
   globalThis.addEventListener('resize', () => closeMenu(false));
+  // The dialogs kept out of index.html are fetched once the page has started and is idle
+  if (typeof env.requestIdleCallback === 'function') env.requestIdleCallback(prefetchDialogs, { timeout: 10000 });
+  else setTimeout(prefetchDialogs, 2000);
 }

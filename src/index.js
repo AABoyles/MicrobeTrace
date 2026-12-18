@@ -27,7 +27,7 @@ import { installThresholdSweepPanel } from './threshold-sweep-panel.js';
 import { installCommunitiesPanel } from './communities-panel.js';
 import { installNodeFilterUI } from './node-filters-ui.js';
 import { scriptURL } from './trusted.js';
-import { dialog as dialogOf, installDialogs } from './dialogs.js';
+import { dialogById, installDialogs, openDialog, whenDialog } from './dialogs.js';
 import { installTabs } from './tabs.js';
 import { installCollapse } from './collapse.js';
 import { installHelix } from './dna.js';
@@ -44,7 +44,9 @@ document.addEventListener("DOMContentLoaded", () => {
   installDialogs(MT, self);
   installTabs(MT, self);
   installCollapse(MT, self);
-  const modal = (id, options) => dialogOf(byId(id), options);
+  // (By ID: Save, Share, Help and the other dialogs only needed once open are fetched the
+  // first time they open, src/fragments/, #663. Their controls are wired with whenDialog.)
+  const modal = dialogById;
   // The loading dialog's base pairs, which turn with the helix (#514)
   installHelix(byId("loading-information-modal"));
 
@@ -79,11 +81,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Delete everything this app keeps in the browser (#262)
   on("delete-everything", "click", function() {
-    byId("delete-everything-error").hidden = true;
     modal("about-modal").hide();
-    modal("delete-everything-modal").show();
+    openDialog("delete-everything-modal", {}, () => { byId("delete-everything-error").hidden = true; });
   });
-  on("delete-everything-confirm", "click", async function() {
+  whenDialog("delete-everything-modal", () => on("delete-everything-confirm", "click", async function() {
     const button = byId("delete-everything-confirm");
     button.disabled = true;
     try {
@@ -98,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
       message.textContent = "Couldn't delete everything: " + ((error && error.message) || error);
       message.hidden = false;
     }
-  });
+  }));
 
   /** @type {Promise<ServiceWorkerRegistration | void> | null} */
   let viewsRegistered = null;
@@ -202,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // src/stash-dialogs.js (#614)
   installStashDialogs(MT, self, { modal });
 
-  MT.defaultFilename(byId("save-file-name"));
+  whenDialog("session-save-modal", () => MT.defaultFilename(byId("save-file-name")));
 
   const { saveFailed } = installSessionSave(MT, self);
 
@@ -228,10 +229,13 @@ document.addEventListener("DOMContentLoaded", () => {
   installShare(MT, self, { byId, on, modal });
   // The analysis report is a web page to open, not a file to open again, so it is never zipped (#453)
   const showCompress = () => { byId("save-compress-row").hidden = byId("save-file-format").value === "report"; };
-  on("save-file-format", "change", showCompress);
-  byId("session-save-modal").addEventListener("dialog-show", showCompress);
+  whenDialog("session-save-modal", dialog => {
+    on("save-file-format", "change", showCompress);
+    dialog.addEventListener("dialog-show", showCompress);
+    on("save-data", "click", saveFromDialog);
+  });
 
-  on("save-data", "click", () => {
+  function saveFromDialog() {
     if (byId("save-file-format").value === "report") {
       MT.saveReport({ name: byId("save-file-name").value }).then(file => MT.toast.success("Saved the report as " + file), error => {
         console.error(error);
@@ -241,7 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const compress = byId("save-file-compress").checked;
     MT.saveSession({ format: byId("save-file-format").value, compress, pick: true }).then(file => { if (file) MT.toast.success("Saved as " + file); }, error => saveFailed(error, compress));
-  });
+  }
 
   // The skip link moves focus to the main region (a bare #main-panel link
   // would also change the address, which a "#demo" start reads)
@@ -260,13 +264,16 @@ document.addEventListener("DOMContentLoaded", () => {
   // Starting over (or reloading) asks first, saying what goes, with a way to
   // save it before it does
   let onExit = MT.reset;
-  on("exit-button", "click", () => onExit());
-  on("exit-save-first", "click", () => modal("session-save-modal").show());
+  whenDialog("exit-modal", () => {
+    on("exit-button", "click", () => onExit());
+    on("exit-save-first", "click", () => modal("session-save-modal").show());
+  });
   const askToExit = (exit, title, action) => {
     onExit = exit;
-    byId("exitModalLabel").textContent = title;
-    byId("exit-button").textContent = action;
-    modal("exit-modal").show();
+    openDialog("exit-modal", {}, () => {
+      byId("exitModalLabel").textContent = title;
+      byId("exit-button").textContent = action;
+    });
   };
   on("NewTab", "click", e => {
     e.preventDefault();
@@ -425,9 +432,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const target = byId(link.dataset.help);
       if (target) target.scrollIntoView({ block: "start" });
     };
-    if (dialog.classList.contains("show")) return open();
-    dialog.addEventListener("dialog-shown", open, { once: true });
-    modal("help-modal").show();
+    if (dialog && dialog.classList.contains("show")) return open();
+    openDialog("help-modal", {}, help => help.addEventListener("dialog-shown", open, { once: true }));
   });
 
   // The color tables follow what's visible
