@@ -64,7 +64,7 @@ export function halo(view) {
 
 // Brings the found node to the middle of the view, zooming in if it is too small to see. With
 // reduced motion preferred it jumps there rather than gliding.
-function centre(view) {
+function centre(view, tries = 3) {
   const i = haloIndex(view);
   if (i === undefined || !view.graph) return;
   // (Nor does the fit made just after the view opens take it away again)
@@ -73,7 +73,32 @@ function centre(view) {
   const across = (view.diameters[i] || 0) * host.zoomScale(view);
   const level = view.graph.getZoomLevel();
   const zoom = across > 0 && across < READABLE ? level * Math.min(MOST_ZOOM, READABLE / across) : level;
-  view.graph.zoomToPointByIndex(i, host.app.MT.reducedMotion() ? 0 : 500, zoom);
+  const duration = host.app.MT.reducedMotion() ? 0 : 500;
+  // Bring cosmos.gl's idea of the canvas size up to date first, so the target is worked out for
+  // the size the view has now
+  if (typeof view.graph.syncScreenSize === 'function') view.graph.syncScreenSize();
+  view.graph.zoomToPointByIndex(i, duration, zoom);
+  // The search box opens above the view and shrinks it by a few pixels while the glide runs, and
+  // cosmos.gl applies that resize as an instant transform, which cuts the glide short and leaves
+  // the node off the middle (#676). So once it should have arrived, look, and glide again if not.
+  clearTimeout(view.haloCheck);
+  view.haloCheck = setTimeout(() => verify(view, i, tries), duration + 100);
+}
+
+// How far the node is from the middle of the canvas, in pixels (Infinity if it can't be told)
+function offCentre(view, i) {
+  const graph = view.graph;
+  const canvas = graph && view.cosmosDiv && view.cosmosDiv.querySelector('canvas');
+  if (!canvas) return Infinity;
+  const p = graph.getPointPositions();
+  if (!p || p[2 * i] === undefined) return Infinity;
+  const [x, y] = graph.spaceToScreenPosition([p[2 * i], p[2 * i + 1]]);
+  return Math.hypot(x - canvas.clientWidth / 2, y - canvas.clientHeight / 2);
+}
+
+function verify(view, i, tries) {
+  if (!view.graph || view.hidden || haloIndex(view) !== i) return;
+  if (tries > 0 && offCentre(view, i) > 3) centre(view, tries - 1);
 }
 
 // Redraws the overlay every frame while the halo pulses
@@ -94,6 +119,8 @@ function animate(view) {
 // The user has done something to the view: the halo stops pulsing, and stays until the search is
 // cleared or the node is no longer selected
 function still(view) {
+  // (A hand on the view also cancels the check that the glide arrived)
+  clearTimeout(view.haloCheck);
   if (!view.haloAnimating) return;
   view.haloAnimating = false;
   host.drawOverlays(view);
@@ -134,6 +161,7 @@ export function bindSearchHalo(view, ops) {
     stopEvent();
     kinds.forEach(type => view.container.removeEventListener(type, touched));
     cancelAnimationFrame(view.haloFrame);
+    clearTimeout(view.haloCheck);
     view.haloAnimating = false;
   };
 }
